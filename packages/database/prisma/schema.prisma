@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- ENUMS ---
+
+enum SubscriptionPlan {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum TenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  TENANT_ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// --- MODELS ---
+
+model Tenant {
+  id           String           @id @default(uuid())
+  name         String
+  subdomain    String           @unique
+  customDomain String?          @unique
+  plan         SubscriptionPlan @default(FREE)
+  status       TenantStatus     @default(ACTIVE)
+  
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  users        User[]
+  courses      Course[]
+  modules      Module[]
+  lessons      Lesson[]
+  attachments  Attachment[]
+  enrollments  Enrollment[]
+  payments     PaymentReceipt[]
+
+  @@index([subdomain])
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole @default(STUDENT)
+  
+  // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
+  tenantId     String?
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  enrollments  Enrollment[]
+  payments     PaymentReceipt[]
+
+  @@unique([email, tenantId]) 
+  @@index([tenantId])
+}
+
+model Course {
+  id           String   @id @default(uuid())
+  title        String
+  description  String?
+  thumbnailUrl String?  // Direct S3/R2 reference
+  price        Decimal  @db.Decimal(10, 2)
+  isPublished  Boolean  @default(false)
+
+  // Strict Tenant Isolation
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  modules      Module[]
+  enrollments  Enrollment[]
+  payments     PaymentReceipt[]
+
+  @@index([tenantId])
+}
+
+model Module {
+  id           String   @id @default(uuid())
+  title        String
+  order        Int      @default(0)
+
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  // Strict Tenant Isolation
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  lessons      Lesson[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([courseId])
+  @@index([tenantId])
+}
+
+model Lesson {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?  @db.Text
+  videoUrl      String?  // S3 Object Key (for generating presigned GET URLs)
+  isFreePreview Boolean  @default(false)
+  order         Int      @default(0)
+
+  moduleId      String
+  module        Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  // Strict Tenant Isolation
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  attachments   Attachment[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([moduleId])
+  @@index([tenantId])
+}
+
+model Attachment {
+  id          String   @id @default(uuid())
+  title       String
+  fileUrl     String   // S3 Object Key
+
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  // Strict Tenant Isolation
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([lessonId])
+  @@index([tenantId])
+}
+
+model Enrollment {
+  id          String           @id @default(uuid())
+  status      EnrollmentStatus @default(ACTIVE)
+
+  studentId   String
+  student     User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  courseId    String
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  // Strict Tenant Isolation
+  tenantId    String
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([studentId, courseId])
+  @@index([tenantId])
+}
+
+model PaymentReceipt {
+  id              String        @id @default(uuid())
+  amount          Decimal       @db.Decimal(10, 2)
+  currency        String        @default("USD")
+  receiptImageUrl String        // S3/R2 direct upload path
+  status          PaymentStatus @default(PENDING)
+  notes           String?       @db.Text
+
+  studentId       String
+  student         User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  courseId        String?
+  course          Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  // Strict Tenant Isolation
+  tenantId        String
+  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([tenantId])
+}

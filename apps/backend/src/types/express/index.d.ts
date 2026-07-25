@@ -1,0 +1,17 @@
+import { UserRole } from "@riwaq/database";
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        id: string;
+        role: UserRole;
+        tenantId?: string | null;
+      };
+      tenant?: {
+        id: string;
+        subdomain: string;
+      };
+    }
+  }
+}
