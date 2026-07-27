@@ -7,9 +7,11 @@ export const ADMIN_AUTH_COOKIE_NAME = "riwaq_admin_token";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const isSecureCookie = process.env.COOKIE_SECURE === "true";
+
 const cookieOptions = (maxAge?: number): CookieOptions => ({
   httpOnly: true,
-  secure: env.NODE_ENV === "production",
+  secure: isSecureCookie,
   sameSite: "lax",
   path: "/",
   ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),

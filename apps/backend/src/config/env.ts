@@ -18,11 +18,22 @@ const getCorsOrigin = () => {
   return true;
 };
 
+const getCookieDomain = (): string | undefined => {
+  if (process.env.COOKIE_DOMAIN?.trim()) {
+    return process.env.COOKIE_DOMAIN.trim();
+  }
+  const rootDomain = process.env.ROOT_DOMAIN?.trim().toLowerCase();
+  if (rootDomain && rootDomain !== "localhost") {
+    return rootDomain.startsWith(".") ? rootDomain : `.${rootDomain}`;
+  }
+  return undefined;
+};
+
 export const env = {
   PORT: process.env.PORT || 4000,
   JWT_SECRET: getRequiredEnv("JWT_SECRET", "dev_only_change_this_secret"),
   NODE_ENV: nodeEnv,
   CORS_ORIGIN: getCorsOrigin(),
   ROOT_DOMAIN: process.env.ROOT_DOMAIN?.trim().toLowerCase(),
-  COOKIE_DOMAIN: process.env.COOKIE_DOMAIN,
+  COOKIE_DOMAIN: getCookieDomain(),
 };
