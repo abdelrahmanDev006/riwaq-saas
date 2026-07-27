@@ -30,11 +30,13 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   };
 
   const tenantUrl = (subdomain: string, path: string) => {
+    if (typeof window === "undefined") return path;
+    const protocol = window.location.protocol;
+    const port = window.location.port ? `:${window.location.port}` : "";
     const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
     const isLocalHost = rootDomain.includes("localhost");
-    const protocol = isLocalHost ? "http" : "https";
-    const hostSuffix = isLocalHost ? ".localhost:3000" : `.${rootDomain}`;
-    return `${protocol}://${subdomain}${hostSuffix}${path}`;
+    const baseDomain = isLocalHost ? "localhost" : rootDomain;
+    return `${protocol}//${subdomain}.${baseDomain}${port}${path}`;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

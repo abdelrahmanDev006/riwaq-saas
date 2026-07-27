@@ -20,8 +20,9 @@ export default function AdminTenantsPage() {
   const [createError, setCreateError] = useState("");
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
   const isLocalHost = rootDomain.includes("localhost");
-  const protocol = isLocalHost ? "http" : "https";
-  const hostSuffix = isLocalHost ? ".localhost:3000" : `.${rootDomain}`;
+  const protocol = typeof window !== "undefined" ? window.location.protocol : "http:";
+  const port = typeof window !== "undefined" && window.location.port ? `:${window.location.port}` : "";
+  const hostSuffix = isLocalHost ? `.localhost:3000` : `.${rootDomain}${port}`;
   const tenantHost = (tenantSubdomain: string) => `${tenantSubdomain}${hostSuffix}`;
 
   useEffect(() => {
