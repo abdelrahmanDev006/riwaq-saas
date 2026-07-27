@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import RiwaqLogo from "./RiwaqLogo";
@@ -178,7 +179,7 @@ export default function Sidebar() {
       </div>
 
       {/* Upgrade Plan Modal */}
-      {showUpgradeModal && (
+      {showUpgradeModal && typeof window !== "undefined" && createPortal(
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
           <div className="bg-white border border-slate-200 rounded-[2.5rem] p-8 max-w-lg w-full shadow-2xl space-y-6 text-slate-800 dir-rtl" dir="rtl">
             <div className="flex justify-between items-center border-b border-slate-100 pb-4">
@@ -227,7 +228,8 @@ export default function Sidebar() {
               فهمت ذلك
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </aside>
   );

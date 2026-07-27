@@ -26,7 +26,14 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
     }
 
     const students = await prisma.user.findMany({
-      where: { tenantId, role: "STUDENT" },
+      where: {
+        tenantId,
+        role: "STUDENT",
+        NOT: [
+          { email: { startsWith: "deleted_" } },
+          { lastName: { contains: "(حساب محذوف)" } },
+        ],
+      },
       select: {
         ...safeStudentSelect,
         enrollments: {
@@ -147,7 +154,7 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
 
     const student = await prisma.user.findFirst({
       where: { id: studentId, tenantId, role: "STUDENT" },
-      select: { id: true, email: true, lastName: true },
+      select: { id: true },
     });
     if (!student) {
       res.status(404).json({ error: "Student not found" });
@@ -156,14 +163,9 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
 
     await prisma.$transaction([
       prisma.enrollment.deleteMany({ where: { studentId, tenantId } }),
-      prisma.user.update({
-        where: { id: studentId },
-        data: {
-          isSuspended: true,
-          email: `deleted_${Date.now()}_${student.email}`,
-          lastName: `${student.lastName} (حساب محذوف)`,
-        },
-      }),
+      prisma.paymentReceipt.deleteMany({ where: { studentId, tenantId } }),
+      prisma.courseReview.deleteMany({ where: { studentId, tenantId } }),
+      prisma.user.delete({ where: { id: studentId } }),
     ]);
 
     res.json({ message: "Student deleted successfully" });
