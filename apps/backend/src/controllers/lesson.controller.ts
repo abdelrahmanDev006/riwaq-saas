@@ -2,32 +2,54 @@ import { Request, Response, NextFunction } from "express";
 import { PrismaClient } from "@riwaq/database";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { getParam, getTenantId } from "../utils/request";
 
 const prisma = new PrismaClient();
 const s3 = new S3Client({
   region: process.env.AWS_REGION || "us-east-1",
   credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "dummy-key-id",
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "dummy-secret",
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "minioadmin",
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "minioadmin",
   },
+  endpoint: process.env.AWS_ENDPOINT || "http://localhost:9000",
+  forcePathStyle: true,
 });
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { lessonId } = req.params;
-    const tenantId = req.tenant?.id;
-    const studentId = req.user?.id;
+    const lessonId = getParam(req, "lessonId");
+    const tenantId = getTenantId(req);
+    const userId = req.user?.id;
     const userRole = req.user?.role;
 
-    if (!tenantId || !studentId) {
-      res.status(403).json({ error: "Critical Error: Missing authentication or tenant context." });
+    if (!lessonId || !tenantId || !userId || !userRole) {
+      res.status(403).json({ error: "Missing authentication or tenant context." });
       return;
     }
 
-    // 1. Fetch Lesson with Module hierarchy to resolve Course ID (Strict Tenant Isolation)
+    if (userRole === "STUDENT") {
+      const studentUser = await prisma.user.findFirst({
+        where: { id: userId, tenantId, role: "STUDENT" },
+        select: { isSuspended: true },
+      });
+
+      if (!studentUser || studentUser.isSuspended) {
+        res.status(403).json({
+          error: "حسابك موقوف مؤقتاً. يرجى التواصل مع إدارة الأكاديمية أو الدعم الفني لإعادة تفعيل الحساب.",
+          isSuspended: true,
+        });
+        return;
+      }
+    }
+
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId },
-      include: { module: true }
+      select: {
+        id: true,
+        videoUrl: true,
+        isFreePreview: true,
+        moduleId: true,
+      },
     });
 
     if (!lesson || !lesson.videoUrl) {
@@ -35,23 +57,28 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       return;
     }
 
-    // 2. CRITICAL SECURITY: Verify ACTIVE Enrollment or RBAC Bypass
-    let isAuthorized = false;
+    const moduleItem = await prisma.module.findFirst({
+      where: { id: lesson.moduleId, tenantId },
+      select: { courseId: true },
+    });
 
-    // Admins, Instructors, or Free Previews bypass the enrollment check
-    if (lesson.isFreePreview || userRole === "TENANT_ADMIN" || userRole === "INSTRUCTOR") {
-      isAuthorized = true;
-    } else {
-      // Students must have an ACTIVE enrollment for the exact course and tenant
+    if (!moduleItem) {
+      res.status(404).json({ error: "Lesson course hierarchy is invalid." });
+      return;
+    }
+
+    let isAuthorized = lesson.isFreePreview || userRole === "TENANT_ADMIN" || userRole === "INSTRUCTOR" || userRole === "SUPER_ADMIN";
+
+    if (!isAuthorized) {
       const enrollment = await prisma.enrollment.findFirst({
         where: {
-          studentId,
-          courseId: lesson.module.courseId,
-          tenantId, // Strict Isolation Check
-          status: "ACTIVE"
-        }
+          studentId: userId,
+          courseId: moduleItem.courseId,
+          tenantId,
+          status: "ACTIVE",
+        },
       });
-      if (enrollment) isAuthorized = true;
+      isAuthorized = !!enrollment;
     }
 
     if (!isAuthorized) {
@@ -59,15 +86,22 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       return;
     }
 
-    // 3. Generate Secure Presigned GET URL (Strict 60 mins expiry)
+    if (lesson.videoUrl.startsWith("http://") || lesson.videoUrl.startsWith("https://")) {
+      if (process.env.ALLOW_EXTERNAL_VIDEO_URLS === "true") {
+        res.json({ streamUrl: lesson.videoUrl });
+        return;
+      }
+
+      res.status(403).json({ error: "External video URLs are disabled." });
+      return;
+    }
+
     const command = new GetObjectCommand({
       Bucket: process.env.AWS_S3_BUCKET || "riwaq-storage-bucket",
-      Key: lesson.videoUrl, // The exact isolated S3 key mapped securely in DB
+      Key: lesson.videoUrl,
     });
 
-    // 3600 seconds = 60 minutes. Prevents link sharing.
     const streamUrl = await getSignedUrl(s3, command, { expiresIn: 3600 });
-    
     res.json({ streamUrl });
   } catch (error) {
     console.error("[S3 Stream URL Error]:", error);

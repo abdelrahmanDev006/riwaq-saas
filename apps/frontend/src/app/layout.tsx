@@ -2,14 +2,19 @@ import type { Metadata } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 
-const cairo = Cairo({ 
-  subsets: ["arabic"], 
-  variable: "--font-cairo" 
+const cairo = Cairo({
+  subsets: ["arabic"],
+  variable: "--font-cairo"
 });
 
 export const metadata: Metadata = {
-  title: "Riwaq | رواق",
-  description: "Enterprise B2B Multi-Tenant E-Learning SaaS Platform",
+  title: "منصة رِواق التعليمية | Riwaq",
+  description: "منصة تعليمية متكاملة للمعلمين والطلاب",
+  icons: {
+    icon: "/logo.jpg",
+    shortcut: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
 };
 
 export default function RootLayout({

@@ -1,0 +1,20 @@
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+COPY packages/database/package*.json ./packages/database/
+COPY apps/frontend/package*.json ./apps/frontend/
+RUN npm ci --workspace=apps/frontend
+
+COPY apps/frontend ./apps/frontend
+
+WORKDIR /app/apps/frontend
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_ROOT_DOMAIN
+ARG NEXT_PUBLIC_STORAGE_BASE_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_ROOT_DOMAIN=$NEXT_PUBLIC_ROOT_DOMAIN
+ENV NEXT_PUBLIC_STORAGE_BASE_URL=$NEXT_PUBLIC_STORAGE_BASE_URL
+RUN npm run build
+
+EXPOSE 3000
+CMD ["npm", "start"]

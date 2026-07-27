@@ -1,6 +1,24 @@
 import { notFound } from "next/navigation";
-import EnrollmentCheckout from "../../components/EnrollmentCheckout";
-import Link from "next/link";
+import CourseCard from "../../components/CourseCard";
+import TenantHeader from "../../components/TenantHeader";
+import { serverApiGet } from "../../lib/serverApi";
+
+type PublicCourse = {
+  id: string;
+  title: string;
+  description: string | null;
+  thumbnailUrl: string | null;
+  price: number | string;
+};
+
+type PublicTenantResponse = {
+  tenant: {
+    id: string;
+    name: string;
+    subdomain: string;
+    courses: PublicCourse[];
+  };
+};
 
 export default async function TenantLandingPage({
   params,
@@ -15,60 +33,72 @@ export default async function TenantLandingPage({
     notFound();
   }
 
+  const data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+
+  if (!data) {
+    notFound();
+  }
+
+  const { tenant } = data;
+
   return (
-    <main className="relative flex flex-col min-h-screen bg-slate-50 overflow-hidden">
-      {/* Soft Background Gradients */}
-      <div className="absolute top-0 start-1/4 w-3/4 h-96 bg-indigo-100/50 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-0 end-1/4 w-1/2 h-96 bg-blue-100/50 rounded-full blur-[120px] pointer-events-none"></div>
+    <main className="relative flex flex-col min-h-screen bg-slate-50 text-slate-900 pb-24">
+      {/* Clean Navbar */}
+      <TenantHeader tenantName={tenant.name} tenantSubdomain={tenant.subdomain} darkMode={false} />
 
-      {/* Ultra-Modern Glass Header */}
-      <header className="w-full bg-white/60 backdrop-blur-2xl sticky top-0 z-50 border-b border-white shadow-sm transition-all duration-300">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
-          <h1 className="text-3xl font-black text-slate-800 tracking-tight flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-200"></div>
-            أكاديمية {subdomain}
+      {/* Hero Section */}
+      <section className="w-full bg-white border-b border-slate-200/80 py-16 text-center">
+        <div className="max-w-4xl mx-auto px-6 space-y-4">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 shadow-sm">
+            <span className="text-xs font-bold text-emerald-700">أهلاً بك في أكاديميتنا 🚀</span>
+          </div>
+
+          <h1 className="text-4xl md:text-5xl font-black text-slate-900 leading-snug tracking-tight">
+            اكتشف أحدث المحاضرات <br/>
+            <span className="bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">وطوّر مهاراتك اليوم</span>
           </h1>
-          <nav className="flex gap-4 items-center">
-            <button className="text-slate-500 hover:text-indigo-600 font-bold transition-colors px-4">تسجيل الدخول</button>
-            <Link href={`/dashboard`} className="px-6 py-2.5 bg-slate-900 text-white rounded-xl font-bold shadow-lg shadow-slate-900/20 hover:bg-indigo-600 hover:shadow-indigo-600/30 transition-all duration-300 inline-block">
-              لوحة تحكم المعلم
-            </Link>
-          </nav>
-        </div>
-      </header>
 
-      <section className="flex-1 w-full max-w-7xl mx-auto px-6 py-20 relative z-10">
-        {/* Floating Glass Hero Card with Embedded Checkout */}
-        <div className="bg-white/40 backdrop-blur-xl rounded-[2.5rem] p-10 md:p-16 w-full text-start shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white flex flex-col lg:flex-row gap-16 items-center">
-          
-          <div className="flex-1 space-y-8">
-            <div className="inline-flex px-5 py-2 rounded-full bg-white/60 border border-white shadow-sm backdrop-blur-md">
-              <span className="text-sm font-bold text-indigo-600">أحدث الدورات التدريبية 🚀</span>
-            </div>
-            
-            <h2 className="text-5xl md:text-6xl font-black text-slate-900 leading-[1.15] tracking-tight">
-              دورة البرمجة <br/>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-blue-600 drop-shadow-sm">
-                الاحترافية الشاملة
-              </span>
-            </h2>
-            
-            <p className="text-xl text-slate-600 max-w-xl leading-relaxed font-medium">
-              احترف تطوير تطبيقات الويب من الصفر وحتى الاحتراف مع هذه الدورة المتكاملة التي تغطي أحدث التقنيات في السوق بطريقة عملية مبسطة.
-            </p>
-            
-            <div className="flex items-center gap-4 pt-4 border-t border-slate-200/50 w-max pr-8">
-              <span className="text-slate-400 font-bold line-through text-xl">999 رس</span>
-              <span className="text-indigo-600 font-black text-4xl tracking-tight">499 رس</span>
-            </div>
+          <p className="text-base text-slate-600 max-w-xl mx-auto font-medium leading-relaxed">
+            تصفح قائمة المحاضرات التعليمية المتاحة بالأكاديمية وانضم إلى رحلة التعلم والتطوير.
+          </p>
+
+          <div className="pt-2 flex items-center justify-center gap-6 text-xs text-slate-500 font-bold">
+            <span>📚 {tenant.courses.length} محاضرات متخصصة</span>
+            <span>•</span>
+            <span>⚡ وصول مباشر ومستمر</span>
+            <span>•</span>
+            <span>📱 تعلم من أي جهاز</span>
           </div>
-          
-          {/* Real Embedded Checkout Component for Visualization */}
-          <div className="flex-1 w-full max-w-2xl relative z-20">
-             <EnrollmentCheckout courseId="course_cm23x" coursePrice={499} />
-          </div>
-          
         </div>
+      </section>
+
+      {/* Courses Section */}
+      <section className="w-full max-w-5xl mx-auto px-6 pt-12 pb-16">
+        <div className="flex items-center justify-between pb-6 mb-6 border-b border-slate-200">
+          <div>
+            <h2 className="text-2xl font-black text-slate-900">المحاضرات المتاحة</h2>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">اختر المحاضرة المناسبة وابدأ في التعلم</p>
+          </div>
+          <span className="px-3.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-full">
+            {tenant.courses.length} محاضرة
+          </span>
+        </div>
+
+        {tenant.courses.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 justify-center">
+            {tenant.courses.map((course) => (
+              <CourseCard key={course.id} course={course} tenantSubdomain={subdomain} />
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-[2.5rem] p-12 text-center border border-slate-200/80 shadow-sm flex flex-col items-center justify-center">
+            <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mb-4 border border-emerald-200">
+              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+            </div>
+            <h3 className="text-xl font-bold text-slate-900 mb-1">لا توجد محاضرات متاحة حالياً</h3>
+            <p className="text-slate-500 font-medium text-xs">يقوم المعلم بإضافة وتحديث المحاضرات حالياً، يرجى العودة لاحقاً.</p>
+          </div>
+        )}
       </section>
     </main>
   );

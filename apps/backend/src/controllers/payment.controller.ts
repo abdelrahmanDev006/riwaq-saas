@@ -1,28 +1,116 @@
 import { Request, Response, NextFunction } from "express";
 import { PrismaClient } from "@riwaq/database";
+import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
 
 const prisma = new PrismaClient();
 
+export const getTenantPaymentSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Missing tenant context" });
+      return;
+    }
+
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        vodafoneCashNumber: true,
+        instaPayId: true,
+        paymentInstructions: true,
+      },
+    });
+
+    res.json({ settings: tenant });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateTenantPaymentSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Missing tenant context" });
+      return;
+    }
+
+    const { vodafoneCashNumber, instaPayId, paymentInstructions } = req.body;
+
+    const updatedTenant = await prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        vodafoneCashNumber: isNonEmptyString(vodafoneCashNumber) ? vodafoneCashNumber.trim() : null,
+        instaPayId: isNonEmptyString(instaPayId) ? instaPayId.trim() : null,
+        paymentInstructions: isNonEmptyString(paymentInstructions) ? paymentInstructions.trim() : null,
+      },
+      select: {
+        vodafoneCashNumber: true,
+        instaPayId: true,
+        paymentInstructions: true,
+      },
+    });
+
+    res.json({ message: "تم حفظ بيانات الدفع بنجاح", settings: updatedTenant });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const submitPaymentReceipt = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { courseId, amount, receiptImageUrl } = req.body;
-    const tenantId = req.tenant?.id;
+    const { courseId, amount, receiptImageUrl, senderPhone, paymentMethod } = req.body;
+    const tenantId = getTenantId(req);
     const studentId = req.user?.id;
+    const parsedAmount = Number(amount);
 
-    if (!tenantId || !studentId) {
-       res.status(403).json({ error: "Missing authentication or tenant context" });
-       return;
+    if (!tenantId || !studentId || !isNonEmptyString(courseId) || !Number.isFinite(parsedAmount)) {
+      res.status(400).json({ error: "Course, amount, authentication, and tenant context are required" });
+      return;
+    }
+
+    if (!isNonEmptyString(receiptImageUrl) || !receiptImageUrl.startsWith(`tenants/${tenantId}/receipts/`)) {
+      res.status(400).json({ error: "A receipt object key generated for this tenant is required" });
+      return;
+    }
+
+    const [studentUser, course] = await Promise.all([
+      prisma.user.findFirst({
+        where: { id: studentId, tenantId, role: "STUDENT" },
+        select: { isSuspended: true },
+      }),
+      prisma.course.findFirst({
+        where: { id: courseId, tenantId, isPublished: true },
+        select: { id: true, price: true },
+      }),
+    ]);
+
+    if (!studentUser || studentUser.isSuspended) {
+      res.status(403).json({ error: "عذراً، حسابك غير مسموح له بإرسال تحويلات حالياً." });
+      return;
+    }
+
+    if (!course) {
+      res.status(404).json({ error: "Course not found for this tenant" });
+      return;
+    }
+
+    if (Number(course.price) !== parsedAmount) {
+      res.status(400).json({ error: "Receipt amount must match the course price" });
+      return;
     }
 
     const receipt = await prisma.paymentReceipt.create({
       data: {
         studentId,
         courseId,
-        amount,
-        receiptImageUrl,
-        tenantId, // Strict Tenant Isolation Enforcement
+        amount: parsedAmount,
+        receiptImageUrl: receiptImageUrl.trim(),
+        senderPhone: isNonEmptyString(senderPhone) ? senderPhone.trim() : null,
+        paymentMethod: isNonEmptyString(paymentMethod) ? paymentMethod.trim() : "VODAFONE_CASH",
+        tenantId,
         status: "PENDING",
-      }
+      },
     });
 
     res.status(201).json({ message: "Receipt submitted successfully", receipt });
@@ -33,23 +121,15 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
 
 export const approvePayment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
-    const tenantId = req.tenant?.id;
-    
-    // Strict RBAC: Only Instructors or Admins can approve receipts
-    if (req.user?.role !== "TENANT_ADMIN" && req.user?.role !== "INSTRUCTOR") {
-      res.status(403).json({ error: "Insufficient permissions" });
+    const id = getParam(req, "id");
+    const tenantId = getTenantId(req);
+
+    if (!id || !tenantId) {
+      res.status(400).json({ error: "Payment id and tenant context are required" });
       return;
     }
 
-    if (!tenantId) {
-      res.status(403).json({ error: "Missing tenant context" });
-      return;
-    }
-
-    // CRITICAL: Atomic Transaction to guarantee Enrollment Data Integrity
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Find the receipt strictly within the current Tenant
       const receipt = await tx.paymentReceipt.findFirst({
         where: { id, tenantId, status: "PENDING" },
       });
@@ -58,18 +138,39 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
         throw new Error("Pending receipt not found or invalid course");
       }
 
-      // 2. Mark the receipt as APPROVED
+      const course = await tx.course.findFirst({
+        where: { id: receipt.courseId, tenantId },
+        select: { id: true },
+      });
+
+      const student = await tx.user.findFirst({
+        where: { id: receipt.studentId, tenantId, role: "STUDENT", isSuspended: false },
+        select: { id: true },
+      });
+
+      if (!course || !student) {
+        throw new Error("Receipt course or student does not belong to this tenant");
+      }
+
       const updatedReceipt = await tx.paymentReceipt.update({
         where: { id: receipt.id },
         data: { status: "APPROVED" },
       });
 
-      // 3. Atomically create the active Course Enrollment for the Student
-      const enrollment = await tx.enrollment.create({
-        data: {
+      const enrollment = await tx.enrollment.upsert({
+        where: {
+          studentId_courseId: {
+            studentId: receipt.studentId,
+            courseId: receipt.courseId,
+          },
+        },
+        create: {
           studentId: receipt.studentId,
           courseId: receipt.courseId,
           tenantId: receipt.tenantId,
+          status: "ACTIVE",
+        },
+        update: {
           status: "ACTIVE",
         },
       });
@@ -79,9 +180,9 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
 
     res.json({ message: "Payment securely approved and student enrolled", data: result });
   } catch (error: any) {
-    if (error.message === "Pending receipt not found or invalid course") {
-       res.status(404).json({ error: error.message });
-       return;
+    if (error.message === "Pending receipt not found or invalid course" || error.message === "Receipt course or student does not belong to this tenant") {
+      res.status(404).json({ error: error.message });
+      return;
     }
     next(error);
   }
@@ -89,12 +190,7 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
 
 export const getPendingPayments = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const tenantId = req.tenant?.id;
-    
-    if (req.user?.role !== "TENANT_ADMIN" && req.user?.role !== "INSTRUCTOR") {
-      res.status(403).json({ error: "Insufficient permissions" });
-      return;
-    }
+    const tenantId = getTenantId(req);
 
     if (!tenantId) {
       res.status(403).json({ error: "Missing tenant context" });
@@ -104,10 +200,10 @@ export const getPendingPayments = async (req: Request, res: Response, next: Next
     const receipts = await prisma.paymentReceipt.findMany({
       where: { tenantId, status: "PENDING" },
       include: {
-        student: { select: { id: true, name: true, email: true } },
-        course: { select: { id: true, title: true, price: true } }
+        student: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
+        course: { select: { id: true, title: true, price: true } },
       },
-      orderBy: { createdAt: "desc" }
+      orderBy: { createdAt: "desc" },
     });
 
     res.json({ receipts });
@@ -118,17 +214,11 @@ export const getPendingPayments = async (req: Request, res: Response, next: Next
 
 export const rejectPayment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
-    const tenantId = req.tenant?.id;
-    
-    // Strict RBAC: Only Instructors or Admins can reject receipts
-    if (req.user?.role !== "TENANT_ADMIN" && req.user?.role !== "INSTRUCTOR") {
-      res.status(403).json({ error: "Insufficient permissions" });
-      return;
-    }
+    const id = getParam(req, "id");
+    const tenantId = getTenantId(req);
 
-    if (!tenantId) {
-      res.status(403).json({ error: "Missing tenant context" });
+    if (!id || !tenantId) {
+      res.status(400).json({ error: "Payment id and tenant context are required" });
       return;
     }
 

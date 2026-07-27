@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: riwaq-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: riwaq
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: always
+
+  riwaq-backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: riwaq-backend
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-db:5432/riwaq?schema=public
+      - JWT_SECRET=${JWT_SECRET}
+      - CORS_ORIGIN=${CORS_ORIGIN}
+      - ROOT_DOMAIN=${ROOT_DOMAIN}
+      - COOKIE_DOMAIN=${COOKIE_DOMAIN}
+      - ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}
+      - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL}
+      - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD}
+      - SUPER_ADMIN_FIRST_NAME=${SUPER_ADMIN_FIRST_NAME:-Platform}
+      - SUPER_ADMIN_LAST_NAME=${SUPER_ADMIN_LAST_NAME:-Admin}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+      - AWS_ENDPOINT=${AWS_ENDPOINT:-http://minio:9000}
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET:-riwaq-storage-bucket}
+      - PORT=4000
+    ports:
+      - "127.0.0.1:4000:4000"
+    restart: always
+    depends_on:
+      - postgres-db
+      - minio
+
+  riwaq-frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+        - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN}
+        - NEXT_PUBLIC_STORAGE_BASE_URL=${NEXT_PUBLIC_STORAGE_BASE_URL}
+    container_name: riwaq-frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN}
+      - NEXT_PUBLIC_STORAGE_BASE_URL=${NEXT_PUBLIC_STORAGE_BASE_URL}
+      - PORT=3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: always
+    depends_on:
+      - riwaq-backend
+
+  minio:
+    image: minio/minio
+    container_name: riwaq-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+    restart: always
+
+  minio-mc:
+    image: minio/mc
+    container_name: riwaq-minio-mc
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-riwaq-storage-bucket}
+    entrypoint: >
+      /bin/sh -c "
+      until (/usr/bin/mc alias set myminio http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD); do echo 'Waiting for minio...'; sleep 1; done;
+      /usr/bin/mc mb myminio/$$AWS_S3_BUCKET || true;
+      exit 0;
+      "
+
+volumes:
+  postgres-data:
+  minio-data:

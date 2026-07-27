@@ -33,6 +33,7 @@ enum EnrollmentStatus {
   ACTIVE
   CANCELLED
   COMPLETED
+  SUSPENDED
 }
 
 enum PaymentStatus {
@@ -44,23 +45,29 @@ enum PaymentStatus {
 // --- MODELS ---
 
 model Tenant {
-  id           String           @id @default(uuid())
-  name         String
-  subdomain    String           @unique
-  customDomain String?          @unique
-  plan         SubscriptionPlan @default(FREE)
-  status       TenantStatus     @default(ACTIVE)
-  
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id                  String           @id @default(uuid())
+  name                String
+  subdomain           String           @unique
+  customDomain        String?          @unique
+  plan                SubscriptionPlan @default(FREE)
+  status              TenantStatus     @default(ACTIVE)
 
-  users        User[]
-  courses      Course[]
-  modules      Module[]
-  lessons      Lesson[]
-  attachments  Attachment[]
-  enrollments  Enrollment[]
-  payments     PaymentReceipt[]
+  // Teacher Payment Gateway Settings (E-Wallets / InstaPay)
+  vodafoneCashNumber  String?
+  instaPayId          String?
+  paymentInstructions String?          @db.Text
+
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  users               User[]
+  courses             Course[]
+  modules             Module[]
+  lessons             Lesson[]
+  attachments         Attachment[]
+  enrollments         Enrollment[]
+  payments            PaymentReceipt[]
+  reviews             CourseReview[]
 
   @@index([subdomain])
 }
@@ -71,8 +78,10 @@ model User {
   passwordHash String
   firstName    String
   lastName     String
+  phone        String?
   role         UserRole @default(STUDENT)
-  
+  isSuspended  Boolean  @default(false)
+
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
   tenant       Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -82,8 +91,9 @@ model User {
 
   enrollments  Enrollment[]
   payments     PaymentReceipt[]
+  reviews      CourseReview[]
 
-  @@unique([email, tenantId]) 
+  @@unique([email, tenantId])
   @@index([tenantId])
 }
 
@@ -105,6 +115,7 @@ model Course {
   modules      Module[]
   enrollments  Enrollment[]
   payments     PaymentReceipt[]
+  reviews      CourseReview[]
 
   @@index([tenantId])
 }
@@ -197,10 +208,13 @@ model Enrollment {
 model PaymentReceipt {
   id              String        @id @default(uuid())
   amount          Decimal       @db.Decimal(10, 2)
-  currency        String        @default("USD")
+  currency        String        @default("EGP")
   receiptImageUrl String        // S3/R2 direct upload path
   status          PaymentStatus @default(PENDING)
   notes           String?       @db.Text
+
+  senderPhone     String?       // الرقم المحوّل منه (Vodafone Cash / InstaPay / Bank)
+  paymentMethod   String?       @default("VODAFONE_CASH") // VODAFONE_CASH, INSTAPAY, BANK_TRANSFER
 
   studentId       String
   student         User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -215,5 +229,27 @@ model PaymentReceipt {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
+  @@index([tenantId])
+}
+
+model CourseReview {
+  id          String   @id @default(uuid())
+  rating      Int      // 1 to 5
+  comment     String?  @db.Text
+  studentName String?
+
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([studentId, courseId])
   @@index([tenantId])
 }

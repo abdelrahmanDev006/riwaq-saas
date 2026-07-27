@@ -1,117 +1,131 @@
 import { Request, Response, NextFunction } from "express";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { PrismaClient } from "@riwaq/database";
 import crypto from "crypto";
+import { getTenantId, isNonEmptyString } from "../utils/request";
+
+const prisma = new PrismaClient();
+const MAX_RECEIPT_SIZE_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
 
 interface PresignedUrlRequest {
   fileName: string;
   fileType: string;
+  fileSize?: number;
 }
 
-// In production, configure these via secure environment variables
 const s3 = new S3Client({
   region: process.env.AWS_REGION || "us-east-1",
   credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "dummy-key-id",
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "dummy-secret",
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "minioadmin",
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "minioadmin",
   },
+  endpoint: process.env.AWS_ENDPOINT || "http://localhost:9000",
+  forcePathStyle: true,
 });
 
-export const generateUploadUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+const sanitizeFileName = (fileName: string) => {
+  return fileName.trim().replace(/[^a-zA-Z0-9.-]/g, "_").slice(0, 120);
+};
+
+const validateDeclaredSize = (fileSize: unknown, maxSize: number): boolean => {
+  if (fileSize === undefined) return true;
+  return Number.isFinite(Number(fileSize)) && Number(fileSize) > 0 && Number(fileSize) <= maxSize;
+};
+
+export const generateUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
-    const { fileName, fileType } = req.body as PresignedUrlRequest;
-    
-    // 1. Strict Validation
-    if (!fileName || !fileType) {
-      res.status(400).json({ error: "fileName and fileType are strictly required." });
+    const { fileName, fileType, fileSize } = req.body as PresignedUrlRequest;
+
+    if (!isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+      res.status(400).json({ error: "fileName and fileType are required." });
       return;
     }
 
     const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
     if (!allowedTypes.includes(fileType)) {
-       res.status(400).json({ error: "Invalid file type. Only JPG, PNG, and PDF are allowed." });
-       return;
-    }
-
-    // 2. Multi-Tenancy Enforcement
-    const tenantId = req.tenant?.id;
-    if (!tenantId) {
-      res.status(403).json({ error: "Critical Error: Tenant context is missing for storage operation." });
+      res.status(400).json({ error: "Invalid file type. Only JPG, PNG, and PDF are allowed." });
       return;
     }
 
-    // 3. Strict S3 Data Isolation Pattern
-    // Enforcing: tenants/{tenantId}/receipts/{uuid}-{filename}
-    const safeFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, "_");
-    const uniqueId = crypto.randomUUID();
-    const objectKey = `tenants/${tenantId}/receipts/${uniqueId}-${safeFileName}`;
+    if (!validateDeclaredSize(fileSize, MAX_RECEIPT_SIZE_BYTES)) {
+      res.status(400).json({ error: "Receipt file is too large." });
+      return;
+    }
 
-    // 4. Generate the Presigned URL
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Tenant context is missing for storage operation." });
+      return;
+    }
+
+    const objectKey = `tenants/${tenantId}/receipts/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
     const command = new PutObjectCommand({
       Bucket: process.env.AWS_S3_BUCKET || "riwaq-storage-bucket",
       Key: objectKey,
       ContentType: fileType,
+      Metadata: {
+        tenantId,
+        uploadedBy: req.user?.id || "unknown",
+        purpose: "payment-receipt",
+      },
     });
 
-    // URL strictly expires in 5 minutes (300 seconds) for enhanced security
     const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
-
-    res.json({
-      uploadUrl,
-      key: objectKey, // To be submitted during the payment step
-    });
+    res.json({ uploadUrl, key: objectKey });
   } catch (error) {
     console.error("[S3 Upload Error]:", error);
     res.status(500).json({ error: "Failed to generate secure upload URL." });
   }
 };
 
-export const generateVideoUploadUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const generateVideoUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
-    const { courseId, fileName, fileType } = req.body;
-    
-    if (!courseId || !fileName || !fileType) {
-      res.status(400).json({ error: "courseId, fileName, and fileType are strictly required." });
+    const { courseId, fileName, fileType, fileSize } = req.body;
+
+    if (!isNonEmptyString(courseId) || !isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+      res.status(400).json({ error: "courseId, fileName, and fileType are required." });
       return;
     }
 
     const allowedTypes = ["video/mp4", "video/webm"];
     if (!allowedTypes.includes(fileType)) {
-       res.status(400).json({ error: "Invalid format. Only MP4 and WebM videos are allowed." });
-       return;
+      res.status(400).json({ error: "Invalid format. Only MP4 and WebM videos are allowed." });
+      return;
     }
 
-    const tenantId = req.tenant?.id;
+    if (!validateDeclaredSize(fileSize, MAX_VIDEO_SIZE_BYTES)) {
+      res.status(400).json({ error: "Video file is too large." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
     if (!tenantId) {
       res.status(403).json({ error: "Tenant context is missing." });
       return;
     }
 
-    // Strict validation: Ensure course belongs to this tenant before granting upload URL
-    const { PrismaClient } = await import("@riwaq/database");
-    const prisma = new PrismaClient();
-    const course = await prisma.course.findFirst({ where: { id: courseId, tenantId } });
-    
+    const course = await prisma.course.findFirst({ where: { id: courseId, tenantId }, select: { id: true } });
     if (!course) {
-       res.status(404).json({ error: "Course not found or unauthorized access attempt." });
-       return;
+      res.status(404).json({ error: "Course not found or unauthorized access attempt." });
+      return;
     }
 
-    const safeFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, "_");
-    const uniqueId = crypto.randomUUID();
-    
-    // ENFORCED RULE: tenants/{tenantId}/courses/{courseId}/lessons/{uuid}.mp4
-    const objectKey = `tenants/${tenantId}/courses/${courseId}/lessons/${uniqueId}-${safeFileName}`;
-
+    const objectKey = `tenants/${tenantId}/courses/${courseId}/lessons/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
     const command = new PutObjectCommand({
       Bucket: process.env.AWS_S3_BUCKET || "riwaq-storage-bucket",
       Key: objectKey,
       ContentType: fileType,
+      Metadata: {
+        tenantId,
+        courseId,
+        uploadedBy: req.user?.id || "unknown",
+        purpose: "lesson-video",
+      },
     });
 
-    // 15 minutes (900s) for heavy video uploads
     const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 900 });
-
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
     console.error("[S3 Video Upload Error]:", error);
