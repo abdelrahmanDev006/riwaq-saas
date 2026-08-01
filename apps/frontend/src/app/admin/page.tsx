@@ -375,7 +375,7 @@ export default function SuperAdminPage() {
 
                           {/* Delete Tenant */}
                           <button
-                            onClick={() => handleDeleteTenant(t.id, t.name)}
+                            onClick={() => setDeleteConfirm({ id: t.id, name: t.name })}
                             disabled={processingId === t.id}
                             className="p-2.5 bg-danger-50 hover:bg-danger-100 dark:bg-danger-500/10 dark:hover:bg-danger-500/20 text-danger-700 dark:text-danger-500 border border-danger-200 dark:border-danger-500/30 rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50"
                             title="حذف الأكاديمية بالكامل"
