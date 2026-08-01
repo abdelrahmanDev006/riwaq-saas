@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 export default function AdminTenantsPage() {
   const [tenants, setTenants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string>("");
 
   // Create Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -73,15 +76,17 @@ export default function AdminTenantsPage() {
     }
   };
 
-  const handleDeleteTenant = async (id: string, tenantName: string) => {
-    if (!window.confirm(`هل أنت تأكد بجدية من حذف أكاديمية "${tenantName}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!`)) return;
+  const executeDeleteTenant = async () => {
+    if (!deleteConfirm) return;
+    const { id } = deleteConfirm;
 
     setProcessingId(id);
     try {
       await api.delete(`/admin/tenants/${id}`);
       setTenants(prev => prev.filter(t => t.id !== id));
+      setDeleteConfirm(null);
     } catch (error: any) {
-      alert(error.response?.data?.error || "فشل حذف الأكاديمية");
+      setErrorMessage(error.response?.data?.error || "فشل حذف الأكاديمية");
     } finally {
       setProcessingId(null);
     }
@@ -252,12 +257,13 @@ export default function AdminTenantsPage() {
                           {tenant.status === "ACTIVE" ? "إيقاف الأكاديمية" : "تفعيل الأكاديمية"}
                         </button>
 
-                        <button 
-                          onClick={() => handleDeleteTenant(tenant.id, tenant.name)}
+                        <button
+                          onClick={() => setDeleteConfirm({ id: tenant.id, name: tenant.name })}
                           disabled={processingId === tenant.id}
-                          className="px-4 py-2 bg-danger-50 hover:bg-danger-100 text-danger-700 border border-danger-200 rounded-2xl font-bold transition-all disabled:opacity-50 text-xs shadow-sm"
+                          className="px-3.5 py-1.5 bg-danger-500/10 hover:bg-danger-500/20 text-danger-600 border border-danger-500/20 rounded-2xl font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
-                          حذف الأكاديمية 🗑️
+                          <span>حذف الأكاديمية</span>
+                          <span>🗑️</span>
                         </button>
                       </div>
                     </td>
@@ -375,6 +381,18 @@ export default function AdminTenantsPage() {
           </div>
         </div>
       )}
+      {/* Custom Confirm Modal for Delete */}
+      <ConfirmModal
+        isOpen={!!deleteConfirm}
+        title="تأكيد حذف الأكاديمية ⚠️"
+        message={deleteConfirm ? `هل أنت متأكد بجدية من حذف أكاديمية "${deleteConfirm.name}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!` : ""}
+        confirmText="نعم، احذف الأكاديمية"
+        cancelText="تراجع"
+        variant="danger"
+        loading={!!processingId}
+        onConfirm={executeDeleteTenant}
+        onClose={() => setDeleteConfirm(null)}
+      />
     </div>
   );
 }

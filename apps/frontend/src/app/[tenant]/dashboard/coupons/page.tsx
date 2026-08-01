@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 interface Coupon {
   id: string;
@@ -22,6 +23,7 @@ export default function CouponsPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
   // Form State
@@ -108,13 +110,14 @@ export default function CouponsPage() {
     }
   };
 
-  const handleDeleteCoupon = async (id: string) => {
-    if (!confirm("هل أنت تأكد من رغبتك في حذف كود الخصم هذا؟")) return;
+  const executeDeleteCoupon = async () => {
+    if (!deleteConfirmId) return;
     try {
-      await api.delete(`/coupons/${id}`);
-      setCoupons((prev) => prev.filter((c) => c.id !== id));
+      await api.delete(`/coupons/${deleteConfirmId}`);
+      setCoupons((prev) => prev.filter((c) => c.id !== deleteConfirmId));
+      setDeleteConfirmId(null);
     } catch (err) {
-      alert("فشل حذف كود الخصم");
+      console.error("Failed to delete coupon", err);
     }
   };
 
@@ -259,11 +262,11 @@ export default function CouponsPage() {
 
                         {/* Delete Button */}
                         <button
-                          onClick={() => handleDeleteCoupon(coupon.id)}
-                          className="text-muted hover:text-danger-500 p-1.5 hover:bg-danger-500/10 rounded-xl transition-all"
+                          onClick={() => setDeleteConfirmId(coupon.id)}
+                          className="p-2 text-muted hover:text-rose-500 hover:bg-rose-500/10 rounded-xl transition-all"
                           title="حذف الكوبون"
                         >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                         </button>
                       </div>
                     </div>
@@ -434,6 +437,17 @@ export default function CouponsPage() {
         </div>,
         document.body
       )}
+      {/* Custom Confirm Modal */}
+      <ConfirmModal
+        isOpen={!!deleteConfirmId}
+        title="حذف كود الخصم ⚠️"
+        message="هل أنت متأكد من رغبتك في حذف كود الخصم هذا نهائياً؟ لا يمكن التراجع بعد الحذف."
+        confirmText="نعم، احذف الكوبون"
+        cancelText="تراجع"
+        variant="danger"
+        onConfirm={executeDeleteCoupon}
+        onClose={() => setDeleteConfirmId(null)}
+      />
     </div>
   );
 }

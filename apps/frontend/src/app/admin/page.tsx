@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 export default function SuperAdminPage() {
   const [metrics, setMetrics] = useState({
@@ -19,6 +20,7 @@ export default function SuperAdminPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
 
   // Create Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -112,8 +114,9 @@ export default function SuperAdminPage() {
     }
   };
 
-  const handleDeleteTenant = async (id: string, tenantName: string) => {
-    if (!window.confirm(`هل أنت تأكد بجدية من حذف أكاديمية "${tenantName}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!`)) return;
+  const executeDeleteTenant = async () => {
+    if (!deleteConfirm) return;
+    const { id } = deleteConfirm;
 
     setProcessingId(id);
     try {
@@ -121,8 +124,9 @@ export default function SuperAdminPage() {
       setTenants(prev => prev.filter(t => t.id !== id));
       const metricsRes = await api.get("/admin/metrics");
       setMetrics(metricsRes.data.metrics);
+      setDeleteConfirm(null);
     } catch (error: any) {
-      alert(error.response?.data?.error || "فشل حذف الأكاديمية");
+      console.error("Failed to delete tenant", error);
     } finally {
       setProcessingId(null);
     }
@@ -503,6 +507,18 @@ export default function SuperAdminPage() {
           </div>
         </div>
       )}
+      {/* Custom Confirm Modal for Delete */}
+      <ConfirmModal
+        isOpen={!!deleteConfirm}
+        title="تأكيد حذف الأكاديمية ⚠️"
+        message={deleteConfirm ? `هل أنت متأكد بجدية من حذف أكاديمية "${deleteConfirm.name}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!` : ""}
+        confirmText="نعم، احذف الأكاديمية"
+        cancelText="تراجع"
+        variant="danger"
+        loading={!!processingId}
+        onConfirm={executeDeleteTenant}
+        onClose={() => setDeleteConfirm(null)}
+      />
     </div>
   );
 }

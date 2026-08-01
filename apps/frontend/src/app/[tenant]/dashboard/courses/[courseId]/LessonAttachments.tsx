@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import axios from "axios";
 
 interface Attachment {
@@ -14,6 +15,7 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchInteractions();
@@ -64,13 +66,14 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
     }
   };
 
-  const handleDelete = async (attachmentId: string) => {
-    if (!confirm("هل أنت متأكد من حذف هذا المرفق؟")) return;
+  const executeDelete = async () => {
+    if (!deleteConfirmId) return;
     try {
-      await api.delete(`/lessons/attachments/${attachmentId}`);
-      setAttachments((prev) => prev.filter((a) => a.id !== attachmentId));
+      await api.delete(`/lessons/attachments/${deleteConfirmId}`);
+      setAttachments((prev) => prev.filter((a) => a.id !== deleteConfirmId));
+      setDeleteConfirmId(null);
     } catch (error) {
-      alert("فشل حذف المرفق.");
+      console.error("Failed to delete attachment", error);
     }
   };
 
@@ -101,11 +104,11 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
           {attachments.map((file) => (
             <div key={file.id} className="flex items-center gap-2 bg-surface border border-border-ui px-3 py-2 rounded-xl text-xs font-bold text-foreground group">
               <a href={file.fileUrl} target="_blank" rel="noopener noreferrer" className="truncate max-w-[150px] hover:text-primary-600 dark:hover:text-primary-400 transition-colors" dir="ltr" title="فتح المرفق">{file.title}</a>
-              <button 
-                onClick={() => handleDelete(file.id)}
-                className="text-danger hover:text-rose-700 bg-danger/10 hover:bg-danger/20 p-1 rounded-md transition-colors"
-                title="حذف المرفق"
+              <button
+                onClick={() => setDeleteConfirmId(file.id)}
+                className="text-xs font-medium text-rose-500 hover:text-rose-600 hover:underline transition-colors"
               >
+                حذف
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
               </button>
             </div>
@@ -114,6 +117,17 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
       ) : (
         <p className="text-xs text-muted/60 font-medium">لا توجد ملفات مرفقة بهذا الدرس.</p>
       )}
+      {/* Custom Confirm Modal */}
+      <ConfirmModal
+        isOpen={!!deleteConfirmId}
+        title="حذف المرفق ⚠️"
+        message="هل أنت متأكد من حذف هذا المرفق التعليمي؟"
+        confirmText="نعم، احذف المرفق"
+        cancelText="تراجع"
+        variant="danger"
+        onConfirm={executeDelete}
+        onClose={() => setDeleteConfirmId(null)}
+      />
     </div>
   );
 }

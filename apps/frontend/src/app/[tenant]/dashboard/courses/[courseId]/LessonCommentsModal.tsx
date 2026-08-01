@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { createPortal } from "react-dom";
 
 export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: { lessonId: string, lessonTitle: string, onClose: () => void }) {
@@ -9,6 +10,7 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
   const [loading, setLoading] = useState(true);
   const [replyContent, setReplyContent] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchComments();
@@ -37,13 +39,14 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
     }
   };
 
-  const handleDelete = async (commentId: string) => {
-    if (!confirm("هل أنت متأكد من حذف هذا التعليق؟")) return;
+  const executeDelete = async () => {
+    if (!deleteConfirmId) return;
     try {
-      await api.delete(`/lessons/comments/${commentId}`);
-      fetchComments(); // refresh
+      await api.delete(`/lessons/comments/${deleteConfirmId}`);
+      setDeleteConfirmId(null);
+      fetchComments();
     } catch (error) {
-      alert("فشل الحذف");
+      console.error("Failed to delete comment", error);
     }
   };
 
@@ -90,7 +93,13 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
                           <h6 className="font-bold text-xs text-foreground">{reply.user.firstName} {reply.user.lastName} <span className="text-indigo-600 px-2 py-0.5 bg-indigo-50 rounded-full text-[10px]">رد</span></h6>
                           <p className="text-sm text-foreground/80 mt-1">{reply.content}</p>
                         </div>
-                        <button onClick={() => handleDelete(reply.id)} className="text-danger text-xs hover:underline">حذف</button>
+            <button 
+              onClick={() => setDeleteConfirmId(comment.id)}
+              className="text-muted/60 hover:text-rose-500 text-xs transition-colors p-1 rounded-lg hover:bg-rose-500/10"
+              title="حذف التعليق"
+            >
+              حذف التعليق
+            </button>
                       </div>
                     ))}
                   </div>
@@ -121,6 +130,17 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
           )}
         </div>
       </div>
+      {/* Custom Confirm Modal */}
+      <ConfirmModal
+        isOpen={!!deleteConfirmId}
+        title="حذف التعليق ⚠️"
+        message="هل أنت متأكد من حذف هذا التعليق والردود المتعلقة به؟"
+        confirmText="نعم، احذف التعليق"
+        cancelText="تراجع"
+        variant="danger"
+        onConfirm={executeDelete}
+        onClose={() => setDeleteConfirmId(null)}
+      />
     </div>,
     document.body
   );

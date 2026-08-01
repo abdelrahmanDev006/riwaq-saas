@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 type QuestionType = "MCQ" | "TRUE_FALSE" | "ESSAY";
 
@@ -48,6 +49,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -227,8 +229,8 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     }
   };
 
-  const handleDeleteQuiz = async () => {
-    if (!confirm("هل أنت تأكد من رغبتك في حذف هذا الاختبار بالكامل؟")) return;
+  const executeDeleteQuiz = async () => {
+    setShowDeleteConfirm(false);
     setSaving(true);
     try {
       await api.delete(`/lessons/${lessonId}/quiz`);
@@ -237,7 +239,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         onClose();
       }, 1000);
     } catch (err) {
-      alert("فشل حذف الاختبار");
+      setError("فشل حذف الاختبار");
     } finally {
       setSaving(false);
     }
@@ -485,14 +487,16 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
 
         {/* Action Buttons */}
         <div className="flex items-center justify-between border-t border-border-ui pt-4 shrink-0">
-          <button
-            type="button"
-            onClick={handleDeleteQuiz}
-            disabled={saving}
-            className="text-xs font-bold text-danger-500 hover:bg-danger-500/10 px-4 py-2.5 rounded-xl transition-colors"
-          >
-            حذف الاختبار
-          </button>
+          {quizId && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              disabled={saving}
+              className="px-5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 rounded-xl font-bold text-sm transition-all cursor-pointer disabled:opacity-50"
+            >
+              حذف الاختبار 🗑️
+            </button>
+          )}
 
           <div className="flex items-center gap-3">
             <button
@@ -513,6 +517,18 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
           </div>
         </div>
       </div>
+      {/* Custom Confirm Modal */}
+      <ConfirmModal
+        isOpen={showDeleteConfirm}
+        title="حذف الاختبار بالكامل ⚠️"
+        message="هل أنت متأكد من رغبتك في حذف هذا الاختبار بالكامل ومسح كافة أسئلته ودرجات الطلاب المتعلقة به؟"
+        confirmText="نعم، احذف الاختبار"
+        cancelText="تراجع"
+        variant="danger"
+        loading={saving}
+        onConfirm={executeDeleteQuiz}
+        onClose={() => setShowDeleteConfirm(false)}
+      />
     </div>,
     document.body
   );
