@@ -1,103 +1,111 @@
-# 🚀 Riwaq (رواق) - Enterprise B2B EdTech SaaS
+# 🚀 منصة رِواق التعليمية (Riwaq SaaS)
 
-**Riwaq** is a robust, scalable, and highly secure B2B Multi-Tenant E-Learning SaaS platform. It empowers independent teachers and academies to subscribe, launch their own fully-isolated educational environments under custom subdomains (e.g., `ahmed.riwaq.com`), and deliver premium video courses to their students with state-of-the-art anti-piracy protections.
-
----
-
-## 💻 Tech Stack Overview
-The platform is engineered as a modern, high-performance Monorepo (using NPM Workspaces) ensuring seamless package sharing and strict typing across the entire stack.
-
-### Backend Infrastructure
-- **Runtime & Framework:** Node.js, Express.js (v5)
-- **Language:** Strict TypeScript (No `any` policy)
-- **Database & ORM:** PostgreSQL + Prisma ORM
-- **Caching & Queues:** Redis, BullMQ (for asynchronous background jobs)
-- **Cloud Storage:** AWS S3 / Cloudflare R2 (Direct Presigned URLs for zero-bottleneck uploads)
-- **Security:** Helmet, CORS, JWT-based RBAC, Strict Tenant Isolation middleware
-
-### Frontend Application
-- **Framework:** Next.js 15 (App Router)
-- **Styling:** Tailwind CSS (v4) with Native RTL (Logical Properties)
-- **Design Language:** Premium Dark Mode, Advanced Glassmorphism, Cairo Typography
-- **Data Fetching:** Axios
+**منصة رِواق التعليمية** هي منصة سحابية برمجية متكاملة للتعليم الإلكتروني (B2B Multi-Tenant E-Learning SaaS). تتيح للمدرسين المستقلين والأكاديميات والمؤسسات التعليمية إطلاق أكاديمياتهم الخاصة فوراً وتحت نطاقات فرعية مخصصة (مثل: `teacher.riwaq.com`) مع توفير أعلى مستويات الأمان وحماية الفيديوهات من السرقة، وإدارة الطلاب والاختبارات وبوابات الدفع المباشرة.
 
 ---
 
-## ✨ Core Platform Features
+## 💻 التكنولجيات المستخدمة (Tech Stack)
 
-1. **Strict Multi-Tenancy (Database & Storage)**
-   - Every academy is logically isolated in a shared PostgreSQL database using enforced `tenantId` mapping in Prisma `$transaction` pipelines.
-   - S3 Storage isolation strictly prefixes uploads: `tenants/{tenantId}/...`
+تم بناء المشروع كـ Monorepo منظّم وعالي الأداء باستخدام أفضل التقنيات الحديثة:
 
-2. **Dynamic Subdomain Routing (Edge Middleware)**
-   - Vercel Edge Middleware seamlessly intercepts and rewrites wildcard subdomains (`*.riwaq.com`) dynamically without affecting the root domain.
+### ⚙️ الباك إند (Backend Infrastructure)
+- **البيئة والإطار:** Node.js, Express.js (v5)
+- **اللغة:** TypeScript بالكامل
+- **قاعدة البيانات:** PostgreSQL + Prisma ORM
+- **المعمارية:** عزْل الأكاديميات متعدد المستأجرين (Strict Multi-Tenancy Isolation)
+- **التخزين السحابي:** AWS S3 / Cloudflare R2 / Local Storage مع توليد روابط بث مشفرة ومؤقتة (Presigned URLs)
+- **الأمان والتحقق:** JWT (Access & Refresh Tokens Cookie-based), Helmet, CORS, Rate Limiting, Audit Logging
 
-3. **Secure Video Player (Anti-Piracy Engine)**
-   - Protects educational content by generating extremely short-lived (60 mins) S3 Presigned GET URLs.
-   - Requires rigorous DB-level validation of an active `Enrollment` status before any stream is initialized.
-   - Custom video player UI overlaid with dynamic CSS tracking watermarks.
-
-4. **Teacher Course Builder Dashboard**
-   - A breathtaking Glassmorphism interface for Tenant Admins (Teachers) to dynamically build Module/Lesson hierarchies.
-   - Includes real-time progress bars for heavy `.mp4` uploads piped directly to AWS S3.
-
-5. **Super Admin Command Center**
-   - A highly restricted root-domain dashboard (`/admin`) for SaaS owners to view global revenue metrics and suspend/activate academies instantly.
+### 🎨 الفرونت إند (Frontend Application)
+- **الإطار:** Next.js 15 (App Router / Turbopack)
+- **التصميم والتنسيق:** Tailwind CSS v4 مع دعم كامل للغة العربية (Native RTL)
+- **لغة التصميم:** Web 3.0 Glassmorphism, Dark Mode عالي الفخامة, خط القاهرة (Cairo Font)
+- **جلب البيانات:** Axios مع معالجة التجديد التلقائي للرموز (Token Refresh Interceptor)
 
 ---
 
-## 🛠️ Quick-Start Guide (Local Development)
+## ✨ المميزات الرئيسية للمنصة
 
-### Prerequisites
+### 🔒 1. نظام حماية الفيديوهات الفائق ضد التسريب (Anti-Piracy Video Player)
+- **العلامة المائية الديناميكية المتحركة:** شريط زجاجي شفاف يضم **اسم الطالب الثلاثي، رقم هاتفه المحمول، وإيميله الشخصي** يتحرك بسلاسة فوق الفيديو لردع وتحديد أي محاولة لتسريب أو تصوير الشاشة بكاميرا خارجية.
+- **تكامل ملء الشاشة الكامل (Container Fullscreen):** الحفاظ على ظهور العلامة المائية فوق الفيديو حتى عند تكبير الشاشة بالكامل.
+- **حجب تصوير الشاشة:** إيقاف وحجب الفيديو بصفحة أمنية سوداء فور استشعار محاولات لقطات الشاشة (`PrintScreen` أو `Snipping Tool`) أو عند مغادرة النافذة.
+
+### 📝 2. لوحة نتائج وتصحيح اختبارات الطلاب (`/dashboard/quizzes`)
+- متابعة كاملة لمجموع درجات الطلاب ونسب الاجتياز الإجمالية لكل كورس.
+- شاشة تفاعلية لمراجعة وتصحيح الإجابات المقالية وتعديل نقاط الطالب وحفظ النتيجة فوراً.
+
+### 🏷️ 3. نظام كوبونات الخصم والتجميد المؤقت (`/dashboard/coupons`)
+- إمكانية إنشاء كروت وكوبونات خصم بنسبة مئوية أو قيمة ثابتة.
+- ميزة **إيقاف/تفعيل الكوبون مؤقتاً (Pause / Activate)** بدون حاجتك لحذفه نهائياً.
+
+### ⚙️ 4. قسم إعدادات المعلم المباشرة (`/dashboard/settings`)
+- يتيح للمعلم تعديل اسم أكاديميته، اسمه الشخصي، رقم الهاتف، كلمة المرور، ووسائل استقبال التحويلات المالية المباشرة (Vodafone Cash & InstaPay).
+
+### 💎 5. نظام الباقات و 7-Days Free Trial (`/pricing` & `/dashboard/subscription`)
+- دعم 4 باقات رئيسية (**المجانية التجريبية 🎁 | الأساسية ⚡ | الاحترافية PRO 💎 | الشاملة للمؤسسات 👑**).
+- تفعيل اشتراك تجريبي تلقائي لمدة 7 أيام عند التسجيل مع نظام تنبيه متقدم بانتهاء الفترة التجريبية وضرورة الترقية.
+
+### 🛡️ 6. مركز قيادة المشرف العام (`/admin`)
+- لوحة تحكم مركزية لمالك المنصة (Super Admin) لمتابعة الأكاديميات المسجلة، إحصائيات الاشتراكات، وتجميد/تفعيل أي أكاديمية بضغطة زر.
+
+---
+
+## 🛠️ دليل التشغيل المحلي (Local Development)
+
+### المتطلبات الأساسية
 - Node.js >= 20.x
-- PostgreSQL Server
-- Redis Server
+- PostgreSQL Database
+- Redis Server (اختياري للأنشطة)
 
-### 1. Installation
-Clone the repository and install all monorepo dependencies:
+### 1. تثبيت المشروع
+قم باستنسال المستودع وتثبيت المكتبات:
 ```bash
-git clone https://github.com/your-org/riwaq.git
-cd riwaq
+git clone https://github.com/abdelrahmanDev006/riwaq-saas.git
+cd riwaq-saas
 npm install
 ```
 
-### 2. Environment Configuration
-Create a `.env` file in `apps/backend/` and `packages/database/`:
+### 2. إعداد متغيرات البيئة (Environment Variables)
+قم بإنشاء ملف `.env` داخل `apps/backend/` و `packages/database/`:
 ```env
 DATABASE_URL="postgresql://postgres:password@localhost:5432/riwaq?schema=public"
-JWT_SECRET="your_super_secret_key"
-AWS_ACCESS_KEY_ID="your_aws_key"
-AWS_SECRET_ACCESS_KEY="your_aws_secret"
+JWT_SECRET="your_super_secret_jwt_key"
+PORT=4000
+NODE_ENV="development"
+
+# AWS S3 / Cloudflare R2 Config
+AWS_ACCESS_KEY_ID="your_aws_access_key"
+AWS_SECRET_ACCESS_KEY="your_aws_secret_key"
 AWS_S3_BUCKET="riwaq-storage"
 AWS_REGION="us-east-1"
 ```
 
-### 3. Database Initialization
-Push the schema to your local database:
+### 3. إعداد وتزحيف قاعدة البيانات
 ```bash
-npm run generate -w @riwaq/database
-npm run db:push -w @riwaq/database
+npm run generate -w packages/database
+npm run db:push -w packages/database
 ```
 
-### 4. Run Development Servers
-Boot up both the Backend API (Port 4000) and Frontend App (Port 3000) concurrently:
+### 4. تشغيل خوادم التطوير
+تشغيل الباك إند والفرونت إند معاً:
 ```bash
 npm run dev
 ```
-- **Super Admin Root:** `http://localhost:3000/admin`
-- **Tenant Academy:** `http://[tenant].localhost:3000`
+
+- **الصفحة الرئيسية للمنصة:** `http://localhost:3000`
+- **لوحة المشرف العام:** `http://localhost:3000/admin`
+- **لوحة تحكم الأكاديمية:** `http://[subdomain].localhost:3000/dashboard`
 
 ---
 
-## 🌍 Production Deployment
+## 🌍 طريقة النشر (Deployment Strategy)
 
-Riwaq is built for horizontal scalability. For detailed DevOps configurations, see the internal `deployment_guide.md`.
-
-**High-Level Strategy:**
-1. **Frontend:** Deployed to **Vercel** configured with a Wildcard DNS (`*.riwaq.com`) to enable flawless edge routing.
-2. **Backend & DB:** Dockerized via `docker-compose.yml` on a robust Linux VPS (Ubuntu).
-3. **Nginx:** Configured as a high-performance reverse proxy handling heavy `client_max_body_size` parameters for unthrottled course uploads.
+- **الفرونت إند (Next.js):** يتم نشره على **Vercel** مع تفعيل النطاق الجوكر (`*.riwaq.com`) لمعالجة التوجيه الديناميكي للأكاديميات عند الـ Edge.
+- **الباك إند وقاعدة البيانات:** يتم نشره عبر **Docker & Docker Compose** على خادم VPS (Ubuntu) مع **Nginx Reverse Proxy** لدعم رفع الملفات الكبيرة وسرعة الاستجابة.
 
 ---
 
-*Architected with absolute security, scalability, and premium UI standards in mind.*
+## 📄 الترخيص (License)
+
+جميع الحقوق محفوظة © {new Date().getFullYear()} **منصة رِواق التعليمية**.
