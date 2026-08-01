@@ -824,11 +824,21 @@ export const rejectSubscriptionPayment = async (req: Request, res: Response, nex
 
 export const getPlatformSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    let settings = await prisma.platformSettings.findUnique({ where: { id: "singleton" } });
-    if (!settings) {
-      settings = await prisma.platformSettings.create({
-        data: { id: "singleton" },
-      });
+    let settings;
+    try {
+      settings = await prisma.platformSettings.findUnique({ where: { id: "singleton" } });
+      if (!settings) {
+        settings = await prisma.platformSettings.create({
+          data: { id: "singleton" },
+        });
+      }
+    } catch {
+      settings = {
+        id: "singleton",
+        vodafoneCashNumber: "",
+        instaPayId: "",
+        paymentInstructions: "",
+      };
     }
     res.json({ settings });
   } catch (error) {
@@ -843,15 +853,15 @@ export const updatePlatformSettings = async (req: Request, res: Response, next: 
     const settings = await prisma.platformSettings.upsert({
       where: { id: "singleton" },
       update: {
-        vodafoneCashNumber: vodafoneCashNumber ?? null,
-        instaPayId: instaPayId ?? null,
-        paymentInstructions: paymentInstructions ?? null,
+        vodafoneCashNumber: isNonEmptyString(vodafoneCashNumber) ? vodafoneCashNumber.trim() : null,
+        instaPayId: isNonEmptyString(instaPayId) ? instaPayId.trim() : null,
+        paymentInstructions: isNonEmptyString(paymentInstructions) ? paymentInstructions.trim() : null,
       },
       create: {
         id: "singleton",
-        vodafoneCashNumber: vodafoneCashNumber ?? null,
-        instaPayId: instaPayId ?? null,
-        paymentInstructions: paymentInstructions ?? null,
+        vodafoneCashNumber: isNonEmptyString(vodafoneCashNumber) ? vodafoneCashNumber.trim() : null,
+        instaPayId: isNonEmptyString(instaPayId) ? instaPayId.trim() : null,
+        paymentInstructions: isNonEmptyString(paymentInstructions) ? paymentInstructions.trim() : null,
       },
     });
 

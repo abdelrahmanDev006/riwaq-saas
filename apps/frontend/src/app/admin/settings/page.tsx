@@ -20,9 +20,10 @@ export default function AdminSettingsPage() {
   }, []);
 
   const fetchSettings = async () => {
+    setError("");
     try {
       const res = await api.get("/admin/settings");
-      if (res.data.settings) {
+      if (res.data?.settings) {
         setFormData({
           vodafoneCashNumber: res.data.settings.vodafoneCashNumber || "",
           instaPayId: res.data.settings.instaPayId || "",
@@ -31,7 +32,9 @@ export default function AdminSettingsPage() {
       }
     } catch (err: any) {
       console.error("Failed to fetch settings", err);
-      setError("فشل في تحميل الإعدادات");
+      if (err?.response?.status === 401 || err?.response?.status === 403) {
+        setError("غير مصرح بك. يرجى إعادة تسجيل الدخول كمدير للنظام.");
+      }
     } finally {
       setLoading(false);
     }
