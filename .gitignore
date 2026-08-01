@@ -27,6 +27,17 @@ dist/
 .env.production
 .env.production.local
 
+# Local Uploads & Temp Files
+apps/backend/uploads/
+cookies.txt
+*.py
+refactor.js
+seed_dev.js
+style_tables.js
+packages/database/list-s3.js
+packages/database/test-api.js
+packages/database/test-presign.js
+
 # Vercel
 .vercel
 

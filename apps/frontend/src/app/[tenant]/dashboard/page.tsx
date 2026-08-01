@@ -4,50 +4,38 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
 
-export default function TeacherDashboardPage({ params }: { params: Promise<{ tenant: string }> }) {
+export default function TeacherDashboardPage() {
   const [enrollments, setEnrollments] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [stats, setStats] = useState({ totalStudents: 0, totalRevenue: 0 });
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [modalState, setModalState] = useState<{ title: string, message: string, type: "success" | "error" | "info" } | null>(null);
-
-  // Payment Settings State
-  const [vodafoneCashNumber, setVodafoneCashNumber] = useState<string>("");
-  const [instaPayId, setInstaPayId] = useState<string>("");
-  const [paymentInstructions, setPaymentInstructions] = useState<string>("");
-  const [savingPayment, setSavingPayment] = useState<boolean>(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   useEffect(() => {
     fetchData();
-  }, [params]);
+  }, []);
 
-	  const fetchData = async () => {
-	    try {
-	      const meRes = await api.get("/auth/me");
-	      const role = meRes.data?.user?.role;
-	      if (role !== "TENANT_ADMIN" && role !== "INSTRUCTOR") {
-	        window.location.href = "/login";
-	        return;
-	      }
+  const fetchData = async () => {
+    try {
+      const meRes = await api.get("/auth/me");
+      const role = meRes.data?.user?.role;
+      if (role !== "TENANT_ADMIN" && role !== "INSTRUCTOR") {
+        window.location.href = "/login";
+        return;
+      }
 
-	      const [enrollRes, statsRes, reviewsRes, paymentSettingsRes] = await Promise.all([
+      const [enrollRes, statsRes, reviewsRes] = await Promise.all([
         api.get("/payments/pending"),
         api.get("/tenant/stats"),
         api.get("/courses/reviews").catch(() => ({ data: { reviews: [] } })),
-        api.get("/payments/settings").catch(() => ({ data: { settings: null } }))
       ]);
 
       setEnrollments(enrollRes.data.receipts || enrollRes.data.enrollments || []);
       setReviews(reviewsRes.data.reviews || []);
       if (statsRes.data.stats) {
         setStats(statsRes.data.stats);
-      }
-
-      if (paymentSettingsRes.data?.settings) {
-        setVodafoneCashNumber(paymentSettingsRes.data.settings.vodafoneCashNumber || "");
-        setInstaPayId(paymentSettingsRes.data.settings.instaPayId || "");
-        setPaymentInstructions(paymentSettingsRes.data.settings.paymentInstructions || "");
       }
     } catch (error: any) {
       console.error("Failed to fetch dashboard data", error);
@@ -59,33 +47,7 @@ export default function TeacherDashboardPage({ params }: { params: Promise<{ ten
     }
   };
 
-  const handleSavePaymentSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingPayment(true);
 
-    try {
-      await api.put("/payments/settings", {
-        vodafoneCashNumber,
-        instaPayId,
-        paymentInstructions
-      });
-
-      setModalState({
-        title: "تم حفظ بيانات الدفع 🎉",
-        message: "تم تحديث حساب الفودافون كاش وإنستا باي بنجاح وتظهر الآن لجميع الطلاب عند الاشتراك.",
-        type: "success"
-      });
-    } catch (error: any) {
-      console.error("Failed to save payment settings", error);
-      setModalState({
-        title: "حدث خطأ ⚠️",
-        message: error.response?.data?.error || "فشل حفظ بيانات الدفع.",
-        type: "error"
-      });
-    } finally {
-      setSavingPayment(false);
-    }
-  };
 
   const handleApprove = async (id: string) => {
     setProcessingId(id);
@@ -134,29 +96,34 @@ export default function TeacherDashboardPage({ params }: { params: Promise<{ ten
     }
   };
 
-  const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "";
+  const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000/uploads";
   const getStorageUrl = (key?: string) => {
     if (!key) return "";
     if (key.startsWith("http://") || key.startsWith("https://")) return key;
-    if (!storageBaseUrl) return "";
-    return `${storageBaseUrl.replace(/\/$/, "")}/${key}`;
+    const cleanKey = key.replace(/^\//, "");
+    if (cleanKey.startsWith("uploads/")) {
+      return `http://localhost:4000/${cleanKey}`;
+    }
+    const base = storageBaseUrl.replace(/\/$/, "");
+    return `${base}/${cleanKey}`;
   };
 
   const Modal = () => {
     if (!modalState) return null;
     const colors = {
-      success: "border-emerald-500 bg-emerald-50 text-emerald-900",
-      error: "border-rose-500 bg-rose-50 text-rose-900",
-      info: "border-sky-500 bg-sky-50 text-sky-900"
+      success: "border-primary-500 bg-surface text-primary-600 shadow-primary-500/20",
+      error: "border-danger-500 bg-surface text-danger-600 shadow-danger-500/20",
+      info: "border-info-500 bg-surface text-info-600 shadow-info-500/20"
     };
     return createPortal(
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-        <div className={`max-w-md w-full p-6 rounded-3xl border-2 shadow-2xl ${colors[modalState.type]}`}>
-          <h3 className="text-xl font-black mb-2">{modalState.title}</h3>
-          <p className="font-medium opacity-80 mb-6">{modalState.message}</p>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md animate-in fade-in">
+        <div className={`max-w-md w-full p-8 rounded-[2.5rem] border-2 shadow-2xl relative ${colors[modalState.type]}`}>
+          <div className="absolute inset-0 bg-mesh opacity-5 mix-blend-overlay"></div>
+          <h3 className="text-2xl font-black mb-3 relative z-10">{modalState.title}</h3>
+          <p className="font-medium opacity-80 mb-8 relative z-10">{modalState.message}</p>
           <button
             onClick={() => setModalState(null)}
-            className="w-full py-3 bg-white rounded-xl font-bold hover:bg-slate-50 transition shadow-sm"
+            className="w-full py-4 bg-surface-hover rounded-2xl font-black hover:bg-border-ui transition-all shadow-inner text-foreground relative z-10"
           >
             إغلاق
           </button>
@@ -167,246 +134,233 @@ export default function TeacherDashboardPage({ params }: { params: Promise<{ ten
   };
 
   if (loading) return (
-    <div className="flex h-96 items-center justify-center">
-      <div className="w-16 h-16 border-4 border-emerald-500/30 border-t-emerald-600 rounded-full animate-spin"></div>
+    <div className="flex min-h-[70vh] items-center justify-center">
+      <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin shadow-lg shadow-primary-500/20"></div>
     </div>
   );
 
   return (
-    <div className="space-y-10 pb-16 text-slate-800">
-      <header>
-        <h1 className="text-4xl font-black text-slate-900 tracking-tight">لوحة تحكم الأكاديمية 🎓</h1>
-        <p className="text-base text-slate-600 font-medium mt-2">إدارة طلبات الانضمام، إعدادات وسائل الدفع، وتأكيد تحويلات الطلاب.</p>
-      </header>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4 border border-emerald-100">
-             <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"></path></svg>
+    <div className="space-y-10 max-w-7xl mx-auto p-4 md:p-8 font-sans animate-in fade-in duration-700">
+      {/* Header Banner */}
+      <div className="relative overflow-hidden glass-panel rounded-[2.5rem] p-8 md:p-10 border border-border-ui shadow-xl">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <span className="inline-block px-4 py-1.5 bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-black rounded-full border border-primary-500/20">
+              لوحة التحكم الرئيسية ✨
+            </span>
+            <h1 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
+              لوحة تحكم الأكاديمية 🎓
+            </h1>
+            <p className="text-muted font-bold text-sm">
+              إدارة طلبات الانضمام، متابعة الإيرادات، وآراء وتقييمات الطلاب.
+            </p>
           </div>
-          <p className="text-slate-500 font-bold text-sm">إجمالي الطلاب</p>
-          <p className="text-3xl font-black text-slate-900 mt-1">{stats.totalStudents}</p>
-        </div>
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4 border border-teal-100">
-             <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd"></path></svg>
-          </div>
-          <p className="text-slate-500 font-bold text-sm">الإيرادات المكتملة</p>
-          <p className="text-3xl font-black text-slate-900 mt-1">{stats.totalRevenue.toLocaleString()} <span className="text-lg text-slate-400">ج.م</span></p>
-        </div>
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4 border border-amber-100">
-             <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"></path><path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clipRule="evenodd"></path></svg>
-          </div>
-          <p className="text-slate-500 font-bold text-sm">طلبات التحويل المعلقة</p>
-          <p className="text-3xl font-black text-amber-600 mt-1">{enrollments.length}</p>
         </div>
       </div>
 
-      {/* Teacher Payment Gateway Settings Card */}
-      <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-slate-200/80 shadow-sm space-y-6">
-        <div>
-          <h2 className="text-2xl font-black text-slate-900 flex items-center gap-3">
-            إعدادات وسائل الدفع والتحويل للأكاديمية 💳
-          </h2>
-          <p className="text-xs text-slate-500 font-medium mt-1">أدخل بيانات المحافظ الكترونية وإنستا باي لتظهر تلقائياً للطلاب في صفحة الدفع والاشتراك.</p>
+      {/* Stats Bento Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
+        {/* Card 1: Pending Requests */}
+        <div className="glass-card rounded-[2.5rem] p-7 border border-border-ui shadow-xl relative overflow-hidden group hover:border-warning-500/40 transition-all">
+          <div className="absolute -top-10 -right-10 w-36 h-36 bg-warning-500/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+          <div className="flex items-center justify-between relative z-10 mb-4">
+            <span className="text-xs font-black text-muted uppercase tracking-wider">طلبات التحويل المعلقة</span>
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center text-xl font-black border border-amber-500/20 shadow-inner group-hover:scale-110 transition-transform">
+              ⌛
+            </div>
+          </div>
+          <div className="relative z-10 flex items-baseline justify-between">
+            <span className="text-4xl font-black text-amber-600 dark:text-amber-400">{enrollments.length}</span>
+            <span className="text-xs font-bold text-muted bg-surface px-3 py-1 rounded-full border border-border-ui">
+              {enrollments.length > 0 ? "تحتاج للمراجعة" : "لا يوجد معلق"}
+            </span>
+          </div>
         </div>
 
-        <form onSubmit={handleSavePaymentSettings} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Vodafone Cash */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 ms-1 flex items-center gap-1.5">
-                <span>📱 رقم فودافون كاش / المحفظة الإلكترونية</span>
-              </label>
-              <input
-                type="text"
-                value={vodafoneCashNumber}
-                onChange={(e) => setVodafoneCashNumber(e.target.value)}
-                placeholder="مثال: 01012345678"
-                dir="ltr"
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-emerald-600 font-sans"
-              />
-            </div>
-
-            {/* InstaPay */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 ms-1 flex items-center gap-1.5">
-                <span>💳 حساب إنستا باي (InstaPay Address / Phone)</span>
-              </label>
-              <input
-                type="text"
-                value={instaPayId}
-                onChange={(e) => setInstaPayId(e.target.value)}
-                placeholder="مثال: teacher@instapay أو 01012345678"
-                dir="ltr"
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-emerald-600 font-sans"
-              />
+        {/* Card 2: Total Revenue */}
+        <div className="glass-card rounded-[2.5rem] p-7 border border-border-ui shadow-xl relative overflow-hidden group hover:border-emerald-500/40 transition-all">
+          <div className="absolute -bottom-10 -left-10 w-36 h-36 bg-emerald-500/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+          <div className="flex items-center justify-between relative z-10 mb-4">
+            <span className="text-xs font-black text-muted uppercase tracking-wider">الإيرادات المكتملة</span>
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xl font-black border border-emerald-500/20 shadow-inner group-hover:scale-110 transition-transform">
+              💰
             </div>
           </div>
-
-          {/* Instructions */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 ms-1">تعليمات التحويل للطلاب (اختياري)</label>
-            <textarea
-              value={paymentInstructions}
-              onChange={(e) => setPaymentInstructions(e.target.value)}
-              placeholder="مثال: يرجى التحويل ثم سحب سكرين شوت واضحة للإيصال مع إدخال رقم المحفظة المحول منها..."
-              rows={2}
-              className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-medium text-slate-900 focus:outline-none focus:border-emerald-600"
-            />
+          <div className="relative z-10">
+            <span className="text-4xl font-black text-foreground">
+              {stats.totalRevenue.toLocaleString()} <span className="text-base font-bold text-muted">ج.م</span>
+            </span>
           </div>
+        </div>
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={savingPayment}
-              className="px-8 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-2xl font-black text-xs shadow-md shadow-emerald-600/20 transition-all disabled:opacity-50"
-            >
-              {savingPayment ? "جاري الحفظ..." : "حفظ وسائل الدفع 💾"}
-            </button>
+        {/* Card 3: Total Enrolled Students */}
+        <div className="glass-card rounded-[2.5rem] p-7 border border-border-ui shadow-xl relative overflow-hidden group hover:border-primary-500/40 transition-all">
+          <div className="absolute -top-10 -left-10 w-36 h-36 bg-primary-500/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+          <div className="flex items-center justify-between relative z-10 mb-4">
+            <span className="text-xs font-black text-muted uppercase tracking-wider">إجمالي الطلاب المشتركين</span>
+            <div className="w-12 h-12 rounded-2xl bg-primary-500/10 text-primary-500 flex items-center justify-center text-xl font-black border border-primary-500/20 shadow-inner group-hover:scale-110 transition-transform">
+              👥
+            </div>
           </div>
-        </form>
+          <div className="relative z-10">
+            <span className="text-4xl font-black text-foreground">{stats.totalStudents}</span>
+          </div>
+        </div>
       </div>
 
-      {/* Pending Enrollments Table */}
-      <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-slate-200/80 shadow-sm">
-        <h2 className="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
-          مراجعة الحوالات البنكية والإلكترونية
-          <span className="bg-rose-50 border border-rose-200 text-rose-700 text-xs px-3 py-1 rounded-full font-bold">عاجل</span>
-        </h2>
+      {/* Main Section: Pending Enrollments */}
+      <div className="space-y-6 relative z-10">
+        <div className="glass-panel rounded-[2.5rem] p-6 md:p-10 border border-border-ui shadow-xl relative overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 relative z-10 border-b border-border-ui/50 pb-6">
+            <div>
+              <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
+                طلبات الانضمام المعلقة ⏳
+              </h2>
+              <p className="text-xs font-bold text-muted mt-1">طلبات اشتراك الطلاب التي تنتظر مراجعتك لإيصال التحويل</p>
+            </div>
 
-        {enrollments.length === 0 ? (
-          <div className="text-center py-12">
-             <p className="text-slate-500 font-bold text-base">لا توجد أي طلبات معلقة حالياً! 🎉</p>
+            {enrollments.length > 0 && (
+              <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs px-4 py-2 rounded-full font-black shadow-sm animate-pulse">
+                {enrollments.length} طلب ينتظر موافقتك ⚡
+              </span>
+            )}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 text-sm">
-                  <th className="py-4 px-4 font-bold text-start">بيانات الطالب</th>
-                  <th className="py-4 px-4 font-bold text-start">الدورة</th>
-                  <th className="py-4 px-4 font-bold text-start">بيانات التحويل</th>
-                  <th className="py-4 px-4 font-bold text-center">الإيصال</th>
-                  <th className="py-4 px-4 font-bold text-end">قرار المعلم</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-	                {enrollments.map((req) => {
-                    const receiptUrl = getStorageUrl(req.receiptImageUrl);
-                    return (
-	                  <tr key={req.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-4 px-4">
-                      <p className="font-black text-slate-900 whitespace-nowrap">{req.student ? `${req.student.firstName} ${req.student.lastName}` : "طالب غير معروف"}</p>
-                      <p className="text-xs font-bold text-slate-400 mt-0.5 whitespace-nowrap" dir="ltr">{req.student?.email || "N/A"}</p>
-                      {req.student?.phone && (
-                        <p className="text-xs font-black text-emerald-700 mt-0.5 whitespace-nowrap" dir="ltr">📞 {req.student.phone}</p>
-                      )}
-                    </td>
-                    <td className="py-4 px-4 text-slate-700 font-bold">
-                      {req.course?.title || "دورة غير معروفة"}
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="font-black text-emerald-700 text-base">{req.amount} ج.م</p>
-                      <p className="text-xs font-bold text-slate-600 mt-0.5">
-                        {req.paymentMethod === "INSTAPAY" ? "💳 إنستا باي" : req.paymentMethod === "BANK_TRANSFER" ? "🏦 تحويل بنكي" : "📱 فودافون كاش"}
-                      </p>
-                      {req.senderPhone && (
-                        <p className="text-[11px] font-bold text-slate-500 dir-ltr" dir="ltr">المحوَّل منه: {req.senderPhone}</p>
-                      )}
-                    </td>
-                    <td className="py-4 px-4 text-center">
-	                      {receiptUrl ? (
-	                        <a
-	                          href={receiptUrl}
-	                          target="_blank"
-	                          rel="noreferrer"
-	                          className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors text-xs font-bold gap-1.5"
-	                        >
-	                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-	                          <span>عرض الإيصال</span>
-	                        </a>
-	                      ) : (
-	                        <span className="text-xs font-bold text-slate-400">غير متاح</span>
-	                      )}
-                    </td>
-                    <td className="py-4 px-4 text-end space-x-2 space-x-reverse">
-                      <button
-                        onClick={() => handleApprove(req.id)}
-                        disabled={processingId === req.id}
-                        className="px-5 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 shadow-sm transition-all disabled:opacity-50"
-                      >
-                        {processingId === req.id ? "جاري الاعتماد..." : "قبول وتفعيل 🚀"}
-                      </button>
-                      <button
-                        onClick={() => handleReject(req.id)}
-                        disabled={processingId === req.id}
-                        className="px-4 py-2 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs hover:bg-rose-100 transition-colors disabled:opacity-50"
-                      >
-                        رفض
-                      </button>
-                    </td>
-	                  </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
-          </div>
-        )}
+
+          {enrollments.length === 0 ? (
+            <div className="text-center py-16 bg-surface-hover/50 rounded-[2rem] border border-dashed border-border-ui relative z-10">
+               <div className="w-16 h-16 bg-surface border border-border-ui rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm text-2xl">🎉</div>
+               <p className="text-muted font-bold text-lg">رائع! لا توجد طلبات معلقة حالياً.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto relative z-10">
+              <table className="w-full text-start border-collapse">
+                <thead>
+                  <tr className="border-b border-border-ui text-muted text-xs uppercase tracking-wider">
+                    <th className="py-4 px-4 font-bold text-start whitespace-nowrap">الطالب</th>
+                    <th className="py-4 px-4 font-bold text-start whitespace-nowrap">الدورة / المحاضرة</th>
+                    <th className="py-4 px-4 font-bold text-start whitespace-nowrap">التحويل</th>
+                    <th className="py-4 px-4 font-bold text-center whitespace-nowrap">الإيصال</th>
+                    <th className="py-4 px-4 font-bold text-end whitespace-nowrap">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-ui/50">
+                  {enrollments.map((req: any) => {
+                      const receiptUrl = getStorageUrl(req.receiptImageUrl || req.receiptUrl);
+                      return (
+                      <tr key={req.id} className="hover:bg-surface-hover/80 transition-colors">
+                      <td className="py-5 px-4 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <span className="font-black text-foreground text-sm leading-tight">{req.student ? `${req.student.firstName} ${req.student.lastName}` : "غير معروف"}</span>
+                          <span className="text-xs font-bold text-muted/80">{req.student?.email || "N/A"}</span>
+                          {req.student?.phone && (
+                            <span className="text-[11px] font-black text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md mt-1 shadow-sm" dir="ltr">📞 {req.student.phone}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-5 px-4">
+                        <span className="inline-block px-3 py-1 bg-surface border border-border-ui rounded-xl text-xs font-bold text-foreground shadow-sm">
+                          {req.course?.title || "دورة غير معروفة"}
+                        </span>
+                      </td>
+                      <td className="py-5 px-4 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <span className="font-black text-success-600 text-sm">{req.amount} <span className="text-[10px] text-muted">ج.م</span></span>
+                          <span className={`text-[10px] font-bold px-2 py-1 rounded-lg border shadow-sm ${
+                            req.paymentMethod === "INSTAPAY" ? "bg-purple-50 text-purple-700 border-purple-200" 
+                            : req.paymentMethod === "BANK_TRANSFER" ? "bg-blue-50 text-blue-700 border-blue-200" 
+                            : "bg-red-50 text-red-700 border-red-200"
+                          }`}>
+                            {req.paymentMethod === "INSTAPAY" ? "إنستا باي" : req.paymentMethod === "BANK_TRANSFER" ? "تحويل بنكي" : "فودافون كاش"}
+                          </span>
+                          {req.senderPhone && (
+                            <span className="text-[11px] font-bold text-muted bg-surface-hover px-2 py-0.5 rounded-md" dir="ltr">{req.senderPhone}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-5 px-4 text-center">
+                          {receiptUrl ? (
+                            <button
+                              onClick={() => setSelectedImage(receiptUrl)}
+                              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 hover:bg-primary-100 dark:hover:bg-primary-500/20 border border-primary-200 dark:border-primary-500/30 transition-colors text-xs font-bold gap-1.5 shadow-sm"
+                            >
+                              <span>فتح الإيصال</span>
+                            </button>
+                          ) : (
+                            <span className="text-xs font-bold text-muted bg-surface px-3 py-1.5 rounded-xl border border-border-ui">مفقود</span>
+                          )}
+                      </td>
+                      <td className="py-5 px-4 text-end">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleApprove(req.id)}
+                            disabled={processingId === req.id}
+                            className="w-9 h-9 rounded-xl gradient-primary text-white flex items-center justify-center hover:scale-105 transition-all shadow-md shadow-primary-500/20 disabled:opacity-50"
+                            title="قبول وتفعيل"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
+                          </button>
+                          <button
+                            onClick={() => handleReject(req.id)}
+                            disabled={processingId === req.id}
+                            className="w-9 h-9 rounded-xl bg-danger-50 dark:bg-danger-500/10 text-danger-600 border border-danger-200 dark:border-danger-500/20 flex items-center justify-center hover:scale-105 transition-all disabled:opacity-50"
+                            title="رفض"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                          </button>
+                        </div>
+                      </td>
+                      </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+
+
       </div>
 
       {/* Student Reviews & Feedback Section */}
-      <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-slate-200/80 shadow-sm">
-        <div className="flex justify-between items-center mb-8">
-          <h2 className="text-2xl font-black text-slate-900 flex items-center gap-3">
+      <div className="glass-panel rounded-[2.5rem] p-6 md:p-10 relative overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 relative z-10">
+          <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
             آراء وتقييمات الطلاب 🌟
           </h2>
-          <span className="text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-4 py-1.5 rounded-full">
+          <span className="text-xs font-bold glass-card text-foreground px-5 py-2 rounded-full shadow-sm">
             {reviews.length} تقييم
           </span>
         </div>
 
         {reviews.length === 0 ? (
-          <div className="text-center py-12 bg-amber-50/50 rounded-2xl border border-dashed border-amber-200">
-            <p className="text-slate-600 font-bold text-sm">لم يقم الطلاب بإضافة تقييمات بعد. ستظهر جميع التقييمات والتعليقات هنا فور إرسالها! ⭐</p>
+          <div className="text-center py-16 bg-surface-hover/50 rounded-[2rem] border border-dashed border-border-ui relative z-10">
+            <p className="text-muted font-bold text-sm">لم يقم الطلاب بإضافة تقييمات بعد. ستظهر التقييمات هنا فور إرسالها! ⭐</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
             {reviews.map((rev) => (
-              <div key={rev.id} className="bg-slate-50 rounded-2xl p-6 border border-slate-200/70 flex flex-col justify-between space-y-4">
+              <div key={rev.id} className="glass-card rounded-[2rem] p-6 flex flex-col justify-between space-y-4 hover:border-primary-300 dark:hover:border-primary-500/30">
                 <div>
-                  <div className="flex justify-between items-start mb-3">
+                  <div className="flex justify-between items-start mb-4">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-black text-slate-800 text-lg">
-                          {rev.studentName || (rev.student ? `${rev.student.firstName} ${rev.student.lastName}` : "طالب أكاديمي")}
-                        </h4>
-                        {rev.isSuspended && (
-                          <span className="text-[11px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md border border-rose-200">
-                            موقوف مؤقتاً
-                          </span>
-                        )}
-                        {!rev.student && (
-                          <span className="text-[11px] font-bold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-md">
-                            حساب محذوف
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs font-bold text-slate-400 mt-0.5">{rev.course?.title || "دورة"}</p>
+                      <h4 className="font-black text-foreground text-base">
+                        {rev.studentName || (rev.student ? `${rev.student.firstName} ${rev.student.lastName}` : "طالب")}
+                      </h4>
+                      <p className="text-[11px] font-bold text-muted mt-0.5">{rev.course?.title || "دورة"}</p>
                     </div>
-                    <div className="flex items-center gap-1 bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-black text-sm shrink-0">
+                    <div className="flex items-center gap-1 bg-amber-500/10 text-amber-600 px-3 py-1 rounded-full font-black text-xs shrink-0 border border-amber-500/20 shadow-sm">
                       <span>⭐</span>
-                      <span>{rev.rating} / 5</span>
+                      <span>{rev.rating}</span>
                     </div>
                   </div>
-                  <p className="text-slate-700 font-medium text-sm leading-relaxed bg-white p-4 rounded-xl border border-slate-100">
-                    {rev.comment ? `"${rev.comment}"` : "بدون تعليق نصي."}
+                  <p className="text-foreground font-medium text-sm leading-relaxed bg-surface-hover/50 p-4 rounded-2xl border border-border-ui/50 shadow-inner">
+                    {rev.comment ? `"${rev.comment}"` : "لا يوجد نص."}
                   </p>
                 </div>
-                <div className="text-end">
-                  <span className="text-[11px] font-bold text-slate-400">
+                <div className="text-end border-t border-border-ui/50 pt-3">
+                  <span className="text-[10px] font-bold text-muted">
                     {new Date(rev.createdAt).toLocaleDateString("ar-EG", { year: 'numeric', month: 'short', day: 'numeric' })}
                   </span>
                 </div>
@@ -417,6 +371,28 @@ export default function TeacherDashboardPage({ params }: { params: Promise<{ ten
       </div>
 
       <Modal />
+
+      {/* Image Preview Modal */}
+      {selectedImage && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-6" onClick={() => setSelectedImage(null)}>
+          <div className="relative max-w-3xl w-full bg-surface glass-panel border border-border-ui rounded-3xl p-4 overflow-hidden shadow-2xl flex flex-col max-h-screen text-foreground" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui pb-3 shrink-0">
+              <h3 className="text-lg font-black text-foreground">معاينة إيصال التحويل البنكي 📑</h3>
+              <button onClick={() => setSelectedImage(null)} className="text-muted hover:text-foreground p-2 text-xl font-bold rounded-full hover:bg-surface-hover transition-colors">
+                ✕
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto flex items-center justify-center rounded-2xl bg-background border border-border-ui mt-4 p-2 min-h-[300px]">
+              <img 
+                src={selectedImage} 
+                alt="Receipt Preview" 
+                className="max-w-full h-auto max-h-[70vh] object-contain rounded-xl"
+              />
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

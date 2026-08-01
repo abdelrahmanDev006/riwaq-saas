@@ -1,0 +1,360 @@
+#!/bin/bash
+set -e
+
+# ============================================================================
+# Riwaq Production Deploy Script for Single VPS
+# ============================================================================
+# Usage:
+#   1. Copy the project to the server, e.g.:
+#      scp -r /path/to/riwaq root@167.86.121.94:/opt/
+#   2. On the server run:
+#      bash /opt/riwaq/deploy.sh
+#
+# IMPORTANT:
+#   - This script must run as root or a user with passwordless sudo.
+#   - If you own a domain, set DOMAIN below BEFORE running.
+#   - Without a domain the script will use a self-signed certificate and
+#     tenants will use <tenant>.167.86.121.94.nip.io addresses.
+# ============================================================================
+
+# ---------------------------- CONFIGURATION ---------------------------------
+SERVER_IP="167.86.121.94"
+DOMAIN=""                       # e.g. "riwaq.com" — leave empty to use IP/nip.io
+LETSENCRYPT_EMAIL="admin@example.com"
+APP_DIR="/opt/riwaq"
+# ----------------------------------------------------------------------------
+
+if [ "$EUID" -ne 0 ]; then
+  echo "Please run as root or with sudo."
+  exit 1
+fi
+
+if [ ! -d "$APP_DIR" ]; then
+  echo "Project directory not found: $APP_DIR"
+  echo "Copy the project to $APP_DIR first, for example:"
+  echo "  scp -r ./riwaq root@$SERVER_IP:$APP_DIR"
+  exit 1
+fi
+
+cd "$APP_DIR"
+
+# Determine the public domain / root domain
+if [ -n "$DOMAIN" ]; then
+  ROOT_DOMAIN="$DOMAIN"
+  API_DOMAIN="api.$DOMAIN"
+  USE_LETSENCRYPT=true
+else
+  ROOT_DOMAIN="$SERVER_IP.nip.io"
+  API_DOMAIN="api.$SERVER_IP.nip.io"
+  USE_LETSENCRYPT=false
+fi
+
+echo "=============================================="
+echo " Riwaq Production Deploy"
+echo " ROOT_DOMAIN: $ROOT_DOMAIN"
+echo " API_DOMAIN:  $API_DOMAIN"
+echo " APP_DIR:     $APP_DIR"
+echo "=============================================="
+
+# ---------------------------- SECRET GENERATION -----------------------------
+JWT_SECRET="$(openssl rand -hex 48)"
+POSTGRES_USER="riwaq_admin"
+POSTGRES_PASSWORD="$(openssl rand -base64 32)"
+MINIO_ROOT_USER="riwaqminio"
+MINIO_ROOT_PASSWORD="$(openssl rand -base64 32)"
+SUPER_ADMIN_EMAIL="admin@$ROOT_DOMAIN"
+SUPER_ADMIN_PASSWORD="$(openssl rand -base64 24)"
+AWS_S3_BUCKET="riwaq-storage-bucket"
+AWS_REGION="us-east-1"
+AWS_FORCE_PATH_STYLE="true"
+
+# Database URL used inside Docker network
+DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-db:5432/riwaq?schema=public"
+
+# Public S3 endpoint — adjust if you put MinIO behind Nginx
+AWS_ENDPOINT="https://${API_DOMAIN}/s3"
+NEXT_PUBLIC_STORAGE_BASE_URL="https://${API_DOMAIN}/s3/${AWS_S3_BUCKET}"
+
+# Backend/frontend public URLs
+NEXT_PUBLIC_API_URL="https://${API_DOMAIN}/api"
+NEXT_PUBLIC_ROOT_DOMAIN="$ROOT_DOMAIN"
+
+# ---------------------------- INSTALL DEPENDENCIES ----------------------------
+echo "[1/8] Installing dependencies..."
+apt-get update
+apt-get install -y \
+  curl \
+  git \
+  openssl \
+  nginx \
+  certbot \
+  python3-certbot-nginx \
+  ufw
+
+# Docker
+if ! command -v docker &> /dev/null; then
+  echo "Installing Docker..."
+  curl -fsSL https://get.docker.com | sh
+  systemctl enable docker
+  systemctl start docker
+fi
+
+if ! docker compose version &> /dev/null; then
+  echo "Installing Docker Compose plugin..."
+  apt-get install -y docker-compose-plugin
+fi
+
+# ---------------------------- WRITE .env --------------------------------------
+echo "[2/8] Writing production .env..."
+cat > "$APP_DIR/.env" <<EOF
+NODE_ENV=production
+PORT=4000
+
+POSTGRES_USER=$POSTGRES_USER
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+DATABASE_URL=$DATABASE_URL
+
+JWT_SECRET=$JWT_SECRET
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
+REFRESH_TOKEN_COOKIE_MAX_AGE_MS=604800000
+
+ROOT_DOMAIN=$ROOT_DOMAIN
+CORS_ORIGIN=true
+COOKIE_SECURE=true
+COOKIE_SAME_SITE=lax
+COOKIE_DOMAIN=.$ROOT_DOMAIN
+
+ALLOW_SUPER_ADMIN_BOOTSTRAP=true
+SUPER_ADMIN_EMAIL=$SUPER_ADMIN_EMAIL
+SUPER_ADMIN_PASSWORD=$SUPER_ADMIN_PASSWORD
+SUPER_ADMIN_FIRST_NAME=Platform
+SUPER_ADMIN_LAST_NAME=Admin
+
+AWS_REGION=$AWS_REGION
+AWS_ACCESS_KEY_ID=$MINIO_ROOT_USER
+AWS_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD
+AWS_ENDPOINT=$AWS_ENDPOINT
+AWS_S3_BUCKET=$AWS_S3_BUCKET
+AWS_FORCE_PATH_STYLE=$AWS_FORCE_PATH_STYLE
+
+MINIO_ROOT_USER=$MINIO_ROOT_USER
+MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASSWORD
+
+NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_ROOT_DOMAIN=$NEXT_PUBLIC_ROOT_DOMAIN
+NEXT_PUBLIC_STORAGE_BASE_URL=$NEXT_PUBLIC_STORAGE_BASE_URL
+EOF
+
+chmod 600 "$APP_DIR/.env"
+
+# ---------------------------- SSL CERTIFICATE ---------------------------------
+echo "[3/8] Setting up SSL certificate..."
+mkdir -p "$APP_DIR/certs"
+
+if [ "$USE_LETSENCRYPT" = true ]; then
+  # For a real domain we request certificates for the root and api subdomains.
+  # Wildcard DNS would require DNS-01 challenge; this script uses HTTP-01 for
+  # the two main hostnames. Tenant subdomains will only work with a wildcard cert.
+  certbot certonly --nginx -d "$ROOT_DOMAIN" -d "$API_DOMAIN" --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
+    echo "Let's Encrypt certificate request failed. Falling back to self-signed."
+    USE_LETSENCRYPT=false
+  }
+fi
+
+if [ "$USE_LETSENCRYPT" = false ]; then
+  openssl req -x509 -nodes -days 365 -newkey rsa:4096 \
+    -keyout "$APP_DIR/certs/key.pem" \
+    -out "$APP_DIR/certs/cert.pem" \
+    -subj "/CN=$ROOT_DOMAIN" \
+    -addext "subjectAltName=DNS:$ROOT_DOMAIN,DNS:*.$ROOT_DOMAIN,DNS:$API_DOMAIN,IP:$SERVER_IP"
+fi
+
+# ---------------------------- NGINX CONFIG ------------------------------------
+echo "[4/8] Writing Nginx configuration..."
+
+if [ "$USE_LETSENCRYPT" = true ]; then
+  SSL_CERT="/etc/letsencrypt/live/$ROOT_DOMAIN/fullchain.pem"
+  SSL_KEY="/etc/letsencrypt/live/$ROOT_DOMAIN/privkey.pem"
+else
+  SSL_CERT="$APP_DIR/certs/cert.pem"
+  SSL_KEY="$APP_DIR/certs/key.pem"
+fi
+
+cat > /etc/nginx/sites-available/riwaq <<EOF
+# Rate limit zones
+limit_req_zone \$binary_remote_addr zone=api_limit:10m rate=10r/s;
+limit_req_zone \$binary_remote_addr zone=auth_limit:10m rate=1r/s;
+
+# --- API backend ---
+server {
+    listen 80;
+    server_name $API_DOMAIN;
+    return 301 https://\$host\$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name $API_DOMAIN;
+
+    ssl_certificate $SSL_CERT;
+    ssl_certificate_key $SSL_KEY;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    client_max_body_size 2G;
+    proxy_connect_timeout 600s;
+    proxy_send_timeout 600s;
+    proxy_read_timeout 600s;
+
+    location / {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_http_version 1.1;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header Host \$host;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+        proxy_cache_bypass \$http_upgrade;
+    }
+
+    location /s3/ {
+        proxy_pass http://127.0.0.1:9000/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        client_max_body_size 2G;
+    }
+
+    location /api/auth/ {
+        limit_req zone=auth_limit burst=5 nodelay;
+        proxy_pass http://127.0.0.1:4000;
+        proxy_http_version 1.1;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Host \$host;
+    }
+}
+
+# --- Frontend + tenant subdomains ---
+server {
+    listen 80;
+    server_name $ROOT_DOMAIN *.$ROOT_DOMAIN;
+    return 301 https://\$host\$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name $ROOT_DOMAIN *.$ROOT_DOMAIN;
+
+    ssl_certificate $SSL_CERT;
+    ssl_certificate_key $SSL_KEY;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    client_max_body_size 100m;
+    proxy_connect_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 60s;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header Host \$host;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+        proxy_cache_bypass \$http_upgrade;
+    }
+}
+
+map \$http_upgrade \$connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+EOF
+
+rm -f /etc/nginx/sites-enabled/default
+ln -sf /etc/nginx/sites-available/riwaq /etc/nginx/sites-enabled/riwaq
+
+nginx -t
+systemctl enable nginx
+systemctl restart nginx
+
+# ---------------------------- FIREWALL ----------------------------------------
+echo "[5/8] Configuring firewall..."
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 22/tcp
+ufw allow 80/tcp
+ufw allow 443/tcp
+# MinIO API is proxied through Nginx (/s3/) and should not be exposed directly.
+ufw --force enable
+
+# ---------------------------- DOCKER COMPOSE ----------------------------------
+echo "[6/8] Building and starting services..."
+docker compose down || true
+docker compose build --no-cache
+docker compose up -d
+
+# Wait for backend container to finish migrations / startup
+echo "[7/8] Waiting for backend to start..."
+sleep 15
+
+BACKEND_LOGS=$(docker logs riwaq-backend 2>&1 || true)
+if echo "$BACKEND_LOGS" | grep -q "Enterprise Backend securely running"; then
+  echo "Backend started successfully."
+else
+  echo "WARNING: Backend may not have started correctly. Check logs:"
+  echo "  docker logs riwaq-backend"
+fi
+
+# ---------------------------- DISABLE BOOTSTRAP -------------------------------
+echo "[8/8] Disabling super-admin bootstrap for security..."
+sed -i 's/^ALLOW_SUPER_ADMIN_BOOTSTRAP=true$/ALLOW_SUPER_ADMIN_BOOTSTRAP=false/' "$APP_DIR/.env"
+docker compose up -d --force-recreate riwaq-backend
+
+# ---------------------------- PRINT CREDENTIALS -------------------------------
+echo ""
+echo "=============================================="
+echo " DEPLOYMENT COMPLETE"
+echo "=============================================="
+echo ""
+echo "Root domain:       https://$ROOT_DOMAIN"
+echo "API domain:        https://$API_DOMAIN"
+echo "Super admin email: $SUPER_ADMIN_EMAIL"
+echo "Super admin pass:  $SUPER_ADMIN_PASSWORD"
+echo ""
+echo "IMPORTANT:"
+echo "1. Save these credentials immediately. They will not be shown again."
+echo "2. If you are using a self-signed certificate, browsers will warn you."
+echo "3. For a real production deployment, buy a domain and re-run with DOMAIN set."
+echo ""
+echo "Useful commands:"
+echo "  docker ps"
+echo "  docker logs riwaq-backend"
+echo "  docker logs riwaq-frontend"
+echo "  docker logs riwaq-postgres"
+echo ""
+
+# Save credentials to a file with restricted permissions
+cat > "$APP_DIR/.deployment-credentials" <<EOF
+Super Admin Email: $SUPER_ADMIN_EMAIL
+Super Admin Password: $SUPER_ADMIN_PASSWORD
+PostgreSQL User: $POSTGRES_USER
+PostgreSQL Password: $POSTGRES_PASSWORD
+MinIO Root User: $MINIO_ROOT_USER
+MinIO Root Password: $MINIO_ROOT_PASSWORD
+JWT Secret: $JWT_SECRET
+EOF
+
+chmod 600 "$APP_DIR/.deployment-credentials"

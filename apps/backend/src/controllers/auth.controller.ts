@@ -1,28 +1,29 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
-import { PrismaClient } from "@riwaq/database";
+import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
-import { isNonEmptyString, normalizeEmail } from "../utils/request";
-import { clearAuthCookie, setAuthCookie } from "../utils/authCookies";
-import { getPlanLimits } from "../config/plans";
+import { isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail } from "../utils/request";
+import { clearAuthCookie, setAuthCookie, setRefreshCookie } from "../utils/authCookies";
+import {
+  compareRefreshToken,
+  createSession,
+  generateRefreshToken,
+  getRefreshTokenExpiryDate,
+  hashRefreshToken,
+  parseRefreshToken,
+  signAccessToken,
+} from "../utils/authTokens";
+import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
+import { audit } from "../utils/audit";
 
-const prisma = new PrismaClient();
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO"]);
-
-const signUserToken = (user: { id: string; role: string; tenantId: string | null }) => {
-  return jwt.sign(
-    { id: user.id, role: user.role, tenantId: user.tenantId },
-    env.JWT_SECRET,
-    { expiresIn: "7d", algorithm: "HS256" },
-  );
-};
+const MIN_PASSWORD_LENGTH = 12;
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const email = normalizeEmail(req.body.email);
-    const { firstName, lastName, phone } = req.body;
+    const { firstName, lastName, phone, academyName } = req.body;
     const password = req.body.password;
     const tenantSubdomain = normalizeTenantSubdomain(req.headers["x-tenant-subdomain"] as string | undefined);
 
@@ -31,8 +32,22 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       return;
     }
 
-    if (password.length < 8) {
-      res.status(400).json({ error: "كلمة المرور يجب ألا تقل عن 8 أحرف." });
+    if (!isWithinMaxLength(email, LENGTH_LIMITS.email) || !isWithinMaxLength(firstName, LENGTH_LIMITS.firstName) || !isWithinMaxLength(lastName, LENGTH_LIMITS.lastName)) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
+    if (phone !== undefined && !isNonEmptyString(phone) && phone !== null) {
+      res.status(400).json({ error: "Phone number is invalid." });
+      return;
+    }
+    if (isNonEmptyString(phone) && !isWithinMaxLength(phone, LENGTH_LIMITS.phone)) {
+      res.status(400).json({ error: "Phone number exceeds the maximum allowed length." });
+      return;
+    }
+
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      res.status(400).json({ error: `كلمة المرور يجب ألا تقل عن ${MIN_PASSWORD_LENGTH} حرف.` });
       return;
     }
 
@@ -46,38 +61,48 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
-      const existingUser = await prisma.user.findFirst({
-        where: { email, tenantId: tenant.id },
-      });
-
-      if (existingUser) {
-        res.status(400).json({ error: "هذا البريد الإلكتروني مسجل بالفعل في هذه الأكاديمية. يرجى تسجيل الدخول بدلاً من ذلك." });
-        return;
-      }
-
-      const currentStudentsCount = await prisma.user.count({
-        where: { tenantId: tenant.id, role: "STUDENT" },
-      });
-
       const limits = getPlanLimits(tenant.plan);
-      if (currentStudentsCount >= limits.maxStudents) {
-        res.status(403).json({
-          error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${limits.maxStudents} طالب). يرجى التواصل مع إدارة الأكاديمية.`,
-        });
-        return;
-      }
+      try {
+        user = await prisma.$transaction(async (tx) => {
+          const existingUser = await tx.user.findFirst({
+            where: { email, tenantId: tenant.id },
+          });
+          if (existingUser) {
+            throw new Error("STUDENT_EXISTS");
+          }
 
-      user = await prisma.user.create({
-        data: {
-          email,
-          passwordHash,
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          phone: isNonEmptyString(phone) ? phone.trim() : null,
-          role: "STUDENT",
-          tenantId: tenant.id,
-        },
-      });
+          const currentStudentsCount = await tx.user.count({
+            where: { tenantId: tenant.id, role: "STUDENT" },
+          });
+          if (currentStudentsCount >= limits.maxStudents) {
+            throw new Error("PLAN_LIMIT_REACHED");
+          }
+
+          return tx.user.create({
+            data: {
+              email,
+              passwordHash,
+              firstName: firstName.trim(),
+              lastName: lastName.trim(),
+              phone: isNonEmptyString(phone) ? phone.trim() : null,
+              role: "STUDENT",
+              tenantId: tenant.id,
+            },
+          });
+        }, { isolationLevel: "Serializable" });
+      } catch (error: any) {
+        if (error?.message === "STUDENT_EXISTS" || error?.code === "P2002") {
+          res.status(400).json({ error: "هذا البريد الإلكتروني مسجل بالفعل في هذه الأكاديمية. يرجى تسجيل الدخول بدلاً من ذلك." });
+          return;
+        }
+        if (error?.message === "PLAN_LIMIT_REACHED") {
+          res.status(403).json({
+            error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${limits.maxStudents} طالب). يرجى التواصل مع إدارة الأكاديمية.`,
+          });
+          return;
+        }
+        throw error;
+      }
     } else {
       const subdomain = normalizeTenantSubdomain(typeof req.body.subdomain === "string" ? req.body.subdomain : undefined);
       if (!subdomain) {
@@ -97,16 +122,25 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
-      const requestedPlan = typeof req.body.plan === "string" && SELF_SERVICE_PLANS.has(req.body.plan)
-        ? (req.body.plan as any)
-        : "FREE";
+      // All new academies start on the FREE plan.
+      // Teachers upgrade by paying through their dashboard subscription page.
 
       user = await prisma.$transaction(async (tx) => {
         const newTenant = await tx.tenant.create({
           data: {
-            name: `أكاديمية ${firstName.trim()}`,
+            name: isNonEmptyString(academyName) ? academyName.trim() : `أكاديمية ${firstName.trim()}`,
             subdomain,
-            plan: requestedPlan,
+            plan: "FREE",
+          },
+        });
+
+        await tx.tenantSubscription.create({
+          data: {
+            tenantId: newTenant.id,
+            plan: "FREE",
+            status: "TRIAL",
+            billingCycle: "MONTHLY",
+            trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
           },
         });
 
@@ -124,9 +158,22 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       });
     }
 
-    const token = signUserToken(user);
-    setAuthCookie(res, token);
-    res.status(201).json({ message: "Registration successful", role: user.role, firstName: user.firstName });
+    const { accessToken, refreshToken } = await createSession(user);
+    setAuthCookie(res, accessToken);
+    setRefreshCookie(res, refreshToken);
+
+    audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+      method: "register",
+      tenantSubdomain,
+    });
+
+    res.status(201).json({ 
+      message: "Registration successful", 
+      role: user.role, 
+      firstName: user.firstName,
+      token: accessToken,
+      refreshToken: refreshToken
+    });
   } catch (error) {
     next(error);
   }
@@ -148,36 +195,58 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
           where: { email, tenant: { subdomain: tenantSubdomain, status: "ACTIVE" } },
           include: { tenant: true },
         })
-      : await prisma.user.findFirst({
-          where: { email, role: { in: ["SUPER_ADMIN", "TENANT_ADMIN", "INSTRUCTOR"] } },
+      : // Root-domain login allows teachers (TENANT_ADMIN / INSTRUCTOR) to sign in
+        // and get redirected to their academy. Students must use their academy subdomain.
+        await prisma.user.findFirst({
+          where: { email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
           include: { tenant: true },
         });
 
     if (!user) {
+      audit("AUTH_LOGIN_FAILURE", { req }, { reason: "user_not_found", email: email ?? null, tenantSubdomain });
       res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
       return;
     }
 
     if (user.tenant && user.tenant.status !== "ACTIVE") {
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "tenant_inactive",
+      });
       res.status(403).json({ error: "هذه الأكاديمية غير نشطة حالياً." });
+      return;
+    }
+
+    // Check suspension before bcrypt to avoid timing side-channels while preserving security.
+    if (user.isSuspended) {
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "account_suspended",
+      });
+      res.status(403).json({ error: "حسابك موقوف مؤقتاً في هذه الأكاديمية. يرجى التواصل مع الدعم الفني." });
       return;
     }
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "invalid_password",
+      });
       res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
       return;
     }
 
-    if (user.isSuspended && user.role === "STUDENT") {
-      res.status(403).json({ error: "حسابك موقوف مؤقتاً في هذه الأكاديمية. يرجى التواصل مع الدعم الفني." });
-      return;
-    }
+    const { accessToken, refreshToken } = await createSession(user);
+    setAuthCookie(res, accessToken);
+    setRefreshCookie(res, refreshToken);
 
-    const token = signUserToken(user);
-    setAuthCookie(res, token);
+    audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+      method: "login",
+      tenantSubdomain,
+    });
+
     res.json({
       message: "Login successful",
+      token: accessToken,
+      refreshToken: refreshToken,
       role: user.role,
       tenantId: user.tenantId,
       subdomain: user.tenant?.subdomain,
@@ -189,9 +258,136 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
   }
 };
 
-export const logout = async (_req: Request, res: Response): Promise<void> => {
-  clearAuthCookie(res);
-  res.json({ message: "Logged out successfully" });
+export const logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    const userRole = req.user?.role;
+    const tenantId = req.user?.tenantId;
+
+    if (userId) {
+      // Revoke all refresh tokens for the user. In the future this can be
+      // scoped to a single session if a session ID is tracked.
+      await prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    audit("AUTH_LOGOUT", { req, actorId: userId, actorRole: userRole, tenantId });
+    clearAuthCookie(res);
+    res.json({ message: "Logged out successfully" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const refreshAccessToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const rawRefreshToken = req.cookies?.riwaq_refresh || req.body?.refreshToken;
+    if (!rawRefreshToken || typeof rawRefreshToken !== "string") {
+      res.status(401).json({ error: "Unauthorized: Refresh token missing" });
+      return;
+    }
+
+    const parsed = parseRefreshToken(rawRefreshToken);
+    if (!parsed) {
+      audit("AUTH_REFRESH_FAILURE", { req }, { reason: "malformed_token" });
+      res.status(401).json({ error: "Unauthorized: Invalid refresh token" });
+      return;
+    }
+
+    const { jti, secret } = parsed;
+
+    // O(1) indexed lookup by JTI, then verify the secret hash.
+    const tokenRecord = await prisma.refreshToken.findUnique({
+      where: { jti },
+      include: { user: true },
+    });
+
+    if (!tokenRecord || tokenRecord.revokedAt || tokenRecord.expiresAt <= new Date()) {
+      audit("AUTH_REFRESH_FAILURE", { req }, {
+        reason: tokenRecord ? (tokenRecord.revokedAt ? "revoked" : "expired") : "jti_not_found",
+      });
+      res.status(401).json({ error: "Unauthorized: Invalid refresh token" });
+      return;
+    }
+
+    const isValid = await compareRefreshToken(secret, tokenRecord.tokenHash);
+    if (!isValid) {
+      audit("AUTH_REFRESH_FAILURE", { req, actorId: tokenRecord.user.id, actorRole: tokenRecord.user.role, tenantId: tokenRecord.user.tenantId }, {
+        reason: "hash_mismatch",
+      });
+      res.status(401).json({ error: "Unauthorized: Invalid refresh token" });
+      return;
+    }
+
+    const user = tokenRecord.user;
+    if (user.isSuspended) {
+      audit("AUTH_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "account_suspended",
+      });
+      res.status(403).json({ error: "Account suspended" });
+      return;
+    }
+
+    // Rotate the refresh token: only the first concurrent request wins. The
+    // conditional update guarantees the token is not already revoked/replayed.
+    const rotationResult = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: tokenRecord.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (count === 0) {
+        return { replayed: true };
+      }
+
+      const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
+      const newRefreshTokenHash = await hashRefreshToken(newSecret);
+
+      await tx.refreshToken.create({
+        data: {
+          jti: newJti,
+          tokenHash: newRefreshTokenHash,
+          userId: user.id,
+          expiresAt: getRefreshTokenExpiryDate(),
+        },
+      });
+
+      const accessToken = signAccessToken({
+        id: user.id,
+        role: user.role,
+        tenantId: user.tenantId,
+      });
+
+      return { accessToken, refreshToken: newRefreshToken };
+    });
+
+    if ("replayed" in rotationResult) {
+      audit("AUTH_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "concurrent_reuse",
+      });
+      res.status(401).json({ error: "Unauthorized: Refresh token has already been used" });
+      return;
+    }
+
+    const { accessToken, refreshToken: newRefreshToken } = rotationResult;
+
+    setAuthCookie(res, accessToken);
+    setRefreshCookie(res, newRefreshToken);
+
+    audit("AUTH_REFRESH", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId });
+
+    res.json({
+      message: "Token refreshed successfully",
+      token: accessToken,
+      refreshToken: newRefreshToken,
+      role: user.role,
+      tenantId: user.tenantId,
+      firstName: user.firstName,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const getMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -209,6 +405,7 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
         email: true,
         firstName: true,
         lastName: true,
+        phone: true,
         role: true,
         isSuspended: true,
         tenantId: true,

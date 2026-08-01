@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   loginSuperAdmin,
   logoutSuperAdmin,
+  refreshAdminAccessToken,
   enforceSuperAdmin,
   getPlatformMetrics,
   getAllTenants,
@@ -11,29 +12,47 @@ import {
   deleteTenantByAdmin,
   impersonateTeacher,
   getAllPlatformPayments,
-  updatePlatformPaymentStatus
+  updatePlatformPaymentStatus,
+  getPendingSubscriptions,
+  approveSubscriptionPayment,
+  rejectSubscriptionPayment,
+  getPlatformSettings,
+  updatePlatformSettings
 } from "../controllers/admin.controller";
 import { authenticateJWT } from "../middlewares/auth.middleware";
+import { authRateLimiter, refreshRateLimiter, strictApiRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
 
 // Public Super Admin Login endpoint
-router.post("/login", loginSuperAdmin);
-router.post("/logout", logoutSuperAdmin);
+router.post("/login", authRateLimiter, loginSuperAdmin);
+router.post("/refresh", refreshRateLimiter, refreshAdminAccessToken);
+
+// NOTE: admin logout lives below the global super-admin middleware and is protected
+// by strictApiRateLimiter; it does not share the login rate-limiter bucket.
 
 // CRITICAL SECURITY: Globally lock downstream routes down to authenticated users with SUPER_ADMIN role.
 router.use(authenticateJWT);
 router.use(enforceSuperAdmin);
 
+router.post("/logout", logoutSuperAdmin);
+
 router.get("/metrics", getPlatformMetrics);
 router.get("/tenants", getAllTenants);
-router.post("/tenants", createTenantByAdmin);
-router.post("/tenants/:id/toggle-status", toggleTenantStatus);
-router.post("/tenants/:id/plan", updateTenantPlan);
-router.post("/tenants/:id/impersonate", impersonateTeacher);
-router.delete("/tenants/:id", deleteTenantByAdmin);
-
 router.get("/payments", getAllPlatformPayments);
-router.post("/payments/:id/status", updatePlatformPaymentStatus);
+router.get("/subscriptions", getPendingSubscriptions);
+router.get("/settings", getPlatformSettings);
+router.put("/settings", strictApiRateLimiter, updatePlatformSettings);
+
+// Apply strict rate limiting to sensitive administrative mutations
+router.post("/tenants", strictApiRateLimiter, createTenantByAdmin);
+router.post("/tenants/:id/toggle-status", strictApiRateLimiter, toggleTenantStatus);
+router.post("/tenants/:id/plan", strictApiRateLimiter, updateTenantPlan);
+router.post("/tenants/:id/impersonate", strictApiRateLimiter, impersonateTeacher);
+router.delete("/tenants/:id", strictApiRateLimiter, deleteTenantByAdmin);
+router.post("/payments/:id/status", strictApiRateLimiter, updatePlatformPaymentStatus);
+
+router.post("/subscriptions/:id/approve", strictApiRateLimiter, approveSubscriptionPayment);
+router.post("/subscriptions/:id/reject", strictApiRateLimiter, rejectSubscriptionPayment);
 
 export default router;

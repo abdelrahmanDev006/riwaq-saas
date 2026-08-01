@@ -3,16 +3,16 @@ import { env } from "../config/env";
 
 export const AUTH_COOKIE_NAME = "riwaq_token";
 export const ADMIN_AUTH_COOKIE_NAME = "riwaq_admin_token";
+export const REFRESH_COOKIE_NAME = "riwaq_refresh";
+export const ADMIN_REFRESH_COOKIE_NAME = "riwaq_admin_refresh";
+export const IMPERSONATION_REFRESH_JTI_COOKIE_NAME = "riwaq_impersonate_refresh_jti";
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const isSecureCookie = process.env.COOKIE_SECURE === "true";
+const ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes
 
 const cookieOptions = (maxAge?: number): CookieOptions => ({
   httpOnly: true,
-  secure: isSecureCookie,
-  sameSite: "lax",
+  secure: env.COOKIE_SECURE,
+  sameSite: env.COOKIE_SAME_SITE,
   path: "/",
   ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
   ...(maxAge ? { maxAge } : {}),
@@ -45,22 +45,57 @@ export const getRequestToken = (req: Request): string | undefined => {
   return getCookie(req, AUTH_COOKIE_NAME) || getCookie(req, ADMIN_AUTH_COOKIE_NAME) || bearer;
 };
 
-export const setAuthCookie = (res: Response, token: string, maxAge = WEEK_MS): void => {
-  res.cookie(AUTH_COOKIE_NAME, token, cookieOptions(maxAge));
+export const getRefreshToken = (req: Request): string | undefined => {
+  if (req.baseUrl.endsWith("/admin")) {
+    return getCookie(req, ADMIN_REFRESH_COOKIE_NAME);
+  }
+  return getCookie(req, REFRESH_COOKIE_NAME);
+};
+
+export const setAuthCookie = (res: Response, token: string): void => {
+  res.cookie(AUTH_COOKIE_NAME, token, cookieOptions(ACCESS_TOKEN_MAX_AGE_MS));
 };
 
 export const setAdminAuthCookie = (res: Response, token: string): void => {
-  res.cookie(ADMIN_AUTH_COOKIE_NAME, token, cookieOptions(WEEK_MS));
+  res.cookie(ADMIN_AUTH_COOKIE_NAME, token, cookieOptions(ACCESS_TOKEN_MAX_AGE_MS));
 };
 
 export const setImpersonationCookie = (res: Response, token: string): void => {
-  res.cookie(AUTH_COOKIE_NAME, token, cookieOptions(DAY_MS));
+  res.cookie(AUTH_COOKIE_NAME, token, cookieOptions(ACCESS_TOKEN_MAX_AGE_MS));
+};
+
+export const setImpersonationRefreshCookie = (res: Response, token: string): void => {
+  res.cookie(REFRESH_COOKIE_NAME, token, cookieOptions(env.REFRESH_TOKEN_COOKIE_MAX_AGE_MS));
+};
+
+export const setRefreshCookie = (res: Response, token: string): void => {
+  res.cookie(REFRESH_COOKIE_NAME, token, cookieOptions(env.REFRESH_TOKEN_COOKIE_MAX_AGE_MS));
+};
+
+export const setAdminRefreshCookie = (res: Response, token: string): void => {
+  res.cookie(ADMIN_REFRESH_COOKIE_NAME, token, cookieOptions(env.REFRESH_TOKEN_COOKIE_MAX_AGE_MS));
 };
 
 export const clearAuthCookie = (res: Response): void => {
   res.clearCookie(AUTH_COOKIE_NAME, cookieOptions());
+  res.clearCookie(REFRESH_COOKIE_NAME, cookieOptions());
 };
 
 export const clearAdminAuthCookie = (res: Response): void => {
   res.clearCookie(ADMIN_AUTH_COOKIE_NAME, cookieOptions());
+  res.clearCookie(ADMIN_REFRESH_COOKIE_NAME, cookieOptions());
+};
+
+export const setImpersonationRefreshJtiCookie = (res: Response, jti: string): void => {
+  res.cookie(IMPERSONATION_REFRESH_JTI_COOKIE_NAME, jti, cookieOptions());
+};
+
+export const getImpersonationRefreshJtiCookie = (req: Request): string | undefined => {
+  return getCookie(req, IMPERSONATION_REFRESH_JTI_COOKIE_NAME);
+};
+
+export const clearImpersonationCookies = (res: Response): void => {
+  res.clearCookie(AUTH_COOKIE_NAME, cookieOptions());
+  res.clearCookie(REFRESH_COOKIE_NAME, cookieOptions());
+  res.clearCookie(IMPERSONATION_REFRESH_JTI_COOKIE_NAME, cookieOptions());
 };

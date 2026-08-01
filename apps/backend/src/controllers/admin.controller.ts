@@ -1,13 +1,29 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@riwaq/database";
+import { prisma } from "@riwaq/database";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
-import { getParam, isNonEmptyString, normalizeEmail } from "../utils/request";
-import { clearAdminAuthCookie, setAdminAuthCookie, setImpersonationCookie } from "../utils/authCookies";
-
-const prisma = new PrismaClient();
+import { getPagination, getParam, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail, paginationMeta } from "../utils/request";
+import {
+  clearAdminAuthCookie,
+  clearImpersonationCookies,
+  getImpersonationRefreshJtiCookie,
+  setAdminAuthCookie,
+  setAdminRefreshCookie,
+  setImpersonationCookie,
+  setImpersonationRefreshCookie,
+  setImpersonationRefreshJtiCookie,
+} from "../utils/authCookies";
+import {
+  compareRefreshToken,
+  createSession,
+  generateRefreshToken,
+  getRefreshTokenExpiryDate,
+  hashRefreshToken,
+  parseRefreshToken,
+  signAccessToken,
+} from "../utils/authTokens";
+import { audit } from "../utils/audit";
 
 export const enforceSuperAdmin = (req: Request, res: Response, next: NextFunction): void => {
   if (req.user?.role !== "SUPER_ADMIN") {
@@ -31,42 +47,44 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       where: { email, role: "SUPER_ADMIN" },
     });
 
-    const bootstrapEmail = normalizeEmail(process.env.SUPER_ADMIN_EMAIL);
-    const bootstrapPassword = process.env.SUPER_ADMIN_PASSWORD;
-    const canBootstrap = process.env.ALLOW_SUPER_ADMIN_BOOTSTRAP === "true" && bootstrapEmail && bootstrapPassword;
+    const bootstrapEmail = env.SUPER_ADMIN_EMAIL ? normalizeEmail(env.SUPER_ADMIN_EMAIL) : null;
+    const bootstrapPassword = env.SUPER_ADMIN_PASSWORD;
+    const canBootstrap = env.ALLOW_SUPER_ADMIN_BOOTSTRAP && bootstrapEmail && bootstrapPassword;
 
     if (!admin && canBootstrap && email === bootstrapEmail && password === bootstrapPassword) {
       admin = await prisma.user.create({
         data: {
           email,
           passwordHash: await bcrypt.hash(password, 10),
-          firstName: process.env.SUPER_ADMIN_FIRST_NAME || "Platform",
-          lastName: process.env.SUPER_ADMIN_LAST_NAME || "Admin",
+          firstName: env.SUPER_ADMIN_FIRST_NAME,
+          lastName: env.SUPER_ADMIN_LAST_NAME,
           role: "SUPER_ADMIN",
         },
       });
     }
 
     if (!admin) {
+      audit("ADMIN_LOGIN", { req }, { success: false, reason: "admin_not_found" });
       res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
       return;
     }
 
     const isMatch = await bcrypt.compare(password, admin.passwordHash);
     if (!isMatch) {
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, { success: false, reason: "invalid_password" });
       res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
       return;
     }
 
-    const token = jwt.sign(
-      { id: admin.id, email: admin.email, role: admin.role, tenantId: admin.tenantId },
-      env.JWT_SECRET,
-      { expiresIn: "7d", algorithm: "HS256" },
-    );
-    setAdminAuthCookie(res, token);
+    const { accessToken, refreshToken } = await createSession(admin);
+    setAdminAuthCookie(res, accessToken);
+    setAdminRefreshCookie(res, refreshToken);
+
+    audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, { success: true });
 
     res.json({
       message: "تم تسجيل الدخول كمدير للنظام بنجاح",
+      token: accessToken,
       user: {
         id: admin.id,
         email: admin.email,
@@ -79,9 +97,136 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
   }
 };
 
-export const logoutSuperAdmin = async (_req: Request, res: Response): Promise<void> => {
-  clearAdminAuthCookie(res);
-  res.json({ message: "تم تسجيل خروج مدير النظام بنجاح" });
+export const refreshAdminAccessToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const rawRefreshToken = req.cookies?.riwaq_admin_refresh;
+    if (!rawRefreshToken || typeof rawRefreshToken !== "string") {
+      res.status(401).json({ error: "Unauthorized: Admin refresh token missing" });
+      return;
+    }
+
+    const parsed = parseRefreshToken(rawRefreshToken);
+    if (!parsed) {
+      audit("ADMIN_REFRESH_FAILURE", { req }, { reason: "malformed_token" });
+      res.status(401).json({ error: "Unauthorized: Invalid admin refresh token" });
+      return;
+    }
+
+    const { jti, secret } = parsed;
+
+    const tokenRecord = await prisma.refreshToken.findUnique({
+      where: { jti },
+      include: { user: true },
+    });
+
+    if (!tokenRecord || tokenRecord.revokedAt || tokenRecord.expiresAt <= new Date() || tokenRecord.user.role !== "SUPER_ADMIN") {
+      audit("ADMIN_REFRESH_FAILURE", { req }, {
+        reason: tokenRecord
+          ? tokenRecord.revokedAt
+            ? "revoked"
+            : tokenRecord.expiresAt <= new Date()
+              ? "expired"
+              : "role_not_super_admin"
+          : "jti_not_found",
+      });
+      res.status(401).json({ error: "Unauthorized: Invalid admin refresh token" });
+      return;
+    }
+
+    const isValid = await compareRefreshToken(secret, tokenRecord.tokenHash);
+    if (!isValid) {
+      audit("ADMIN_REFRESH_FAILURE", { req, actorId: tokenRecord.user.id, actorRole: tokenRecord.user.role }, {
+        reason: "hash_mismatch",
+      });
+      res.status(401).json({ error: "Unauthorized: Invalid admin refresh token" });
+      return;
+    }
+
+    const user = tokenRecord.user;
+    const rotationResult = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: tokenRecord.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (count === 0) {
+        return { replayed: true };
+      }
+
+      const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
+      const newRefreshTokenHash = await hashRefreshToken(newSecret);
+
+      await tx.refreshToken.create({
+        data: {
+          jti: newJti,
+          tokenHash: newRefreshTokenHash,
+          userId: user.id,
+          expiresAt: getRefreshTokenExpiryDate(),
+        },
+      });
+
+      const accessToken = signAccessToken({
+        id: user.id,
+        role: user.role,
+        tenantId: user.tenantId,
+      });
+
+      return { accessToken, refreshToken: newRefreshToken };
+    });
+
+    if ("replayed" in rotationResult) {
+      audit("ADMIN_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role }, {
+        reason: "concurrent_reuse",
+      });
+      res.status(401).json({ error: "Unauthorized: Refresh token has already been used" });
+      return;
+    }
+
+    const { accessToken, refreshToken: newRefreshToken } = rotationResult;
+
+    setAdminAuthCookie(res, accessToken);
+    setAdminRefreshCookie(res, newRefreshToken);
+
+    audit("ADMIN_REFRESH", { req, actorId: user.id, actorRole: user.role });
+
+    res.json({
+      message: "Admin token refreshed",
+      token: accessToken,
+      role: user.role,
+      firstName: user.firstName,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const logoutSuperAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    const userRole = req.user?.role;
+    if (userId) {
+      await prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    // If the admin was impersonating a teacher, revoke the specific impersonated
+    // refresh token so the impersonated session cannot outlive the admin session.
+    const impersonatedJti = getImpersonationRefreshJtiCookie(req);
+    if (impersonatedJti) {
+      await prisma.refreshToken.updateMany({
+        where: { jti: impersonatedJti, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    audit("AUTH_LOGOUT", { req, actorId: userId, actorRole: userRole });
+    clearAdminAuthCookie(res);
+    clearImpersonationCookies(res);
+    res.json({ message: "تم تسجيل خروج مدير النظام بنجاح" });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const getPlatformMetrics = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -142,20 +287,27 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
   }
 };
 
-export const getAllTenants = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const getAllTenants = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const tenants = await prisma.tenant.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        users: {
-          where: { role: "TENANT_ADMIN" },
-          select: { firstName: true, lastName: true, email: true, phone: true },
-        },
-        _count: { select: { users: true, courses: true } },
-      },
-    });
+    const { page, limit, offset } = getPagination(req, 50, 100);
 
-    res.json({ tenants });
+    const [tenants, total] = await Promise.all([
+      prisma.tenant.findMany({
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+        include: {
+          users: {
+            where: { role: "TENANT_ADMIN" },
+            select: { firstName: true, lastName: true, email: true, phone: true },
+          },
+          _count: { select: { users: true, courses: true } },
+        },
+      }),
+      prisma.tenant.count(),
+    ]);
+
+    res.json({ tenants, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -172,8 +324,15 @@ export const createTenantByAdmin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    if (teacherPassword.length < 8) {
-      res.status(400).json({ error: "كلمة مرور المعلم يجب ألا تقل عن 8 أحرف" });
+    if (!isWithinMaxLength(name, LENGTH_LIMITS.title) || !isWithinMaxLength(email, LENGTH_LIMITS.email) ||
+        (teacherName !== undefined && isNonEmptyString(teacherName) && !isWithinMaxLength(teacherName, LENGTH_LIMITS.firstName)) ||
+        (teacherPhone !== undefined && isNonEmptyString(teacherPhone) && !isWithinMaxLength(teacherPhone, LENGTH_LIMITS.phone))) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
+    if (teacherPassword.length < 12) {
+      res.status(400).json({ error: "كلمة مرور المعلم يجب ألا تقل عن 12 حرفًا" });
       return;
     }
 
@@ -229,6 +388,12 @@ export const createTenantByAdmin = async (req: Request, res: Response, next: Nex
       return { tenant, user };
     });
 
+    audit("ADMIN_TENANT_CREATE", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
+      tenantId: result.tenant.id,
+      tenantSubdomain: result.tenant.subdomain,
+      adminUserId: result.user.id,
+    });
+
     res.status(201).json({ message: "تم إنشاء الأكاديمية وحساب المعلم بنجاح", ...result });
   } catch (error) {
     next(error);
@@ -250,6 +415,12 @@ export const toggleTenantStatus = async (req: Request, res: Response, next: Next
       data: { status },
     });
 
+    audit("ADMIN_TENANT_TOGGLE_STATUS", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
+      tenantId: tenant.id,
+      tenantSubdomain: tenant.subdomain,
+      newStatus: status,
+    });
+
     res.json({ message: `Academy successfully marked as ${status}`, tenant });
   } catch (error) {
     next(error);
@@ -267,9 +438,41 @@ export const updateTenantPlan = async (req: Request, res: Response, next: NextFu
       return;
     }
 
-    const tenant = await prisma.tenant.update({
-      where: { id },
-      data: { plan },
+    const tenant = await prisma.$transaction(async (tx) => {
+      const updatedTenant = await tx.tenant.update({
+        where: { id },
+        data: { plan },
+      });
+
+      const existingSubscription = await tx.tenantSubscription.findUnique({
+        where: { tenantId: id }
+      });
+
+      if (existingSubscription) {
+        await tx.tenantSubscription.update({
+          where: { tenantId: id },
+          data: { plan }
+        });
+      } else {
+        await tx.tenantSubscription.create({
+          data: {
+            tenantId: id,
+            plan: plan,
+            status: "ACTIVE",
+            billingCycle: "MONTHLY",
+            currentPeriodStart: new Date(),
+            currentPeriodEnd: new Date(new Date().setMonth(new Date().getMonth() + 1))
+          }
+        });
+      }
+
+      return updatedTenant;
+    });
+
+    audit("ADMIN_TENANT_UPDATE_PLAN", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
+      tenantId: tenant.id,
+      tenantSubdomain: tenant.subdomain,
+      newPlan: plan,
     });
 
     res.json({ message: `تم تحديث باقة الأكاديمية بنجاح إلى ${plan}`, tenant });
@@ -303,6 +506,11 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       prisma.tenant.delete({ where: { id } }),
     ]);
 
+    audit("ADMIN_TENANT_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
+      tenantId: id,
+      tenantSubdomain: tenant.subdomain,
+    });
+
     res.json({ message: "تم حذف الأكاديمية وكافة بياناتها بنجاح" });
   } catch (error) {
     next(error);
@@ -320,7 +528,7 @@ export const impersonateTeacher = async (req: Request, res: Response, next: Next
     const [tenant, teacher] = await Promise.all([
       prisma.tenant.findUnique({ where: { id }, select: { subdomain: true } }),
       prisma.user.findFirst({
-        where: { tenantId: id, role: "TENANT_ADMIN" },
+        where: { tenantId: id, role: "TENANT_ADMIN", isSuspended: false },
         select: { id: true, email: true, firstName: true, lastName: true, role: true, tenantId: true },
       }),
     ]);
@@ -330,12 +538,23 @@ export const impersonateTeacher = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const token = jwt.sign(
-      { id: teacher.id, email: teacher.email, role: teacher.role, tenantId: teacher.tenantId },
-      env.JWT_SECRET,
-      { expiresIn: "1d", algorithm: "HS256" },
-    );
-    setImpersonationCookie(res, token);
+    const { accessToken, refreshToken } = await createSession({
+      id: teacher.id,
+      role: teacher.role,
+      tenantId: teacher.tenantId,
+    });
+    const parsedRefresh = parseRefreshToken(refreshToken);
+    setImpersonationCookie(res, accessToken);
+    setImpersonationRefreshCookie(res, refreshToken);
+    if (parsedRefresh) {
+      setImpersonationRefreshJtiCookie(res, parsedRefresh.jti);
+    }
+
+    audit("ADMIN_IMPERSONATE", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
+      targetUserId: teacher.id,
+      targetTenantId: teacher.tenantId,
+      targetTenantSubdomain: tenant.subdomain,
+    });
 
     res.json({
       message: "تم إنشاء التوكن والدخول لحساب المعلم بنجاح",
@@ -353,18 +572,25 @@ export const impersonateTeacher = async (req: Request, res: Response, next: Next
   }
 };
 
-export const getAllPlatformPayments = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const getAllPlatformPayments = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const receipts = await prisma.paymentReceipt.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        student: { select: { id: true, firstName: true, lastName: true, email: true } },
-        course: { select: { id: true, title: true, price: true } },
-        tenant: { select: { id: true, name: true, subdomain: true } },
-      },
-    });
+    const { page, limit, offset } = getPagination(req, 50, 100);
 
-    res.json({ receipts });
+    const [receipts, total] = await Promise.all([
+      prisma.paymentReceipt.findMany({
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+        include: {
+          student: { select: { id: true, firstName: true, lastName: true, email: true } },
+          course: { select: { id: true, title: true, price: true } },
+          tenant: { select: { id: true, name: true, subdomain: true } },
+        },
+      }),
+      prisma.paymentReceipt.count(),
+    ]);
+
+    res.json({ receipts, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -381,13 +607,28 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const receipt = await tx.paymentReceipt.update({
-        where: { id },
+      // Only allow a single transition from PENDING to APPROVED/REJECTED.
+      const { count } = await tx.paymentReceipt.updateMany({
+        where: { id, status: "PENDING" },
         data: { status },
       });
+      if (count === 0) {
+        return null;
+      }
+
+      const receipt = await tx.paymentReceipt.findUniqueOrThrow({ where: { id } });
 
       if (status !== "APPROVED" || !receipt.courseId) {
         return { receipt, enrollment: null };
+      }
+
+      const course = await tx.course.findFirst({
+        where: { id: receipt.courseId, tenantId: receipt.tenantId, isPublished: true },
+        select: { id: true },
+      });
+
+      if (!course) {
+        throw new Error("Course is not published or does not belong to the receipt tenant");
       }
 
       const enrollment = await tx.enrollment.upsert({
@@ -409,10 +650,214 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       return { receipt, enrollment };
     });
 
+    if (!result) {
+      res.status(404).json({ error: "Pending receipt not found" });
+      return;
+    }
+
+    audit("ADMIN_PAYMENT_UPDATE_STATUS", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId: result.receipt.tenantId }, {
+      receiptId: result.receipt.id,
+      studentId: result.receipt.studentId,
+      courseId: result.receipt.courseId,
+      newStatus: status,
+      enrollmentId: result.enrollment?.id ?? null,
+    });
+
     res.json({
       message: `تم تحديث حالة التحويل إلى ${status === "APPROVED" ? "مقبول" : "مرفوض"}`,
       ...result,
     });
+  } catch (error: any) {
+    if (error.message === "Course is not published or does not belong to the receipt tenant") {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+};
+
+export const getPendingSubscriptions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { page, limit, offset } = getPagination(req, 50, 100);
+    const { status } = req.query;
+    
+    const whereClause = status ? { status: String(status) as any } : {};
+
+    const [subscriptions, total] = await Promise.all([
+      prisma.subscriptionPayment.findMany({
+        where: whereClause,
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+        include: {
+          subscription: {
+            select: { id: true, plan: true, status: true, tenant: { select: { id: true, name: true, subdomain: true, plan: true } } }
+          }
+        }
+      }),
+      prisma.subscriptionPayment.count({ where: whereClause })
+    ]);
+
+    res.json({ subscriptions, meta: paginationMeta(page, limit, total) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const approveSubscriptionPayment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const id = getParam(req, "id");
+    if (!id) {
+      res.status(400).json({ error: "Payment id is required" });
+      return;
+    }
+
+    const adminId = req.user?.id;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.subscriptionPayment.updateMany({
+        where: { id, status: "PENDING" },
+        data: { 
+          status: "APPROVED",
+          reviewedAt: new Date(),
+          reviewedBy: adminId || "SYSTEM"
+        }
+      });
+
+      if (count === 0) {
+        throw new Error("Pending payment not found or already processed");
+      }
+
+      const payment = await tx.subscriptionPayment.findUniqueOrThrow({
+        where: { id }
+      });
+
+      const now = new Date();
+      const end = new Date(now);
+      if (payment.billingCycle === "YEARLY") {
+        end.setDate(end.getDate() + 365);
+      } else {
+        end.setDate(end.getDate() + 30);
+      }
+
+      const updatedSubscription = await tx.tenantSubscription.update({
+        where: { id: payment.subscriptionId },
+        data: {
+          plan: payment.requestedPlan,
+          status: "ACTIVE",
+          currentPeriodStart: now,
+          currentPeriodEnd: end,
+          billingCycle: payment.billingCycle
+        }
+      });
+
+      const updatedTenant = await tx.tenant.update({
+        where: { id: payment.tenantId },
+        data: { plan: payment.requestedPlan }
+      });
+
+      return { payment, updatedSubscription, updatedTenant };
+    }, { isolationLevel: "Serializable" });
+
+    audit("ADMIN_APPROVE_SUBSCRIPTION", { req, actorId: adminId, actorRole: req.user?.role }, {
+      paymentId: id,
+      tenantId: result.updatedTenant.id,
+      plan: result.updatedSubscription.plan
+    });
+
+    res.json({ message: "تم الموافقة على الدفع وتحديث الباقة بنجاح", data: result });
+  } catch (error: any) {
+    if (error.message === "Pending payment not found or already processed") {
+      res.status(404).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+};
+
+export const rejectSubscriptionPayment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const id = getParam(req, "id");
+    const { reason } = req.body;
+    
+    if (!id) {
+      res.status(400).json({ error: "Payment id is required" });
+      return;
+    }
+
+    const adminId = req.user?.id;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.subscriptionPayment.updateMany({
+        where: { id, status: "PENDING" },
+        data: { 
+          status: "REJECTED",
+          rejectionReason: typeof reason === "string" ? reason.trim() : null,
+          reviewedAt: new Date(),
+          reviewedBy: adminId || "SYSTEM"
+        }
+      });
+
+      if (count === 0) {
+        throw new Error("Pending payment not found or already processed");
+      }
+
+      return await tx.subscriptionPayment.findUniqueOrThrow({ where: { id } });
+    });
+
+    audit("ADMIN_REJECT_SUBSCRIPTION", { req, actorId: adminId, actorRole: req.user?.role }, {
+      paymentId: id,
+      tenantId: result.tenantId
+    });
+
+    res.json({ message: "تم رفض الدفع", data: result });
+  } catch (error: any) {
+    if (error.message === "Pending payment not found or already processed") {
+      res.status(404).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+};
+
+// ── Platform Settings ──────────────────────────────────────────────────────────
+
+export const getPlatformSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    let settings = await prisma.platformSettings.findUnique({ where: { id: "singleton" } });
+    if (!settings) {
+      settings = await prisma.platformSettings.create({
+        data: { id: "singleton" },
+      });
+    }
+    res.json({ settings });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updatePlatformSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { vodafoneCashNumber, instaPayId, paymentInstructions } = req.body;
+
+    const settings = await prisma.platformSettings.upsert({
+      where: { id: "singleton" },
+      update: {
+        vodafoneCashNumber: vodafoneCashNumber ?? null,
+        instaPayId: instaPayId ?? null,
+        paymentInstructions: paymentInstructions ?? null,
+      },
+      create: {
+        id: "singleton",
+        vodafoneCashNumber: vodafoneCashNumber ?? null,
+        instaPayId: instaPayId ?? null,
+        paymentInstructions: paymentInstructions ?? null,
+      },
+    });
+
+    audit("ADMIN_UPDATE_PLATFORM_SETTINGS", { req, actorId: req.user?.id, actorRole: req.user?.role }, {});
+
+    res.json({ message: "تم تحديث إعدادات الدفع بنجاح", settings });
   } catch (error) {
     next(error);
   }

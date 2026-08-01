@@ -1,0 +1,280 @@
+import { describe, it, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createAgent, resetDatabase, seedTestData, login, SeedResult, TestAgent } from "./setup";
+
+describe("Payment Workflow", () => {
+  let data: SeedResult;
+
+  beforeEach(async () => {
+    await resetDatabase();
+    data = await seedTestData();
+  });
+
+  const asStudent = async (email: string, password: string, subdomain: string): Promise<TestAgent> => {
+    const agent = createAgent();
+    await login(agent, email, password, subdomain);
+    return agent;
+  };
+
+  const asAdmin = async (): Promise<TestAgent> => {
+    const agent = createAgent();
+    await login(agent, data.tenantAdminA.email, data.tenantAdminA.password, data.tenantA.subdomain);
+    return agent;
+  };
+
+  it("full flow: student submits receipt → admin approves → enrollment is created", async () => {
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+    const adminAgent = await asAdmin();
+
+    const receiptRes = await studentAgent
+      .post("/api/payments/receipts")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+      });
+    assert.equal(receiptRes.status, 201);
+    assert.equal(receiptRes.body.receipt.status, "PENDING");
+
+    const approveRes = await adminAgent
+      .post(`/api/payments/${receiptRes.body.receipt.id}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(approveRes.status, 200);
+    assert.equal(approveRes.body.data.updatedReceipt.status, "APPROVED");
+    assert.equal(approveRes.body.data.enrollment.status, "ACTIVE");
+
+    const enrollmentCheck = await studentAgent
+      .get(`/api/courses/${data.courseA.id}/enrollment-status`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(enrollmentCheck.status, 200);
+    assert.equal(enrollmentCheck.body.isEnrolled, true);
+  });
+
+  it("rejects duplicate pending receipt for the same course", async () => {
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+
+    const firstRes = await studentAgent
+      .post("/api/payments/receipts")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+      });
+    assert.equal(firstRes.status, 201);
+
+    const secondRes = await studentAgent
+      .post("/api/payments/receipts")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test2.pdf`,
+      });
+    assert.equal(secondRes.status, 409);
+  });
+
+  it("rejects receipt submission when already enrolled", async () => {
+    const { prisma } = await import("./setup");
+    await prisma.enrollment.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: data.courseA.id,
+        tenantId: data.tenantA.id,
+        status: "ACTIVE",
+      },
+    });
+
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+    const res = await studentAgent
+      .post("/api/payments/receipts")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+      });
+    assert.equal(res.status, 409);
+  });
+
+  it("rejects approval of receipt for unpublished course and rolls back the transaction", async () => {
+    const { prisma } = await import("./setup");
+    const unpublishedCourse = await prisma.course.create({
+      data: {
+        title: "Unpublished",
+        price: 100,
+        isPublished: false,
+        tenantId: data.tenantA.id,
+      },
+    });
+
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: unpublishedCourse.id,
+        amount: 100,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        tenantId: data.tenantA.id,
+        status: "PENDING",
+      },
+    });
+
+    const adminAgent = await asAdmin();
+    const res = await adminAgent
+      .post(`/api/payments/${receipt.id}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(res.status, 404);
+
+    // Transaction rollback: receipt must remain PENDING and no enrollment should be created.
+    const updatedReceipt = await prisma.paymentReceipt.findUnique({
+      where: { id: receipt.id },
+    });
+    assert.equal(updatedReceipt?.status, "PENDING");
+
+    const enrollment = await prisma.enrollment.findFirst({
+      where: { studentId: data.studentA.id, courseId: unpublishedCourse.id, tenantId: data.tenantA.id },
+    });
+    assert.equal(enrollment, null);
+  });
+
+  it("rejects approval of receipt by student", async () => {
+    const { prisma } = await import("./setup");
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        tenantId: data.tenantA.id,
+        status: "PENDING",
+      },
+    });
+
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+    const res = await studentAgent
+      .post(`/api/payments/${receipt.id}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(res.status, 403);
+  });
+
+  it("rejects double approval of the same receipt", async () => {
+    const { prisma } = await import("./setup");
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        tenantId: data.tenantA.id,
+        status: "PENDING",
+      },
+    });
+
+    const adminAgent = await asAdmin();
+    const firstRes = await adminAgent
+      .post(`/api/payments/${receipt.id}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(firstRes.status, 200);
+
+    const secondRes = await adminAgent
+      .post(`/api/payments/${receipt.id}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(secondRes.status, 404);
+  });
+
+  it("rejection flow leaves receipt rejected and no enrollment", async () => {
+    const { prisma } = await import("./setup");
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        tenantId: data.tenantA.id,
+        status: "PENDING",
+      },
+    });
+
+    const adminAgent = await asAdmin();
+    const res = await adminAgent
+      .post(`/api/payments/${receipt.id}/reject`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.status, "REJECTED");
+
+    const enrollment = await prisma.enrollment.findFirst({
+      where: { studentId: data.studentA.id, courseId: data.courseA.id },
+    });
+    assert.equal(enrollment, null);
+  });
+
+  it("rejects cross-tenant payment access", async () => {
+    const { prisma } = await import("./setup");
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentB.id,
+        courseId: data.courseB.id,
+        amount: data.courseB.price,
+        receiptImageUrl: `tenants/${data.tenantB.id}/receipts/test.pdf`,
+        tenantId: data.tenantB.id,
+        status: "PENDING",
+      },
+    });
+
+    const adminAgent = await asAdmin();
+    const res = await adminAgent
+      .post(`/api/payments/${receipt.id}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(res.status, 404);
+  });
+
+  it("handles concurrent approval requests safely", async () => {
+    const { prisma } = await import("./setup");
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        tenantId: data.tenantA.id,
+        status: "PENDING",
+      },
+    });
+
+    const adminAgent = await asAdmin();
+
+    // Fire two approval requests concurrently for the same pending receipt.
+    const [first, second] = await Promise.all([
+      adminAgent
+        .post(`/api/payments/${receipt.id}/approve`)
+        .set("x-tenant-subdomain", data.tenantA.subdomain),
+      adminAgent
+        .post(`/api/payments/${receipt.id}/approve`)
+        .set("x-tenant-subdomain", data.tenantA.subdomain),
+    ]);
+
+    // The application may return 200 for one or both requests (idempotent update)
+    // but must never crash or create duplicate enrollments.
+    const statuses = [first.status, second.status].sort();
+    assert.ok(
+      statuses.every((s) => s === 200 || s === 404),
+      `Expected 200 or 404 statuses, got ${statuses.join(", ")}`
+    );
+    assert.ok(
+      first.status === 200 || second.status === 200,
+      "At least one concurrent approval should succeed"
+    );
+
+    const updatedReceipt = await prisma.paymentReceipt.findUnique({
+      where: { id: receipt.id },
+    });
+    assert.equal(updatedReceipt?.status, "APPROVED");
+
+    const enrollments = await prisma.enrollment.findMany({
+      where: { studentId: data.studentA.id, courseId: data.courseA.id, tenantId: data.tenantA.id },
+    });
+    assert.equal(enrollments.length, 1);
+    assert.equal(enrollments[0].status, "ACTIVE");
+  });
+});

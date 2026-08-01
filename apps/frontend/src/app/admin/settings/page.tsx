@@ -1,0 +1,137 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import api from "@/lib/api";
+
+export default function AdminSettingsPage() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
+
+  const [formData, setFormData] = useState({
+    vodafoneCashNumber: "",
+    instaPayId: "",
+    paymentInstructions: ""
+  });
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const fetchSettings = async () => {
+    try {
+      const res = await api.get("/admin/settings");
+      if (res.data.settings) {
+        setFormData({
+          vodafoneCashNumber: res.data.settings.vodafoneCashNumber || "",
+          instaPayId: res.data.settings.instaPayId || "",
+          paymentInstructions: res.data.settings.paymentInstructions || ""
+        });
+      }
+    } catch (err: any) {
+      console.error("Failed to fetch settings", err);
+      setError("فشل في تحميل الإعدادات");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    setSuccess(false);
+
+    try {
+      await api.put("/admin/settings", formData);
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 3000);
+    } catch (err: any) {
+      console.error("Failed to save settings", err);
+      setError(err.response?.data?.error || "حدث خطأ أثناء حفظ الإعدادات");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-[400px] flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6" dir="rtl">
+      <div>
+        <h1 className="text-3xl font-black text-foreground mb-2">إعدادات المنصة</h1>
+        <p className="text-muted font-medium">إدارة بيانات الدفع الخاصة بالمنصة لاشتراكات المعلمين.</p>
+      </div>
+
+      <div className="bg-surface glass-panel border border-border-ui rounded-[2.5rem] p-8 shadow-sm">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          
+          {error && (
+            <div className="p-4 bg-danger-50 text-danger-600 rounded-2xl text-sm font-bold border border-danger-100">
+              {error}
+            </div>
+          )}
+          
+          {success && (
+            <div className="p-4 bg-primary-50 text-primary-700 rounded-2xl text-sm font-bold border border-emerald-100">
+              تم حفظ الإعدادات بنجاح
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="text-sm font-bold text-foreground ms-1">رقم فودافون كاش للمنصة</label>
+              <input
+                type="text"
+                value={formData.vodafoneCashNumber}
+                onChange={(e) => setFormData({ ...formData, vodafoneCashNumber: e.target.value })}
+                className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600 focus:bg-surface glass-panel transition-colors"
+                placeholder="010XXXXXXXX"
+                dir="ltr"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-bold text-foreground ms-1">معرف إنستاباي للمنصة (InstaPay ID)</label>
+              <input
+                type="text"
+                value={formData.instaPayId}
+                onChange={(e) => setFormData({ ...formData, instaPayId: e.target.value })}
+                className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600 focus:bg-surface glass-panel transition-colors"
+                placeholder="riwaq@instapay"
+                dir="ltr"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-bold text-foreground ms-1">تعليمات الدفع (تظهر للمعلمين)</label>
+            <textarea
+              value={formData.paymentInstructions}
+              onChange={(e) => setFormData({ ...formData, paymentInstructions: e.target.value })}
+              className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600 focus:bg-surface glass-panel transition-colors min-h-[100px]"
+              placeholder="يرجى تحويل المبلغ المطلوب إلى أحد الحسابات الموضحة وإرفاق صورة الإيصال."
+            />
+          </div>
+
+          <div className="pt-4 flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="bg-gradient-to-r from-primary-600 to-primary-500 text-white px-8 py-3 rounded-2xl text-sm font-bold shadow-lg shadow-primary-500/30 hover:shadow-xl hover:shadow-primary-500/40 hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? "جاري الحفظ..." : "حفظ الإعدادات"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

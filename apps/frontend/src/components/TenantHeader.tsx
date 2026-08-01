@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import RiwaqLogo from "./RiwaqLogo";
+import { ThemeToggle } from "./ThemeToggle";
 
-export default function TenantHeader({ tenantName }: { tenantName: string, tenantSubdomain: string, darkMode?: boolean }) {
+export default function TenantHeader({ tenantName }: { tenantName: string }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [role, setRole] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
@@ -33,77 +34,98 @@ export default function TenantHeader({ tenantName }: { tenantName: string, tenan
       });
   }, []);
 
-  const handleLogout = () => {
-    api.post("/auth/logout").catch(() => undefined);
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Ignore network errors on logout
+    }
+    
     localStorage.removeItem("riwaq_role");
     localStorage.removeItem("riwaq_name");
+    localStorage.removeItem("riwaq_token");
+    localStorage.removeItem("riwaq_refresh_token");
 
     setIsLoggedIn(false);
     setRole(null);
     setName(null);
     setIsSuspended(false);
-    router.refresh();
+    
+    // Force a hard reload to ensure all states and client caches are completely wiped
+    window.location.href = "/";
   };
 
   return (
     <>
-      <div className="sticky top-3 md:top-4 z-50 max-w-7xl mx-auto px-4 sm:px-6 pointer-events-auto">
-        <header className="w-full bg-white/90 backdrop-blur-2xl border border-slate-200/90 shadow-xl shadow-slate-200/40 rounded-3xl transition-all duration-300 px-6 py-3.5 flex justify-between items-center">
-          <Link href={`/`} className="flex items-center gap-3.5 group">
-            <RiwaqLogo className="w-10 h-10 transition-transform group-hover:scale-105" />
+      <div className="w-full sticky top-0 z-50 bg-surface/95 backdrop-blur-xl border-b border-border-ui shadow-sm">
+        <header className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+          {/* Logo & Academy Name */}
+          <Link href="/" className="flex items-center gap-3.5 group">
+            <div className="p-2 rounded-2xl bg-surface-hover border border-border-ui/60 shadow-sm group-hover:scale-105 transition-transform duration-300">
+              <RiwaqLogo />
+            </div>
             <div className="flex flex-col">
-              <span className="text-lg md:text-xl font-black text-slate-900 tracking-tight group-hover:text-emerald-600 transition-colors leading-tight">
+              <span className="text-lg font-black text-foreground group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors tracking-tight">
                 {tenantName}
               </span>
-              <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest font-mono">
+              <span className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-wider font-mono flex items-center gap-1.5 mt-0.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 أكاديمية تعليمية
               </span>
             </div>
           </Link>
 
           {/* Center Links */}
-          <div className="hidden md:flex items-center gap-2 text-xs font-bold text-slate-600">
-            <Link href="/" className="px-4 py-2 rounded-xl hover:bg-slate-100/80 hover:text-slate-900 transition-all">
+          <div className="hidden md:flex items-center gap-1.5 bg-surface-hover p-1.5 rounded-full border border-border-ui text-sm font-black text-foreground shadow-inner">
+            <Link href="/" className="px-5 py-2 rounded-full hover:bg-surface hover:text-primary-600 dark:hover:text-primary-400 transition-all">
               الرئيسية
             </Link>
-            <Link href="#courses" className="px-4 py-2 rounded-xl hover:bg-slate-100/80 hover:text-slate-900 transition-all">
+            <a href="#courses" className="px-5 py-2 rounded-full hover:bg-surface hover:text-primary-600 dark:hover:text-primary-400 transition-all">
               المحاضرات المتاحة
-            </Link>
+            </a>
           </div>
 
           {/* User Auth Action Pills */}
           <nav className="flex items-center gap-3">
+            <ThemeToggle />
             {isLoggedIn ? (
               <div className="flex items-center gap-3">
                 {name && (
-                  <div className="hidden sm:flex items-center gap-2 bg-slate-100/80 border border-slate-200/80 px-3.5 py-1.5 rounded-2xl">
-                    <div className="w-6 h-6 rounded-full bg-emerald-600 text-white font-black text-xs flex items-center justify-center">
+                  <div className="hidden sm:flex items-center gap-2.5 bg-surface-hover border border-border-ui px-4 py-2 rounded-full shadow-sm">
+                    <div className="w-7 h-7 rounded-full gradient-primary text-white font-black text-xs flex items-center justify-center shadow-md shadow-primary-500/20">
                       {name.charAt(0)}
                     </div>
-                    <span className="font-bold text-xs text-slate-800">{name}</span>
+                    <span className="font-black text-sm text-foreground">{name}</span>
                   </div>
                 )}
                 
                 {role === "TENANT_ADMIN" && (
-                  <Link href={`/dashboard`} className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 rounded-2xl font-bold text-xs transition-all shadow-sm">
+                  <Link href={`/dashboard`} className="inline-flex items-center gap-2 px-5 py-2.5 gradient-primary hover:gradient-primary-hover text-white rounded-full font-black text-sm transition-all shadow-md shadow-primary-500/20 hover:scale-105">
                     <span>لوحة المعلم</span>
-                    <svg className="w-3.5 h-3.5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                    <svg className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                  </Link>
+                )}
+
+                {role === "STUDENT" && (
+                  <Link href={`/requests`} className="inline-flex items-center gap-2 px-5 py-2.5 bg-surface-hover hover:bg-surface text-foreground border border-border-ui rounded-full font-black text-sm transition-all shadow-sm">
+                    <svg className="w-4 h-4 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <span>طلباتي</span>
                   </Link>
                 )}
 
                 <button 
                   onClick={handleLogout} 
-                  className="font-bold text-xs text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 px-3.5 py-2 rounded-2xl transition-all"
+                  className="font-black text-sm text-muted hover:text-danger-500 hover:bg-danger-500/10 border border-transparent hover:border-danger-500/20 px-4 py-2 rounded-full transition-all"
                 >
                   تسجيل الخروج
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <Link href="/login" className="font-bold text-xs text-slate-700 hover:text-slate-900 hover:bg-slate-100 px-4 py-2 rounded-2xl transition-all">
+                <Link href="/login" className="font-black text-sm text-foreground hover:bg-surface-hover px-5 py-2.5 rounded-full transition-all border border-transparent hover:border-border-ui">
                   تسجيل الدخول
                 </Link>
-                <Link href="/register" className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-2xl font-bold text-xs shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 hover:scale-[1.02] active:scale-95 transition-all">
+                <Link href="/register" className="px-6 py-2.5 gradient-primary hover:gradient-primary-hover text-white rounded-full font-black text-sm shadow-lg shadow-primary-500/25 hover:scale-105 active:scale-95 transition-all">
                   إنشاء حساب
                 </Link>
               </div>

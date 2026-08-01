@@ -1,11 +1,18 @@
 import { Request, Response, NextFunction } from "express";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { PrismaClient } from "@riwaq/database";
+import { prisma } from "@riwaq/database";
 import crypto from "crypto";
 import { getTenantId, isNonEmptyString } from "../utils/request";
+import { s3Client, S3_BUCKET } from "../config/s3";
+import {
+  isValidFileSize,
+  isValidReceiptUpload,
+  isValidVideoUpload,
+  isValidAttachmentUpload,
+  sanitizeFileName,
+} from "../utils/storage";
 
-const prisma = new PrismaClient();
 const MAX_RECEIPT_SIZE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
 
@@ -14,25 +21,6 @@ interface PresignedUrlRequest {
   fileType: string;
   fileSize?: number;
 }
-
-const s3 = new S3Client({
-  region: process.env.AWS_REGION || "us-east-1",
-  credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "minioadmin",
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "minioadmin",
-  },
-  endpoint: process.env.AWS_ENDPOINT || "http://localhost:9000",
-  forcePathStyle: true,
-});
-
-const sanitizeFileName = (fileName: string) => {
-  return fileName.trim().replace(/[^a-zA-Z0-9.-]/g, "_").slice(0, 120);
-};
-
-const validateDeclaredSize = (fileSize: unknown, maxSize: number): boolean => {
-  if (fileSize === undefined) return true;
-  return Number.isFinite(Number(fileSize)) && Number(fileSize) > 0 && Number(fileSize) <= maxSize;
-};
 
 export const generateUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
@@ -43,14 +31,14 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
       return;
     }
 
-    const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
-    if (!allowedTypes.includes(fileType)) {
-      res.status(400).json({ error: "Invalid file type. Only JPG, PNG, and PDF are allowed." });
+    const validation = isValidReceiptUpload(fileName, fileType);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
       return;
     }
 
-    if (!validateDeclaredSize(fileSize, MAX_RECEIPT_SIZE_BYTES)) {
-      res.status(400).json({ error: "Receipt file is too large." });
+    if (!isValidFileSize(fileSize, MAX_RECEIPT_SIZE_BYTES)) {
+      res.status(400).json({ error: "Receipt file size is required and must be between 1 byte and 10 MB." });
       return;
     }
 
@@ -62,9 +50,11 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
 
     const objectKey = `tenants/${tenantId}/receipts/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
     const command = new PutObjectCommand({
-      Bucket: process.env.AWS_S3_BUCKET || "riwaq-storage-bucket",
+      Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
+      ContentLength: fileSize,
+      ContentDisposition: "attachment",
       Metadata: {
         tenantId,
         uploadedBy: req.user?.id || "unknown",
@@ -72,7 +62,13 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
       },
     });
 
-    const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
+    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
+    let uploadUrl: string;
+    if (isDevMockStorage) {
+      uploadUrl = `http://localhost:4000/api/uploads/local-direct-upload?key=${encodeURIComponent(objectKey)}`;
+    } else {
+      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+    }
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
     console.error("[S3 Upload Error]:", error);
@@ -89,14 +85,14 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
       return;
     }
 
-    const allowedTypes = ["video/mp4", "video/webm"];
-    if (!allowedTypes.includes(fileType)) {
-      res.status(400).json({ error: "Invalid format. Only MP4 and WebM videos are allowed." });
+    const validation = isValidVideoUpload(fileName, fileType);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
       return;
     }
 
-    if (!validateDeclaredSize(fileSize, MAX_VIDEO_SIZE_BYTES)) {
-      res.status(400).json({ error: "Video file is too large." });
+    if (!isValidFileSize(fileSize, MAX_VIDEO_SIZE_BYTES)) {
+      res.status(400).json({ error: "Video file size is required and must be between 1 byte and 2 GB." });
       return;
     }
 
@@ -106,7 +102,10 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
       return;
     }
 
-    const course = await prisma.course.findFirst({ where: { id: courseId, tenantId }, select: { id: true } });
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, tenantId },
+      select: { id: true, tenantId: true },
+    });
     if (!course) {
       res.status(404).json({ error: "Course not found or unauthorized access attempt." });
       return;
@@ -114,9 +113,10 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
 
     const objectKey = `tenants/${tenantId}/courses/${courseId}/lessons/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
     const command = new PutObjectCommand({
-      Bucket: process.env.AWS_S3_BUCKET || "riwaq-storage-bucket",
+      Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
+      ContentLength: fileSize,
       Metadata: {
         tenantId,
         courseId,
@@ -125,10 +125,119 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
       },
     });
 
-    const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 900 });
+    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
+    let uploadUrl: string;
+    if (isDevMockStorage) {
+      uploadUrl = `http://localhost:4000/api/uploads/local-direct-upload?key=${encodeURIComponent(objectKey)}`;
+    } else {
+      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
+    }
+
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
     console.error("[S3 Video Upload Error]:", error);
     res.status(500).json({ error: "Failed to generate video upload URL." });
   }
 };
+
+export const generateAttachmentUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { lessonId, fileName, fileType, fileSize } = req.body;
+
+    if (!isNonEmptyString(lessonId) || !isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+      res.status(400).json({ error: "lessonId, fileName, and fileType are required." });
+      return;
+    }
+
+    const validation = isValidAttachmentUpload(fileName, fileType);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    // Attachments should not exceed 50 MB
+    if (!isValidFileSize(fileSize, 50 * 1024 * 1024)) {
+      res.status(400).json({ error: "Attachment file size must be between 1 byte and 50 MB." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Tenant context is missing." });
+      return;
+    }
+
+    const lesson = await prisma.lesson.findFirst({
+      where: { id: lessonId, tenantId },
+      select: { id: true, tenantId: true },
+    });
+    if (!lesson) {
+      res.status(404).json({ error: "Lesson not found or unauthorized access attempt." });
+      return;
+    }
+
+    const objectKey = `tenants/${tenantId}/attachments/${lessonId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+    const command = new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: objectKey,
+      ContentType: fileType,
+      ContentLength: fileSize,
+      ContentDisposition: `attachment; filename="${fileName}"`,
+      Metadata: {
+        tenantId,
+        lessonId,
+        uploadedBy: req.user?.id || "unknown",
+        purpose: "lesson-attachment",
+      },
+    });
+
+    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
+    let uploadUrl: string;
+    if (isDevMockStorage) {
+      uploadUrl = `http://localhost:4000/api/uploads/local-direct-upload?key=${encodeURIComponent(objectKey)}`;
+    } else {
+      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
+    }
+
+    res.json({ uploadUrl, key: objectKey });
+  } catch (error) {
+    console.error("[S3 Attachment Upload Error]:", error);
+    res.status(500).json({ error: "Failed to generate attachment upload URL." });
+  }
+};
+
+import fs from "fs";
+import path from "path";
+
+export const handleLocalDirectUpload = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const key = req.query.key as string;
+    if (!key || typeof key !== "string") {
+      res.status(400).json({ error: "Missing upload key parameter." });
+      return;
+    }
+
+    const filePath = path.join(process.cwd(), "uploads", key);
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+
+    const writeStream = fs.createWriteStream(filePath);
+    req.pipe(writeStream);
+
+    writeStream.on("finish", () => {
+      res.status(200).json({ message: "File uploaded successfully locally", key });
+    });
+
+    writeStream.on("error", (err) => {
+      console.error("[Local Write Error]:", err);
+      res.status(500).json({ error: "Failed to write file locally." });
+    });
+  } catch (err) {
+    console.error("[Local Upload Error]:", err);
+    res.status(500).json({ error: "Local upload failed." });
+  }
+};
+
+

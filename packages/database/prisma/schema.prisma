@@ -42,6 +42,29 @@ enum PaymentStatus {
   REJECTED
 }
 
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum CouponDiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE
+  ESSAY
+}
+
 // --- MODELS ---
 
 model Tenant {
@@ -68,33 +91,60 @@ model Tenant {
   enrollments         Enrollment[]
   payments            PaymentReceipt[]
   reviews             CourseReview[]
+  subscription        TenantSubscription?
+  lessonComments      LessonComment[]
+  lessonLikes         LessonLike[]
+  coupons             Coupon[]
+  quizzes             Quiz[]
+  quizResults         QuizResult[]
 
   @@index([subdomain])
 }
 
 model User {
-  id           String   @id @default(uuid())
+  id           String         @id @default(uuid())
   email        String
   passwordHash String
   firstName    String
   lastName     String
   phone        String?
-  role         UserRole @default(STUDENT)
-  isSuspended  Boolean  @default(false)
+  role         UserRole       @default(STUDENT)
+  isSuspended  Boolean        @default(false)
 
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
-  tenant       Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   enrollments  Enrollment[]
   payments     PaymentReceipt[]
   reviews      CourseReview[]
+  refreshTokens RefreshToken[]
+  lessonComments LessonComment[]
+  lessonLikes    LessonLike[]
+  quizResults    QuizResult[]
 
   @@unique([email, tenantId])
   @@index([tenantId])
+}
+
+model RefreshToken {
+  id          String    @id @default(uuid())
+  // Public token identifier (JTI) used for O(1) indexed lookup.
+  jti         String    @unique
+  // Hash of the secret portion of the refresh token.
+  tokenHash   String
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+  // jti is already indexed by the @unique constraint above.
 }
 
 model Course {
@@ -116,8 +166,11 @@ model Course {
   enrollments  Enrollment[]
   payments     PaymentReceipt[]
   reviews      CourseReview[]
+  coupons      Coupon[]
 
   @@index([tenantId])
+  @@index([tenantId, isPublished])
+  @@index([tenantId, createdAt])
 }
 
 model Module {
@@ -139,6 +192,8 @@ model Module {
 
   @@index([courseId])
   @@index([tenantId])
+  @@index([tenantId, courseId])
+  @@index([courseId, order])
 }
 
 model Lesson {
@@ -157,12 +212,16 @@ model Lesson {
   tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   attachments   Attachment[]
+  comments      LessonComment[]
+  likes         LessonLike[]
+  quiz          Quiz?
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@index([moduleId])
   @@index([tenantId])
+  @@index([moduleId, order])
 }
 
 model Attachment {
@@ -184,6 +243,55 @@ model Attachment {
   @@index([tenantId])
 }
 
+model LessonComment {
+  id          String   @id @default(uuid())
+  content     String   @db.Text
+  isReply     Boolean  @default(false)
+  
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // For nested replies (one level deep is enough)
+  parentId    String?
+  parent      LessonComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     LessonComment[] @relation("CommentReplies")
+
+  // Strict Tenant Isolation
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([lessonId])
+  @@index([tenantId])
+  @@index([parentId])
+}
+
+model LessonLike {
+  id          String   @id @default(uuid())
+  
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Strict Tenant Isolation
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+
+  @@unique([lessonId, userId])
+  @@index([lessonId])
+  @@index([tenantId])
+}
+
+
 model Enrollment {
   id          String           @id @default(uuid())
   status      EnrollmentStatus @default(ACTIVE)
@@ -203,6 +311,8 @@ model Enrollment {
 
   @@unique([studentId, courseId])
   @@index([tenantId])
+  @@index([tenantId, studentId, status])
+  @@index([tenantId, courseId])
 }
 
 model PaymentReceipt {
@@ -230,6 +340,9 @@ model PaymentReceipt {
   updatedAt       DateTime      @updatedAt
 
   @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, studentId, status])
+  @@index([tenantId, createdAt])
 }
 
 model CourseReview {
@@ -252,4 +365,165 @@ model CourseReview {
 
   @@unique([studentId, courseId])
   @@index([tenantId])
+  @@index([tenantId, courseId])
+}
+
+model TenantSubscription {
+  id                 String             @id @default(uuid())
+  plan               SubscriptionPlan   @default(FREE)
+  status             SubscriptionStatus @default(TRIAL)
+  billingCycle       BillingCycle       @default(MONTHLY)
+
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+
+  tenantId           String             @unique
+  tenant             Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  payments           SubscriptionPayment[]
+
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model SubscriptionPayment {
+  id              String             @id @default(uuid())
+  amount          Decimal            @db.Decimal(10, 2)
+  currency        String             @default("EGP")
+  receiptImageUrl String
+  status          PaymentStatus      @default(PENDING)
+  notes           String?            @db.Text
+  rejectionReason String?
+
+  senderPhone     String?
+  paymentMethod   String             @default("VODAFONE_CASH")
+
+  requestedPlan   SubscriptionPlan
+  billingCycle    BillingCycle       @default(MONTHLY)
+
+  subscriptionId  String
+  subscription    TenantSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  tenantId        String
+
+  reviewedAt      DateTime?
+  reviewedBy      String?
+
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([tenantId, status])
+}
+
+model PlatformSettings {
+  id                   String   @id @default("singleton")
+  vodafoneCashNumber   String?
+  instaPayId           String?
+  paymentInstructions  String?  @db.Text
+
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Coupon {
+  id            String             @id @default(uuid())
+  code          String
+  discountType  CouponDiscountType @default(PERCENTAGE)
+  discountValue Decimal            @db.Decimal(10, 2)
+  maxUses       Int                @default(100)
+  usedCount     Int                @default(0)
+  expiresAt     DateTime?
+  isActive      Boolean            @default(true)
+
+  courseId      String?
+  course        Course?            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  tenantId      String
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model Quiz {
+  id           String         @id @default(uuid())
+  title        String
+  passingScore Int            @default(70)
+
+  lessonId     String         @unique
+  lesson       Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  tenantId     String
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  questions    QuizQuestion[]
+  results      QuizResult[]
+
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([tenantId])
+  @@index([lessonId])
+}
+
+model QuizQuestion {
+  id           String       @id @default(uuid())
+  questionText String       @db.Text
+  type         QuestionType @default(MCQ)
+  points       Int          @default(1)
+  sampleAnswer String?      @db.Text
+
+  quizId       String
+  quiz         Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  options      QuizOption[]
+
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([quizId])
+}
+
+model QuizOption {
+  id           String       @id @default(uuid())
+  optionText   String       @db.Text
+  isCorrect    Boolean      @default(false)
+
+  questionId   String
+  question     QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([questionId])
+}
+
+model QuizResult {
+  id           String   @id @default(uuid())
+  score        Int
+  passed       Boolean  @default(false)
+  totalPoints  Int      @default(0)
+  earnedPoints Int      @default(0)
+  answers      Json?
+
+  studentId    String
+  student      User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  quizId       String
+  quiz         Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([studentId])
+  @@index([quizId])
 }

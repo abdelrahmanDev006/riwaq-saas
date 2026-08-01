@@ -12,7 +12,7 @@ export default function StudentsPage() {
 
   // Edit Modal State
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
-  const [editForm, setEditForm] = useState({ firstName: "", lastName: "", email: "" });
+  const [editForm, setEditForm] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [saveLoading, setSaveLoading] = useState(false);
 
   // Center Modal Notification & Confirmation State
@@ -84,7 +84,8 @@ export default function StudentsPage() {
     setEditForm({
       firstName: student.firstName || "",
       lastName: student.lastName || "",
-      email: student.email || ""
+      email: student.email || "",
+      phone: student.phone || ""
     });
   };
 
@@ -146,22 +147,23 @@ export default function StudentsPage() {
 
   if (loading) return (
     <div className="flex h-96 items-center justify-center">
-      <div className="w-16 h-16 border-4 border-emerald-500/30 border-t-emerald-600 rounded-full animate-spin"></div>
+      <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
     </div>
   );
 
   return (
-    <div className="space-y-8 pb-24 text-slate-800 font-sans">
+    <div className="space-y-8 pb-24 text-foreground font-sans relative">
+      <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay pointer-events-none rounded-[3rem]"></div>
       <header>
-        <h1 className="text-4xl font-black text-slate-900 tracking-tight">إدارة الطلاب 👨‍🎓</h1>
-        <p className="text-base text-slate-600 font-medium mt-2">إدارة طلاب أكاديميتك ومتابعة التسجيلات والتحكم بالحسابات.</p>
+        <h1 className="text-4xl font-black text-foreground tracking-tight">إدارة الطلاب 👨‍🎓</h1>
+        <p className="text-base text-muted font-medium mt-2">إدارة طلاب أكاديميتك ومتابعة التسجيلات والتحكم بالحسابات.</p>
       </header>
 
-      <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-surface rounded-[2.5rem] p-8 md:p-10 border border-border-ui shadow-sm overflow-hidden glass-panel">
         <div className="flex justify-between items-center mb-8">
-          <h2 className="text-2xl font-black text-slate-900 flex items-center gap-3">
+          <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
             قائمة الطلاب المسجلين
-            <span className="text-xs font-bold bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-full border border-emerald-200">
+            <span className="text-xs font-bold bg-success/10 text-success px-4 py-1.5 rounded-full border border-success/20">
               {students.length} طالب
             </span>
           </h2>
@@ -170,12 +172,12 @@ export default function StudentsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500 text-sm">
-                <th className="py-4 px-6 font-bold text-start">الطالب</th>
-                <th className="py-4 px-6 font-bold text-start">الدورة</th>
-                <th className="py-4 px-6 font-bold text-center">تاريخ الانضمام</th>
-                <th className="py-4 px-6 font-bold text-center">الحالة</th>
-                <th className="py-4 px-6 font-bold text-end">الإجراءات والتحكم</th>
+              <tr className="border-b border-border-ui text-muted text-sm">
+                <th className="py-4 px-6 font-bold text-start whitespace-nowrap">الطالب</th>
+                <th className="py-4 px-6 font-bold text-start whitespace-nowrap">الدورة</th>
+                <th className="py-4 px-6 font-bold text-center whitespace-nowrap">تاريخ الانضمام</th>
+                <th className="py-4 px-6 font-bold text-center whitespace-nowrap">الحالة</th>
+                <th className="py-4 px-6 font-bold text-end whitespace-nowrap">الإجراءات والتحكم</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -183,49 +185,52 @@ export default function StudentsPage() {
                 const isSuspended = student.isSuspended || (student.enrollments && student.enrollments.some((e: any) => e.status === "SUSPENDED"));
 
                 return (
-                  <tr key={student.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-5 px-6">
-                      <div className="flex flex-col">
-                        <span className="text-slate-900 font-black text-base whitespace-nowrap">{student.firstName} {student.lastName}</span>
-                        <span className="text-slate-500 font-medium text-xs mt-0.5 whitespace-nowrap" dir="ltr">{student.email}</span>
+                  <tr key={student.id} className="hover:bg-background transition-colors">
+                    <td className="py-5 px-6 whitespace-nowrap">
+                      <div className="flex flex-col items-start">
+                        <span className="text-foreground font-black text-base">{student.firstName} {student.lastName}</span>
+                        <span className="text-muted font-bold text-xs mt-0.5">{student.email}</span>
+                        {student.phone && (
+                          <span className="text-primary-600/90 font-bold text-[11px] mt-0.5" dir="ltr">{student.phone}</span>
+                        )}
                       </div>
                     </td>
                     <td className="py-5 px-6">
                       {student.enrollments && student.enrollments.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5 max-w-xs">
                           {student.enrollments.map((enrollment: any) => (
-                            <div key={enrollment.id} className="inline-flex items-center gap-1.5 bg-slate-50 text-slate-800 border border-slate-200 px-3 py-1 rounded-xl text-xs font-bold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                            <div key={enrollment.id} className="inline-flex items-center gap-1.5 bg-background text-foreground border border-border-ui px-3 py-1 rounded-xl text-xs font-bold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-success/100 shrink-0"></span>
                               <span className="truncate max-w-[160px]">{enrollment.course?.title || "دورة دراسية"}</span>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-slate-400 text-xs font-bold bg-slate-100 px-3 py-1 rounded-xl">غير مشترك</span>
+                        <span className="text-muted text-xs font-bold bg-surface-hover px-3 py-1 rounded-xl">غير مشترك</span>
                       )}
                     </td>
-                    <td className="py-5 px-6 text-center text-slate-600 font-bold text-sm">
+                    <td className="py-5 px-6 text-center text-muted font-bold text-sm whitespace-nowrap">
                       {new Date(student.createdAt).toLocaleDateString("ar-EG")}
                     </td>
-                    <td className="py-5 px-6 text-center">
+                    <td className="py-5 px-6 text-center whitespace-nowrap">
                       {isSuspended ? (
-                        <span className="inline-flex items-center gap-2 bg-rose-50 text-rose-700 border border-rose-200 px-4 py-1.5 rounded-full text-xs font-black">
+                        <span className="inline-flex items-center gap-1.5 bg-danger-500/10 text-danger-600 dark:text-danger-400 border border-danger-500/20 px-3 py-1.5 rounded-full text-xs font-black shadow-sm">
                           موقوف مؤقتاً
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-1.5 rounded-full text-xs font-black">
+                        <span className="inline-flex items-center gap-1.5 bg-success-500/10 text-success-600 dark:text-success-400 border border-success-500/20 px-3 py-1.5 rounded-full text-xs font-black shadow-sm">
                           نشط
                         </span>
                       )}
                     </td>
-                    <td className="py-5 px-6 text-end">
+                    <td className="py-5 px-6 text-end whitespace-nowrap">
                       <div className="flex items-center justify-end gap-2">
 
                         {/* Toggle Suspend Button */}
                         <button
                           onClick={() => toggleStudentStatus(student.id)}
                           disabled={processingId === student.id}
-                          className={`px-4 py-2 rounded-xl font-bold transition-all disabled:opacity-50 text-xs border shadow-sm ${isSuspended ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'}`}
+                          className={`px-4 py-2 rounded-xl font-bold transition-all disabled:opacity-50 text-xs border shadow-sm ${isSuspended ? 'gradient-primary text-white border-primary-600 hover:gradient-primary-hover' : 'bg-warning-500/10 text-warning-600 border-warning-500/20 hover:bg-warning-500/20'}`}
                         >
                           {processingId === student.id ? "جاري..." : isSuspended ? "تنشيط الحساب" : "إيقاف مؤقت"}
                         </button>
@@ -234,7 +239,7 @@ export default function StudentsPage() {
                         <button
                           onClick={() => handleStartEdit(student)}
                           disabled={processingId === student.id}
-                          className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl font-bold text-xs transition-colors"
+                          className="px-3.5 py-2 bg-surface-hover hover:bg-surface-hover/80 text-foreground border border-border-ui rounded-xl font-bold text-xs transition-colors shadow-sm"
                         >
                           تعديل ✏️
                         </button>
@@ -243,11 +248,10 @@ export default function StudentsPage() {
                         <button
                           onClick={() => handleDeleteStudent(student.id, `${student.firstName} ${student.lastName}`)}
                           disabled={processingId === student.id}
-                          className="px-3.5 py-2 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs hover:bg-rose-100 transition-colors"
+                          className="px-3.5 py-2 bg-danger-500/10 text-danger-600 border border-danger-500/20 rounded-xl font-bold text-xs hover:bg-danger-500/20 transition-colors shadow-sm"
                         >
                           حذف 🗑️
                         </button>
-
                       </div>
                     </td>
                   </tr>
@@ -258,7 +262,7 @@ export default function StudentsPage() {
 
           {students.length === 0 && (
             <div className="text-center py-12">
-              <p className="text-slate-500 font-bold text-base">لا يوجد طلاب مسجلين حتى الآن.</p>
+              <p className="text-muted font-bold text-base">لا يوجد طلاب مسجلين حتى الآن.</p>
             </div>
           )}
         </div>
@@ -267,12 +271,12 @@ export default function StudentsPage() {
       {/* Edit Student Modal */}
       {editingStudent && mounted && createPortal(
         <div className="fixed inset-0 z-[9999] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
-          <div className="bg-white rounded-[2.5rem] p-8 md:p-10 max-w-md w-full shadow-2xl space-y-6 border border-slate-200 text-slate-800 relative">
-            <div className="flex justify-between items-center border-b border-slate-100 pb-4">
-              <h3 className="text-2xl font-black text-slate-900">تعديل بيانات الطالب ✏️</h3>
+          <div className="bg-surface rounded-[2.5rem] p-8 md:p-10 max-w-md w-full shadow-2xl space-y-6 border border-border-ui text-foreground relative glass-panel">
+            <div className="flex justify-between items-center border-b border-border-ui pb-4">
+              <h3 className="text-2xl font-black text-foreground">تعديل بيانات الطالب ✏️</h3>
               <button
                 onClick={() => setEditingStudent(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center font-bold transition-colors"
+                className="w-8 h-8 rounded-full bg-surface-hover text-muted hover:text-muted flex items-center justify-center font-bold transition-colors"
               >
                 ✕
               </button>
@@ -280,48 +284,58 @@ export default function StudentsPage() {
 
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-600 mb-1.5 block">الاسم الأول *</label>
+                <label className="text-xs font-bold text-muted mb-1.5 block">الاسم الأول *</label>
                 <input
                   type="text"
                   value={editForm.firstName}
                   onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 font-medium text-sm focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-foreground font-medium text-sm focus:outline-none focus:border-primary-600"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600 mb-1.5 block">الاسم الأخير / العائلة *</label>
+                <label className="text-xs font-bold text-muted mb-1.5 block">الاسم الأخير / العائلة *</label>
                 <input
                   type="text"
                   value={editForm.lastName}
                   onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 font-medium text-sm focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-foreground font-medium text-sm focus:outline-none focus:border-primary-600"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600 mb-1.5 block">البريد الإلكتروني *</label>
+                <label className="text-xs font-bold text-muted mb-1.5 block">البريد الإلكتروني *</label>
                 <input
                   type="email"
                   value={editForm.email}
                   onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 font-medium text-sm focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-foreground font-medium text-sm focus:outline-none focus:border-primary-600"
                   dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-muted block uppercase tracking-wider ms-1">رقم الموبايل</label>
+                <input
+                  type="text"
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                  className="w-full mt-1.5 bg-background border border-border-ui rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-indigo-500 transition-colors"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <div className="flex items-center gap-3 pt-6 border-t border-border-ui/50">
               <button
                 onClick={() => setEditingStudent(null)}
-                className="px-5 py-3 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
+                className="px-5 py-3 text-sm font-bold text-muted hover:bg-surface-hover rounded-xl"
               >
                 إلغاء
               </button>
               <button
                 onClick={handleSaveEdit}
                 disabled={saveLoading}
-                className="px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-xl text-sm shadow-md disabled:opacity-50"
+                className="px-6 py-3 gradient-primary text-white font-bold rounded-xl text-sm shadow-md disabled:opacity-50"
               >
                 {saveLoading ? "جاري الحفظ..." : "حفظ التغييرات ✨"}
               </button>
@@ -333,12 +347,12 @@ export default function StudentsPage() {
 
       {/* Center Modal Notification Overlay */}
       {modalState && mounted && createPortal(
-        <div className="fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-slate-100 text-center space-y-5">
-            <div className={`w-16 h-16 rounded-2xl mx-auto flex items-center justify-center border shadow-sm ${
-              modalState.type === "success" ? "bg-emerald-50 text-emerald-600 border-emerald-200" :
-              modalState.type === "error" ? "bg-rose-50 text-rose-600 border-rose-200" :
-              "bg-amber-50 text-amber-600 border-amber-200"
+        <div className="fixed inset-0 z-[99999] bg-background/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-surface rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-border-ui text-center space-y-5 glass-panel">
+            <div className={`w-16 h-16 rounded-[2rem] mx-auto flex items-center justify-center border shadow-sm ${
+              modalState.type === "success" ? "bg-success/10 text-success border-success/20" :
+              modalState.type === "error" ? "bg-danger/10 text-danger border-danger/20" :
+              "bg-warning/10 text-warning border-warning/20"
             }`}>
               {modalState.type === "success" ? (
                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
@@ -350,13 +364,13 @@ export default function StudentsPage() {
             </div>
 
             <div>
-              <h3 className="text-xl font-black text-slate-900">{modalState.title}</h3>
-              <p className="text-xs font-medium text-slate-500 mt-2 leading-relaxed">{modalState.message}</p>
+              <h3 className="text-xl font-black text-foreground">{modalState.title}</h3>
+              <p className="text-xs font-medium text-muted mt-2 leading-relaxed">{modalState.message}</p>
             </div>
 
             <button
               onClick={() => setModalState(null)}
-              className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl text-sm transition-all shadow-lg shadow-indigo-600/20"
+              className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-[2rem] text-sm transition-all shadow-lg shadow-primary-500/20"
             >
               حسناً، فهمت
             </button>
@@ -367,21 +381,21 @@ export default function StudentsPage() {
 
       {/* Confirmation Dialog Overlay */}
       {confirmAction && mounted && createPortal(
-        <div className="fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-slate-100 text-center space-y-6">
-            <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 mx-auto flex items-center justify-center shadow-sm">
+        <div className="fixed inset-0 z-[99999] bg-background/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-surface rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-border-ui text-center space-y-6 glass-panel">
+            <div className="w-16 h-16 rounded-[2rem] bg-danger/10 text-danger border border-danger/20 mx-auto flex items-center justify-center shadow-sm">
               <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
             </div>
 
             <div>
-              <h3 className="text-xl font-black text-slate-900">{confirmAction.title}</h3>
-              <p className="text-xs font-medium text-slate-500 mt-2 leading-relaxed">{confirmAction.message}</p>
+              <h3 className="text-xl font-black text-foreground">{confirmAction.title}</h3>
+              <p className="text-xs font-medium text-muted mt-2 leading-relaxed">{confirmAction.message}</p>
             </div>
 
             <div className="flex gap-3 pt-2">
               <button
                 onClick={() => setConfirmAction(null)}
-                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-xs transition-colors"
+                className="flex-1 py-3 bg-surface-hover hover:bg-surface-hover/80 text-muted font-bold rounded-xl text-xs transition-colors"
               >
                 إلغاء
               </button>

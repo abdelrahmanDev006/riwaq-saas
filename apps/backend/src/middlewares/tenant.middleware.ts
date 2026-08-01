@@ -1,7 +1,6 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient, UserRole } from "@riwaq/database";
+import { prisma, UserRole } from "@riwaq/database";
 
-const prisma = new PrismaClient();
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 const readHeaderValue = (value: string | string[] | undefined): string | undefined => {

@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@riwaq/database";
-import { getParam, getTenantId, isNonEmptyString, normalizeEmail } from "../utils/request";
-
-const prisma = new PrismaClient();
+import { prisma } from "@riwaq/database";
+import { getPagination, getParam, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail, paginationMeta } from "../utils/request";
+import { audit } from "../utils/audit";
 
 const safeStudentSelect = {
   id: true,
@@ -12,7 +11,6 @@ const safeStudentSelect = {
   phone: true,
   role: true,
   isSuspended: true,
-  tenantId: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -25,29 +23,37 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
       return;
     }
 
-    const students = await prisma.user.findMany({
-      where: {
-        tenantId,
-        role: "STUDENT",
-        NOT: [
-          { email: { startsWith: "deleted_" } },
-          { lastName: { contains: "(حساب محذوف)" } },
-        ],
-      },
-      select: {
-        ...safeStudentSelect,
-        enrollments: {
-          select: {
-            id: true,
-            status: true,
-            course: { select: { id: true, title: true } },
+    const { page, limit, offset } = getPagination(req, 50, 100);
+    const where = {
+      tenantId,
+      role: "STUDENT" as const,
+      NOT: [
+        { email: { startsWith: "deleted_" } },
+        { lastName: { contains: "(حساب محذوف)" } },
+      ],
+    };
+
+    const [students, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        select: {
+          ...safeStudentSelect,
+          enrollments: {
+            select: {
+              id: true,
+              status: true,
+              course: { select: { id: true, title: true } },
+            },
           },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.user.count({ where }),
+    ]);
 
-    res.json({ students });
+    res.json({ students, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -63,30 +69,39 @@ export const toggleStudentStatus = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const student = await prisma.user.findFirst({
-      where: { id: studentId, tenantId, role: "STUDENT" },
-      select: { id: true, isSuspended: true },
+    // Atomic operation: verify ownership and mutate inside the same transaction.
+    const result = await prisma.$transaction(async (tx) => {
+      const student = await tx.user.findFirst({
+        where: { id: studentId, tenantId, role: "STUDENT" },
+        select: { id: true, isSuspended: true },
+      });
+      if (!student) return null;
+
+      const newIsSuspended = !student.isSuspended;
+
+      await tx.user.update({
+        where: { id: student.id },
+        data: { isSuspended: newIsSuspended },
+      });
+      await tx.enrollment.updateMany({
+        where: { studentId, tenantId },
+        data: { status: newIsSuspended ? "SUSPENDED" : "ACTIVE" },
+      });
+
+      return { newIsSuspended };
     });
 
-    if (!student) {
+    if (!result) {
       res.status(404).json({ error: "Student not found" });
       return;
     }
 
-    const newIsSuspended = !student.isSuspended;
+    audit("STUDENT_STATUS_TOGGLE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      studentId,
+      newIsSuspended: result.newIsSuspended,
+    });
 
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: studentId },
-        data: { isSuspended: newIsSuspended },
-      }),
-      prisma.enrollment.updateMany({
-        where: { studentId, tenantId },
-        data: { status: newIsSuspended ? "SUSPENDED" : "ACTIVE" },
-      }),
-    ]);
-
-    res.json({ message: "Student status updated", isSuspended: newIsSuspended });
+    res.json({ message: "Student status updated", isSuspended: result.newIsSuspended });
   } catch (error) {
     next(error);
   }
@@ -104,14 +119,15 @@ export const updateStudent = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    if (req.body.email !== undefined && !email) {
-      res.status(400).json({ error: "Valid email is required" });
+    if ((firstName !== undefined && isNonEmptyString(firstName) && !isWithinMaxLength(firstName, LENGTH_LIMITS.firstName)) ||
+        (lastName !== undefined && isNonEmptyString(lastName) && !isWithinMaxLength(lastName, LENGTH_LIMITS.lastName)) ||
+        (email !== undefined && !isWithinMaxLength(email, LENGTH_LIMITS.email))) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
       return;
     }
 
-    const student = await prisma.user.findFirst({ where: { id: studentId, tenantId, role: "STUDENT" } });
-    if (!student) {
-      res.status(404).json({ error: "Student not found" });
+    if (req.body.email !== undefined && !email) {
+      res.status(400).json({ error: "Valid email is required" });
       return;
     }
 
@@ -126,14 +142,33 @@ export const updateStudent = async (req: Request, res: Response, next: NextFunct
       }
     }
 
-    const updated = await prisma.user.update({
-      where: { id: studentId },
-      data: {
-        ...(isNonEmptyString(firstName) && { firstName: firstName.trim() }),
-        ...(isNonEmptyString(lastName) && { lastName: lastName.trim() }),
-        ...(email && { email }),
-      },
-      select: safeStudentSelect,
+    // Atomic update that verifies ownership and mutates inside the same transaction.
+    const updated = await prisma.$transaction(async (tx) => {
+      const student = await tx.user.findFirst({
+        where: { id: studentId, tenantId, role: "STUDENT" },
+        select: { id: true },
+      });
+      if (!student) return null;
+
+      return tx.user.update({
+        where: { id: student.id },
+        data: {
+          ...(isNonEmptyString(firstName) && { firstName: firstName.trim() }),
+          ...(isNonEmptyString(lastName) && { lastName: lastName.trim() }),
+          ...(email && { email }),
+        },
+        select: safeStudentSelect,
+      });
+    });
+
+    if (!updated) {
+      res.status(404).json({ error: "Student not found" });
+      return;
+    }
+
+    audit("STUDENT_UPDATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      studentId: updated.id,
+      emailChanged: !!email,
     });
 
     res.json({ message: "Student updated successfully", student: updated });
@@ -152,23 +187,76 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    const student = await prisma.user.findFirst({
-      where: { id: studentId, tenantId, role: "STUDENT" },
-      select: { id: true },
+    // Use deleteMany for the user mutation as well so tenantId (and role) are part
+    // of the mutation condition itself, preventing a race between read and delete.
+    const result = await prisma.$transaction(async (tx) => {
+      const student = await tx.user.findFirst({
+        where: { id: studentId, tenantId, role: "STUDENT" },
+        select: { id: true },
+      });
+      if (!student) return null;
+
+      await tx.enrollment.deleteMany({ where: { studentId, tenantId } });
+      await tx.paymentReceipt.deleteMany({ where: { studentId, tenantId } });
+      await tx.courseReview.deleteMany({ where: { studentId, tenantId } });
+      await tx.user.deleteMany({
+        where: { id: studentId, tenantId, role: "STUDENT" },
+      });
+
+      return { deleted: true };
     });
-    if (!student) {
+
+    if (!result) {
       res.status(404).json({ error: "Student not found" });
       return;
     }
 
-    await prisma.$transaction([
-      prisma.enrollment.deleteMany({ where: { studentId, tenantId } }),
-      prisma.paymentReceipt.deleteMany({ where: { studentId, tenantId } }),
-      prisma.courseReview.deleteMany({ where: { studentId, tenantId } }),
-      prisma.user.delete({ where: { id: studentId } }),
-    ]);
+    audit("STUDENT_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      studentId,
+    });
 
     res.json({ message: "Student deleted successfully" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getMyRequests = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req);
+    const studentId = req.user?.id;
+
+    if (!tenantId || !studentId) {
+      res.status(403).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const { page, limit, offset } = getPagination(req, 20, 50);
+
+    const [requests, total] = await Promise.all([
+      prisma.paymentReceipt.findMany({
+        where: {
+          tenantId,
+          studentId,
+        },
+        include: {
+          course: {
+            select: {
+              title: true,
+              thumbnailUrl: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.paymentReceipt.count({
+        where: { tenantId, studentId },
+      }),
+    ]);
+
+    res.json({ requests, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }

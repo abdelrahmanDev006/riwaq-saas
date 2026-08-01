@@ -6,7 +6,7 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden relative font-sans">
+    <div className="flex h-screen bg-background text-foreground overflow-hidden relative font-sans">
       {/* Teacher Sidebar */}
       <Sidebar />
 

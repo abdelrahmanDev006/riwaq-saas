@@ -1,9 +1,7 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@riwaq/database";
+import { prisma } from "@riwaq/database";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
-import { getParam } from "../utils/request";
-
-const prisma = new PrismaClient();
+import { getPagination, getParam, paginationMeta } from "../utils/request";
 
 export const getPublicTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -12,6 +10,8 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
       res.status(404).json({ error: "Tenant not found" });
       return;
     }
+
+    const { page, limit, offset } = getPagination(req, 50, 100);
 
     const tenant = await prisma.tenant.findFirst({
       where: { subdomain, status: "ACTIVE" },
@@ -30,6 +30,8 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
             price: true,
             createdAt: true,
           },
+          skip: offset,
+          take: limit,
         },
       },
     });
@@ -39,7 +41,20 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    res.json({ tenant });
+    const totalCourses = await prisma.course.count({
+      where: { tenantId: tenant.id, isPublished: true },
+    });
+
+    res.json({
+      tenant: {
+        name: tenant.name,
+        subdomain: tenant.subdomain,
+        courses: tenant.courses,
+      },
+      meta: {
+        courses: paginationMeta(page, limit, totalCourses),
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -100,7 +115,6 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
     const [course] = tenant.courses;
     res.json({
       tenant: {
-        id: tenant.id,
         name: tenant.name,
         subdomain: tenant.subdomain,
       },

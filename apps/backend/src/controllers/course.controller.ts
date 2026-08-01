@@ -1,17 +1,55 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@riwaq/database";
-import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
+import { prisma, Prisma } from "@riwaq/database";
+import { getParam, getPagination, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
 import { getPlanLimits } from "../config/plans";
+import { isValidThumbnailUrl, validateVideoUrl } from "../utils/storage";
+import { audit } from "../utils/audit";
 
-const prisma = new PrismaClient();
+type LessonWithoutVideoUrl = Omit<Prisma.LessonGetPayload<{}>, "videoUrl">;
 
-const stripPrivateLessonFields = (course: any) => ({
-  ...course,
-  modules: course.modules?.map((moduleItem: any) => ({
-    ...moduleItem,
-    lessons: moduleItem.lessons?.map(({ videoUrl: _videoUrl, ...lesson }: any) => lesson),
-  })),
-});
+type ModuleWithPublicLessons = Omit<Prisma.ModuleGetPayload<{}>, "lessons"> & {
+  lessons: LessonWithoutVideoUrl[];
+};
+
+type CourseWithPublicModules = Omit<Prisma.CourseGetPayload<{}>, "modules" | "tenantId"> & {
+  modules: ModuleWithPublicLessons[];
+};
+
+const stripPrivateLessonFields = (course: Prisma.CourseGetPayload<{ include: { modules: { include: { lessons: true } } } }>): CourseWithPublicModules => {
+  const { tenantId: _tenantId, ...rest } = course;
+  const modules: ModuleWithPublicLessons[] = rest.modules.map((moduleItem) => {
+    const { lessons, ...moduleRest } = moduleItem as any;
+    return {
+      ...moduleRest,
+      lessons: lessons.map(({ videoUrl: _videoUrl, ...lesson }: any) => lesson),
+    };
+  });
+
+  return {
+    ...rest,
+    modules,
+  };
+};
+
+const courseListSelect = {
+  id: true,
+  title: true,
+  description: true,
+  thumbnailUrl: true,
+  price: true,
+  isPublished: true,
+  createdAt: true,
+  updatedAt: true,
+  modules: {
+    orderBy: { order: "asc" as const },
+    select: {
+      id: true,
+      title: true,
+      order: true,
+      _count: { select: { lessons: true } },
+    },
+  },
+};
 
 export const createCourse = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -21,6 +59,11 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
 
     if (!tenantId || !isNonEmptyString(title) || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
       res.status(400).json({ error: "Course title and a valid non-negative price are required" });
+      return;
+    }
+
+    if (!isWithinMaxLength(title, LENGTH_LIMITS.title) || (description !== undefined && isNonEmptyString(description) && !isWithinMaxLength(description, LENGTH_LIMITS.description))) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
       return;
     }
 
@@ -55,6 +98,11 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
       },
     });
 
+    audit("COURSE_CREATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      courseId: course.id,
+      title: course.title,
+    });
+
     res.status(201).json({ message: "Course created successfully", course });
   } catch (error) {
     next(error);
@@ -70,21 +118,31 @@ export const getCourses = async (req: Request, res: Response, next: NextFunction
     }
 
     const studentView = req.user?.role === "STUDENT";
-    const courses = await prisma.course.findMany({
-      where: {
-        tenantId,
-        ...(studentView ? { isPublished: true } : {}),
-      },
-      include: {
-        modules: {
-          orderBy: { order: "asc" },
-          include: { lessons: { orderBy: { order: "asc" } } },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const { page, limit, offset } = getPagination(req, 50, 100);
 
-    res.json({ courses: studentView ? courses.map(stripPrivateLessonFields) : courses });
+    const [courses, total] = await Promise.all([
+      prisma.course.findMany({
+        where: {
+          tenantId,
+          ...(studentView ? { isPublished: true } : {}),
+        },
+        select: courseListSelect,
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.course.count({
+        where: {
+          tenantId,
+          ...(studentView ? { isPublished: true } : {}),
+        },
+      }),
+    ]);
+
+    res.json({
+      courses,
+      meta: paginationMeta(page, limit, total),
+    });
   } catch (error) {
     next(error);
   }
@@ -98,6 +156,11 @@ export const createModule = async (req: Request, res: Response, next: NextFuncti
 
     if (!tenantId || !courseId || !isNonEmptyString(title)) {
       res.status(400).json({ error: "Course id, tenant context, and module title are required" });
+      return;
+    }
+
+    if (!isWithinMaxLength(title, LENGTH_LIMITS.title)) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
       return;
     }
 
@@ -133,9 +196,20 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    if (!isWithinMaxLength(title, LENGTH_LIMITS.title) || (description !== undefined && isNonEmptyString(description) && !isWithinMaxLength(description, LENGTH_LIMITS.description))) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
     const moduleItem = await prisma.module.findFirst({ where: { id: moduleId, tenantId } });
     if (!moduleItem) {
       res.status(404).json({ error: "Module not found or unauthorized" });
+      return;
+    }
+
+    const videoValidation = validateVideoUrl(videoUrl, tenantId);
+    if (!videoValidation.valid) {
+      res.status(400).json({ error: videoValidation.error });
       return;
     }
 
@@ -149,6 +223,12 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
         moduleId,
         tenantId,
       },
+    });
+
+    audit("LESSON_CREATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      courseId: moduleItem.courseId,
+      moduleId,
+      lessonId: lesson.id,
     });
 
     res.status(201).json({ message: "Lesson created", lesson });
@@ -168,9 +248,9 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const course = await prisma.course.findFirst({ where: { id: courseId, tenantId } });
-    if (!course) {
-      res.status(404).json({ error: "Course not found" });
+    if ((title !== undefined && isNonEmptyString(title) && !isWithinMaxLength(title, LENGTH_LIMITS.title)) ||
+        (description !== undefined && isNonEmptyString(description) && !isWithinMaxLength(description, LENGTH_LIMITS.description))) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
       return;
     }
 
@@ -180,15 +260,45 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const updatedCourse = await prisma.course.update({
-      where: { id: course.id },
-      data: {
-        ...(isNonEmptyString(title) && { title: title.trim() }),
-        ...(description !== undefined && { description: isNonEmptyString(description) ? description.trim() : null }),
-        ...(thumbnailUrl !== undefined && { thumbnailUrl: isNonEmptyString(thumbnailUrl) ? thumbnailUrl.trim() : null }),
-        ...(parsedPrice !== undefined && { price: parsedPrice }),
-        ...(typeof isPublished === "boolean" && { isPublished }),
-      },
+    if (thumbnailUrl !== undefined) {
+      const thumbnailValidation = isValidThumbnailUrl(thumbnailUrl, tenantId);
+      if (!thumbnailValidation.valid) {
+        res.status(400).json({ error: thumbnailValidation.error });
+        return;
+      }
+    }
+
+    // Atomic update: verify ownership and mutate inside the same transaction
+    // to prevent race conditions where a record could change between read and write.
+    const updatedCourse = await prisma.$transaction(async (tx) => {
+      const existing = await tx.course.findFirst({
+        where: { id: courseId, tenantId },
+        select: { id: true },
+      });
+      if (!existing) return null;
+
+      return tx.course.update({
+        where: { id: existing.id },
+        data: {
+          ...(isNonEmptyString(title) && { title: title.trim() }),
+          ...(description !== undefined && { description: isNonEmptyString(description) ? description.trim() : null }),
+          ...(thumbnailUrl !== undefined && { thumbnailUrl: isNonEmptyString(thumbnailUrl) ? thumbnailUrl.trim() : null }),
+          ...(parsedPrice !== undefined && { price: parsedPrice }),
+          ...(typeof isPublished === "boolean" && { isPublished }),
+        },
+      });
+    });
+
+    if (!updatedCourse) {
+      res.status(404).json({ error: "Course not found" });
+      return;
+    }
+
+    audit("COURSE_UPDATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      courseId: updatedCourse.id,
+      titleChanged: isNonEmptyString(title),
+      priceChanged: parsedPrice !== undefined,
+      publishChanged: typeof isPublished === "boolean",
     });
 
     res.json({ message: "Course updated", course: updatedCourse });
@@ -207,13 +317,22 @@ export const deleteCourse = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const course = await prisma.course.findFirst({ where: { id: courseId, tenantId } });
-    if (!course) {
+    // Use deleteMany so the tenantId is part of the mutation condition itself.
+    // This prevents a race condition where the record could change between
+    // the read and the delete, and avoids relying on the prior findFirst result.
+    const { count } = await prisma.course.deleteMany({
+      where: { id: courseId, tenantId },
+    });
+
+    if (count === 0) {
       res.status(404).json({ error: "Course not found" });
       return;
     }
 
-    await prisma.course.delete({ where: { id: course.id } });
+    audit("COURSE_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      courseId,
+    });
+
     res.json({ message: "Course deleted successfully" });
   } catch (error) {
     next(error);
@@ -267,19 +386,32 @@ export const updateModule = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const moduleItem = await prisma.module.findFirst({ where: { id: moduleId, tenantId } });
-    if (!moduleItem) {
-      res.status(404).json({ error: "Module not found" });
+    if (title !== undefined && isNonEmptyString(title) && !isWithinMaxLength(title, LENGTH_LIMITS.title)) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
       return;
     }
 
-    const updatedModule = await prisma.module.update({
-      where: { id: moduleId },
-      data: {
-        ...(isNonEmptyString(title) && { title: title.trim() }),
-        ...(order !== undefined && Number.isInteger(Number(order)) && { order: Number(order) }),
-      },
+    // Atomic update that verifies ownership and mutates inside the same transaction.
+    const updatedModule = await prisma.$transaction(async (tx) => {
+      const existing = await tx.module.findFirst({
+        where: { id: moduleId, tenantId },
+        select: { id: true },
+      });
+      if (!existing) return null;
+
+      return tx.module.update({
+        where: { id: existing.id },
+        data: {
+          ...(isNonEmptyString(title) && { title: title.trim() }),
+          ...(order !== undefined && Number.isInteger(Number(order)) && { order: Number(order) }),
+        },
+      });
     });
+
+    if (!updatedModule) {
+      res.status(404).json({ error: "Module not found" });
+      return;
+    }
 
     res.json({ message: "Module updated", module: updatedModule });
   } catch (error) {
@@ -298,26 +430,53 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const lessonItem = await prisma.lesson.findFirst({ where: { id: lessonId, tenantId } });
-    if (!lessonItem) {
+    if ((title !== undefined && isNonEmptyString(title) && !isWithinMaxLength(title, LENGTH_LIMITS.title)) ||
+        (description !== undefined && isNonEmptyString(description) && !isWithinMaxLength(description, LENGTH_LIMITS.description))) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
+    if (videoUrl !== undefined) {
+      const videoValidation = validateVideoUrl(videoUrl, tenantId);
+      if (!videoValidation.valid) {
+        res.status(400).json({ error: videoValidation.error });
+        return;
+      }
+    }
+
+    // Atomic update that verifies ownership and mutates inside the same transaction.
+    const updatedLesson = await prisma.$transaction(async (tx) => {
+      const existing = await tx.lesson.findFirst({
+        where: { id: lessonId, tenantId },
+        select: { id: true },
+      });
+      if (!existing) return null;
+
+      return tx.lesson.update({
+        where: { id: existing.id },
+        data: {
+          ...(isNonEmptyString(title) && { title: title.trim() }),
+          ...(description !== undefined && { description: isNonEmptyString(description) ? description.trim() : null }),
+          ...(videoUrl !== undefined && { videoUrl: isNonEmptyString(videoUrl) ? videoUrl.trim() : null }),
+          ...(typeof isFreePreview === "boolean" && { isFreePreview }),
+          ...(order !== undefined && Number.isInteger(Number(order)) && { order: Number(order) }),
+        },
+      });
+    });
+
+    if (!updatedLesson) {
       res.status(404).json({ error: "Lesson not found" });
       return;
     }
 
-    const updatedLesson = await prisma.lesson.update({
-      where: { id: lessonId },
-      data: {
-        ...(isNonEmptyString(title) && { title: title.trim() }),
-        ...(description !== undefined && { description: isNonEmptyString(description) ? description.trim() : null }),
-        ...(videoUrl !== undefined && { videoUrl: isNonEmptyString(videoUrl) ? videoUrl.trim() : null }),
-        ...(typeof isFreePreview === "boolean" && { isFreePreview }),
-        ...(order !== undefined && Number.isInteger(Number(order)) && { order: Number(order) }),
-      },
+    audit("LESSON_UPDATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      lessonId: updatedLesson.id,
+      videoChanged: videoUrl !== undefined,
     });
 
     res.json({ message: "Lesson updated", lesson: updatedLesson });
   } catch (error) {
-    next(error);
+    next(error)
   }
 };
 
@@ -327,7 +486,18 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
     const tenantId = getTenantId(req);
     const studentId = req.user?.id;
 
-    if (!studentId || !tenantId || !courseId || req.user?.role !== "STUDENT") {
+    if (!studentId || !tenantId || !courseId) {
+      res.json({ isEnrolled: false, isSuspended: false });
+      return;
+    }
+
+    const userRole = req.user?.role;
+    if (userRole === "INSTRUCTOR" || userRole === "TENANT_ADMIN" || userRole === "SUPER_ADMIN") {
+      res.json({ isEnrolled: true, isSuspended: false, isPending: false });
+      return;
+    }
+
+    if (userRole !== "STUDENT") {
       res.json({ isEnrolled: false, isSuspended: false });
       return;
     }
@@ -351,9 +521,23 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       },
     });
 
-    res.json({ isEnrolled: !!enrollment, isSuspended: false });
+    if (enrollment) {
+      res.json({ isEnrolled: true, isSuspended: false, isPending: false });
+      return;
+    }
+
+    const pendingReceipt = await prisma.paymentReceipt.findFirst({
+      where: {
+        studentId,
+        courseId,
+        tenantId,
+        status: "PENDING",
+      },
+    });
+
+    res.json({ isEnrolled: false, isSuspended: false, isPending: !!pendingReceipt });
   } catch {
-    res.json({ isEnrolled: false, isSuspended: false });
+    res.json({ isEnrolled: false, isSuspended: false, isPending: false });
   }
 };
 
@@ -367,6 +551,11 @@ export const submitCourseReview = async (req: Request, res: Response, next: Next
 
     if (!tenantId || !studentId || !courseId || !Number.isInteger(rating) || rating < 1 || rating > 5) {
       res.status(400).json({ error: "Valid course, tenant context, and rating between 1 and 5 are required" });
+      return;
+    }
+
+    if (comment.length > LENGTH_LIMITS.comment) {
+      res.status(400).json({ error: "Comment exceeds the maximum allowed length." });
       return;
     }
 
@@ -407,6 +596,12 @@ export const submitCourseReview = async (req: Request, res: Response, next: Next
       },
     });
 
+    audit("REVIEW_SUBMIT", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
+      courseId,
+      reviewId: review.id,
+      rating,
+    });
+
     res.json({ message: "Review saved successfully", review });
   } catch (error) {
     next(error);
@@ -421,14 +616,21 @@ export const getTenantReviews = async (req: Request, res: Response, next: NextFu
       return;
     }
 
-    const reviews = await prisma.courseReview.findMany({
-      where: { tenantId },
-      include: {
-        student: { select: { id: true, firstName: true, lastName: true, email: true, isSuspended: true } },
-        course: { select: { id: true, title: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const { page, limit, offset } = getPagination(req, 50, 100);
+
+    const [reviews, total] = await Promise.all([
+      prisma.courseReview.findMany({
+        where: { tenantId },
+        include: {
+          student: { select: { id: true, firstName: true, lastName: true, email: true, isSuspended: true } },
+          course: { select: { id: true, title: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.courseReview.count({ where: { tenantId } }),
+    ]);
 
     const formattedReviews = reviews.map((rev) => ({
       id: rev.id,
@@ -441,7 +643,7 @@ export const getTenantReviews = async (req: Request, res: Response, next: NextFu
       course: rev.course,
     }));
 
-    res.json({ reviews: formattedReviews });
+    res.json({ reviews: formattedReviews, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }

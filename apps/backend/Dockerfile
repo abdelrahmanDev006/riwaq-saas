@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:20-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
 COPY packages/database/package*.json ./packages/database/
@@ -9,10 +9,30 @@ RUN npm ci --workspace=apps/backend
 COPY packages/database ./packages/database
 COPY apps/backend ./apps/backend
 
-WORKDIR /app
+# Generate Prisma Client (no DB connection required)
 RUN npm run generate -w @riwaq/database
 
+# Compile TypeScript to dist/
 WORKDIR /app/apps/backend
+RUN npx tsc
+
+FROM node:20-alpine
+WORKDIR /app
+
+COPY package*.json ./
+COPY packages/database/package*.json ./packages/database/
+COPY apps/backend/package*.json ./apps/backend/
+RUN npm ci --workspace=packages/database --omit=dev
+RUN npm ci --workspace=apps/backend --omit=dev
+
+COPY packages/database ./packages/database
+COPY apps/backend ./apps/backend
+COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
+COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+
+WORKDIR /app/apps/backend
+RUN chmod +x docker-entrypoint.sh
 
 EXPOSE 4000
-CMD ["npx", "tsx", "src/index.ts"]
+ENTRYPOINT ["./docker-entrypoint.sh"]

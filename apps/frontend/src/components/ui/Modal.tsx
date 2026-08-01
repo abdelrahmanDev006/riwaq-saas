@@ -1,0 +1,82 @@
+"use client";
+
+import * as React from "react";
+import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
+
+export interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  className?: string;
+  size?: "sm" | "md" | "lg";
+}
+
+const sizeClasses = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+};
+
+export default function Modal({ open, onClose, title, description, children, footer, className, size = "md" }: ModalProps) {
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open, onClose]);
+
+  if (!open || !mounted) return null;
+
+  const content = (
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-md animate-in fade-in duration-200"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className={cn(
+          "w-full rounded-[2rem] border border-slate-200 bg-white p-6 md:p-8 shadow-2xl",
+          sizeClasses[size],
+          className
+        )}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {(title || description) && (
+          <div className="mb-6 flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              {title && <h3 className="text-xl font-black text-slate-900">{title}</h3>}
+              {description && <p className="mt-1 text-xs font-medium text-slate-500">{description}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              aria-label="إغلاق"
+            >
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
+        <div className="text-slate-800">{children}</div>
+        {footer && <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-100 pt-4">{footer}</div>}
+      </div>
+    </div>
+  );
+
+  return createPortal(content, document.body);
+}
