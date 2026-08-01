@@ -81,7 +81,7 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
                     <p className="text-xs text-muted mb-2">{(comment.user.role === "STUDENT") ? "طالب" : "معلم"}</p>
                     <p className="text-sm text-foreground/90 font-medium whitespace-pre-wrap leading-relaxed">{comment.content}</p>
                   </div>
-                  <button onClick={() => handleDelete(comment.id)} className="text-danger hover:text-rose-700 bg-danger/10 hover:bg-danger/20 p-2 rounded-lg transition-colors text-xs font-bold">حذف</button>
+                  <button onClick={() => setDeleteConfirmId(comment.id)} className="text-rose-500 hover:text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 rounded-xl transition-colors text-xs font-bold">حذف</button>
                 </div>
 
                 {/* Replies */}
@@ -93,13 +93,7 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
                           <h6 className="font-bold text-xs text-foreground">{reply.user.firstName} {reply.user.lastName} <span className="text-indigo-600 px-2 py-0.5 bg-indigo-50 rounded-full text-[10px]">رد</span></h6>
                           <p className="text-sm text-foreground/80 mt-1">{reply.content}</p>
                         </div>
-            <button 
-              onClick={() => setDeleteConfirmId(comment.id)}
-              className="text-muted/60 hover:text-rose-500 text-xs transition-colors p-1 rounded-lg hover:bg-rose-500/10"
-              title="حذف التعليق"
-            >
-              حذف التعليق
-            </button>
+                        <button onClick={() => setDeleteConfirmId(reply.id)} className="text-rose-500 hover:text-rose-600 text-xs font-bold">حذف</button>
                       </div>
                     ))}
                   </div>
