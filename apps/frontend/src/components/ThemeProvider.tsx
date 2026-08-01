@@ -1,18 +1,57 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ThemeProvider as NextThemesProvider, type ThemeProviderProps } from "next-themes";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
-  const [mounted, setMounted] = useState(false);
+interface ThemeContextType {
+  theme: string;
+  setTheme: (theme: string) => void;
+}
+
+const ThemeContext = createContext<ThemeContextType>({
+  theme: "dark",
+  setTheme: () => {},
+});
+
+export function ThemeProvider({
+  children,
+  defaultTheme = "dark",
+}: {
+  children: React.ReactNode;
+  defaultTheme?: string;
+  attribute?: string;
+  enableSystem?: boolean;
+  [key: string]: any;
+}) {
+  const [theme, setThemeState] = useState<string>("dark");
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    const stored = localStorage.getItem("riwaq_theme");
+    const activeTheme = stored || defaultTheme || "dark";
+    setThemeState(activeTheme);
+    const root = document.documentElement;
+    if (activeTheme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+  }, [defaultTheme]);
 
-  if (!mounted) {
-    return <>{children}</>;
-  }
+  const setTheme = (newTheme: string) => {
+    setThemeState(newTheme);
+    localStorage.setItem("riwaq_theme", newTheme);
+    const root = document.documentElement;
+    if (newTheme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+  };
 
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  return (
+    <ThemeContext.Provider value={{ theme, setTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
 }
+
+export const useTheme = () => useContext(ThemeContext);
