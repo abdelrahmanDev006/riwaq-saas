@@ -137,9 +137,16 @@ export default function AdminFinancePage() {
       </div>
 
       <div className="bg-surface glass-panel rounded-[2.5rem] p-8 md:p-12 border border-border-ui shadow-sm overflow-hidden">
-        <h2 className="text-2xl font-black text-foreground mb-8">
-          {activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل تحويلات الأكاديميات"}
-        </h2>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <h2 className="text-2xl font-black text-foreground">
+            {activeTab === "students" ? "سجل تحويلات الطلاب (للعرض والرصد)" : "سجل تحويلات الأكاديميات (الاشتراكات)"}
+          </h2>
+          {activeTab === "students" && (
+            <span className="px-4 py-1.5 bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 text-xs font-bold rounded-full">
+              👁️ للعرض والمتابعة فقط (يتم مراجعة وتأكيد تحويلات الطلاب بواسطة المعلم صاحب الأكاديمية)
+            </span>
+          )}
+        </div>
 
         <div className="overflow-x-auto">
           {activeTab === "students" ? (
@@ -151,90 +158,73 @@ export default function AdminFinancePage() {
                 <th className="py-4 px-6 font-bold text-start">الدورة والمبلغ</th>
                 <th className="py-4 px-6 font-bold text-center">إيصال التحويل</th>
                 <th className="py-4 px-6 font-bold text-center">الحالة</th>
-                <th className="py-4 px-6 font-bold text-end">الإجراءات</th>
+                <th className="py-4 px-6 font-bold text-end">نوع الصلاحية</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-ui/50">
               {receipts.map((r: any) => {
                 const receiptUrl = getStorageUrl(r.receiptImageUrl || r.receiptUrl);
                 return (
-                <tr key={r.id} className="bg-surface glass-panel hover:-translate-y-1 hover:shadow-lg transition-all duration-300 rounded-2xl group">
-                  <td className="py-5 px-6">
-                    <div className="flex flex-col">
-                      <span className="text-foreground font-black text-sm">
-                        {r.student ? `${r.student.firstName || ""} ${r.student.lastName || ""}`.trim() : "طالب"}
-                      </span>
-                      <span className="text-muted font-medium text-xs mt-0.5" dir="ltr">{r.student?.email || "-"}</span>
-                      {r.student?.phone && <span className="text-primary-600 font-mono text-xs mt-0.5" dir="ltr">{r.student.phone}</span>}
-                    </div>
-                  </td>
-                  <td className="py-5 px-6">
-                    <div className="flex flex-col">
-                      <span className="text-foreground font-bold text-sm">{r.tenant?.name || "أكاديمية"}</span>
-                      <span className="text-muted font-bold text-xs" dir="ltr">{tenantHost(r.tenant?.subdomain)}</span>
-                    </div>
-                  </td>
-                  <td className="py-5 px-6">
-                    <div className="flex flex-col">
-                      <span className="text-foreground font-bold text-sm">{r.course?.title || "دورة تعليمية"}</span>
-                      <span className="text-primary-700 font-black text-sm mt-0.5">
-                        {(r.amount || r.course?.price || 0).toLocaleString()} ج.م
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-5 px-6 text-center">
-                    {receiptUrl ? (
-	                      <button
-	                        onClick={() => setSelectedImage(receiptUrl)}
-                        className="px-3.5 py-1.5 bg-primary-50 hover:bg-primary-100 text-primary-700 border border-primary-200 rounded-2xl font-bold text-xs transition-colors inline-flex items-center gap-1.5"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                        <span>عرض الصورة</span>
-                      </button>
-                    ) : (
-                      <span className="text-muted text-xs">بدون صورة</span>
-                    )}
-                  </td>
-                  <td className="py-5 px-6 text-center">
-                    {r.status === "APPROVED" && (
-                      <span className="inline-flex items-center gap-1.5 bg-primary-50 text-primary-700 border border-primary-200 px-3 py-1 rounded-full text-xs font-bold">
-                        مقبول ✓
-                      </span>
-                    )}
-                    {r.status === "PENDING" && (
-                      <span className="inline-flex items-center gap-1.5 bg-warning-50 text-warning-700 border border-warning-200 px-3 py-1 rounded-full text-xs font-bold animate-pulse">
-                        معلق ⏳
-                      </span>
-                    )}
-                    {r.status === "REJECTED" && (
-                      <span className="inline-flex items-center gap-1.5 bg-danger-50 text-danger-700 border border-danger-200 px-3 py-1 rounded-full text-xs font-bold">
-                        مرفوض ✕
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-5 px-6 text-end">
-                    <div className="flex items-center justify-end gap-2">
-                      {r.status !== "APPROVED" && (
+                  <tr key={r.id} className="bg-surface glass-panel hover:-translate-y-1 hover:shadow-lg transition-all duration-300 rounded-2xl group">
+                    <td className="py-5 px-6">
+                      <div className="flex flex-col">
+                        <span className="text-foreground font-black text-sm">
+                          {r.student ? `${r.student.firstName || ""} ${r.student.lastName || ""}`.trim() : "طالب"}
+                        </span>
+                        <span className="text-muted font-medium text-xs mt-0.5" dir="ltr">{r.student?.email || "-"}</span>
+                        {r.student?.phone && <span className="text-primary-600 font-mono text-xs mt-0.5" dir="ltr">{r.student.phone}</span>}
+                      </div>
+                    </td>
+                    <td className="py-5 px-6">
+                      <div className="flex flex-col">
+                        <span className="text-foreground font-bold text-sm">{r.tenant?.name || "أكاديمية"}</span>
+                        <span className="text-muted font-bold text-xs" dir="ltr">{tenantHost(r.tenant?.subdomain)}</span>
+                      </div>
+                    </td>
+                    <td className="py-5 px-6">
+                      <div className="flex flex-col">
+                        <span className="text-foreground font-bold text-sm">{r.course?.title || "دورة تعليمية"}</span>
+                        <span className="text-primary-700 font-black text-sm mt-0.5">
+                          {(r.amount || r.course?.price || 0).toLocaleString()} ج.م
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-5 px-6 text-center">
+                      {receiptUrl ? (
                         <button
-                          onClick={() => handleUpdateStatus(r.id, "APPROVED")}
-                          disabled={processingId === r.id}
-                          className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-bold text-xs transition-all disabled:opacity-50 shadow-sm"
+                          onClick={() => setSelectedImage(receiptUrl)}
+                          className="px-3.5 py-1.5 bg-primary-500/10 hover:bg-primary-500/20 text-primary-600 dark:text-primary-400 border border-primary-500/20 rounded-2xl font-bold text-xs transition-colors inline-flex items-center gap-1.5"
                         >
-                          قبول
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                          <span>عرض الإيصال</span>
                         </button>
+                      ) : (
+                        <span className="text-muted text-xs">بدون صورة</span>
                       )}
-                      {r.status !== "REJECTED" && (
-                        <button
-                          onClick={() => handleUpdateStatus(r.id, "REJECTED")}
-                          disabled={processingId === r.id}
-                          className="px-3.5 py-1.5 bg-danger-50 hover:bg-danger-100 text-danger-700 border border-danger-200 rounded-2xl font-bold text-xs transition-colors disabled:opacity-50 shadow-sm"
-                        >
-                          رفض
-                        </button>
+                    </td>
+                    <td className="py-5 px-6 text-center">
+                      {r.status === "APPROVED" && (
+                        <span className="inline-flex items-center gap-1.5 bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-3 py-1 rounded-full text-xs font-bold">
+                          مقبول ✓
+                        </span>
                       )}
-                    </div>
-                  </td>
-	                </tr>
+                      {r.status === "PENDING" && (
+                        <span className="inline-flex items-center gap-1.5 bg-warning-500/10 text-warning-600 border border-warning-500/20 px-3 py-1 rounded-full text-xs font-bold animate-pulse">
+                          معلق ⏳
+                        </span>
+                      )}
+                      {r.status === "REJECTED" && (
+                        <span className="inline-flex items-center gap-1.5 bg-danger-500/10 text-danger-600 border border-danger-500/20 px-3 py-1 rounded-full text-xs font-bold">
+                          مرفوض ✕
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-5 px-6 text-end">
+                      <span className="px-3.5 py-1.5 bg-surface-hover text-muted border border-border-ui rounded-full text-xs font-bold inline-flex items-center gap-1">
+                        👁️ للعرض والرصد (خاص بالمعلم)
+                      </span>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
