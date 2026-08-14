@@ -1,10 +1,14 @@
 import { Request, Response, NextFunction } from "express";
+import crypto from "crypto";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail } from "../utils/request";
-import { clearAuthCookie, setAuthCookie, setRefreshCookie } from "../utils/authCookies";
+import { clearAuthCookie, getImpersonationRefreshJtiCookie, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
+import { sendResetPasswordEmail } from "../utils/email";
+import { notifyTeacherNewStudent } from "../utils/email";
 import {
   compareRefreshToken,
   createSession,
@@ -16,6 +20,7 @@ import {
 } from "../utils/authTokens";
 import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
+import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO"]);
 const MIN_PASSWORD_LENGTH = 12;
@@ -70,6 +75,9 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           if (existingUser) {
             throw new Error("STUDENT_EXISTS");
           }
+
+          // Lock the tenant row to prevent concurrent limit race conditions
+          await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
 
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT" },
@@ -172,8 +180,20 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       role: user.role, 
       firstName: user.firstName,
       token: accessToken,
-      refreshToken: refreshToken
+      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
     });
+
+    // Notify teacher of new student (fire-and-forget)
+    if (tenantSubdomain && user.role === "STUDENT") {
+      const tenant = await prisma.tenant.findUnique({
+        where: { subdomain: tenantSubdomain },
+        include: { users: { where: { role: "TENANT_ADMIN" }, select: { email: true, firstName: true }, take: 1 } },
+      });
+      const adminEmail = tenant?.users[0]?.email;
+      if (adminEmail) {
+        notifyTeacherNewStudent(adminEmail, tenant.name, `${user.firstName} ${user.lastName}`);
+      }
+    }
   } catch (error) {
     next(error);
   }
@@ -225,6 +245,15 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
+    // Google-only users don't have a password — guide them to Google Sign-In
+    if (!user.passwordHash) {
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "google_only_account",
+      });
+      res.status(401).json({ error: "هذا الحساب مسجل بجوجل. يرجى تسجيل الدخول باستخدام زر جوجل." });
+      return;
+    }
+
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
       audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
@@ -246,12 +275,12 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     res.json({
       message: "Login successful",
       token: accessToken,
-      refreshToken: refreshToken,
       role: user.role,
       tenantId: user.tenantId,
       subdomain: user.tenant?.subdomain,
       firstName: user.firstName,
       isSuspended: user.isSuspended,
+      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
     });
   } catch (error) {
     next(error);
@@ -283,7 +312,7 @@ export const logout = async (req: Request, res: Response, next: NextFunction): P
 
 export const refreshAccessToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const rawRefreshToken = req.cookies?.riwaq_refresh || req.body?.refreshToken;
+    const rawRefreshToken = req.cookies?.riwaq_refresh;
     if (!rawRefreshToken || typeof rawRefreshToken !== "string") {
       res.status(401).json({ error: "Unauthorized: Refresh token missing" });
       return;
@@ -372,6 +401,16 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
 
     const { accessToken, refreshToken: newRefreshToken } = rotationResult;
 
+    // If this session was created via super-admin impersonation, keep tracking
+    // the rotated refresh token so admin logout can still terminate it.
+    const impersonatedJti = getImpersonationRefreshJtiCookie(req);
+    if (impersonatedJti && impersonatedJti === tokenRecord.jti) {
+      const newJti = parseRefreshToken(newRefreshToken)?.jti;
+      if (newJti) {
+        setImpersonationRefreshJtiCookie(res, newJti);
+      }
+    }
+
     setAuthCookie(res, accessToken);
     setRefreshCookie(res, newRefreshToken);
 
@@ -380,7 +419,6 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     res.json({
       message: "Token refreshed successfully",
       token: accessToken,
-      refreshToken: newRefreshToken,
       role: user.role,
       tenantId: user.tenantId,
       firstName: user.firstName,
@@ -406,6 +444,7 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
         firstName: true,
         lastName: true,
         phone: true,
+        avatarUrl: true,
         role: true,
         isSuspended: true,
         tenantId: true,
@@ -418,6 +457,319 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     res.json({ user });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const firstName = isNonEmptyString(req.body.firstName) ? req.body.firstName.trim() : undefined;
+    const lastName = isNonEmptyString(req.body.lastName) ? req.body.lastName.trim() : undefined;
+    const phone = isNonEmptyString(req.body.phone) ? req.body.phone.trim() : undefined;
+    const avatarUrl = isNonEmptyString(req.body.avatarUrl) ? req.body.avatarUrl.trim() : undefined;
+
+    if (firstName !== undefined) {
+      if (!isWithinMaxLength(firstName, LENGTH_LIMITS.firstName)) {
+        res.status(400).json({ error: "الاسم الأول يتجاوز الحد الأقصى للطول." });
+        return;
+      }
+    }
+    if (lastName !== undefined) {
+      if (!isWithinMaxLength(lastName, LENGTH_LIMITS.lastName)) {
+        res.status(400).json({ error: "اسم العائلة يتجاوز الحد الأقصى للطول." });
+        return;
+      }
+    }
+    if (phone !== undefined && !isWithinMaxLength(phone, LENGTH_LIMITS.phone)) {
+      res.status(400).json({ error: "رقم الهاتف يتجاوز الحد الأقصى للطول." });
+      return;
+    }
+
+    if (
+      firstName === undefined &&
+      lastName === undefined &&
+      phone === undefined &&
+      avatarUrl === undefined
+    ) {
+      res.status(400).json({ error: "لا توجد بيانات صالحة للتحديث." });
+      return;
+    }
+
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(firstName !== undefined ? { firstName } : {}),
+        ...(lastName !== undefined ? { lastName } : {}),
+        ...(phone !== undefined ? { phone } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        avatarUrl: true,
+        role: true,
+        isSuspended: true,
+        tenantId: true,
+      },
+    });
+
+    audit("PROFILE_UPDATE", { req, actorId: userId, actorRole: req.user?.role, tenantId: req.user?.tenantId }, {});
+
+    res.json({ message: "تم تحديث البيانات بنجاح.", user });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changeMyPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const currentPassword = req.body.currentPassword;
+    const newPassword = req.body.newPassword;
+
+    if (!isNonEmptyString(currentPassword) || !isNonEmptyString(newPassword)) {
+      res.status(400).json({ error: "كلمة المرور الحالية والجديدة مطلوبتان." });
+      return;
+    }
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      res.status(400).json({ error: `كلمة المرور الجديدة يجب ألا تقل عن ${MIN_PASSWORD_LENGTH} أحرف.` });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    if (!user.passwordHash) {
+      res.status(400).json({ error: "لا يمكن تغيير كلمة المرور للحسابات المرتبطة بتسجيل دخول خارجي." });
+      return;
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matches) {
+      res.status(400).json({ error: "كلمة المرور الحالية غير صحيحة." });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    audit("PROFILE_PASSWORD_CHANGE", { req, actorId: userId, actorRole: req.user?.role, tenantId: req.user?.tenantId }, {});
+
+    res.json({ message: "تم تغيير كلمة المرور بنجاح." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const RESET_TOKEN_EXPIRY = "15m";
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+const ROOT_DOMAIN = env.ROOT_DOMAIN || "localhost:3000";
+
+const hashResetTokenJti = (jti: string): string =>
+  crypto.createHash("sha256").update(`password-reset:${jti}`).digest("hex");
+
+export const forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const tenantSubdomain = normalizeTenantSubdomain(
+      req.headers["x-tenant-subdomain"] as string | undefined
+    );
+
+    if (!email) {
+      res.status(400).json({ error: "البريد الإلكتروني مطلوب." });
+      return;
+    }
+
+    let user;
+    if (tenantSubdomain) {
+      // Student or teacher on a specific academy subdomain
+      user = await prisma.user.findFirst({
+        where: {
+          email,
+          tenant: { subdomain: tenantSubdomain, status: "ACTIVE" },
+        },
+        include: { tenant: true },
+      });
+    } else {
+      // Root-domain: teacher or super admin recovering password
+      user = await prisma.user.findFirst({
+        where: {
+          email,
+          OR: [
+            { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+            { role: "SUPER_ADMIN" },
+          ],
+        },
+        include: { tenant: true },
+      });
+    }
+
+    // Always return 200 to avoid email enumeration
+    if (!user) {
+      res.json({ message: "إذا كان البريد الإلكتروني مسجلاً، ستصل رسالة إعادة التعيين." });
+      return;
+    }
+
+    // Each reset request issues a single-use token. The JTI is stored hashed so
+    // that a database leak alone cannot be replayed into a password reset.
+    const jti = crypto.randomUUID();
+    const token = jwt.sign(
+      { userId: user.id, purpose: "password-reset", jti },
+      env.JWT_SECRET,
+      { expiresIn: RESET_TOKEN_EXPIRY }
+    );
+
+    const now = new Date();
+    await prisma.$transaction([
+      // Prune stale rows for this user to keep the table bounded.
+      prisma.passwordResetToken.deleteMany({
+        where: {
+          userId: user.id,
+          OR: [{ consumedAt: { not: null } }, { expiresAt: { lt: now } }],
+        },
+      }),
+      prisma.passwordResetToken.create({
+        data: {
+          tokenHash: hashResetTokenJti(jti),
+          userId: user.id,
+          expiresAt: new Date(now.getTime() + RESET_TOKEN_TTL_MS),
+        },
+      }),
+    ]);
+
+    const academyName = user.tenant?.name || "منصة رِواق";
+
+    const protocol = env.COOKIE_SECURE ? "https" : "http";
+    const host = user.tenant
+      ? `${user.tenant.subdomain}.${ROOT_DOMAIN}`
+      : ROOT_DOMAIN;
+    const resetLink = `${protocol}://${host}/reset-password?token=${token}`;
+
+    await sendResetPasswordEmail(user.email, resetLink, academyName);
+
+    res.json({ message: "إذا كان البريد الإلكتروني مسجلاً، ستصل رسالة إعادة التعيين." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { token, password } = req.body;
+
+    if (!token || !isNonEmptyString(password)) {
+      res.status(400).json({ error: "الرمز وكلمة المرور الجديدة مطلوبان." });
+      return;
+    }
+
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > 128) {
+      res.status(400).json({ error: `كلمة المرور يجب ألا تقل عن ${MIN_PASSWORD_LENGTH} حرفاً.` });
+      return;
+    }
+
+    let payload: { userId: string; purpose: string; jti?: string };
+    try {
+      payload = jwt.verify(token, env.JWT_SECRET) as { userId: string; purpose: string; jti?: string };
+    } catch {
+      res.status(400).json({ error: "انتهت صلاحية الرابط أو الرمز غير صالح." });
+      return;
+    }
+
+    if (payload.purpose !== "password-reset" || !payload.userId || !payload.jti) {
+      res.status(400).json({ error: "رمز إعادة التعيين غير صالح." });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const now = new Date();
+
+    // Single-use consumption: atomically claim the token row. Exactly one of
+    // two concurrent replays can succeed; the second sees consumedAt set and
+    // is rejected. Tokens issued before this feature (no jti) are rejected
+    // above, so every successful reset is attributable to a stored row.
+    const consumed = await prisma.passwordResetToken.updateMany({
+      where: {
+        tokenHash: hashResetTokenJti(payload.jti),
+        userId: payload.userId,
+        consumedAt: null,
+        expiresAt: { gt: now },
+      },
+      data: { consumedAt: now },
+    });
+
+    if (consumed.count === 0) {
+      res.status(400).json({ error: "انتهت صلاحية الرابط أو الرمز غير صالح." });
+      return;
+    }
+
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: payload.userId },
+        data: { passwordHash },
+      }),
+      // Invalidate all existing sessions for security
+      prisma.refreshToken.updateMany({
+        where: { userId: payload.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+
+    res.json({ message: "تم تغيير كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const redeemHandoff = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { code } = req.body;
+
+    if (!code || typeof code !== "string") {
+      res.status(400).json({ error: "Handoff code is required." });
+      return;
+    }
+
+    const entry = redeemHandoffCode(code);
+    if (!entry) {
+      res.status(401).json({ error: "Invalid or expired handoff code." });
+      return;
+    }
+
+    // Set tokens as httpOnly cookies
+    setAuthCookie(res, entry.accessToken);
+    setRefreshCookie(res, entry.refreshToken);
+
+    res.json({
+      token: entry.accessToken,
+      role: entry.role,
+      firstName: entry.firstName,
+    });
   } catch (error) {
     next(error);
   }

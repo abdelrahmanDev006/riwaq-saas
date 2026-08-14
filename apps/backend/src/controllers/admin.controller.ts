@@ -1,6 +1,7 @@
+import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { getPagination, getParam, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail, paginationMeta } from "../utils/request";
@@ -24,6 +25,13 @@ import {
   signAccessToken,
 } from "../utils/authTokens";
 import { audit } from "../utils/audit";
+
+const timingSafeStringCompare = (a: string, b: string): boolean => {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+};
 
 export const enforceSuperAdmin = (req: Request, res: Response, next: NextFunction): void => {
   if (req.user?.role !== "SUPER_ADMIN") {
@@ -51,7 +59,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     const bootstrapPassword = env.SUPER_ADMIN_PASSWORD;
     const canBootstrap = env.ALLOW_SUPER_ADMIN_BOOTSTRAP && bootstrapEmail && bootstrapPassword;
 
-    if (!admin && canBootstrap && email === bootstrapEmail && password === bootstrapPassword) {
+    if (!admin && canBootstrap && email === bootstrapEmail && timingSafeStringCompare(password, bootstrapPassword)) {
       admin = await prisma.user.create({
         data: {
           email,
@@ -61,10 +69,20 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
           role: "SUPER_ADMIN",
         },
       });
+      // Auto-close the bootstrap window in this process after the first
+      // successful creation so the flag can never be replayed to create
+      // additional super admins or extend the credential's lifetime.
+      env.ALLOW_SUPER_ADMIN_BOOTSTRAP = false;
     }
 
     if (!admin) {
       audit("ADMIN_LOGIN", { req }, { success: false, reason: "admin_not_found" });
+      res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
+      return;
+    }
+
+    if (!admin.passwordHash) {
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, { success: false, reason: "no_password" });
       res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
       return;
     }
@@ -315,9 +333,15 @@ export const getAllTenants = async (req: Request, res: Response, next: NextFunct
 
 export const createTenantByAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { name, subdomain, teacherName, teacherEmail, teacherPassword, teacherPhone } = req.body;
-    const cleanSubdomain = normalizeTenantSubdomain(typeof subdomain === "string" ? subdomain : undefined);
+    const { name, subdomain, teacherEmail, teacherPassword, teacherName, teacherPhone, plan } = req.body;
+    const cleanSubdomain = isNonEmptyString(subdomain) ? subdomain.trim().toLowerCase() : undefined;
     const email = normalizeEmail(teacherEmail);
+    const validPlans = ["FREE", "BASIC", "PRO", "ENTERPRISE"];
+    if (plan && !validPlans.includes(plan)) {
+      res.status(400).json({ error: "الخطة المحددة غير صالحة. الخطط المتاحة: FREE, BASIC, PRO, ENTERPRISE" });
+      return;
+    }
+    const selectedPlan = plan || "FREE";
 
     if (!isNonEmptyString(name) || !cleanSubdomain || !email || !isNonEmptyString(teacherPassword)) {
       res.status(400).json({ error: "جميع الحقول متطلبة ويجب أن يكون النطاق الفرعي والبريد صالحين" });
@@ -358,7 +382,7 @@ export const createTenantByAdmin = async (req: Request, res: Response, next: Nex
           name: name.trim(),
           subdomain: cleanSubdomain,
           status: "ACTIVE",
-          plan: "PRO",
+          plan: selectedPlan,
         },
       });
 
@@ -382,6 +406,20 @@ export const createTenantByAdmin = async (req: Request, res: Response, next: Nex
           tenantId: true,
           createdAt: true,
           updatedAt: true,
+        },
+      });
+
+      const nextMonth = new Date();
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
+
+      await tx.tenantSubscription.create({
+        data: {
+          tenantId: tenant.id,
+          plan: selectedPlan,
+          status: "ACTIVE",
+          billingCycle: "MONTHLY",
+          currentPeriodStart: new Date(),
+          currentPeriodEnd: nextMonth,
         },
       });
 
@@ -496,13 +534,22 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
     }
 
     await prisma.$transaction([
-      prisma.enrollment.deleteMany({ where: { course: { tenantId: id } } }),
-      prisma.courseReview.deleteMany({ where: { course: { tenantId: id } } }),
+      prisma.refundRequest.deleteMany({ where: { tenantId: id } }),
+      prisma.coupon.deleteMany({ where: { tenantId: id } }),
+      prisma.quizResult.deleteMany({ where: { tenantId: id } }),
+      prisma.quiz.deleteMany({ where: { tenantId: id } }),
+      prisma.attachment.deleteMany({ where: { tenantId: id } }),
+      prisma.lessonComment.deleteMany({ where: { tenantId: id } }),
+      prisma.lessonLike.deleteMany({ where: { tenantId: id } }),
+      prisma.enrollment.deleteMany({ where: { tenantId: id } }),
+      prisma.courseReview.deleteMany({ where: { tenantId: id } }),
       prisma.paymentReceipt.deleteMany({ where: { tenantId: id } }),
-      prisma.lesson.deleteMany({ where: { module: { course: { tenantId: id } } } }),
-      prisma.module.deleteMany({ where: { course: { tenantId: id } } }),
+      prisma.lesson.deleteMany({ where: { tenantId: id } }),
+      prisma.module.deleteMany({ where: { tenantId: id } }),
       prisma.course.deleteMany({ where: { tenantId: id } }),
+      prisma.subscriptionPayment.deleteMany({ where: { tenantId: id } }),
       prisma.user.deleteMany({ where: { tenantId: id } }),
+      prisma.tenantSubscription.deleteMany({ where: { tenantId: id } }),
       prisma.tenant.delete({ where: { id } }),
     ]);
 
@@ -617,6 +664,15 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       }
 
       const receipt = await tx.paymentReceipt.findUniqueOrThrow({ where: { id } });
+
+      // Restore the coupon use consumed at submission when the receipt is
+      // rejected (or the receipt has no course to enroll into).
+      if (status === "REJECTED" && receipt.couponId) {
+        await tx.coupon.updateMany({
+          where: { id: receipt.couponId, tenantId: receipt.tenantId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
 
       if (status !== "APPROVED" || !receipt.courseId) {
         return { receipt, enrollment: null };
