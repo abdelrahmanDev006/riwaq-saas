@@ -97,6 +97,8 @@ model Tenant {
   coupons             Coupon[]
   quizzes             Quiz[]
   quizResults         QuizResult[]
+  refundRequests      RefundRequest[]
+  lessonProgress      LessonProgress[]
 
   @@index([subdomain])
 }
@@ -104,12 +106,15 @@ model Tenant {
 model User {
   id           String         @id @default(uuid())
   email        String
-  passwordHash String
+  passwordHash String?
   firstName    String
   lastName     String
   phone        String?
+  googleId     String?
+  avatarUrl    String?
   role         UserRole       @default(STUDENT)
   isSuspended  Boolean        @default(false)
+  deletedAt    DateTime?
 
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
@@ -122,12 +127,16 @@ model User {
   payments     PaymentReceipt[]
   reviews      CourseReview[]
   refreshTokens RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
   lessonComments LessonComment[]
   lessonLikes    LessonLike[]
   quizResults    QuizResult[]
+  lessonProgress LessonProgress[]
 
   @@unique([email, tenantId])
   @@index([tenantId])
+  @@index([email])
+  @@index([googleId])
 }
 
 model RefreshToken {
@@ -144,7 +153,25 @@ model RefreshToken {
   updatedAt   DateTime  @updatedAt
 
   @@index([userId])
+  @@index([expiresAt])
+  @@index([revokedAt])
   // jti is already indexed by the @unique constraint above.
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid())
+  // Hash of the reset token's JTI so that even a leaked database cannot be
+  // replayed into a password reset.
+  tokenHash  String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  // tokenHash is indexed by the @unique constraint above.
 }
 
 model Course {
@@ -154,6 +181,10 @@ model Course {
   thumbnailUrl String?  // Direct S3/R2 reference
   price        Decimal  @db.Decimal(10, 2)
   isPublished  Boolean  @default(false)
+
+  // Denormalized rating aggregates (updated on review create/delete)
+  ratingAvg    Decimal  @default(0) @db.Decimal(3, 1)
+  ratingCount  Int      @default(0)
 
   // Strict Tenant Isolation
   tenantId     String
@@ -171,6 +202,7 @@ model Course {
   @@index([tenantId])
   @@index([tenantId, isPublished])
   @@index([tenantId, createdAt])
+  @@index([tenantId, isPublished, ratingAvg])
 }
 
 model Module {
@@ -215,6 +247,7 @@ model Lesson {
   comments      LessonComment[]
   likes         LessonLike[]
   quiz          Quiz?
+  progress      LessonProgress[]
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -291,6 +324,31 @@ model LessonLike {
   @@index([tenantId])
 }
 
+model LessonProgress {
+  id          String    @id @default(uuid())
+
+  studentId   String
+  student     User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  lessonId    String
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  watchedSeconds Int     @default(0)
+
+  // Strict Tenant Isolation
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([studentId, lessonId])
+  @@index([studentId])
+  @@index([lessonId])
+  @@index([tenantId])
+}
 
 model Enrollment {
   id          String           @id @default(uuid())
@@ -332,6 +390,14 @@ model PaymentReceipt {
   courseId        String?
   course          Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
+couponId        String?
+  coupon          Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
+
+  idempotencyKey  String?
+  priceAtPurchase Decimal?           @db.Decimal(10, 2)
+
+  refundRequest   RefundRequest?
+
   // Strict Tenant Isolation
   tenantId        String
   tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -343,6 +409,9 @@ model PaymentReceipt {
   @@index([tenantId, status])
   @@index([tenantId, studentId, status])
   @@index([tenantId, createdAt])
+  @@index([status])
+  @@index([createdAt])
+  @@unique([tenantId, idempotencyKey])
 }
 
 model CourseReview {
@@ -378,13 +447,15 @@ model TenantSubscription {
   currentPeriodStart DateTime?
   currentPeriodEnd   DateTime?
 
-  tenantId           String             @unique
-  tenant             Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+tenantId             String             @unique
+  tenant               Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  payments           SubscriptionPayment[]
+  payments             SubscriptionPayment[]
 
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([status, trialEndsAt])
 }
 
 model SubscriptionPayment {
@@ -395,6 +466,7 @@ model SubscriptionPayment {
   status          PaymentStatus      @default(PENDING)
   notes           String?            @db.Text
   rejectionReason String?
+  idempotencyKey  String?
 
   senderPhone     String?
   paymentMethod   String             @default("VODAFONE_CASH")
@@ -416,6 +488,7 @@ model SubscriptionPayment {
   @@index([tenantId])
   @@index([status])
   @@index([tenantId, status])
+  @@unique([tenantId, idempotencyKey])
 }
 
 model PlatformSettings {
@@ -439,7 +512,9 @@ model Coupon {
   isActive      Boolean            @default(true)
 
   courseId      String?
-  course        Course?            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course        Course?            @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  paymentReceipts PaymentReceipt[]
 
   tenantId      String
   tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -511,6 +586,7 @@ model QuizResult {
   totalPoints  Int      @default(0)
   earnedPoints Int      @default(0)
   answers      Json?
+  needsGrading Boolean  @default(false)
 
   studentId    String
   student      User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -526,4 +602,52 @@ model QuizResult {
   @@index([tenantId])
   @@index([studentId])
   @@index([quizId])
+}
+
+model RefundRequest {
+  id              String         @id @default(uuid())
+  amount          Decimal        @db.Decimal(10, 2)
+  reason          String?        @db.Text
+  status          RefundStatus   @default(PENDING)
+
+  receiptId       String         @unique
+  receipt         PaymentReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([tenantId])
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EmailJobStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model EmailJob {
+  id            String         @id @default(uuid())
+  to            String
+  subject       String
+  html          String         @db.Text
+
+  status        EmailJobStatus @default(PENDING)
+  attempts      Int            @default(0)
+  maxAttempts   Int            @default(5)
+  nextAttemptAt DateTime       @default(now())
+  lastError     String?        @db.Text
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([status, nextAttemptAt])
 }
