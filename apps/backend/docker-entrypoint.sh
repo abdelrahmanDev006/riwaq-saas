@@ -6,4 +6,4 @@ cd /app
 npx prisma migrate deploy --schema packages/database/prisma/schema.prisma
 
 cd /app/apps/backend
-exec node dist/index.js
+exec tsx src/index.ts

@@ -22,6 +22,7 @@ WORKDIR /app
 COPY package*.json ./
 COPY packages/database/package*.json ./packages/database/
 COPY apps/backend/package*.json ./apps/backend/
+RUN npm i -g tsx
 RUN npm ci --workspace=packages/database --omit=dev
 RUN npm ci --workspace=apps/backend --omit=dev
 

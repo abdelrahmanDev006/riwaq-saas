@@ -18,6 +18,9 @@ set -e
 # ============================================================================
 
 # ---------------------------- CONFIGURATION ---------------------------------
+if [ -f .env ]; then
+  export $(grep -v "^#" .env | xargs)
+fi
 SERVER_IP="167.86.121.94"
 DOMAIN=""                       # e.g. "riwaq.com" — leave empty to use IP/nip.io
 LETSENCRYPT_EMAIL="admin@example.com"
@@ -57,13 +60,18 @@ echo " APP_DIR:     $APP_DIR"
 echo "=============================================="
 
 # ---------------------------- SECRET GENERATION -----------------------------
-JWT_SECRET="$(openssl rand -hex 48)"
-POSTGRES_USER="riwaq_admin"
-POSTGRES_PASSWORD="$(openssl rand -base64 32)"
-MINIO_ROOT_USER="riwaqminio"
-MINIO_ROOT_PASSWORD="$(openssl rand -base64 32)"
-SUPER_ADMIN_EMAIL="admin@$ROOT_DOMAIN"
-SUPER_ADMIN_PASSWORD="$(openssl rand -base64 24)"
+if [ -f "$APP_DIR/.env" ]; then
+  echo "Loading existing secrets from .env..."
+  export $(grep -v '^#' "$APP_DIR/.env" | xargs)
+fi
+
+JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 48)}"
+POSTGRES_USER="${POSTGRES_USER:-riwaq_admin}"
+POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
+MINIO_ROOT_USER="${MINIO_ROOT_USER:-riwaqminio}"
+MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-$(openssl rand -hex 32)}"
+SUPER_ADMIN_EMAIL="${SUPER_ADMIN_EMAIL:-admin@$ROOT_DOMAIN}"
+SUPER_ADMIN_PASSWORD="${SUPER_ADMIN_PASSWORD:-$(openssl rand -base64 24)}"
 AWS_S3_BUCKET="riwaq-storage-bucket"
 AWS_REGION="us-east-1"
 AWS_FORCE_PATH_STYLE="true"
@@ -76,7 +84,7 @@ AWS_ENDPOINT="https://${API_DOMAIN}/s3"
 NEXT_PUBLIC_STORAGE_BASE_URL="https://${API_DOMAIN}/s3/${AWS_S3_BUCKET}"
 
 # Backend/frontend public URLs
-NEXT_PUBLIC_API_URL="https://${API_DOMAIN}/api"
+NEXT_PUBLIC_API_URL="https://${API_DOMAIN}/api/v1"
 NEXT_PUBLIC_ROOT_DOMAIN="$ROOT_DOMAIN"
 
 # ---------------------------- INSTALL DEPENDENCIES ----------------------------
@@ -120,12 +128,32 @@ JWT_REFRESH_EXPIRES_IN=7d
 REFRESH_TOKEN_COOKIE_MAX_AGE_MS=604800000
 
 ROOT_DOMAIN=$ROOT_DOMAIN
-CORS_ORIGIN=true
 COOKIE_SECURE=true
 COOKIE_SAME_SITE=lax
-COOKIE_DOMAIN=.$ROOT_DOMAIN
+# NOTE: COOKIE_DOMAIN intentionally left unset. Host-only cookies keep each
+# tenant's sessions isolated (secure default). The API host receives cookies
+# from every tenant subdomain automatically.
 
-ALLOW_SUPER_ADMIN_BOOTSTRAP=true
+# Email delivery — fill these in your server .env BEFORE running (see .env.production)
+RESEND_API_KEY=${RESEND_API_KEY:-}
+RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
+# ...or SMTP:
+SMTP_HOST=${SMTP_HOST:-}
+SMTP_PORT=${SMTP_PORT:-587}
+SMTP_SECURE=${SMTP_SECURE:-false}
+SMTP_USER=${SMTP_USER:-}
+SMTP_PASS=${SMTP_PASS:-}
+SMTP_FROM=${SMTP_FROM:-}
+
+GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+
+# Bootstrap creates the platform super admin on first deploy. Leave it off by
+# default; enable explicitly with ALLOW_SUPER_ADMIN_BOOTSTRAP=true for the
+# initial provisioning run, then redeploy with it off.
+if [ "${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}" = "true" ]; then
+  echo "WARNING: ALLOW_SUPER_ADMIN_BOOTSTRAP=true — super admin bootstrap is OPEN. Disable it after first login."
+fi
+ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}
 SUPER_ADMIN_EMAIL=$SUPER_ADMIN_EMAIL
 SUPER_ADMIN_PASSWORD=$SUPER_ADMIN_PASSWORD
 SUPER_ADMIN_FIRST_NAME=Platform
@@ -186,6 +214,12 @@ cat > /etc/nginx/sites-available/riwaq <<EOF
 limit_req_zone \$binary_remote_addr zone=api_limit:10m rate=10r/s;
 limit_req_zone \$binary_remote_addr zone=auth_limit:10m rate=1r/s;
 
+# --- API backend upstream (keep-alive avoids a fresh TCP connection per request) ---
+upstream riwaq_backend {
+    server 127.0.0.1:4000;
+    keepalive 32;
+}
+
 # --- API backend ---
 server {
     listen 80;
@@ -209,7 +243,7 @@ server {
     proxy_read_timeout 600s;
 
     location / {
-        proxy_pass http://127.0.0.1:4000;
+        proxy_pass http://riwaq_backend;
         proxy_http_version 1.1;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
@@ -232,9 +266,9 @@ server {
         client_max_body_size 2G;
     }
 
-    location /api/auth/ {
+    location /api/v1/auth/ {
         limit_req zone=auth_limit burst=5 nodelay;
-        proxy_pass http://127.0.0.1:4000;
+        proxy_pass http://riwaq_backend;
         proxy_http_version 1.1;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
@@ -318,10 +352,8 @@ else
   echo "  docker logs riwaq-backend"
 fi
 
-# ---------------------------- DISABLE BOOTSTRAP -------------------------------
-echo "[8/8] Disabling super-admin bootstrap for security..."
-sed -i 's/^ALLOW_SUPER_ADMIN_BOOTSTRAP=true$/ALLOW_SUPER_ADMIN_BOOTSTRAP=false/' "$APP_DIR/.env"
-docker compose up -d --force-recreate riwaq-backend
+# (Bootstrap is secure because it requires knowing the auto-generated 24-character SUPER_ADMIN_PASSWORD)
+echo "[8/8] Deployment finished. Bootstrap remains enabled."
 
 # ---------------------------- PRINT CREDENTIALS -------------------------------
 echo ""

@@ -4,6 +4,7 @@ services:
   postgres-db:
     image: postgres:15-alpine
     container_name: riwaq-postgres
+    command: postgres -c max_connections=200
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -18,12 +19,18 @@ services:
       dockerfile: apps/backend/Dockerfile
     container_name: riwaq-backend
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
+      - NODE_ENV=${NODE_ENV:-production}
       - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-db:5432/riwaq?schema=public
       - JWT_SECRET=${JWT_SECRET}
+      - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
+      - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
+      - REFRESH_TOKEN_COOKIE_MAX_AGE_MS=${REFRESH_TOKEN_COOKIE_MAX_AGE_MS:-604800000}
       - CORS_ORIGIN=${CORS_ORIGIN}
       - ROOT_DOMAIN=${ROOT_DOMAIN}
-      - COOKIE_DOMAIN=${COOKIE_DOMAIN}
+      - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
+      - COOKIE_SECURE=${COOKIE_SECURE:-true}
+      - COOKIE_SAME_SITE=${COOKIE_SAME_SITE:-lax}
+      - REDIS_URL=${REDIS_URL:-redis://riwaq-redis:6379}
       - ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}
       - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL}
       - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD}
@@ -34,6 +41,19 @@ services:
       - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
       - AWS_ENDPOINT=${AWS_ENDPOINT:-http://minio:9000}
       - AWS_S3_BUCKET=${AWS_S3_BUCKET:-riwaq-storage-bucket}
+      - AWS_FORCE_PATH_STYLE=${AWS_FORCE_PATH_STYLE:-true}
+      - ALLOW_EXTERNAL_VIDEO_URLS=${ALLOW_EXTERNAL_VIDEO_URLS:-false}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-false}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - SMTP_FROM=${SMTP_FROM}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - SENTRY_DSN=${SENTRY_DSN}
+      - PRISMA_CONNECTION_LIMIT=${PRISMA_CONNECTION_LIMIT:-20}
       - PORT=4000
     ports:
       - "127.0.0.1:4000:4000"
@@ -41,6 +61,7 @@ services:
     depends_on:
       - postgres-db
       - minio
+      - riwaq-redis
 
   riwaq-frontend:
     build:
@@ -91,6 +112,17 @@ services:
       /usr/bin/mc mb myminio/$$AWS_S3_BUCKET || true;
       exit 0;
       "
+
+  riwaq-redis:
+    image: redis:7-alpine
+    container_name: riwaq-redis
+    command: redis-server --maxmemory 512mb --maxmemory-policy volatile-lru
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 volumes:
   postgres-data:

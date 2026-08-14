@@ -1,11 +1,12 @@
 {
   "name": "riwaq",
   "version": "1.0.0",
+  "packageManager": "npm@10.8.2",
   "main": "index.js",
   "scripts": {
     "test": "npm run test:backend",
-    "test:backend": "bash -O globstar -c 'tsx --test --test-concurrency=1 apps/backend/src/**/*.test.ts'",
-    "dev": "npm run dev -ws --if-present",
+    "test:backend": "bash -O globstar -c 'tsx --test --test-force-exit --test-concurrency=1 apps/backend/src/**/*.test.ts'",
+    "dev": "turbo run dev",
     "lint": "npm run lint -w frontend",
     "generate:database": "npm run generate -w @riwaq/database",
     "pretypecheck:backend": "npm run generate:database",
