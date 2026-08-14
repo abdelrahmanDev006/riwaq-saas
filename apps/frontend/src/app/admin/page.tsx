@@ -68,8 +68,6 @@ export default function SuperAdminPage() {
   }, []);
 
   const fetchDataWithRetry = async (retries = 3) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('riwaq_admin_token') : null;
-    console.log('[AdminDashboard] fetchDataWithRetry called, token exists:', !!token, 'token prefix:', token?.substring(0, 20));
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
         const [metricsRes, tenantsRes] = await Promise.all([

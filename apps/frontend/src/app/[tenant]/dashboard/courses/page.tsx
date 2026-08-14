@@ -5,20 +5,23 @@ import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import PaginationBar from "@/components/PaginationBar";
 
 export default function CoursesListPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [meta, setMeta] = useState({ page: 1, limit: 50, total: 0 });
   const router = useRouter();
 
   useEffect(() => {
     fetchCourses();
   }, []);
 
-  const fetchCourses = async () => {
+  const fetchCourses = async (p = 1) => {
     try {
-      const res = await api.get("/courses");
+      const res = await api.get(`/courses?page=${p}&limit=50`);
       setCourses(res.data.courses || []);
+      if (res.data.meta) setMeta(res.data.meta);
     } catch (error) {
       console.error("Failed to fetch courses", error);
     } finally {
@@ -185,6 +188,8 @@ export default function CoursesListPage() {
           ))}
         </div>
       )}
+
+      <PaginationBar meta={meta} onPageChange={(p) => fetchCourses(p)} />
 
       {/* CREATE COURSE MODAL */}
       {showCreateModal && typeof document !== "undefined" && createPortal(

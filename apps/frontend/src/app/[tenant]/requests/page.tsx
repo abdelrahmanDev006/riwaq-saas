@@ -148,7 +148,7 @@ export default function StudentRequestsPage({
                     </div>
                     {request.paymentMethod && (
                       <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border shadow-sm ${
-                        request.paymentMethod === "INSTAPAY" ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20" 
+                        request.paymentMethod === "INSTAPAY" ? "bg-primary-50 text-primary-700 border-primary-200 dark:bg-primary-500/10 dark:text-primary-400 dark:border-primary-500/20" 
                         : request.paymentMethod === "BANK_TRANSFER" ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20" 
                         : "bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/20"
                       }`}>

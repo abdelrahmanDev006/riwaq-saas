@@ -86,7 +86,7 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
           المرفقات
         </h4>
-        <label className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1 ${uploading ? 'bg-indigo-100 text-indigo-400 border-indigo-200 cursor-not-allowed' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-600 border-indigo-200 hover:text-white cursor-pointer shadow-sm'}`}>
+        <label className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1 ${uploading ? 'bg-bprimary-100 text-bprimary-400 border-bprimary-200 cursor-not-allowed' : 'bg-bprimary-50 text-bprimary-700 hover:bg-bprimary-600 border-bprimary-200 hover:text-white cursor-pointer shadow-sm'}`}>
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4"></path></svg>
           {uploading ? "جاري الرفع..." : "إضافة ملف"}
           <input 

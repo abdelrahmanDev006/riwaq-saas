@@ -3,12 +3,15 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
+import PaginationBar from "@/components/PaginationBar";
 
 export default function StudentsPage() {
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState({ page: 1, limit: 50, total: 0 });
 
   // Edit Modal State
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
@@ -19,23 +22,25 @@ export default function StudentsPage() {
   const [modalState, setModalState] = useState<{ title: string, message: string, type: "success" | "error" | "info" } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ title: string, message: string, actionText?: string, onConfirm: () => void } | null>(null);
 
-  useEffect(() => {
+useEffect(() => {
     setMounted(true);
-    fetchStudents();
+    fetchStudents(1);
   }, []);
 
-	  const fetchStudents = async () => {
-	    try {
-	      const meRes = await api.get("/auth/me");
-	      const role = meRes.data?.user?.role;
+  const fetchStudents = async (p = 1) => {
+    try {
+      const meRes = await api.get("/auth/me");
+      const role = meRes.data?.user?.role;
 
-	      if (role !== "TENANT_ADMIN") {
-	        window.location.href = "/login";
-	        return;
-	      }
+      if (role !== "TENANT_ADMIN") {
+        window.location.href = "/login";
+        return;
+      }
 
-      const res = await api.get("/students");
+      setPage(p);
+      const res = await api.get(`/students?page=${p}&limit=50`);
       setStudents(res.data.students || []);
+      if (res.data.meta) setMeta(res.data.meta);
     } catch (error: any) {
       console.error("Failed to fetch students", error);
       if (error.response?.status === 401 || error.response?.status === 403) {
@@ -260,6 +265,8 @@ export default function StudentsPage() {
             </tbody>
           </table>
 
+          <PaginationBar meta={meta} onPageChange={(p) => fetchStudents(p)} />
+
           {students.length === 0 && (
             <div className="text-center py-12">
               <p className="text-muted font-bold text-base">لا يوجد طلاب مسجلين حتى الآن.</p>
@@ -320,7 +327,7 @@ export default function StudentsPage() {
                   type="text"
                   value={editForm.phone}
                   onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                  className="w-full mt-1.5 bg-background border border-border-ui rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-indigo-500 transition-colors"
+                  className="w-full mt-1.5 bg-background border border-border-ui rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-bprimary-500 transition-colors"
                 />
               </div>
             </div>
@@ -370,7 +377,7 @@ export default function StudentsPage() {
 
             <button
               onClick={() => setModalState(null)}
-              className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-[2rem] text-sm transition-all shadow-lg shadow-primary-500/20"
+              className="w-full py-3.5 bg-bprimary-600 hover:bg-bprimary-700 text-white font-bold rounded-[2rem] text-sm transition-all shadow-lg shadow-primary-500/20"
             >
               حسناً، فهمت
             </button>

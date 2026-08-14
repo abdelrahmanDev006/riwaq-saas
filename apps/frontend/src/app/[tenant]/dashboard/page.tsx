@@ -6,7 +6,6 @@ import api from "@/lib/api";
 
 export default function TeacherDashboardPage() {
   const [enrollments, setEnrollments] = useState<any[]>([]);
-  const [reviews, setReviews] = useState<any[]>([]);
   const [stats, setStats] = useState({ totalStudents: 0, totalRevenue: 0 });
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -26,17 +25,13 @@ export default function TeacherDashboardPage() {
         return;
       }
 
-      const [enrollRes, statsRes, reviewsRes] = await Promise.all([
+      const [enrollRes, statsRes] = await Promise.all([
         api.get("/payments/pending"),
         api.get("/tenant/stats"),
-        api.get("/courses/reviews").catch(() => ({ data: { reviews: [] } })),
       ]);
 
       setEnrollments(enrollRes.data.receipts || enrollRes.data.enrollments || []);
-      setReviews(reviewsRes.data.reviews || []);
-      if (statsRes.data.stats) {
-        setStats(statsRes.data.stats);
-      }
+      if (statsRes.data.stats) setStats(statsRes.data.stats);
     } catch (error: any) {
       console.error("Failed to fetch dashboard data", error);
       if (error.response?.status === 401 || error.response?.status === 403) {
@@ -116,7 +111,7 @@ export default function TeacherDashboardPage() {
       info: "border-info-500 bg-surface text-info-600 shadow-info-500/20"
     };
     return createPortal(
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md animate-in fade-in">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
         <div className={`max-w-md w-full p-8 rounded-[2.5rem] border-2 shadow-2xl relative ${colors[modalState.type]}`}>
           <div className="absolute inset-0 bg-mesh opacity-5 mix-blend-overlay"></div>
           <h3 className="text-2xl font-black mb-3 relative z-10">{modalState.title}</h3>
@@ -140,7 +135,7 @@ export default function TeacherDashboardPage() {
   );
 
   return (
-    <div className="space-y-10 max-w-7xl mx-auto p-4 md:p-8 font-sans animate-in fade-in duration-700">
+    <div className="space-y-10 max-w-7xl mx-auto p-4 md:p-8 font-sans">
       {/* Header Banner */}
       <div className="relative overflow-hidden glass-panel rounded-[2.5rem] p-8 md:p-10 border border-border-ui shadow-xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -267,7 +262,7 @@ export default function TeacherDashboardPage() {
                         <div className="flex flex-col items-start gap-1.5">
                           <span className="font-black text-success-600 text-sm">{req.amount} <span className="text-[10px] text-muted">ج.م</span></span>
                           <span className={`text-[10px] font-bold px-2 py-1 rounded-lg border shadow-sm ${
-                            req.paymentMethod === "INSTAPAY" ? "bg-purple-50 text-purple-700 border-purple-200" 
+                            req.paymentMethod === "INSTAPAY" ? "bg-primary-50 text-primary-700 border-primary-200" 
                             : req.paymentMethod === "BANK_TRANSFER" ? "bg-blue-50 text-blue-700 border-blue-200" 
                             : "bg-red-50 text-red-700 border-red-200"
                           }`}>
@@ -275,6 +270,13 @@ export default function TeacherDashboardPage() {
                           </span>
                           {req.senderPhone && (
                             <span className="text-[11px] font-bold text-muted bg-surface-hover px-2 py-0.5 rounded-md" dir="ltr">{req.senderPhone}</span>
+                          )}
+                          {req.coupon && (
+                            <div className="flex items-center gap-1 mt-1">
+                              <span className="text-[10px] font-bold text-amber-600 bg-amber-50 dark:bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-500/20" title={`كوبون: ${req.coupon.code}`}>
+                                🎟️ {req.coupon.code} (-{req.coupon.discountValue}{req.coupon.discountType === "PERCENTAGE" ? "%" : "ج.م"})
+                              </span>
+                            </div>
                           )}
                         </div>
                       </td>
@@ -321,53 +323,6 @@ export default function TeacherDashboardPage() {
 
 
 
-      </div>
-
-      {/* Student Reviews & Feedback Section */}
-      <div className="glass-panel rounded-[2.5rem] p-6 md:p-10 relative overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 relative z-10">
-          <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
-            آراء وتقييمات الطلاب 🌟
-          </h2>
-          <span className="text-xs font-bold glass-card text-foreground px-5 py-2 rounded-full shadow-sm">
-            {reviews.length} تقييم
-          </span>
-        </div>
-
-        {reviews.length === 0 ? (
-          <div className="text-center py-16 bg-surface-hover/50 rounded-[2rem] border border-dashed border-border-ui relative z-10">
-            <p className="text-muted font-bold text-sm">لم يقم الطلاب بإضافة تقييمات بعد. ستظهر التقييمات هنا فور إرسالها! ⭐</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
-            {reviews.map((rev) => (
-              <div key={rev.id} className="glass-card rounded-[2rem] p-6 flex flex-col justify-between space-y-4 hover:border-primary-300 dark:hover:border-primary-500/30">
-                <div>
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h4 className="font-black text-foreground text-base">
-                        {rev.studentName || (rev.student ? `${rev.student.firstName} ${rev.student.lastName}` : "طالب")}
-                      </h4>
-                      <p className="text-[11px] font-bold text-muted mt-0.5">{rev.course?.title || "دورة"}</p>
-                    </div>
-                    <div className="flex items-center gap-1 bg-amber-500/10 text-amber-600 px-3 py-1 rounded-full font-black text-xs shrink-0 border border-amber-500/20 shadow-sm">
-                      <span>⭐</span>
-                      <span>{rev.rating}</span>
-                    </div>
-                  </div>
-                  <p className="text-foreground font-medium text-sm leading-relaxed bg-surface-hover/50 p-4 rounded-2xl border border-border-ui/50 shadow-inner">
-                    {rev.comment ? `"${rev.comment}"` : "لا يوجد نص."}
-                  </p>
-                </div>
-                <div className="text-end border-t border-border-ui/50 pt-3">
-                  <span className="text-[10px] font-bold text-muted">
-                    {new Date(rev.createdAt).toLocaleDateString("ar-EG", { year: 'numeric', month: 'short', day: 'numeric' })}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <Modal />

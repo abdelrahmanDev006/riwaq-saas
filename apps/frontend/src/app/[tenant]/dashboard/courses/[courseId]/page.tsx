@@ -222,7 +222,7 @@ export default function CourseBuilderPage() {
           <button 
             onClick={handleSave}
             disabled={saving}
-            className="px-8 py-3 gradient-primary text-white rounded-xl font-bold shadow-lg shadow-indigo-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-300 transition-all disabled:opacity-50 flex items-center gap-2"
+            className="px-8 py-3 gradient-primary text-white rounded-xl font-bold shadow-lg shadow-bprimary-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-bprimary-300 transition-all disabled:opacity-50 flex items-center gap-2"
           >
             <span>{saving ? "جاري الحفظ..." : "حفظ التغييرات"}</span>
           </button>
@@ -242,7 +242,7 @@ export default function CourseBuilderPage() {
               value={course?.title || ""}
               onChange={(e) => setCourse({ ...course, title: e.target.value })}
               placeholder="مثال: مراجعة الفيزياء للثانوية العامة"
-              className="w-full text-xl font-black text-foreground bg-surface border border-border-ui rounded-[2rem] p-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-300 glass-panel"
+              className="w-full text-xl font-black text-foreground bg-surface border border-border-ui rounded-[2rem] p-4 focus:outline-none focus:ring-2 focus:ring-bprimary-500/20 focus:border-bprimary-500 transition-all placeholder:text-slate-300 glass-panel"
             />
           </div>
 
@@ -257,7 +257,7 @@ export default function CourseBuilderPage() {
                 value={course?.price ?? 0}
                 onChange={(e) => setCourse({ ...course, price: e.target.value })}
                 placeholder="150"
-                className="w-full text-xl font-black text-indigo-900 bg-surface border border-border-ui rounded-[2rem] p-4 pe-14 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all glass-panel"
+                className="w-full text-xl font-black text-bprimary-900 bg-surface border border-border-ui rounded-[2rem] p-4 pe-14 focus:outline-none focus:ring-2 focus:ring-bprimary-500/20 focus:border-bprimary-500 transition-all glass-panel"
               />
               <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-muted text-sm">ج.م</span>
             </div>
@@ -272,7 +272,7 @@ export default function CourseBuilderPage() {
               value={course?.description || ""}
               onChange={(e) => setCourse({ ...course, description: e.target.value })}
               placeholder="اكتب تفاصيل ومحتوى هذه المحاضرة ليطلع عليها الطلاب قبل الشراء..."
-              className="w-full text-base font-bold text-foreground bg-surface border border-border-ui rounded-[2rem] p-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-300 glass-panel"
+              className="w-full text-base font-bold text-foreground bg-surface border border-border-ui rounded-[2rem] p-4 focus:outline-none focus:ring-2 focus:ring-bprimary-500/20 focus:border-bprimary-500 transition-all placeholder:text-slate-300 glass-panel"
             />
           </div>
         </div>
@@ -283,7 +283,7 @@ export default function CourseBuilderPage() {
             <div key={mod.id} className="bg-surface rounded-[2.5rem] p-6 md:p-8 border border-border-ui shadow-sm relative group glass-panel">
               
               <div className="flex items-center gap-4 mb-8">
-                <span className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-black flex items-center justify-center shrink-0">{index + 1}</span>
+                <span className="w-10 h-10 rounded-xl bg-bprimary-100 dark:bg-bprimary-500/10 text-bprimary-700 dark:text-bprimary-400 font-black flex items-center justify-center shrink-0">{index + 1}</span>
                 <input 
                   type="text" 
                   value={mod.title}
@@ -292,7 +292,7 @@ export default function CourseBuilderPage() {
                     newModules[index].title = e.target.value;
                     setModules(newModules);
                   }}
-                  className="text-2xl font-black text-foreground bg-transparent border-none focus:outline-none focus:ring-2 focus:ring-indigo-100 rounded-lg px-2 w-full max-w-sm"
+                  className="text-2xl font-black text-foreground bg-transparent border-none focus:outline-none focus:ring-2 focus:ring-bprimary-100 rounded-lg px-2 w-full max-w-sm"
                   placeholder="عنوان الوحدة التعليمية"
                 />
               </div>
@@ -376,7 +376,7 @@ export default function CourseBuilderPage() {
                                </div>
 
                                <div className="flex items-center gap-2 shrink-0">
-                                 <label className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 rounded-lg text-xs font-bold transition-all cursor-pointer border border-indigo-200 flex items-center gap-1 shadow-sm">
+                                 <label className="px-2.5 py-1.5 bg-bprimary-50 hover:bg-bprimary-600 hover:text-white text-bprimary-700 rounded-lg text-xs font-bold transition-all cursor-pointer border border-bprimary-200 flex items-center gap-1 shadow-sm">
                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                                    <span>تغيير</span>
                                    <input 
@@ -401,19 +401,19 @@ export default function CourseBuilderPage() {
                                </div>
                              </div>
                           ) : uploadState?.status === "UPLOADING" ? (
-                             <div className="bg-indigo-50 px-4 py-3 rounded-xl border border-indigo-100 flex flex-col gap-2">
-                               <div className="flex justify-between text-xs font-bold text-indigo-700">
+                             <div className="bg-bprimary-50 px-4 py-3 rounded-xl border border-bprimary-100 flex flex-col gap-2">
+                               <div className="flex justify-between text-xs font-bold text-bprimary-700">
                                  <span>جاري الرفع...</span>
                                  <span>{uploadState.progress}%</span>
                                </div>
-                               <div className="w-full bg-indigo-200 rounded-full h-2">
-                                 <div className="bg-indigo-600 h-2 rounded-full transition-all duration-300" style={{ width: `${uploadState.progress}%` }}></div>
+                               <div className="w-full bg-bprimary-200 rounded-full h-2">
+                                 <div className="bg-bprimary-600 h-2 rounded-full transition-all duration-300" style={{ width: `${uploadState.progress}%` }}></div>
                                </div>
                              </div>
                           ) : (
-                             <label className="flex items-center justify-center gap-3 w-full border-2 border-dashed border-indigo-200 bg-surface hover:bg-indigo-50 hover:border-indigo-300 transition-colors rounded-xl px-4 py-3 cursor-pointer group/upload">
-                               <svg className="w-5 h-5 text-indigo-400 group-hover/upload:text-indigo-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
-                               <span className="text-sm font-bold text-indigo-600">رفع ملف فيديو (MP4)</span>
+                             <label className="flex items-center justify-center gap-3 w-full border-2 border-dashed border-bprimary-200 bg-surface hover:bg-bprimary-50 hover:border-bprimary-300 transition-colors rounded-xl px-4 py-3 cursor-pointer group/upload">
+                               <svg className="w-5 h-5 text-bprimary-400 group-hover/upload:text-bprimary-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                               <span className="text-sm font-bold text-bprimary-600">رفع ملف فيديو (MP4)</span>
                                <input 
                                  type="file" 
                                  accept="video/mp4,video/webm" 
@@ -433,7 +433,7 @@ export default function CourseBuilderPage() {
                 
                 <button 
                   onClick={() => handleAddLesson(mod.id)}
-                  className="flex items-center gap-2 text-indigo-600 font-bold hover:text-indigo-700 bg-indigo-50/50 hover:bg-indigo-50 px-5 py-3 rounded-xl transition-colors border border-dashed border-indigo-200"
+                  className="flex items-center gap-2 text-bprimary-600 font-bold hover:text-bprimary-700 bg-bprimary-50/50 hover:bg-bprimary-50 px-5 py-3 rounded-xl transition-colors border border-dashed border-bprimary-200"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4"></path></svg>
                   إضافة درس جديد
@@ -445,9 +445,9 @@ export default function CourseBuilderPage() {
 
         <button 
           onClick={handleAddModule}
-          className="w-full mt-8 py-5 border-2 border-dashed border-border-ui rounded-[2.5rem] text-muted font-black hover:border-indigo-300 hover:text-indigo-600 hover:bg-indigo-50/50 transition-all flex items-center justify-center gap-3 text-lg group/add"
+          className="w-full mt-8 py-5 border-2 border-dashed border-border-ui rounded-[2.5rem] text-muted font-black hover:border-bprimary-300 hover:text-bprimary-600 hover:bg-bprimary-50/50 transition-all flex items-center justify-center gap-3 text-lg group/add"
         >
-          <div className="w-8 h-8 rounded-full bg-surface-hover group-hover/add:bg-indigo-100 flex items-center justify-center transition-colors">
+          <div className="w-8 h-8 rounded-full bg-surface-hover group-hover/add:bg-bprimary-100 flex items-center justify-center transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 4v16m8-8H4"></path></svg>
           </div>
           إضافة وحدة تعليمية جديدة

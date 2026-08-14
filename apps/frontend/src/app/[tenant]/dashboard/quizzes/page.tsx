@@ -71,7 +71,7 @@ export default function InstructorQuizSubmissionsPage() {
   }
 
   return (
-    <div className="p-4 md:p-8 space-y-8 max-w-7xl mx-auto font-sans animate-in fade-in duration-500">
+    <div className="p-4 md:p-8 space-y-8 max-w-7xl mx-auto font-sans">
       {/* Header Banner */}
       <div className="relative overflow-hidden glass-panel rounded-[2.5rem] p-8 md:p-10 shadow-xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/10 rounded-full blur-3xl pointer-events-none"></div>

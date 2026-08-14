@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import api from "@/lib/api";
+import api, { isAuthenticated } from "@/lib/api";
 import StudentLessonInteractions from "./StudentLessonInteractions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import SecureVideoPlayer from "@/components/SecureVideoPlayer";
@@ -59,41 +59,62 @@ export default function LessonViewerPage() {
           setRatingSubmitted(true);
         }
 
-        // Fetch User Profile for Watermarking
-        try {
-          const meRes = await api.get("/auth/me");
-          if (meRes.data?.user) {
-            setUserProfile(meRes.data.user);
-          }
-        } catch {}
+        if (!isAuthenticated()) {
+          setStreamState("DENIED");
+          return;
+        }
 
-        // Fetch Curriculum with full modules and lessons
-        try {
-          const courseRes = await api.get(`/courses/${resolvedCourseId}`);
-          if (courseRes.data?.course) {
-            setCourse(courseRes.data.course);
-            setCurriculum(courseRes.data.course.modules || []);
-          }
-        } catch {
-          const coursesRes = await api.get("/courses");
-          const currentCourse = coursesRes.data?.courses?.find((c: any) => c.id === resolvedCourseId) || coursesRes.data?.courses?.[0];
-          if (currentCourse) {
-            setCourse(currentCourse);
-            setCurriculum(currentCourse.modules || []);
+        // Independent data is fetched in parallel (was a 4-deep waterfall):
+        // progress, profile (watermark), curriculum and the secure stream URL.
+        const [progressRes, meRes, courseRes, streamRes] = await Promise.allSettled([
+          api.get(`/progress/courses/${resolvedCourseId}`),
+          api.get("/auth/me"),
+          api.get(`/courses/${resolvedCourseId}`),
+          api.get(`/lessons/${resolvedLessonId}/stream-url`),
+        ]);
+
+        if (progressRes.status === "fulfilled" && progressRes.value.data?.progress) {
+          const serverCompleted: string[] = progressRes.value.data.progress
+            .filter((p: any) => p.completed)
+            .map((p: any) => p.lessonId);
+          const merged = [...new Set([...completedList, ...serverCompleted])];
+          setCompletedLessonIds(merged);
+          if (resolvedCourseId) {
+            localStorage.setItem(`riwaq_completed_${resolvedCourseId}`, JSON.stringify(merged));
           }
         }
 
-        // Fetch Secure Stream URL
-        try {
-          const streamRes = await api.get(`/lessons/${resolvedLessonId}/stream-url`);
-          setVideoUrl(streamRes.data.streamUrl);
+        if (meRes.status === "fulfilled" && meRes.value.data?.user) {
+          setUserProfile(meRes.value.data.user);
+        }
+
+        if (courseRes.status === "fulfilled" && courseRes.value.data?.course) {
+          setCourse(courseRes.value.data.course);
+          setCurriculum(courseRes.value.data.course.modules || []);
+        } else {
+          // Fallback: load the course from the student course list.
+          try {
+            const coursesRes = await api.get("/courses");
+            const currentCourse = coursesRes.data?.courses?.find((c: any) => c.id === resolvedCourseId) || coursesRes.data?.courses?.[0];
+            if (currentCourse) {
+              setCourse(currentCourse);
+              setCurriculum(currentCourse.modules || []);
+            }
+          } catch {
+            // Ignore: header still renders with the course id only.
+          }
+        }
+
+        if (streamRes.status === "fulfilled") {
+          setVideoUrl(streamRes.value.data.streamUrl);
           setStreamState("AUTHORIZED");
-        } catch (streamErr: any) {
-          if (streamErr.response?.data?.isSuspended) {
+        } else {
+          const err: any = streamRes.reason;
+          if (err?.response?.data?.isSuspended) {
             setStreamState("SUSPENDED");
-          } else if (streamErr.response?.status === 403) {
+          } else if (err?.response?.status === 403) {
             setStreamState("DENIED");
-          } else if (streamErr.response?.status === 404) {
+          } else if (err?.response?.status === 404) {
             setStreamState("NO_VIDEO");
           } else {
             setStreamState("ERROR");
@@ -124,8 +145,17 @@ export default function LessonViewerPage() {
       localStorage.setItem(`riwaq_completed_${courseId}`, JSON.stringify(updated));
     }
 
+    api.post(`/progress/lessons/${currentLessonId}/complete`, { watchedSeconds: 0 }).catch(() => {});
+
     setToastMessage("🎉 أحسنت! أكملت تصفح هذا الدرس بنجاح وتم حفظ التقدم.");
     setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  // Report watched time periodically (every ~15s of playback) so progress is
+  // saved server-side even if the student never finishes the video.
+  const handleWatchedProgress = (watchedSeconds: number) => {
+    if (!currentLessonId) return;
+    api.post(`/progress/lessons/${currentLessonId}/watch`, { watchedSeconds }).catch(() => {});
   };
 
   // Toggle Lesson Completion
@@ -138,6 +168,11 @@ export default function LessonViewerPage() {
       updated = completedLessonIds.filter(id => id !== lId);
     } else {
       updated = [...completedLessonIds, lId];
+      // Marking a lesson complete is persisted server-side too, so progress
+      // survives across devices (unmarking stays local to this browser).
+      if (lId) {
+        api.post(`/progress/lessons/${lId}/complete`, { watchedSeconds: 0 }).catch(() => {});
+      }
     }
 
     setCompletedLessonIds(updated);
@@ -262,6 +297,7 @@ export default function LessonViewerPage() {
              <SecureVideoPlayer
                src={videoUrl}
                onEnded={handleVideoEnded}
+               onProgress={handleWatchedProgress}
                studentName={userProfile ? `${userProfile.firstName} ${userProfile.lastName}` : "طالب رِواق"}
                studentPhone={userProfile?.phone || ""}
                studentEmail={userProfile?.email || ""}
@@ -274,7 +310,7 @@ export default function LessonViewerPage() {
         </div>
         
         {/* Lesson Interactions Section */}
-        {streamState === "AUTHORIZED" && (
+        {(streamState === "AUTHORIZED" || streamState === "NO_VIDEO") && (
           <div className="px-4 md:px-8 pb-8">
             <StudentLessonInteractions 
               lessonId={currentLessonId} 

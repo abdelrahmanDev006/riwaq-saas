@@ -477,7 +477,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               <button
                 type="button"
                 onClick={() => handleAddQuestion("ESSAY")}
-                className="py-3 border border-dashed border-indigo-500/40 text-indigo-600 dark:text-indigo-400 rounded-2xl font-black text-xs hover:bg-indigo-500/5 transition-all"
+                className="py-3 border border-dashed border-bprimary-500/40 text-bprimary-600 dark:text-bprimary-400 rounded-2xl font-black text-xs hover:bg-bprimary-500/5 transition-all"
               >
                 + إضافة سؤال مقالي
               </button>

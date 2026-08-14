@@ -201,7 +201,7 @@ export default function TeacherSettingsPage() {
         {/* Section 2: Personal Instructor Info */}
         <div className="glass-card p-6 md:p-8 rounded-[2.5rem] border border-border-ui space-y-6 shadow-xl">
           <div className="flex items-center gap-3 border-b border-border-ui/50 pb-4">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center text-lg font-black border border-indigo-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-bprimary-500/10 text-bprimary-500 flex items-center justify-center text-lg font-black border border-bprimary-500/20">
               👤
             </div>
             <div>

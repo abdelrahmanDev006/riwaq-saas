@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import PaginationBar from "@/components/PaginationBar";
 
 interface Coupon {
   id: string;
@@ -20,11 +21,13 @@ interface Coupon {
 
 export default function CouponsPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [couponsMeta, setCouponsMeta] = useState({ page: 1, limit: 20, total: 0 });
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [planLocked, setPlanLocked] = useState<string | null>(null);
 
   // Form State
   const [submitting, setSubmitting] = useState(false);
@@ -42,17 +45,22 @@ export default function CouponsPage() {
     fetchData();
   }, []);
 
-  const fetchData = async () => {
+  const fetchData = async (p = 1) => {
     try {
       setLoading(true);
       const [couponsRes, coursesRes] = await Promise.all([
-        api.get("/coupons"),
+        api.get(`/coupons?page=${p}&limit=20`),
         api.get("/courses"),
       ]);
       setCoupons(couponsRes.data.coupons || []);
+      if (couponsRes.data.meta) setCouponsMeta(couponsRes.data.meta);
       setCourses(coursesRes.data.courses || []);
-    } catch (err) {
-      console.error("Failed to load coupons", err);
+    } catch (err: any) {
+      if (err?.response?.status === 403) {
+        setPlanLocked(err.response.data?.error || "هذه الميزة غير متاحة في باقتك الحالية");
+      } else {
+        console.error("Failed to load coupons", err);
+      }
     } finally {
       setLoading(false);
     }
@@ -122,6 +130,19 @@ export default function CouponsPage() {
   };
 
   const totalUses = coupons.reduce((acc, c) => acc + (c.usedCount || 0), 0);
+
+  if (planLocked) return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="max-w-md w-full text-center space-y-5 bg-surface border border-border-ui rounded-3xl p-10">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-warning-500/10 text-warning-600 border border-warning-500/20 flex items-center justify-center text-3xl">🔒</div>
+        <h1 className="text-2xl font-black text-foreground">كوبونات الخصم</h1>
+        <p className="text-sm font-bold text-muted leading-relaxed">{planLocked}</p>
+        <a href={"/dashboard/subscription"} className="inline-block px-8 py-3 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-sm shadow-lg shadow-primary-500/25 transition-all">
+          الرقي للباقة الأساسية
+        </a>
+      </div>
+    </div>
+  );
 
   return (
     <div className="p-4 md:p-8 space-y-8 max-w-7xl mx-auto font-sans animate-in fade-in duration-500">
@@ -306,6 +327,8 @@ export default function CouponsPage() {
           </div>
         )}
       </div>
+
+      <PaginationBar meta={couponsMeta} onPageChange={(p) => fetchData(p)} />
 
       {/* Create Coupon Modal */}
       {mounted && isModalOpen && createPortal(

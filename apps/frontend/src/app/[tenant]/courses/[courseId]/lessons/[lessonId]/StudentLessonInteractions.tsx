@@ -103,7 +103,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
       {attachments.length > 0 && (
         <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-[2.5rem] shadow-sm">
           <h3 className="text-lg font-black text-foreground mb-4 flex items-center gap-2">
-            <svg className="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+            <svg className="w-5 h-5 text-bprimary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
             المرفقات والملفات
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -113,9 +113,9 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
                 href={file.fileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 p-4 bg-background border border-border-ui rounded-2xl hover:border-indigo-300 hover:shadow-md transition-all group"
+                className="flex items-center gap-3 p-4 bg-background border border-border-ui rounded-2xl hover:border-bprimary-300 hover:shadow-md transition-all group"
               >
-                <div className="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                <div className="w-10 h-10 bg-bprimary-50 text-bprimary-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                 </div>
                 <span className="font-bold text-sm text-foreground truncate" dir="ltr">{file.title}</span>
@@ -131,19 +131,19 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
         
         {/* Add Comment Input */}
         <div className="flex gap-3 mb-8">
-          <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 font-black flex items-center justify-center shrink-0">؟</div>
+          <div className="w-10 h-10 rounded-full bg-bprimary-100 text-bprimary-700 font-black flex items-center justify-center shrink-0">؟</div>
           <div className="flex-1">
             <textarea 
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               placeholder="هل لديك سؤال حول هذا الدرس؟"
               rows={2}
-              className="w-full bg-background border border-border-ui rounded-2xl p-4 text-sm font-medium focus:outline-none focus:border-indigo-500 transition-colors resize-none"
+              className="w-full bg-background border border-border-ui rounded-2xl p-4 text-sm font-medium focus:outline-none focus:border-bprimary-500 transition-colors resize-none"
             />
             <button 
               onClick={handleAddComment}
               disabled={!newComment.trim()}
-              className="mt-3 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-colors"
+              className="mt-3 px-6 py-2.5 bg-bprimary-600 hover:bg-bprimary-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-colors"
             >
               إضافة تعليق
             </button>
@@ -164,7 +164,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
               {/* Replies */}
               {comment.replies && comment.replies.length > 0 && (
-                <div className="ms-8 md:ms-12 space-y-3 mt-4 border-r-2 border-indigo-100 pr-4">
+                <div className="ms-8 md:ms-12 space-y-3 mt-4 border-r-2 border-bprimary-100 pr-4">
                   {comment.replies.map((reply: any) => (
                     <div key={reply.id} className="bg-surface border border-border-ui p-4 rounded-xl">
                       <h6 className="font-bold text-xs text-foreground flex items-center gap-2">
@@ -185,14 +185,14 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
                     value={replyContent}
                     onChange={(e) => setReplyContent(e.target.value)}
                     placeholder="اكتب ردك هنا..."
-                    className="flex-1 bg-surface border border-border-ui rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                    className="flex-1 bg-surface border border-border-ui rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-bprimary-500"
                     autoFocus
                   />
-                  <button onClick={() => handleReply(comment.id)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors">إرسال</button>
+                  <button onClick={() => handleReply(comment.id)} className="bg-bprimary-600 hover:bg-bprimary-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors">إرسال</button>
                   <button onClick={() => { setReplyingTo(null); setReplyContent(""); }} className="bg-surface-hover text-muted px-4 py-2 rounded-xl text-xs font-bold transition-colors">إلغاء</button>
                 </div>
               ) : (
-                <button onClick={() => setReplyingTo(comment.id)} className="text-indigo-600 text-xs font-bold hover:underline mt-2 flex items-center gap-1">
+                <button onClick={() => setReplyingTo(comment.id)} className="text-bprimary-600 text-xs font-bold hover:underline mt-2 flex items-center gap-1">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
                   رد
                 </button>

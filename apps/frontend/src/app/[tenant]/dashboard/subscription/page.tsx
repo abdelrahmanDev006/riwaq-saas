@@ -5,9 +5,9 @@ import api from "@/lib/api";
 
 const PLANS = {
   FREE: { name: "تجربة مجانية 🎁", priceMonthly: 0, priceYearly: 0, features: ["1 كورس", "50 طالب"] },
-  BASIC: { name: "الباقة الأساسية ⚡", priceMonthly: 499, priceYearly: 4990, features: ["5 كورسات", "500 طالب", "كوبونات خصم"] },
-  PRO: { name: "الباقة الاحترافية PRO 💎", priceMonthly: 999, priceYearly: 9990, features: ["25 كورس", "3000 طالب", "إضافة معلمين", "إحصائيات متقدمة"] },
-  ENTERPRISE: { name: "الباقة الشاملة 👑", priceMonthly: 2499, priceYearly: 24990, features: ["كورسات غير محدودة", "طلاب غير محدودين", "ربط دومين مخصص", "دعم VIP 24/7"] }
+  BASIC: { name: "الباقة الأساسية ⚡", priceMonthly: 499, priceYearly: 4990, features: ["5 كورسات", "500 طالب", "كوبونات خصم", "طلبات استرداد"] },
+  PRO: { name: "الباقة الاحترافية PRO 💎", priceMonthly: 999, priceYearly: 9990, features: ["25 كورس", "3000 طالب", "كوبونات خصم", "اختبارات تفاعلية", "إضافة معلمين", "تقارير متقدمة"] },
+  ENTERPRISE: { name: "الباقة الشاملة 👑", priceMonthly: 2499, priceYearly: 24990, features: ["كورسات غير محدودة", "طلاب غير محدودين", "كل مميزات PRO", "ربط دومين مخصص", "دعم VIP 24/7"] }
 };
 
 export default function SubscriptionPage() {
@@ -104,6 +104,7 @@ export default function SubscriptionPage() {
         headers: { "Content-Type": receiptImage.type },
       });
 
+      const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2) + Date.now().toString(36);
       await api.post("/subscription/payment", {
         requestedPlan: selectedPlan,
         billingCycle,
@@ -111,6 +112,7 @@ export default function SubscriptionPage() {
         paymentMethod,
         senderPhone,
         receiptImageUrl: key,
+        idempotencyKey
       });
 
       setSubmitSuccess("تم إرسال إيصال الدفع بنجاح. سيتم مراجعته وتفعيل الباقة قريباً.");
@@ -406,7 +408,7 @@ export default function SubscriptionPage() {
                     </td>
                     <td className="py-4 px-4 text-sm whitespace-nowrap">
                       {payment.paymentMethod === "INSTAPAY" ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-500/20 text-xs">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bprimary-500/10 text-bprimary-600 dark:text-bprimary-400 font-bold border border-bprimary-500/20 text-xs">
                           <span>🟣</span> إنستا باي
                         </span>
                       ) : (

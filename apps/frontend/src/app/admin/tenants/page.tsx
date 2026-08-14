@@ -185,7 +185,7 @@ export default function AdminTenantsPage() {
                 <th className="py-4 px-6 font-bold text-end">الإجراءات والتحكم</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-ui/30">
               {filteredTenants.map(tenant => {
                 const teacher = tenant.users && tenant.users[0];
                 return (
@@ -197,7 +197,7 @@ export default function AdminTenantsPage() {
                           href={getTenantUrl(tenant.subdomain)}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-primary-600 font-bold text-xs mt-1 hover:underline inline-flex items-center gap-1"
+                          className="text-primary-600 dark:text-primary-400 font-bold text-xs mt-1 hover:underline inline-flex items-center gap-1"
                           dir="ltr"
                         >
                           <span>{tenantHost(tenant.subdomain)}</span>
@@ -211,7 +211,7 @@ export default function AdminTenantsPage() {
                           {teacher ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "المعلم" : "غير مسجل"}
                         </span>
                         <span className="text-muted font-medium text-xs mt-0.5" dir="ltr">{teacher?.email || "-"}</span>
-                        {teacher?.phone && <span className="text-primary-600 font-mono text-xs mt-0.5" dir="ltr">📞 {teacher.phone}</span>}
+                        {teacher?.phone && <span className="text-primary-600 dark:text-primary-400 font-mono text-xs mt-0.5" dir="ltr">📞 {teacher.phone}</span>}
                       </div>
                     </td>
                     <td className="py-5 px-6 text-center text-foreground font-bold">
@@ -222,7 +222,7 @@ export default function AdminTenantsPage() {
                         value={tenant.plan || "FREE"}
                         onChange={(e) => updatePlan(tenant.id, e.target.value)}
                         disabled={processingId === tenant.id}
-                        className="bg-background border border-border-ui text-foreground font-black text-xs px-3 py-1.5 rounded-2xl focus:outline-none focus:border-primary-600 cursor-pointer"
+                        className="bg-background border border-border-ui text-foreground font-black text-xs px-3 py-1.5 rounded-2xl focus:outline-none focus:border-primary-600 dark:focus:border-primary-400 cursor-pointer"
                       >
                         <option value="FREE">FREE (1 كورس / 20 طالب)</option>
                         <option value="BASIC">BASIC (5 كورسات / 250 طالب)</option>
@@ -232,12 +232,12 @@ export default function AdminTenantsPage() {
                     </td>
                     <td className="py-5 px-6 text-center">
                       {tenant.status === "ACTIVE" ? (
-                        <span className="inline-flex items-center gap-2 bg-primary-50 text-primary-700 border border-primary-200 px-4 py-1.5 rounded-full text-xs font-black">
+                        <span className="inline-flex items-center gap-2 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/20 px-4 py-1.5 rounded-full text-xs font-black">
                           <span className="w-2 h-2 rounded-full bg-primary-500 animate-pulse"></span>
                           نشط
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-2 bg-danger-50 text-danger-700 border border-danger-200 px-4 py-1.5 rounded-full text-xs font-black">
+                        <span className="inline-flex items-center gap-2 bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-400 border border-danger-200 dark:border-danger-500/20 px-4 py-1.5 rounded-full text-xs font-black">
                           <span className="w-2 h-2 rounded-full bg-danger-500"></span>
                           موقوف
                         </span>
@@ -250,8 +250,8 @@ export default function AdminTenantsPage() {
                           disabled={processingId === tenant.id}
                           className={`px-4 py-2 rounded-2xl font-bold transition-all disabled:opacity-50 text-xs shadow-sm border ${
                             tenant.status === "ACTIVE" 
-                              ? "bg-warning-50 text-warning-800 border-warning-200 hover:bg-warning-100" 
-                              : "bg-primary-50 text-primary-800 border-primary-200 hover:bg-primary-100"
+                              ? "bg-warning-50 dark:bg-warning-500/10 text-warning-800 dark:text-warning-500 border-warning-200 dark:border-warning-500/20 hover:bg-warning-100 dark:hover:bg-warning-500/20" 
+                              : "bg-primary-50 dark:bg-primary-500/10 text-primary-800 dark:text-primary-400 border-primary-200 dark:border-primary-500/20 hover:bg-primary-100 dark:hover:bg-primary-500/20"
                           }`}
                         >
                           {tenant.status === "ACTIVE" ? "إيقاف الأكاديمية" : "تفعيل الأكاديمية"}
@@ -260,7 +260,7 @@ export default function AdminTenantsPage() {
                         <button
                           onClick={() => setDeleteConfirm({ id: tenant.id, name: tenant.name })}
                           disabled={processingId === tenant.id}
-                          className="px-3.5 py-1.5 bg-danger-500/10 hover:bg-danger-500/20 text-danger-600 border border-danger-500/20 rounded-2xl font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="px-3.5 py-1.5 bg-danger-500/10 hover:bg-danger-500/20 text-danger-600 dark:text-danger-400 border border-danger-500/20 rounded-2xl font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <span>حذف الأكاديمية</span>
                           <span>🗑️</span>
@@ -277,8 +277,8 @@ export default function AdminTenantsPage() {
 
       {/* CREATE ACADEMY MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
-          <div className="bg-surface glass-panel border border-border-ui rounded-[2.5rem] p-8 md:p-10 max-w-lg w-full shadow-2xl space-y-6 text-foreground relative">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 dark:bg-black/60 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
+          <div className="bg-surface glass-panel border border-border-ui rounded-[2.5rem] p-8 md:p-10 max-w-xl w-full shadow-2xl space-y-6 text-foreground relative">
             <div className="flex items-center justify-between border-b border-border-ui pb-4">
               <h3 className="text-2xl font-black text-foreground">إضافة أكاديمية جديدة 🚀</h3>
               <button 
@@ -290,63 +290,67 @@ export default function AdminTenantsPage() {
             </div>
 
             {createError && (
-              <div className="bg-danger-50 border border-danger-200 text-danger-600 p-4 rounded-2xl text-xs font-bold">
+              <div className="bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-600 dark:text-danger-400 p-4 rounded-2xl text-xs font-bold">
                 {createError}
               </div>
             )}
 
             <form onSubmit={handleCreateTenant} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">اسم الأكاديمية *</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="مثال: أكاديمية التفوق"
-                  required
-                  className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">النطاق الفرعي (Subdomain) *</label>
-                <div className="flex items-center bg-background border border-border-ui rounded-2xl px-4 py-3">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-muted mb-1.5">اسم الأكاديمية *</label>
                   <input
                     type="text"
-                    value={subdomain}
-                    onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                    placeholder="tafawok"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="مثال: أكاديمية التفوق"
                     required
-                    className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none font-mono"
-	                    dir="ltr"
-	                  />
-	                  <span className="text-xs text-muted font-mono" dir="ltr">{hostSuffix}</span>
-	                </div>
+                    className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-muted mb-1.5">النطاق الفرعي (Subdomain) *</label>
+                  <div className="flex items-center bg-background border border-border-ui rounded-2xl px-4 py-3">
+                    <input
+                      type="text"
+                      value={subdomain}
+                      onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                      placeholder="tafawok"
+                      required
+                      className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none font-mono"
+                      dir="ltr"
+                    />
+                    <span className="text-xs text-muted font-mono" dir="ltr">{hostSuffix}</span>
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">اسم المعلم *</label>
-                <input
-                  type="text"
-                  value={teacherName}
-                  onChange={(e) => setTeacherName(e.target.value)}
-                  placeholder="محمد أحمد"
-                  required
-                  className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
-                />
-              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-muted mb-1.5">اسم المعلم *</label>
+                  <input
+                    type="text"
+                    value={teacherName}
+                    onChange={(e) => setTeacherName(e.target.value)}
+                    placeholder="محمد أحمد"
+                    required
+                    className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">البريد الإلكتروني للمعلم *</label>
-                <input
-                  type="email"
-                  value={teacherEmail}
-                  onChange={(e) => setTeacherEmail(e.target.value)}
-                  placeholder="teacher@tafawok.com"
-                  required
-                  className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
-                  dir="ltr"
-                />
+                <div>
+                  <label className="block text-xs font-bold text-muted mb-1.5">البريد الإلكتروني للمعلم *</label>
+                  <input
+                    type="email"
+                    value={teacherEmail}
+                    onChange={(e) => setTeacherEmail(e.target.value)}
+                    placeholder="teacher@tafawok.com"
+                    required
+                    className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
+                    dir="ltr"
+                  />
+                </div>
               </div>
 
               <div>
@@ -372,7 +376,7 @@ export default function AdminTenantsPage() {
                 <button
                   type="submit"
                   disabled={creating}
-                  className="px-6 py-3 bg-gradient-to-r from-primary-600 to-primary-500 text-white font-bold rounded-2xl text-sm shadow-md disabled:opacity-50"
+                  className="px-6 py-3 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white font-bold rounded-2xl text-sm shadow-md disabled:opacity-50 transition-all"
                 >
                   {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية فوراً 🚀"}
                 </button>

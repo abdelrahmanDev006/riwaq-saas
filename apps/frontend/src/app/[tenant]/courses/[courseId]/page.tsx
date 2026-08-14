@@ -1,24 +1,11 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import EnrollmentCheckout from "../../../../components/EnrollmentCheckout";
 import CourseCurriculum from "../../../../components/CourseCurriculum";
+import CourseReviews from "../../../../components/CourseReviews";
 import TenantHeader from "../../../../components/TenantHeader";
 import Link from "next/link";
 import { serverApiGet } from "../../../../lib/serverApi";
-
-type Lesson = {
-  id: string;
-  title: string;
-  description: string | null;
-  isFreePreview: boolean;
-  order: number;
-};
-
-type CourseModule = {
-  id: string;
-  title: string;
-  order: number;
-  lessons: Lesson[];
-};
 
 type PublicCourseResponse = {
   tenant: {
@@ -34,6 +21,58 @@ type PublicCourseResponse = {
     modules: CourseModule[];
   };
 };
+
+type CourseModule = {
+  id: string;
+  title: string;
+  order: number;
+  lessons: Lesson[];
+};
+
+type Lesson = {
+  id: string;
+  title: string;
+  description: string | null;
+  isFreePreview: boolean;
+  order: number;
+};
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ tenant: string; courseId: string }>;
+}): Promise<Metadata> {
+  const { tenant: subdomain, courseId } = await params;
+  const data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+
+  if (!data) {
+    return { title: "الدورة غير موجودة" };
+  }
+
+  const { course, tenant } = data;
+  const title = `${course.title} | ${tenant.name} | منصة رِواق`;
+  const description = course.description || `تصفح محتوى ${course.title} في أكاديمية ${tenant.name}. انضم الآن وابدأ التعلم.`;
+  const url = `https://${subdomain}.localhost:3000/courses/${courseId}`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      url,
+      siteName: "منصة رِواق التعليمية",
+      locale: "ar_EG",
+      type: "website",
+      images: course.thumbnailUrl ? [{ url: course.thumbnailUrl }] : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
+}
 
 export default async function CourseDetailsPage({
   params,
@@ -55,7 +94,7 @@ export default async function CourseDetailsPage({
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden selection:bg-primary-500/30">
       {/* Mesh Gradients Background */}
-      <div className="absolute inset-0 z-0 bg-mesh opacity-30 dark:opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(at 0% 0%, rgba(var(--color-primary-500-rgb), 0.1) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(var(--color-secondary-500-rgb), 0.1) 0px, transparent 50%)' }}></div>
+      <div className="absolute inset-0 z-0 bg-mesh opacity-30 dark:opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(at 0% 0%, rgba(58, 163, 108, 0.14) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(226, 101, 59, 0.12) 0px, transparent 50%)' }}></div>
       <div className="absolute top-40 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-primary-500/10 via-transparent to-transparent blur-[120px] pointer-events-none z-0"></div>
 
       <div className="relative z-20">
@@ -94,16 +133,21 @@ export default async function CourseDetailsPage({
             courseId={course.id}
             coursePrice={Number(course.price)}
             tenantSubdomain={subdomain}
+            tenantName={tenant.name}
             firstLessonId={firstLessonId}
           />
         </div>
 
         <div className="pt-8">
           <div className="flex items-center gap-4 mb-6">
-            <h2 className="text-2xl font-black text-foreground">محتوى المحاضرة المتاح 📚</h2>
+            <h2 className="text-2xl font-black text-foreground">محتوى المحاضرة المتاح</h2>
             <div className="h-px flex-1 bg-gradient-to-l from-border-ui to-transparent"></div>
           </div>
           <CourseCurriculum courseId={course.id} modules={course.modules} />
+        </div>
+
+        <div className="pt-8">
+          <CourseReviews subdomain={subdomain} courseId={course.id} />
         </div>
       </div>
     </main>
