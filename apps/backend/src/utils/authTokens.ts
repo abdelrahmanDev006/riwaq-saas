@@ -112,6 +112,11 @@ export const cleanupRefreshTokens = async (): Promise<number> => {
       ],
     },
   });
+  // Expired password-reset tokens can never be consumed again (resetPassword
+  // checks expiresAt), so they are safe to prune.
+  await prisma.passwordResetToken.deleteMany({
+    where: { expiresAt: { lt: now } },
+  });
   return result.count;
 };
 

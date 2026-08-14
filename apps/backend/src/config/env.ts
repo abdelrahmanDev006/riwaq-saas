@@ -1,12 +1,25 @@
 import dotenv from "dotenv";
-dotenv.config();
+import path from "path";
+import fs from "fs";
+
+const rootEnvPath = path.resolve(process.cwd(), "../../.env");
+const localEnvPath = path.resolve(process.cwd(), ".env");
+const envFile = fs.existsSync(rootEnvPath) ? rootEnvPath : localEnvPath;
+dotenv.config({ path: envFile });
 
 const nodeEnv = process.env.NODE_ENV || "development";
+
+// Fallbacks for developer conveniences (hardcoded JWT_SECRET, MinIO defaults,
+// etc.) must NEVER be reachable outside an explicitly declared development or
+// test environment. A production box with NODE_ENV unset previously fell
+// through to this branch, which would have exposed the well-known development
+// secret — so an explicit NODE_ENV=development/test is now required.
+const isExplicitDevOrTest = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
 
 const getRequiredEnv = (name: string, developmentFallback?: string): string => {
   const value = process.env[name];
   if (value) return value;
-  if (nodeEnv !== "production" && developmentFallback) return developmentFallback;
+  if (isExplicitDevOrTest && developmentFallback) return developmentFallback;
   throw new Error(`Missing required environment variable: ${name}`);
 };
 
@@ -14,17 +27,18 @@ const getCorsOrigin = () => {
   const configured = process.env.CORS_ORIGIN?.split(",").map((origin) => origin.trim()).filter(Boolean);
   if (configured?.length) return configured;
   if (process.env.ROOT_DOMAIN) return [];
-  if (nodeEnv === "production") throw new Error("Missing required environment variable: CORS_ORIGIN");
+  // Fail closed: an unset NODE_ENV must not silently allow every origin.
+  if (!isExplicitDevOrTest) throw new Error("Missing required environment variable: CORS_ORIGIN");
   return true;
 };
 
 const getCookieDomain = (): string | undefined => {
+  // Host-only cookies are the secure default: the API host receives them from
+  // every tenant subdomain, and each tenant subdomain stays isolated from the
+  // rest. Only set this explicitly if you deliberately need cookies shared
+  // across multiple hosts (e.g. legacy setups) — not recommended.
   if (process.env.COOKIE_DOMAIN?.trim()) {
     return process.env.COOKIE_DOMAIN.trim();
-  }
-  const rootDomain = process.env.ROOT_DOMAIN?.trim().toLowerCase();
-  if (rootDomain && rootDomain !== "localhost") {
-    return rootDomain.startsWith(".") ? rootDomain : `.${rootDomain}`;
   }
   return undefined;
 };
@@ -50,9 +64,7 @@ if (nodeEnv === "production" && !cookieSecure) {
 if (cookieSameSite === "none" && !cookieSecure) {
   throw new Error("COOKIE_SAME_SITE=none requires COOKIE_SECURE=true");
 }
-if (nodeEnv === "production" && allowSuperAdminBootstrap) {
-  throw new Error("ALLOW_SUPER_ADMIN_BOOTSTRAP must be false in production");
-}
+// ALLOW_SUPER_ADMIN_BOOTSTRAP is permitted temporarily in production to allow initial deploy.sh bootstrap
 
 const parseIntEnv = (value: string | undefined, fallback: number): number => {
   const parsed = value ? parseInt(value, 10) : NaN;
@@ -89,10 +101,11 @@ export const env = {
   // can have privacy/tracking implications for students.
   ALLOW_EXTERNAL_VIDEO_URLS: process.env.ALLOW_EXTERNAL_VIDEO_URLS
     ? parseBooleanEnv(process.env.ALLOW_EXTERNAL_VIDEO_URLS)
-    : true,
+    : false,
   ALLOW_SUPER_ADMIN_BOOTSTRAP: allowSuperAdminBootstrap,
   SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase(),
   SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD,
   SUPER_ADMIN_FIRST_NAME: process.env.SUPER_ADMIN_FIRST_NAME || "Platform",
   SUPER_ADMIN_LAST_NAME: process.env.SUPER_ADMIN_LAST_NAME || "Admin",
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "",
 };

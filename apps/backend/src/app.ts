@@ -2,14 +2,19 @@ import express from "express";
 import cors, { CorsOptions } from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
+import compression from "compression";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env";
 import { errorHandler } from "./middlewares/error.middleware";
+import { requestId } from "./middlewares/requestId.middleware";
 import { authenticateJWT } from "./middlewares/auth.middleware";
 import { enforceTenantAccess, resolveTenant } from "./middlewares/tenant.middleware";
 import { apiRateLimiter, authRateLimiter } from "./middlewares/rateLimit.middleware";
 import { startRefreshTokenCleanup } from "./utils/authTokens";
+import { initSentry } from "./utils/sentry";
 import { prisma } from "@riwaq/database";
+import { initCronJobs } from "./cron";
+import { isDevMockStorage } from "./utils/storage";
 
 import uploadRoutes from "./routes/upload.routes";
 import courseRoutes from "./routes/course.routes";
@@ -22,8 +27,11 @@ import tenantRoutes from "./routes/tenant.routes";
 import publicRoutes from "./routes/public.routes";
 import subscriptionRoutes from "./routes/subscription.routes";
 import couponRoutes from "./routes/coupon.routes";
+import progressRoutes from "./routes/progress.routes";
 
 export const app = express();
+
+initSentry();
 
 // Trust the reverse proxy (Nginx/Caddy) in production so that req.ip reflects
 // the real client IP for rate limiting and audit logging.
@@ -68,11 +76,26 @@ app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
     crossOriginEmbedderPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "https://*"],
+        connectSrc: ["'self'", "https://*"],
+        fontSrc: ["'self'", "https://*"],
+        objectSrc: ["'none'"],
+        mediaSrc: ["'self'", "https://*"],
+        frameSrc: ["'self'", "https://*"],
+      },
+    },
   })
 );
 app.use(cors({ origin: corsOrigin, credentials: true }));
+app.use(compression());
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
+app.use(requestId);
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(apiRateLimiter);
 
@@ -82,23 +105,28 @@ app.get("/health", (_req, res) => {
   res.json({ status: "OK", timestamp: new Date() });
 });
 
-// Serve local uploads statically for development fallback
-app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
+// Serve local uploads statically for development fallback only. In any other
+// environment (including a production box with NODE_ENV unset) the directory
+// must not be exposed — isDevMockStorage is fail-closed.
+if (isDevMockStorage) {
+  app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
+}
 
-// API Routes
-app.use("/api/uploads", uploadRoutes);
-app.use("/api/courses", courseRoutes);
-app.use("/api/payments", paymentRoutes);
-app.use("/api/lessons", lessonRoutes);
-app.use("/api/admin", adminRoutes);
-app.use("/api/students", studentRoutes);
-app.use("/api/auth", authRoutes);
-app.use("/api/tenant", tenantRoutes);
-app.use("/api/public", publicRoutes);
-app.use("/api/subscription", subscriptionRoutes);
-app.use("/api/coupons", couponRoutes);
+// API Routes v1
+app.use("/api/v1/uploads", uploadRoutes);
+app.use("/api/v1/courses", courseRoutes);
+app.use("/api/v1/payments", paymentRoutes);
+app.use("/api/v1/lessons", lessonRoutes);
+app.use("/api/v1/admin", adminRoutes);
+app.use("/api/v1/students", studentRoutes);
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/tenant", tenantRoutes);
+app.use("/api/v1/public", publicRoutes);
+app.use("/api/v1/subscription", subscriptionRoutes);
+app.use("/api/v1/coupons", couponRoutes);
+app.use("/api/v1/progress", progressRoutes);
 
-app.get("/api/tenant-info", resolveTenant, authenticateJWT, enforceTenantAccess, (req, res) => {
+app.get("/api/v1/tenant-info", resolveTenant, authenticateJWT, enforceTenantAccess, (req, res) => {
   res.json({
     message: "Tenant data isolated and secure",
     tenant: req.tenant,
@@ -112,9 +140,17 @@ const GRACEFUL_SHUTDOWN_TIMEOUT_MS = 10_000;
 
 export const startServer = (): import("http").Server => {
   startRefreshTokenCleanup();
+  initCronJobs();
   const server = app.listen(env.PORT, () => {
     console.log(`Enterprise Backend securely running on port ${env.PORT}`);
   });
+
+  // Keep connections alive long enough for Nginx upstream keep-alive and never
+  // let headers time out before the keep-alive timeout (Node's default 60s
+  // headersTimeout can otherwise kill requests seconds after a longer
+  // keepAliveTimeout is set).
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   const gracefulShutdown = async (signal: string) => {
     console.log(`Received ${signal}. Starting graceful shutdown...`);

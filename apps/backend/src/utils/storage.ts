@@ -1,4 +1,6 @@
 import { Request } from "express";
+import crypto from "crypto";
+import { env } from "../config/env";
 
 export const ALLOWED_RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
 export const ALLOWED_VIDEO_MIME_TYPES = ["video/mp4", "video/webm"] as const;
@@ -13,6 +15,15 @@ export const ALLOWED_ATTACHMENT_MIME_TYPES = [
 export type ReceiptMimeType = (typeof ALLOWED_RECEIPT_MIME_TYPES)[number];
 export type VideoMimeType = (typeof ALLOWED_VIDEO_MIME_TYPES)[number];
 export type AttachmentMimeType = (typeof ALLOWED_ATTACHMENT_MIME_TYPES)[number];
+
+// Local-mock storage may only ever be active in an explicitly declared
+// development/test environment. A production box with NODE_ENV unset must not
+// silently expose the unauthenticated local-direct-upload surface (~2GB of
+// arbitrary file writes) or the /uploads static directory.
+const isExplicitDevOrTest = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+
+export const isDevMockStorage = isExplicitDevOrTest && 
+  (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
 
 const RECEIPT_EXTENSIONS: Record<ReceiptMimeType, string[]> = {
   "image/jpeg": ["jpg", "jpeg"],
@@ -157,4 +168,49 @@ export const validateVideoUrl = (
 
 export const getUserIdForLog = (req: Request): string | undefined => {
   return req.user?.id;
+};
+
+const LOCAL_UPLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+
+const getLocalUploadSecret = (): string => env.JWT_SECRET;
+
+const signLocalUploadKey = (key: string, maxBytes: number, expires: number): string => {
+  const message = `${key}:${maxBytes}:${expires}`;
+  return crypto.createHmac("sha256", getLocalUploadSecret()).update(message).digest("base64");
+};
+
+export const buildLocalUploadQuery = (objectKey: string, maxBytes: number, expiresInSeconds = 300): string => {
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const signature = signLocalUploadKey(objectKey, maxBytes, expires);
+  return `key=${encodeURIComponent(objectKey)}&maxBytes=${maxBytes}&expires=${expires}&signature=${encodeURIComponent(signature)}`;
+};
+
+const timingSafeCompare = (a: string, b: string): boolean => {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+};
+
+export const verifyLocalUploadQuery = (
+  key: string | undefined,
+  maxBytesParam: string | undefined,
+  expiresParam: string | undefined,
+  signatureParam: string | undefined,
+): { valid: true } | { valid: false; reason: string } => {
+  const maxBytes = Number(maxBytesParam);
+  const expires = Number(expiresParam);
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0 || maxBytes > LOCAL_UPLOAD_MAX_BYTES) {
+    return { valid: false, reason: "Invalid or missing maxBytes parameter." };
+  }
+  if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000)) {
+    return { valid: false, reason: "Upload link has expired or carries an invalid expiry." };
+  }
+  if (typeof signatureParam !== "string" || signatureParam.length === 0 || signatureParam.length > 512) {
+    return { valid: false, reason: "Missing or malformed signature." };
+  }
+  const expected = signLocalUploadKey(key ?? "", maxBytes, expires);
+  if (!timingSafeCompare(signatureParam, expected)) {
+    return { valid: false, reason: "Invalid signature." };
+  }
+  return { valid: true };
 };

@@ -1,22 +1,31 @@
 import { Request, Response, NextFunction } from "express";
 import { env } from "../config/env";
 import { logger } from "../utils/logger";
+import { captureException } from "../utils/sentry";
 
 export const errorHandler = (err: any, req: Request, res: Response, _next: NextFunction): void => {
   const status = err.statusCode || err.status || 500;
   const isServerError = status >= 500;
 
-  logger.error(isServerError ? "UNHANDLED_ERROR" : "REQUEST_ERROR", {
+  const errorContext = {
     status,
     method: req.method,
     path: req.path,
-    requestId: req.headers["x-request-id"] || null,
+    requestId: req.requestId || null,
     errorName: err.name || null,
+    tenantId: req.tenant?.id || null,
+    actorId: req.user?.id || null,
     ...(env.NODE_ENV === "development" && {
       message: err.message || null,
       stack: err.stack,
     }),
-  });
+  };
+
+  logger.error(isServerError ? "UNHANDLED_ERROR" : "REQUEST_ERROR", errorContext);
+
+  if (isServerError) {
+    captureException(err, errorContext);
+  }
 
   const clientMessage = isServerError
     ? "Internal Server Error"
@@ -24,6 +33,7 @@ export const errorHandler = (err: any, req: Request, res: Response, _next: NextF
 
   res.status(status).json({
     error: clientMessage,
+    requestId: req.requestId || null,
     ...(env.NODE_ENV === "development" && { stack: err.stack }),
   });
 };

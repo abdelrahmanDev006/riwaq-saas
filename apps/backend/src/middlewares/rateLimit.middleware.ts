@@ -1,112 +1,243 @@
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { Request, Response } from "express";
+import RedisStore from "rate-limit-redis";
+import Redis from "ioredis";
+import { prisma } from "@riwaq/database";
+import { getRefreshToken, getRequestToken } from "../utils/authCookies";
+import { parseRefreshToken, verifyAccessToken } from "../utils/authTokens";
 
 const isTest = process.env.NODE_ENV === "test";
+const isDev = process.env.NODE_ENV === 'development';
+const isProduction = process.env.NODE_ENV === 'production';
 
-const isDev = process.env.NODE_ENV !== 'production';
+let redisClient: Redis | null = null;
 
-const createRateLimiter = (windowMs: number, max: number, message: string) => {
+const getRedisClient = (): Redis | null => {
+  if (redisClient) return redisClient;
+  const url = process.env.REDIS_URL;
+  if (!url) return null;
+  try {
+    redisClient = new Redis(url || "redis://localhost:6379", {
+      maxRetriesPerRequest: 3,
+      retryStrategy: (times) => {
+        if (times > 3) return null; // stop retrying after 3 attempts
+        return Math.min(times * 200, 2000);
+      },
+      lazyConnect: true,
+    });
+    return redisClient;
+  } catch {
+    return null;
+  }
+};
+
+const buildRedisStore = () => {
+  if (isTest) return undefined;
+  const client = getRedisClient();
+  if (!client) return undefined;
+  return new RedisStore({
+    // @ts-expect-error - Known issue with rate-limit-redis types and ioredis
+    sendCommand: (...args: string[]) => client.call(...args),
+  });
+};
+
+const getStoreForLimiter = (name: string) => {
+  if (isTest) return undefined;
+  try {
+    const store = buildRedisStore();
+    if (store) {
+      store.prefix = `rl:${name}:`;
+    }
+    return store;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Resolve the authenticated user for a request WITHOUT trusting the IP.
+ *
+ * Order:
+ *  1. Access token (cookie or bearer) — verified cryptographically, no DB hit.
+ *  2. Refresh cookie (used when the access cookie expired) — maps the token's
+ *     jti to its owner with a single indexed lookup.
+ *
+ * Keying limits by userId instead of IP means a classroom full of students
+ * behind one NAT IP no longer shares a single budget (and one student can no
+ * longer exhaust the budget for everyone else).
+ */
+const getUserIdFromRequest = async (req: Request): Promise<string | null> => {
+  try {
+    const token = getRequestToken(req);
+    if (token) {
+      const payload = verifyAccessToken(token);
+      if (payload) return payload.id;
+    }
+
+    const refreshToken = getRefreshToken(req);
+    if (refreshToken) {
+      const parts = parseRefreshToken(refreshToken);
+      if (parts) {
+        const row = await prisma.refreshToken.findUnique({
+          where: { jti: parts.jti },
+          select: { userId: true },
+        });
+        return row?.userId ?? null;
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+type CreateRateLimiterOptions = {
+  /** Raised ceiling applied when the request carries a valid authenticated identity. */
+  authenticatedMax?: number;
+  /** Fail closed (reject with 500) instead of silently disabling when the store errors. */
+  failClosed?: boolean;
+};
+
+const createRateLimiter = (
+  windowMs: number,
+  max: number,
+  message: string,
+  requestPropertyName?: string,
+  options: CreateRateLimiterOptions = {},
+) => {
+  const storeName = requestPropertyName || 'default';
+  const { authenticatedMax, failClosed } = options;
+
   return rateLimit({
+    requestPropertyName: storeName,
     windowMs,
-    max: isDev ? max * 10 : max, // 10x more generous in dev
+    max: async (req: Request) => {
+      if (isDev) return Math.max(max, authenticatedMax ?? 0) * 10;
+      if (authenticatedMax && (await getUserIdFromRequest(req))) return authenticatedMax;
+      return max;
+    },
     standardHeaders: true,
     legacyHeaders: false,
-    // NOTE: This uses the default MemoryStore. It is safe and correct for a
-    // single-instance deployment. Before running multiple server instances
-    // behind a load balancer, replace the store with rate-limit-redis (or
-    // another shared store) so counters are shared across processes.
-    //
-    // In test mode, allow a per-test client ID header so integration tests do not
-    // share rate-limit state across tests. This has no effect in production because
-    // NODE_ENV is not "test".
-    ...(isTest
-      ? {
-          keyGenerator: (req: Request) => {
-            const ip = req.ip || "unknown";
-            const ipKey = ipKeyGenerator(ip);
-            const testClientId = req.headers["x-test-client-id"];
-            if (typeof testClientId === "string" && testClientId) {
-              return `${ipKey}:${testClientId}`;
-            }
-            return ipKey;
-          },
-        }
-      : {}),
+    store: getStoreForLimiter(storeName),
+    passOnStoreError: failClosed !== true,
+    keyGenerator: async (req: Request) => {
+      const userId = await getUserIdFromRequest(req);
+      if (userId) return `u:${userId}`;
+
+      const ip = req.ip || "unknown";
+      const ipKey = ipKeyGenerator(ip);
+      const testClientId = req.headers["x-test-client-id"];
+      if (typeof testClientId === "string" && testClientId) {
+        return `${ipKey}:${testClientId}`;
+      }
+      return ipKey;
+    },
     handler: (_req: Request, res: Response) => {
       res.status(429).json({ error: message });
     },
   });
 };
 
-// Stricter limits for authentication endpoints
+// Stricter limits for authentication endpoints. Fail closed if the store is
+// unavailable so an outage can never silently disable brute-force protection.
 export const authRateLimiter = createRateLimiter(
   15 * 60 * 1000, // 15 minutes
   10, // 10 attempts per window
-  "Too many authentication attempts. Please try again later."
+  "Too many authentication attempts. Please try again later.",
+  "authRateLimit",
+  { failClosed: true },
 );
 
 // Refresh token rotation endpoint: moderate limit to prevent brute-force guessing
-// while allowing legitimate clients to rotate during normal browsing.
+// while allowing legitimate clients to rotate during normal browsing. Keyed per
+// user, so a synchronized classroom-wide token-expiry wave stays under budget.
 export const refreshRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   30,
-  "Too many token refresh attempts. Please try again later."
+  "Too many token refresh attempts. Please try again later.",
+  "refreshRateLimit",
+  { failClosed: true },
 );
 
-// General API rate limiter. Increased from 100 to 200 per 15 minutes to avoid
-// throttling legitimate course-builder workflows (many small requests per page),
-// while still providing a ceiling.
+// General API rate limiter. Authenticated users get a much higher per-user
+// ceiling (a student browsing a course builder legitimately makes many small
+// requests), while anonymous traffic keeps the stricter per-IP ceiling.
 export const apiRateLimiter = createRateLimiter(
   15 * 60 * 1000, // 15 minutes
   200,
-  "Too many requests. Please slow down."
+  "Too many requests. Please slow down.",
+  "apiRateLimit",
+  { authenticatedMax: 1000 },
 );
 
 // Strict limit for high-impact administrative operations.
 export const strictApiRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   30,
-  "Too many administrative requests. Please try again later."
+  "Too many administrative requests. Please try again later.",
+  "strictApiRateLimit",
 );
 
 // Payment-related operations (approve/reject/settings). Money-sensitive.
 export const paymentRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   30,
-  "Too many payment operations. Please try again later."
+  "Too many payment operations. Please try again later.",
+  "paymentRateLimit",
 );
 
 // Student receipt submissions. Prevent spam/abuse of pending payment queue.
 export const receiptSubmissionRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   10,
-  "Too many receipt submissions. Please try again later."
+  "Too many receipt submissions. Please try again later.",
+  "receiptRateLimit",
 );
 
 // Course/lesson creation and mutation. Allows active editing but prevents abuse.
 export const courseMutationRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   60,
-  "Too many course changes. Please try again later."
+  "Too many course changes. Please try again later.",
+  "courseMutationRateLimit",
 );
 
 // Student record mutations (suspend, update, delete).
 export const studentMutationRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   30,
-  "Too many student management requests. Please try again later."
+  "Too many student management requests. Please try again later.",
+  "studentMutationRateLimit",
 );
 
 // Upload rate limiter
 export const uploadRateLimiter = createRateLimiter(
   60 * 60 * 1000, // 1 hour
   20, // 20 uploads per hour
-  "Too many upload attempts. Please try again later."
+  "Too many upload attempts. Please try again later.",
+  "uploadRateLimit",
 );
 
 // Public endpoints (tenant landing pages, public course previews).
 export const publicRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   100,
-  "Too many public requests. Please try again later."
+  "Too many public requests. Please try again later.",
+  "publicRateLimit",
 );
+
+// Public coupon validation: prevents brute-force guessing of coupon codes.
+export const couponValidateRateLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  30,
+  "Too many coupon validation attempts. Please try again later.",
+  "couponValidateRateLimit",
+);
+
+if (isProduction && !process.env.REDIS_URL) {
+  console.warn(
+    "[RateLimit] REDIS_URL is not set. Rate limits fall back to a per-process in-memory store — " +
+      "this is only safe on a single-instance deployment. Configure Redis for multi-instance setups."
+  );
+}

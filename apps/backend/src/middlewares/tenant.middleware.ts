@@ -1,7 +1,13 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma, UserRole } from "@riwaq/database";
+import { cacheGet, cacheSet } from "../utils/cache";
 
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+// Tenants are looked up on EVERY API request; they change rarely (creation,
+// status flips). A 60s TTL removes nearly all of that load. Only ACTIVE rows
+// are cached, so newly created tenants are never hidden by a stale miss.
+const TENANT_CACHE_TTL_MS = 60_000;
 
 const readHeaderValue = (value: string | string[] | undefined): string | undefined => {
   if (Array.isArray(value)) return value[0];
@@ -15,6 +21,12 @@ export const normalizeTenantSubdomain = (value: string | string[] | undefined): 
   return normalized;
 };
 
+type CachedTenant = {
+  id: string;
+  subdomain: string;
+  status: string;
+};
+
 export const resolveTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const subdomain = normalizeTenantSubdomain(req.headers["x-tenant-subdomain"]);
@@ -24,9 +36,20 @@ export const resolveTenant = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({
-      where: { subdomain },
-    });
+    const cacheKey = `tenant:subdomain:${subdomain}`;
+    const cached = cacheGet<CachedTenant>(cacheKey);
+
+    let tenant: CachedTenant | null = cached ?? null;
+    if (!tenant) {
+      const found = await prisma.tenant.findUnique({
+        where: { subdomain },
+        select: { id: true, subdomain: true, status: true },
+      });
+      if (found && found.status === "ACTIVE") {
+        tenant = { id: found.id, subdomain: found.subdomain, status: found.status };
+        cacheSet(cacheKey, tenant, TENANT_CACHE_TTL_MS);
+      }
+    }
 
     if (!tenant || tenant.status !== "ACTIVE") {
       res.status(403).json({ error: "Tenant not found or inactive" });
@@ -36,6 +59,7 @@ export const resolveTenant = async (req: Request, res: Response, next: NextFunct
     req.tenant = {
       id: tenant.id,
       subdomain: tenant.subdomain,
+      status: tenant.status,
     };
 
     next();
@@ -59,6 +83,8 @@ export const enforceTenantAccess = (req: Request, res: Response, next: NextFunct
     res.status(403).json({ error: "Tenant access denied" });
     return;
   }
+
+  // Subscriptions logic should be checked here if needed, but not using TenantStatus
 
   next();
 };

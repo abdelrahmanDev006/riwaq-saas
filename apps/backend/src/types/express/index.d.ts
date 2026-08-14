@@ -11,6 +11,7 @@ declare global {
       tenant?: {
         id: string;
         subdomain: string;
+        status: string;
       };
     }
   }

@@ -3,7 +3,18 @@ export interface PlanLimit {
   maxStudents: number;
   allowInstructors: boolean;
   customDomainAllowed: boolean;
+  allowCoupons: boolean;
+  allowQuizzes: boolean;
+  allowAdvancedAnalytics: boolean;
+  allowRefunds: boolean;
 }
+
+export const planHierarchy: Record<string, number> = {
+  FREE: 0,
+  BASIC: 1,
+  PRO: 2,
+  ENTERPRISE: 3,
+};
 
 export const PLAN_LIMITS: Record<string, PlanLimit> = {
   FREE: {
@@ -11,24 +22,40 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
     maxStudents: 50,
     allowInstructors: false,
     customDomainAllowed: false,
+    allowCoupons: false,
+    allowQuizzes: false,
+    allowAdvancedAnalytics: false,
+    allowRefunds: false,
   },
   BASIC: {
     maxCourses: 5,
     maxStudents: 500,
     allowInstructors: false,
     customDomainAllowed: false,
+    allowCoupons: true,
+    allowQuizzes: false,
+    allowAdvancedAnalytics: false,
+    allowRefunds: true,
   },
   PRO: {
     maxCourses: 25,
     maxStudents: 3000,
     allowInstructors: true,
     customDomainAllowed: false,
+    allowCoupons: true,
+    allowQuizzes: true,
+    allowAdvancedAnalytics: true,
+    allowRefunds: true,
   },
   ENTERPRISE: {
     maxCourses: 999999,
     maxStudents: 999999,
     allowInstructors: true,
     customDomainAllowed: true,
+    allowCoupons: true,
+    allowQuizzes: true,
+    allowAdvancedAnalytics: true,
+    allowRefunds: true,
   },
 };
 

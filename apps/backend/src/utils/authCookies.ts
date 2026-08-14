@@ -30,15 +30,13 @@ export const getCookie = (req: Request, name: string): string | undefined => {
 };
 
 export const getRequestToken = (req: Request): string | undefined => {
-  const bearer = req.headers.authorization?.startsWith("Bearer ")
-    ? req.headers.authorization.split(" ")[1]
-    : undefined;
+  const authHeader = req.headers.authorization;
+  const bearer = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
 
-  if (req.path.startsWith("/login") && req.baseUrl.endsWith("/admin")) {
-    return bearer;
-  }
+  const isAdminRoute = req.baseUrl.includes("/admin");
 
-  if (req.baseUrl.endsWith("/admin")) {
+  if (isAdminRoute) {
+    if (req.path.includes("/login")) return bearer;
     return getCookie(req, ADMIN_AUTH_COOKIE_NAME) || bearer;
   }
 
