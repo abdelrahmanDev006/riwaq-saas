@@ -1,9 +1,17 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
-import { getParam, getTenantId } from "../utils/request";
+import { getParam, getTenantId, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
+import { getPlanLimits } from "../config/plans";
 
-export const getQuizByLesson = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
+
+const assertQuizAllowed = async (tenantId: string): Promise<boolean> => {
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+  return !!tenant && getPlanLimits(tenant.plan).allowQuizzes;
+};
+
+export const getQuizForStudent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const lessonId = getParam(req, "lessonId");
     const tenantId = getTenantId(req);
@@ -13,8 +21,43 @@ export const getQuizByLesson = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    const quiz = await prisma.quiz.findUnique({
-      where: { lessonId },
+    const quiz = await prisma.quiz.findFirst({
+      where: { lessonId, tenantId },
+      include: {
+        questions: {
+          include: {
+            options: {
+              select: {
+                id: true,
+                optionText: true,
+                questionId: true,
+                createdAt: true,
+                updatedAt: true,
+              }
+            },
+          },
+        },
+      },
+    });
+
+    res.json({ quiz });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getQuizForAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const lessonId = getParam(req, "lessonId");
+    const tenantId = getTenantId(req);
+
+    if (!lessonId || !tenantId) {
+      res.status(400).json({ error: "Lesson ID and tenant context are required." });
+      return;
+    }
+
+    const quiz = await prisma.quiz.findFirst({
+      where: { lessonId, tenantId },
       include: {
         questions: {
           include: {
@@ -38,6 +81,11 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
 
     if (!lessonId || !tenantId) {
       res.status(400).json({ error: "Lesson ID and tenant context are required." });
+      return;
+    }
+
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
       return;
     }
 
@@ -70,18 +118,87 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
     }
 
     const quiz = await prisma.$transaction(async (tx) => {
-      const existing = await tx.quiz.findUnique({ where: { lessonId } });
-      if (existing) {
-        await tx.quizQuestion.deleteMany({ where: { quizId: existing.id } });
+      let currentQuizId: string;
+      const currentQuiz = await tx.quiz.findFirst({ 
+        where: { lessonId, tenantId },
+        include: { questions: true }
+      });
+
+      if (!currentQuiz) {
+        const created = await tx.quiz.create({
+          data: {
+            lessonId,
+            tenantId,
+            title: title.trim(),
+            passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
+          }
+        });
+        currentQuizId = created.id;
+      } else {
+        const updated = await tx.quiz.update({
+          where: { id: currentQuiz.id },
+          data: {
+            title: title.trim(),
+            passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
+          }
+        });
+        currentQuizId = updated.id;
       }
 
-      return tx.quiz.upsert({
-        where: { lessonId },
-        update: {
-          title: title.trim(),
-          passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
-          questions: {
-            create: questions.map((q: any) => ({
+      const incomingQuestionIds = questions.filter((q: any) => q.id).map((q: any) => q.id);
+      
+      // Delete questions that are no longer in the request
+      await tx.quizQuestion.deleteMany({
+        where: {
+          quizId: currentQuizId,
+          id: { notIn: incomingQuestionIds.length ? incomingQuestionIds : ['dummy'] }
+        }
+      });
+
+      // Verify ownership of every client-supplied question id in ONE batched
+      // query (fixes the former per-question N+1 inside the transaction).
+      const ownedQuestionIds = new Set(
+        (
+          await tx.quizQuestion.findMany({
+            where: { quizId: currentQuizId, id: { in: incomingQuestionIds } },
+            select: { id: true },
+          })
+        ).map((row) => row.id)
+      );
+
+      for (const q of questions) {
+        if (q.id) {
+          if (!ownedQuestionIds.has(q.id)) {
+            throw new Error("QUIZ_QUESTION_NOT_IN_QUIZ");
+          }
+          // Update existing question
+          await tx.quizQuestion.update({
+            where: { id: q.id },
+            data: {
+              questionText: q.questionText.trim(),
+              type: (q.type as any) || "MCQ",
+              points: Number(q.points) || 1,
+              sampleAnswer: q.sampleAnswer ? q.sampleAnswer.trim() : null,
+            }
+          });
+          
+          // For options, we do the delete/create approach to keep it simple, 
+          // or we can just delete all options for this question and recreate them since options don't have historical results tied to their IDs directly.
+          await tx.quizOption.deleteMany({ where: { questionId: q.id } });
+          if (q.options && q.options.length > 0) {
+            await tx.quizOption.createMany({
+              data: q.options.map((opt: any) => ({
+                questionId: q.id,
+                optionText: opt.optionText.trim(),
+                isCorrect: !!opt.isCorrect
+              }))
+            });
+          }
+        } else {
+          // Create new question
+          await tx.quizQuestion.create({
+            data: {
+              quizId: currentQuizId,
               questionText: q.questionText.trim(),
               type: (q.type as any) || "MCQ",
               points: Number(q.points) || 1,
@@ -89,44 +206,28 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
               options: {
                 create: (q.options || []).map((opt: any) => ({
                   optionText: opt.optionText.trim(),
-                  isCorrect: !!opt.isCorrect,
-                })),
-              },
-            })),
-          },
-        },
-        create: {
-          title: title.trim(),
-          passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
-          lessonId,
-          tenantId,
-          questions: {
-            create: questions.map((q: any) => ({
-              questionText: q.questionText.trim(),
-              type: (q.type as any) || "MCQ",
-              points: Number(q.points) || 1,
-              sampleAnswer: q.sampleAnswer ? q.sampleAnswer.trim() : null,
-              options: {
-                create: (q.options || []).map((opt: any) => ({
-                  optionText: opt.optionText.trim(),
-                  isCorrect: !!opt.isCorrect,
-                })),
-              },
-            })),
-          },
-        },
-        include: {
-          questions: {
-            include: { options: true },
-          },
-        },
+                  isCorrect: !!opt.isCorrect
+                }))
+              }
+            }
+          });
+        }
+      }
+
+      return tx.quiz.findFirst({
+        where: { id: currentQuizId, tenantId },
+        include: { questions: { include: { options: true } } },
       });
     });
 
-    audit("QUIZ_SAVE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz.id });
+    audit("QUIZ_SAVE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz!.id });
 
     res.status(200).json({ message: "تم حفظ الاختبار بنجاح", quiz });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.message === "QUIZ_QUESTION_NOT_IN_QUIZ") {
+      res.status(400).json({ error: "توجد أسئلة لا تنتمي لهذا الاختبار. الرجاء تحديث الصفحة والمحاولة مرة أخرى." });
+      return;
+    }
     next(error);
   }
 };
@@ -141,7 +242,12 @@ export const deleteQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const quiz = await prisma.quiz.findUnique({ where: { lessonId } });
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
+      return;
+    }
+
+    const quiz = await prisma.quiz.findFirst({ where: { lessonId, tenantId } });
     if (!quiz) {
       res.status(404).json({ error: "Quiz not found." });
       return;
@@ -169,9 +275,12 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const quiz = await prisma.quiz.findUnique({
-      where: { lessonId },
+    const quiz = await prisma.quiz.findFirst({
+      where: { lessonId, tenantId },
       include: {
+        lesson: {
+          select: { isFreePreview: true, module: { select: { courseId: true } } },
+        },
         questions: {
           include: { options: true },
         },
@@ -183,8 +292,28 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
+    // Students may only submit quizzes for lessons of courses they are
+    // enrolled in (free-preview lessons are open to all students).
+    if (req.user?.role === "STUDENT") {
+      const isEnrolled =
+        quiz.lesson?.isFreePreview ||
+        (await prisma.enrollment.findFirst({
+          where: {
+            studentId: userId,
+            courseId: quiz.lesson?.module?.courseId ?? "",
+            tenantId,
+          },
+          select: { status: true },
+        }));
+      if (!isEnrolled || (isEnrolled !== true && isEnrolled.status !== "ACTIVE")) {
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لتقديم الاختبار." });
+        return;
+      }
+    }
+
     let totalPoints = 0;
     let earnedPoints = 0;
+    let hasPendingEssay = false;
 
     for (const question of quiz.questions) {
       const qPoints = question.points || 1;
@@ -194,12 +323,12 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
 
       if (question.type === "ESSAY") {
         if (typeof studentAnswer === "string" && studentAnswer.trim().length > 0) {
-          earnedPoints += qPoints;
+          hasPendingEssay = true;
         }
       } else {
         if (studentAnswer) {
-          const correctOption = question.options.find((opt) => opt.isCorrect);
-          if (correctOption && (correctOption.id === studentAnswer || correctOption.optionText === studentAnswer)) {
+          const selectedOption = question.options.find((opt) => opt.id === studentAnswer);
+          if (selectedOption && selectedOption.isCorrect) {
             earnedPoints += qPoints;
           }
         }
@@ -219,6 +348,7 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
         totalPoints,
         earnedPoints,
         answers: answers || {},
+        needsGrading: hasPendingEssay,
       },
     });
 
@@ -241,30 +371,37 @@ export const getQuizSubmissions = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const submissions = await prisma.quizResult.findMany({
-      where: { tenantId },
-      include: {
-        student: {
-          select: { id: true, firstName: true, lastName: true, email: true, phone: true },
-        },
-        quiz: {
-          select: {
-            id: true,
-            title: true,
-            passingScore: true,
-            lesson: {
-              select: { id: true, title: true, module: { select: { course: { select: { id: true, title: true } } } } },
-            },
-            questions: {
-              include: { options: true },
+    const { page, limit, offset } = getPagination(req, 20, 100);
+
+    const [submissions, total] = await Promise.all([
+      prisma.quizResult.findMany({
+        where: { tenantId },
+        include: {
+          student: {
+            select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+          },
+          quiz: {
+            select: {
+              id: true,
+              title: true,
+              passingScore: true,
+              lesson: {
+                select: { id: true, title: true, module: { select: { course: { select: { id: true, title: true } } } } },
+              },
+              questions: {
+                include: { options: true },
+              },
             },
           },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.quizResult.count({ where: { tenantId } }),
+    ]);
 
-    res.json({ submissions });
+    res.json({ submissions, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }

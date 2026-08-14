@@ -11,7 +11,11 @@ import {
   isValidVideoUpload,
   isValidAttachmentUpload,
   sanitizeFileName,
+  isDevMockStorage,
+  buildLocalUploadQuery,
+  verifyLocalUploadQuery,
 } from "../utils/storage";
+import { logger } from "../utils/logger";
 
 const MAX_RECEIPT_SIZE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
@@ -62,16 +66,16 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
       },
     });
 
-    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
+    // isDevMockStorage is imported
     let uploadUrl: string;
     if (isDevMockStorage) {
-      uploadUrl = `http://localhost:4000/api/uploads/local-direct-upload?key=${encodeURIComponent(objectKey)}`;
+      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_RECEIPT_SIZE_BYTES)}`;
     } else {
       uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
     }
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
-    console.error("[S3 Upload Error]:", error);
+    logger.error("[S3 Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
     res.status(500).json({ error: "Failed to generate secure upload URL." });
   }
 };
@@ -125,17 +129,17 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
       },
     });
 
-    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
+    // isDevMockStorage is imported
     let uploadUrl: string;
     if (isDevMockStorage) {
-      uploadUrl = `http://localhost:4000/api/uploads/local-direct-upload?key=${encodeURIComponent(objectKey)}`;
+      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_VIDEO_SIZE_BYTES, 900)}`;
     } else {
       uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
     }
 
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
-    console.error("[S3 Video Upload Error]:", error);
+    logger.error("[S3 Video Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
     res.status(500).json({ error: "Failed to generate video upload URL." });
   }
 };
@@ -191,17 +195,17 @@ export const generateAttachmentUploadUrl = async (req: Request, res: Response, _
       },
     });
 
-    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
+    // isDevMockStorage is imported
     let uploadUrl: string;
     if (isDevMockStorage) {
-      uploadUrl = `http://localhost:4000/api/uploads/local-direct-upload?key=${encodeURIComponent(objectKey)}`;
+      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, 50 * 1024 * 1024, 900)}`;
     } else {
       uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
     }
 
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
-    console.error("[S3 Attachment Upload Error]:", error);
+    logger.error("[S3 Attachment Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
     res.status(500).json({ error: "Failed to generate attachment upload URL." });
   }
 };
@@ -210,34 +214,80 @@ import fs from "fs";
 import path from "path";
 
 export const handleLocalDirectUpload = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const key = req.query.key as string;
-    if (!key || typeof key !== "string") {
-      res.status(400).json({ error: "Missing upload key parameter." });
+  if (!isDevMockStorage) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  const key = req.query.key as string | undefined;
+  const maxBytesParam = req.query.maxBytes as string | undefined;
+  const expiresParam = req.query.expires as string | undefined;
+  const signatureParam = req.query.signature as string | undefined;
+
+  const verification = verifyLocalUploadQuery(key, maxBytesParam, expiresParam, signatureParam);
+  if (!verification.valid) {
+    res.status(401).json({ error: verification.reason });
+    return;
+  }
+
+  const maxBytes = Number(maxBytesParam);
+
+  // Prevent directory traversal but allow subdirectories
+  if (!key || key.includes("..") || key.startsWith("/") || key.includes("\\") || !key.startsWith("tenants/")) {
+    res.status(400).json({ error: "Invalid key" });
+    return;
+  }
+
+  const contentLength = Number(req.headers["content-length"] || 0);
+  if (contentLength > 0 && contentLength > maxBytes) {
+    res.status(413).json({ error: "File exceeds the allowed size limit." });
+    return;
+  }
+
+  const filePath = path.join(process.cwd(), "uploads", key);
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  let responded = false;
+  let bytesReceived = 0;
+  const writeStream = fs.createWriteStream(filePath);
+
+  req.on("data", (chunk: Buffer) => {
+    bytesReceived += chunk.length;
+    if (bytesReceived > maxBytes) {
+      if (!responded) {
+        responded = true;
+        res.status(413).json({ error: "File exceeds the allowed size limit." });
+      }
+      writeStream.destroy();
+      req.destroy();
+    }
+  });
+
+  writeStream.on("finish", () => {
+    if (responded) return;
+    if (contentLength > 0 && bytesReceived !== contentLength) {
+      responded = true;
+      fs.unlink(filePath, () => undefined);
+      res.status(400).json({ error: "Upload aborted or content length mismatch." });
       return;
     }
+    responded = true;
+    res.status(200).json({ message: "File uploaded successfully locally", key });
+  });
 
-    const filePath = path.join(process.cwd(), "uploads", key);
-    const dir = path.dirname(filePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-
-    const writeStream = fs.createWriteStream(filePath);
-    req.pipe(writeStream);
-
-    writeStream.on("finish", () => {
-      res.status(200).json({ message: "File uploaded successfully locally", key });
-    });
-
-    writeStream.on("error", (err) => {
-      console.error("[Local Write Error]:", err);
+  writeStream.on("error", (err) => {
+    logger.error("Local upload stream error:", { error: err instanceof Error ? err.message : String(err) });
+    if (!responded) {
+      responded = true;
+      fs.unlink(filePath, () => undefined);
       res.status(500).json({ error: "Failed to write file locally." });
-    });
-  } catch (err) {
-    console.error("[Local Upload Error]:", err);
-    res.status(500).json({ error: "Local upload failed." });
-  }
+    }
+  });
+
+  req.pipe(writeStream);
 };
 
 

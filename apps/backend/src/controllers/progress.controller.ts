@@ -1,0 +1,264 @@
+import { Request, Response, NextFunction } from "express";
+import { prisma } from "@riwaq/database";
+
+export const markLessonComplete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const studentId = req.user?.id;
+    const lessonId = req.params.lessonId as string;
+    const tenantId = req.tenant?.id;
+    const watchedSeconds = Number(req.body?.watchedSeconds) || 0;
+
+    if (!studentId || !lessonId || !tenantId || typeof tenantId !== "string") {
+      res.status(400).json({ error: "بيانات غير مكتملة." });
+      return;
+    }
+
+    const id = tenantId;
+    const sid = studentId;
+
+    const lesson = await prisma.lesson.findFirst({
+      where: { id: lessonId, tenantId },
+      select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true } } },
+    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string } } | null;
+
+    if (!lesson?.module?.courseId) {
+      res.status(404).json({ error: "Lesson not found for this tenant." });
+      return;
+    }
+
+    if (!lesson.isFreePreview) {
+      const enrollment = await prisma.enrollment.findFirst({
+        where: { studentId: sid, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (!enrollment) {
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لتسجيل تقدمك." });
+        return;
+      }
+    }
+
+    const progress = await prisma.lessonProgress.upsert({
+      where: { studentId_lessonId: { studentId: sid, lessonId } },
+      create: {
+        studentId: sid,
+        lessonId,
+        tenantId: id,
+        completed: true,
+        completedAt: new Date(),
+        watchedSeconds,
+      },
+      update: {
+        completed: true,
+        completedAt: new Date(),
+        watchedSeconds: watchedSeconds > 0 ? watchedSeconds : undefined,
+      },
+    });
+
+    // Course-wide progress is intentionally NOT computed here: it cost two
+    // aggregate scans over the whole course on every completion event (the
+    // highest-frequency student write). The dashboard computes it in one
+    // batched query instead.
+
+    res.json({ progress });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateLessonWatched = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const studentId = req.user?.id;
+    const lessonId = req.params.lessonId as string;
+    const tenantId = req.tenant?.id;
+    const watchedSeconds = Math.min(60 * 60 * 3, Math.max(0, Number(req.body?.watchedSeconds) || 0));
+
+    if (!studentId || !lessonId || !tenantId || typeof tenantId !== "string") {
+      res.status(400).json({ error: "بيانات غير مكتملة." });
+      return;
+    }
+
+    const lesson = await prisma.lesson.findFirst({
+      where: { id: lessonId, tenantId },
+      select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true } } },
+    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string } } | null;
+
+    if (!lesson?.module?.courseId) {
+      res.status(404).json({ error: "Lesson not found for this tenant." });
+      return;
+    }
+
+    if (!lesson.isFreePreview) {
+      const enrollment = await prisma.enrollment.findFirst({
+        where: { studentId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (!enrollment) {
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لتسجيل تقدمك." });
+        return;
+      }
+    }
+
+    // Kept deliberately light (single upsert, no aggregates): this endpoint is
+    // called repeatedly during playback (every ~15s), unlike markLessonComplete.
+    const progress = await prisma.lessonProgress.upsert({
+      where: { studentId_lessonId: { studentId, lessonId } },
+      create: {
+        studentId,
+        lessonId,
+        tenantId,
+        completed: false,
+        watchedSeconds,
+      },
+      update: {
+        watchedSeconds: watchedSeconds > 0 ? watchedSeconds : undefined,
+      },
+    });
+
+    res.json({ progress: { lessonId: progress.lessonId, watchedSeconds: progress.watchedSeconds } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getLessonProgress = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const sid = req.user?.id;
+    const courseId = req.params.courseId as string;
+    const tid = req.tenant?.id;
+
+    if (!sid || !tid || typeof tid !== "string") {
+      res.status(400).json({ error: "بيانات غير مكتملة." });
+      return;
+    }
+
+    const studentId = sid;
+    const tenantId = tid;
+
+    const where: any = { studentId, lesson: { tenantId } };
+    if (courseId) {
+      where.lesson = { ...where.lesson, module: { courseId } };
+    }
+
+    const progress = await prisma.lessonProgress.findMany({
+      where,
+      select: { lessonId: true, completed: true, completedAt: true, watchedSeconds: true },
+    });
+
+    res.json({ progress });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getStudentDashboard = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const sid = req.user?.id;
+    const tid = req.tenant?.id;
+
+    if (!sid || !tid || typeof tid !== "string") {
+      res.status(400).json({ error: "بيانات غير مكتملة." });
+      return;
+    }
+
+    const studentId = sid;
+    const tenantId = tid;
+
+    const enrollments = await prisma.enrollment.findMany({
+      where: { studentId, tenantId, status: "ACTIVE" },
+      include: {
+        course: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            thumbnailUrl: true,
+            modules: {
+              select: {
+                id: true,
+                lessons: { select: { id: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    // Single batched query for all completed lessons (no N+1 per enrollment)
+    const completedProgress = await prisma.lessonProgress.findMany({
+      where: { studentId, tenantId, completed: true },
+      select: { lesson: { select: { module: { select: { courseId: true } } } } },
+    });
+    const completedByCourse = new Map<string, number>();
+    for (const entry of completedProgress) {
+      const courseId = entry.lesson?.module?.courseId;
+      if (courseId) {
+        completedByCourse.set(courseId, (completedByCourse.get(courseId) ?? 0) + 1);
+      }
+    }
+
+    const coursesWithProgress = enrollments.map((enrollment) => {
+        const totalLessons = enrollment.course.modules.reduce(
+          (sum, m) => sum + m.lessons.length, 0
+        );
+        const completedLessons = completedByCourse.get(enrollment.course.id) ?? 0;
+        return {
+          id: enrollment.course.id,
+          title: enrollment.course.title,
+          description: enrollment.course.description,
+          thumbnailUrl: enrollment.course.thumbnailUrl,
+          enrolledAt: enrollment.createdAt,
+          totalLessons,
+          completedLessons,
+          progressPercent: totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
+        };
+      });
+
+    // Quiz results summary
+    const quizResults = await prisma.quizResult.findMany({
+      where: { studentId, tenantId },
+      include: {
+        quiz: {
+          include: {
+            lesson: { select: { id: true, title: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    });
+
+    // Pending payments
+    const pendingReceipts = await prisma.paymentReceipt.findMany({
+      where: { studentId, tenantId, status: "PENDING" },
+      include: {
+        course: { select: { id: true, title: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    });
+
+    res.json({
+      courses: coursesWithProgress,
+      quizResults: quizResults.map((r) => ({
+        id: r.id,
+        quizTitle: r.quiz.title,
+        lessonTitle: r.quiz.lesson?.title,
+        score: r.score,
+        earnedPoints: r.earnedPoints,
+        totalPoints: r.totalPoints,
+        passed: r.passed,
+        createdAt: r.createdAt,
+      })),
+      pendingReceipts: pendingReceipts.map((p) => ({
+        id: p.id,
+        courseTitle: p.course?.title || "دورة",
+        amount: Number(p.amount),
+        status: p.status,
+        createdAt: p.createdAt,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};

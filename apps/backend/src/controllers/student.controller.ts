@@ -196,11 +196,14 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
       });
       if (!student) return null;
 
-      await tx.enrollment.deleteMany({ where: { studentId, tenantId } });
-      await tx.paymentReceipt.deleteMany({ where: { studentId, tenantId } });
-      await tx.courseReview.deleteMany({ where: { studentId, tenantId } });
-      await tx.user.deleteMany({
+      await tx.enrollment.updateMany({
+        where: { studentId, tenantId },
+        data: { status: "SUSPENDED" },
+      });
+      // Do not delete payment receipts or reviews to preserve financial and historical data.
+      await tx.user.updateMany({
         where: { id: studentId, tenantId, role: "STUDENT" },
+        data: { deletedAt: new Date(), isSuspended: true },
       });
 
       return { deleted: true };

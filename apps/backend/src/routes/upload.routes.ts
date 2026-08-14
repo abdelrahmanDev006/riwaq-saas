@@ -6,11 +6,11 @@ import { uploadRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
 
-// Local direct upload endpoint
+// Local direct upload endpoint (mock S3, frontend does not send auth headers)
 router.put("/local-direct-upload", handleLocalDirectUpload);
 router.post("/local-direct-upload", handleLocalDirectUpload);
 
-// Secure all upload routes with Tenant isolation and Authentication
+// Secure all other upload routes with Tenant isolation and Authentication
 router.use(resolveTenant);
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);

@@ -4,31 +4,37 @@ import { getParam, getPagination, getTenantId, isNonEmptyString, isWithinMaxLeng
 import { getPlanLimits } from "../config/plans";
 import { isValidThumbnailUrl, validateVideoUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
-
-type LessonWithoutVideoUrl = Omit<Prisma.LessonGetPayload<{}>, "videoUrl">;
+import { logger } from "../utils/logger";
 
 type ModuleWithPublicLessons = Omit<Prisma.ModuleGetPayload<{}>, "lessons"> & {
-  lessons: LessonWithoutVideoUrl[];
+  lessons: Omit<Prisma.LessonGetPayload<{}>, "videoUrl" | "tenantId">[];
 };
 
 type CourseWithPublicModules = Omit<Prisma.CourseGetPayload<{}>, "modules" | "tenantId"> & {
   modules: ModuleWithPublicLessons[];
 };
 
-const stripPrivateLessonFields = (course: Prisma.CourseGetPayload<{ include: { modules: { include: { lessons: true } } } }>): CourseWithPublicModules => {
-  const { tenantId: _tenantId, ...rest } = course;
-  const modules: ModuleWithPublicLessons[] = rest.modules.map((moduleItem) => {
-    const { lessons, ...moduleRest } = moduleItem as any;
-    return {
-      ...moduleRest,
-      lessons: lessons.map(({ videoUrl: _videoUrl, ...lesson }: any) => lesson),
-    };
+export const refreshCourseRating = async (
+  tx: Prisma.TransactionClient,
+  courseId: string,
+  tenantId: string,
+): Promise<void> => {
+  const agg = await tx.courseReview.aggregate({
+    where: { courseId, tenantId },
+    _avg: { rating: true },
+    _count: { rating: true },
   });
 
-  return {
-    ...rest,
-    modules,
-  };
+  // Scope the update by tenantId as defense-in-depth: callers must pass a
+  // tenant-verified courseId, but this aggregate write must never touch a
+  // course of another tenant even if a future caller forgets to verify.
+  await tx.course.updateMany({
+    where: { id: courseId, tenantId },
+    data: {
+      ratingAvg: agg._count.rating > 0 ? Math.round((agg._avg.rating ?? 0) * 10) / 10 : 0,
+      ratingCount: agg._count.rating,
+    },
+  });
 };
 
 const courseListSelect = {
@@ -67,6 +73,13 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    const thumbnail = isNonEmptyString(thumbnailUrl) ? thumbnailUrl.trim() : null;
+    const thumbnailCheck = isValidThumbnailUrl(thumbnail, tenantId);
+    if (!thumbnailCheck.valid) {
+      res.status(400).json({ error: thumbnailCheck.error });
+      return;
+    }
+
     const [tenant, existingCoursesCount] = await Promise.all([
       prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } }),
       prisma.course.count({ where: { tenantId } }),
@@ -93,7 +106,7 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
         title: title.trim(),
         description: isNonEmptyString(description) ? description.trim() : null,
         price: parsedPrice,
-        thumbnailUrl: isNonEmptyString(thumbnailUrl) ? thumbnailUrl.trim() : null,
+        thumbnailUrl: thumbnail,
         tenantId,
       },
     });
@@ -359,7 +372,14 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
       include: {
         modules: {
           orderBy: { order: "asc" },
-          include: { lessons: { orderBy: { order: "asc" } } },
+          include: {
+            lessons: {
+              orderBy: { order: "asc" },
+              // Students never need the videoUrl — exclude it at the query
+              // level instead of fetching it and stripping it in memory.
+              ...(studentView ? { select: { id: true, title: true, description: true, isFreePreview: true, order: true, moduleId: true, createdAt: true, updatedAt: true } } : {}),
+            },
+          },
         },
       },
     });
@@ -369,7 +389,17 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    res.json({ course: studentView ? stripPrivateLessonFields(course) : course });
+    if (studentView) {
+      const { tenantId: _tenantId, ...rest } = course;
+      const modules: ModuleWithPublicLessons[] = rest.modules.map((moduleItem) => {
+        const { lessons, ...moduleRest } = moduleItem as any;
+        return { ...moduleRest, lessons };
+      });
+      res.json({ course: { ...rest, modules } });
+      return;
+    }
+
+    res.json({ course });
   } catch (error) {
     next(error);
   }
@@ -486,6 +516,8 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
     const tenantId = getTenantId(req);
     const studentId = req.user?.id;
 
+    res.setHeader("Cache-Control", "no-store");
+
     if (!studentId || !tenantId || !courseId) {
       res.json({ isEnrolled: false, isSuspended: false });
       return;
@@ -502,42 +534,46 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       return;
     }
 
-    const student = await prisma.user.findFirst({
-      where: { id: studentId, tenantId },
-      select: { isSuspended: true },
-    });
+    // All three queries are independent of each other — run them concurrently
+    // instead of serially to cut this hot path (called on every course page)
+    // from 3 sequential round trips to 1.
+    const [student, enrollment, pendingReceipt] = await Promise.all([
+      prisma.user.findFirst({
+        where: { id: studentId, tenantId },
+        select: { isSuspended: true },
+      }),
+      prisma.enrollment.findFirst({
+        where: {
+          studentId,
+          courseId,
+          tenantId,
+          status: "ACTIVE",
+        },
+      }),
+      prisma.paymentReceipt.findFirst({
+        where: {
+          studentId,
+          courseId,
+          tenantId,
+          status: "PENDING",
+        },
+      }),
+    ]);
 
     if (student?.isSuspended) {
       res.json({ isEnrolled: false, isSuspended: true });
       return;
     }
 
-    const enrollment = await prisma.enrollment.findFirst({
-      where: {
-        studentId,
-        courseId,
-        tenantId,
-        status: "ACTIVE",
-      },
-    });
-
     if (enrollment) {
       res.json({ isEnrolled: true, isSuspended: false, isPending: false });
       return;
     }
 
-    const pendingReceipt = await prisma.paymentReceipt.findFirst({
-      where: {
-        studentId,
-        courseId,
-        tenantId,
-        status: "PENDING",
-      },
-    });
-
     res.json({ isEnrolled: false, isSuspended: false, isPending: !!pendingReceipt });
-  } catch {
-    res.json({ isEnrolled: false, isSuspended: false, isPending: false });
+  } catch (error) {
+    logger.error("Error checking enrollment status:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "تعذر التحقق من حالة الاشتراك." });
   }
 };
 
@@ -574,26 +610,32 @@ export const submitCourseReview = async (req: Request, res: Response, next: Next
     }
 
     const studentName = `${student.firstName} ${student.lastName}`.trim() || "طالب أكاديمي";
-    const review = await prisma.courseReview.upsert({
-      where: {
-        studentId_courseId: {
+    const review = await prisma.$transaction(async (tx) => {
+      const saved = await tx.courseReview.upsert({
+        where: {
+          studentId_courseId: {
+            studentId,
+            courseId,
+          },
+        },
+        update: {
+          rating,
+          comment,
+          studentName,
+        },
+        create: {
+          rating,
+          comment,
+          studentName,
           studentId,
           courseId,
+          tenantId,
         },
-      },
-      update: {
-        rating,
-        comment,
-        studentName,
-      },
-      create: {
-        rating,
-        comment,
-        studentName,
-        studentId,
-        courseId,
-        tenantId,
-      },
+      });
+
+      await refreshCourseRating(tx, courseId, tenantId);
+
+      return saved;
     });
 
     audit("REVIEW_SUBMIT", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
@@ -659,10 +701,23 @@ export const getCourseReviews = async (req: Request, res: Response, next: NextFu
       return;
     }
 
-    const reviews = await prisma.courseReview.findMany({
-      where: { courseId, tenantId },
-      orderBy: { createdAt: "desc" },
-    });
+    const { page, limit, offset } = getPagination(req, 20, 50);
+
+    const [reviews, course, total] = await Promise.all([
+      prisma.courseReview.findMany({
+        where: { courseId, tenantId },
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      // Scoped to the tenant: a foreign courseId must never leak another
+      // academy's aggregate rating.
+      prisma.course.findFirst({
+        where: { id: courseId, tenantId },
+        select: { ratingAvg: true, ratingCount: true },
+      }),
+      prisma.courseReview.count({ where: { courseId, tenantId } }),
+    ]);
 
     const formattedReviews = reviews.map((r) => ({
       id: r.id,
@@ -672,11 +727,18 @@ export const getCourseReviews = async (req: Request, res: Response, next: NextFu
       studentName: r.studentName || "طالب أكاديمي",
     }));
 
-    const avgRating = reviews.length > 0
-      ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1))
-      : 5.0;
+    const userId = req.user?.id;
+    const myReview = userId
+      ? reviews.find((r) => r.studentId === userId) ?? null
+      : null;
 
-    res.json({ reviews: formattedReviews, totalReviews: reviews.length, avgRating });
+    res.json({
+      reviews: formattedReviews,
+      meta: paginationMeta(page, limit, total),
+      totalReviews: course?.ratingCount ?? total,
+      avgRating: course ? Number(course.ratingAvg) : 0,
+      myReview: myReview ? { id: myReview.id, rating: myReview.rating, comment: myReview.comment } : null,
+    });
   } catch (error) {
     next(error);
   }

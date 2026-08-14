@@ -1,7 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
-import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
 import { audit } from "../utils/audit";
+import { validateAndCalculateCoupon } from "../utils/coupon";
+import { getTenantId, getParam, isNonEmptyString, getPagination, paginationMeta } from "../utils/request";
+import { getPlanLimits } from "../config/plans";
+
+const COUPON_PLAN_GATE = "ميزة كوبونات الخصم غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الأساسية على الأقل لتفعيلها.";
 
 export const getCoupons = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -11,15 +15,26 @@ export const getCoupons = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const coupons = await prisma.coupon.findMany({
-      where: { tenantId },
-      include: {
-        course: { select: { id: true, title: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+      res.status(403).json({ error: COUPON_PLAN_GATE });
+      return;
+    }
 
-    res.json({ coupons });
+    const { page, limit, offset } = getPagination(req, 20, 50);
+
+    const [coupons, total] = await Promise.all([
+      prisma.coupon.findMany({
+        where: { tenantId },
+        include: { course: { select: { id: true, title: true } } },
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.coupon.count({ where: { tenantId } }),
+    ]);
+
+    res.json({ coupons, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -32,6 +47,12 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
 
     if (!tenantId) {
       res.status(400).json({ error: "Tenant context missing." });
+      return;
+    }
+
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+      res.status(403).json({ error: COUPON_PLAN_GATE });
       return;
     }
 
@@ -65,6 +86,20 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    // A coupon may only be bound to a course of the SAME tenant. Verify before
+    // create so a foreign courseId can never produce a cross-tenant reference.
+    const targetCourseId = courseId || null;
+    if (targetCourseId) {
+      const ownedCourse = await prisma.course.findFirst({
+        where: { id: targetCourseId, tenantId },
+        select: { id: true },
+      });
+      if (!ownedCourse) {
+        res.status(404).json({ error: "الكورس المرتبط بالكوبون غير موجود في أكاديميتك." });
+        return;
+      }
+    }
+
     const coupon = await prisma.coupon.create({
       data: {
         code: cleanCode,
@@ -72,7 +107,7 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
         discountValue: numValue,
         maxUses: Number(maxUses) > 0 ? Number(maxUses) : 100,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
-        courseId: courseId || null,
+        courseId: targetCourseId,
         tenantId,
       },
     });
@@ -92,6 +127,12 @@ export const toggleCouponStatus = async (req: Request, res: Response, next: Next
 
     if (!couponId || !tenantId) {
       res.status(400).json({ error: "Coupon ID and tenant context required." });
+      return;
+    }
+
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+      res.status(403).json({ error: COUPON_PLAN_GATE });
       return;
     }
 
@@ -128,6 +169,12 @@ export const deleteCoupon = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+      res.status(403).json({ error: COUPON_PLAN_GATE });
+      return;
+    }
+
     const existing = await prisma.coupon.findFirst({
       where: { id: couponId, tenantId },
     });
@@ -150,57 +197,38 @@ export const deleteCoupon = async (req: Request, res: Response, next: NextFuncti
 export const validateCoupon = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = getTenantId(req);
-    const { code, courseId, originalPrice } = req.body;
+    // Ignore originalPrice from client for security
+    const { code, courseId } = req.body;
 
-    if (!tenantId || !code) {
-      res.status(400).json({ error: "كود الخصم وسياق الأكاديمية مطلوبان." });
+    if (!tenantId || !code || !courseId) {
+      res.status(400).json({ error: "كود الخصم وسياق الأكاديمية والكورس مطلوبان." });
       return;
     }
 
-    const cleanCode = String(code).trim().toUpperCase();
-    const coupon = await prisma.coupon.findUnique({
-      where: { tenantId_code: { tenantId, code: cleanCode } },
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, tenantId },
+      select: { price: true },
     });
 
-    if (!coupon || !coupon.isActive) {
-      res.status(404).json({ error: "كود الخصم غير صالح أو ملغي." });
+    if (!course) {
+      res.status(404).json({ error: "Course not found" });
       return;
     }
 
-    if (coupon.expiresAt && new Date() > new Date(coupon.expiresAt)) {
-      res.status(400).json({ error: "عذراً، كود الخصم هذا منتهي الصلاحية." });
+    const validation = await validateAndCalculateCoupon(code, tenantId, courseId, Number(course.price));
+
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
       return;
     }
-
-    if (coupon.usedCount >= coupon.maxUses) {
-      res.status(400).json({ error: "عذراً، تم استنفاد الحد الأقصى لاستخدام كود الخصم هذا." });
-      return;
-    }
-
-    if (coupon.courseId && courseId && coupon.courseId !== courseId) {
-      res.status(400).json({ error: "كود الخصم هذا غير مخصص لهذه الدورة." });
-      return;
-    }
-
-    const price = Number(originalPrice) || 0;
-    let discountAmount = 0;
-    const val = Number(coupon.discountValue);
-
-    if (coupon.discountType === "PERCENTAGE") {
-      discountAmount = (price * val) / 100;
-    } else {
-      discountAmount = Math.min(price, val);
-    }
-
-    const finalPrice = Math.max(0, price - discountAmount);
 
     res.json({
       valid: true,
-      code: coupon.code,
-      discountType: coupon.discountType,
-      discountValue: val,
-      discountAmount: Number(discountAmount.toFixed(2)),
-      finalPrice: Number(finalPrice.toFixed(2)),
+      code: validation.coupon.code,
+      discountType: validation.coupon.discountType,
+      discountValue: validation.coupon.discountValue,
+      originalPrice: course.price,
+      finalPrice: validation.finalAmount,
     });
   } catch (error) {
     next(error);

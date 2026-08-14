@@ -1,10 +1,12 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
-import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
+import { getParam, getTenantId, isNonEmptyString, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
+import { logger } from "../utils/logger";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client, S3_BUCKET } from "../config/s3";
+import { isDevMockStorage } from "../utils/storage";
 
 export const getLessonInteractions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -17,18 +19,45 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
       return;
     }
 
-    // 1. Fetch Comments
-    const comments = await prisma.lessonComment.findMany({
-      where: { lessonId, tenantId, isReply: false },
-      include: {
-        user: { select: { id: true, firstName: true, lastName: true, role: true } },
-        replies: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, role: true } } },
-          orderBy: { createdAt: "asc" }
+    if (req.user?.role === "STUDENT") {
+      const lesson = await prisma.lesson.findFirst({
+        where: { id: lessonId, tenantId },
+        select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true } } }
+      });
+      if (!lesson || !lesson.module) {
+         res.status(404).json({ error: "Lesson not found." });
+         return;
+      }
+      
+      if (!lesson.isFreePreview) {
+        const enrollment = await prisma.enrollment.findFirst({
+          where: { studentId: userId!, courseId: lesson.module.courseId, tenantId }
+        });
+        if (!enrollment || enrollment.status !== "ACTIVE") {
+          res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لمشاهدة المرفقات والتفاعل معه." });
+          return;
         }
-      },
-      orderBy: { createdAt: "desc" }
-    });
+      }
+    }
+
+    // 1. Fetch Comments (paged — latest first)
+    const { page, limit, offset } = getPagination(req, 20, 50);
+    const [comments, totalComments] = await Promise.all([
+      prisma.lessonComment.findMany({
+        where: { lessonId, tenantId, isReply: false },
+        include: {
+          user: { select: { id: true, firstName: true, lastName: true, role: true } },
+          replies: {
+            include: { user: { select: { id: true, firstName: true, lastName: true, role: true } } },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.lessonComment.count({ where: { lessonId, tenantId, isReply: false } }),
+    ]);
 
     // 2. Fetch Likes Count and User Like Status
     const likesCount = await prisma.lessonLike.count({
@@ -37,8 +66,8 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
 
     let hasLiked = false;
     if (userId) {
-      const userLike = await prisma.lessonLike.findUnique({
-        where: { lessonId_userId: { lessonId, userId } }
+      const userLike = await prisma.lessonLike.findFirst({
+        where: { lessonId, userId, tenantId }
       });
       hasLiked = !!userLike;
     }
@@ -49,8 +78,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
       orderBy: { createdAt: "asc" }
     });
 
-    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || process.env.AWS_ENDPOINT?.includes("localhost:9000"));
-
+    // isDevMockStorage is imported
     const presignedAttachments = await Promise.all(
       attachments.map(async (att) => {
         if (att.fileUrl && !att.fileUrl.startsWith("http://") && !att.fileUrl.startsWith("https://")) {
@@ -58,6 +86,9 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
              return { ...att, fileUrl: `http://localhost:4000/uploads/${att.fileUrl}` };
           }
           try {
+            if (!att.fileUrl.startsWith(`tenants/${tenantId}/`)) {
+              throw new Error("Invalid attachment key");
+            }
             const command = new GetObjectCommand({
               Bucket: S3_BUCKET,
               Key: att.fileUrl,
@@ -65,7 +96,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
             const url = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
             return { ...att, fileUrl: url };
           } catch (err) {
-            console.error("Failed to presign attachment URL", err);
+            logger.error("Failed to presign attachment URL", { error: err instanceof Error ? err.message : String(err) });
             return att;
           }
         }
@@ -73,10 +104,36 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
       })
     );
 
-    res.json({ comments, likesCount, hasLiked, userLiked: hasLiked, attachments: presignedAttachments });
+    res.json({ comments, commentsMeta: paginationMeta(page, limit, totalComments), likesCount, hasLiked, userLiked: hasLiked, attachments: presignedAttachments });
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * Enrollment gate for interactive actions (comments, likes). Free-preview
+ * lessons are open to any student of the tenant; everything else requires an
+ * ACTIVE enrollment in the lesson's course.
+ */
+const canStudentInteract = async (
+  lessonId: string,
+  tenantId: string,
+  userId: string,
+): Promise<{ allowed: true } | { allowed: false; status: number; error: string }> => {
+  const lesson = await prisma.lesson.findFirst({
+    where: { id: lessonId, tenantId },
+    select: { isFreePreview: true, module: { select: { courseId: true } } },
+  });
+  if (!lesson) return { allowed: false, status: 404, error: "Lesson not found." };
+  if (lesson.isFreePreview) return { allowed: true };
+
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { studentId: userId, courseId: lesson.module?.courseId ?? "", tenantId },
+  });
+  if (!enrollment || enrollment.status !== "ACTIVE") {
+    return { allowed: false, status: 403, error: "عذراً، يجب أن تكون مشتركاً في الكورس للتفاعل مع الدرس." };
+  }
+  return { allowed: true };
 };
 
 export const addComment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -94,6 +151,36 @@ export const addComment = async (req: Request, res: Response, next: NextFunction
     if (!isNonEmptyString(content)) {
       res.status(400).json({ error: "Comment content cannot be empty." });
       return;
+    }
+
+    if (req.user?.role === "STUDENT") {
+      const gate = await canStudentInteract(lessonId, tenantId, userId);
+      if (!gate.allowed) {
+        res.status(gate.status).json({ error: gate.error });
+        return;
+      }
+    } else {
+      const lessonBelongs = await prisma.lesson.findFirst({
+        where: { id: lessonId, tenantId },
+        select: { id: true },
+      });
+      if (!lessonBelongs) {
+        res.status(404).json({ error: "Lesson not found." });
+        return;
+      }
+    }
+
+    // A reply may only target a top-level comment of the SAME lesson and
+    // tenant — otherwise a foreign tenant's thread could be contaminated.
+    if (parentId) {
+      const parent = await prisma.lessonComment.findFirst({
+        where: { id: parentId, tenantId, lessonId, isReply: false },
+        select: { id: true },
+      });
+      if (!parent) {
+        res.status(400).json({ error: "Parent comment not found in this lesson." });
+        return;
+      }
     }
 
     const comment = await prisma.lessonComment.create({
@@ -178,14 +265,32 @@ export const toggleLike = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const existingLike = await prisma.lessonLike.findUnique({
-      where: { lessonId_userId: { lessonId, userId } }
+    if (req.user?.role === "STUDENT") {
+      const gate = await canStudentInteract(lessonId, tenantId, userId);
+      if (!gate.allowed) {
+        res.status(gate.status).json({ error: gate.error });
+        return;
+      }
+    } else {
+      const lessonBelongs = await prisma.lesson.findFirst({
+        where: { id: lessonId, tenantId },
+        select: { id: true },
+      });
+      if (!lessonBelongs) {
+        res.status(404).json({ error: "Lesson not found." });
+        return;
+      }
+    }
+
+    const existingLike = await prisma.lessonLike.findFirst({
+      where: { lessonId, userId, tenantId }
     });
 
     if (existingLike) {
-      await prisma.lessonLike.delete({
-        where: { lessonId_userId: { lessonId, userId } }
+      await prisma.lessonLike.deleteMany({
+        where: { lessonId, userId, tenantId }
       });
+      audit("LESSON_UNLIKE", { req, actorId: userId, tenantId }, { lessonId });
       res.json({ message: "Like removed", hasLiked: false, userLiked: false });
     } else {
       await prisma.lessonLike.create({
@@ -195,6 +300,7 @@ export const toggleLike = async (req: Request, res: Response, next: NextFunction
           tenantId
         }
       });
+      audit("LESSON_LIKE", { req, actorId: userId, tenantId }, { lessonId });
       res.json({ message: "Like added", hasLiked: true, userLiked: true });
     }
   } catch (error) {

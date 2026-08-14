@@ -2,11 +2,12 @@ import { Router } from "express";
 import { getCoupons, createCoupon, deleteCoupon, validateCoupon, toggleCouponStatus } from "../controllers/coupon.controller";
 import { enforceTenantAccess, resolveTenant, requireRoles } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
+import { couponValidateRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
 
-// Public validation endpoint (open for student checkout)
-router.post("/validate", resolveTenant, validateCoupon);
+// Public validation endpoint (open for student checkout, rate limited to prevent enumeration)
+router.post("/validate", resolveTenant, couponValidateRateLimiter, validateCoupon);
 
 // Instructor Management routes (Protected)
 router.use(resolveTenant);

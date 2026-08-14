@@ -5,7 +5,9 @@ import {
   getPendingPayments,
   rejectPayment,
   getTenantPaymentSettings,
-  updateTenantPaymentSettings
+  updateTenantPaymentSettings,
+  requestRefund,
+  approveRefund
 } from "../controllers/payment.controller";
 import { resolveTenant } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
@@ -27,5 +29,7 @@ router.get("/pending", paymentRateLimiter, canManagePayments, getPendingPayments
 router.post("/receipts", receiptSubmissionRateLimiter, requireRoles("STUDENT"), submitPaymentReceipt);
 router.post("/:id/approve", paymentRateLimiter, canManagePayments, approvePayment);
 router.post("/:id/reject", paymentRateLimiter, canManagePayments, rejectPayment);
+router.post("/:id/refund", paymentRateLimiter, requireRoles("STUDENT"), requestRefund);
+router.post("/refunds/:id/approve", paymentRateLimiter, canManagePayments, approveRefund);
 
 export default router;

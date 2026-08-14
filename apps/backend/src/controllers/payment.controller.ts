@@ -3,6 +3,9 @@ import { prisma } from "@riwaq/database";
 import { getPagination, getParam, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
 import { validateReceiptImageKey } from "../utils/storage";
 import { audit } from "../utils/audit";
+import { notifyTeacherNewReceipt, notifyStudentEnrollmentApproved, notifyStudentEnrollmentRejected } from "../utils/email";
+import { validateAndCalculateCoupon } from "../utils/coupon";
+import { getPlanLimits } from "../config/plans";
 
 export const PAYMENT_METHODS = ["VODAFONE_CASH", "INSTAPAY", "BANK_TRANSFER"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -77,13 +80,27 @@ export const updateTenantPaymentSettings = async (req: Request, res: Response, n
 
 export const submitPaymentReceipt = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { courseId, amount, receiptImageUrl, senderPhone, paymentMethod } = req.body;
+    const { courseId, amount, receiptImageUrl, senderPhone, paymentMethod, couponCode, idempotencyKey } = req.body;
     const tenantId = getTenantId(req);
     const studentId = req.user?.id;
     const parsedAmount = Number(amount);
 
     if (!tenantId || !studentId || !isNonEmptyString(courseId) || !Number.isFinite(parsedAmount)) {
       res.status(400).json({ error: "Course, amount, authentication, and tenant context are required" });
+      return;
+    }
+    if (!isNonEmptyString(idempotencyKey)) {
+      res.status(400).json({ error: "Idempotency key is required" });
+      return;
+    }
+
+    // Scoped by studentId too: a client-supplied idempotency key must never
+    // return another student's receipt data.
+    const existingIdempotentReceipt = await prisma.paymentReceipt.findFirst({
+      where: { idempotencyKey: idempotencyKey.trim(), tenantId, studentId }
+    });
+    if (existingIdempotentReceipt) {
+      res.status(200).json({ message: "Receipt already submitted", receipt: existingIdempotentReceipt });
       return;
     }
 
@@ -97,10 +114,15 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    const receiptValidation = validateReceiptImageKey(receiptImageUrl, tenantId);
-    if (!receiptValidation.valid) {
-      res.status(400).json({ error: receiptValidation.error });
-      return;
+    // Validation is optional if final price is 0 (auto-approve bypasses image)
+    // but we check it later if finalAmount > 0
+    let receiptValidation = null;
+    if (receiptImageUrl) {
+        receiptValidation = validateReceiptImageKey(receiptImageUrl, tenantId);
+        if (!receiptValidation.valid) {
+          res.status(400).json({ error: receiptValidation.error });
+          return;
+        }
     }
 
     const [studentUser, course] = await Promise.all([
@@ -124,14 +146,84 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    if (Number(course.price) !== parsedAmount) {
-      res.status(400).json({ error: "Receipt amount must match the course price" });
+    let finalAmount = Number(course.price);
+    let appliedCouponId: string | null = null;
+
+    if (couponCode && isNonEmptyString(couponCode)) {
+      const validation = await validateAndCalculateCoupon(couponCode, tenantId, courseId, finalAmount);
+      if (!validation.valid) {
+        res.status(400).json({ error: validation.error });
+        return;
+      }
+      finalAmount = validation.finalAmount!;
+      appliedCouponId = validation.coupon!.id;
+    }
+
+    if (Math.abs(finalAmount - parsedAmount) > 0.01) {
+      res.status(400).json({ error: "Receipt amount does not match the discounted course price" });
+      return;
+    }
+    
+    if (finalAmount > 0 && !receiptImageUrl) {
+      res.status(400).json({ error: "Receipt image is required for paid amounts" });
       return;
     }
 
-    // Prevent duplicate pending receipts with a serializable transaction. The
-    // database-level isolation blocks the race where two concurrent submissions
-    // both observe no pending receipt before inserting.
+    if (finalAmount === 0) {
+       // Auto approve if 100% discount
+       try {
+         const result = await prisma.$transaction(async (tx) => {
+           if (appliedCouponId) {
+             const updated = await tx.coupon.updateMany({
+               where: { id: appliedCouponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
+               data: { usedCount: { increment: 1 } },
+             });
+             if (updated.count === 0) {
+               throw new Error("COUPON_EXHAUSTED");
+             }
+           }
+         const receipt = await tx.paymentReceipt.create({
+           data: {
+             studentId,
+             courseId,
+             amount: 0,
+             receiptImageUrl: "AUTO_APPROVED_COUPON",
+             tenantId,
+             status: "APPROVED",
+             couponId: appliedCouponId,
+             idempotencyKey: idempotencyKey.trim(),
+             priceAtPurchase: course.price,
+           }
+         });
+         
+         await tx.enrollment.upsert({
+           where: {
+             studentId_courseId: { studentId, courseId },
+           },
+           create: {
+             studentId,
+             courseId,
+             tenantId,
+             status: "ACTIVE",
+           },
+           update: { status: "ACTIVE" },
+         });
+
+         return receipt;
+       }, { isolationLevel: "Serializable" });
+
+       res.status(201).json({ message: "Auto-approved successfully", receipt: result });
+       return;
+     } catch (error: any) {
+       if (error?.message === "COUPON_EXHAUSTED" || error?.code === "P2034") {
+         res.status(400).json({ error: "Coupon usage limit reached." });
+         return;
+       }
+       throw error;
+     }
+    }
+
+    // Prevent duplicate pending receipts with a serializable transaction.
     const createReceipt = async () => {
       return await prisma.$transaction(async (tx) => {
         const existingPendingReceipt = await tx.paymentReceipt.findFirst({
@@ -140,6 +232,16 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         });
         if (existingPendingReceipt) {
           throw new Error("PENDING_RECEIPT_EXISTS");
+        }
+        
+        if (appliedCouponId) {
+           const updated = await tx.coupon.updateMany({
+             where: { id: appliedCouponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
+             data: { usedCount: { increment: 1 } },
+           });
+           if (updated.count === 0) {
+             throw new Error("COUPON_EXHAUSTED");
+           }
         }
 
         return await tx.paymentReceipt.create({
@@ -152,6 +254,9 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
             paymentMethod: isNonEmptyString(paymentMethod) ? paymentMethod.trim() : "VODAFONE_CASH",
             tenantId,
             status: "PENDING",
+            couponId: appliedCouponId,
+            idempotencyKey: idempotencyKey.trim(),
+            priceAtPurchase: course.price,
           },
         });
       }, { isolationLevel: "Serializable" });
@@ -174,6 +279,10 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         res.status(409).json({ error: "You already have a pending receipt for this course. Please wait for it to be reviewed." });
         return;
       }
+      if (error?.code === "P2002") {
+        res.status(409).json({ error: "This payment request was already submitted from another device." });
+        return;
+      }
       throw error;
     }
 
@@ -184,7 +293,32 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
     });
 
     res.status(201).json({ message: "Receipt submitted successfully", receipt });
-  } catch (error) {
+
+    // Fire-and-forget: notify tenant admin of new receipt
+    if (tenantId && typeof tenantId === "string") {
+      Promise.all([
+        prisma.tenant.findUnique({
+          where: { id: tenantId },
+          include: { users: { where: { role: "TENANT_ADMIN" }, select: { email: true }, take: 1 } },
+        }),
+        prisma.user.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true } }),
+        prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }),
+      ]).then(([t, stu, crs]) => {
+        if (t?.users[0]?.email && stu) {
+          notifyTeacherNewReceipt(
+            t.users[0].email, t.name,
+            `${stu.firstName} ${stu.lastName}`.trim(),
+            crs?.title || "دورة",
+            parsedAmount
+          );
+        }
+      }).catch(() => {});
+    }
+  } catch (error: any) {
+    if (error?.message === "COUPON_EXHAUSTED") {
+      res.status(400).json({ error: "Coupon usage limit reached." });
+      return;
+    }
     next(error);
   }
 };
@@ -210,7 +344,7 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
 
       const course = await tx.course.findFirst({
         where: { id: receipt.courseId, tenantId, isPublished: true },
-        select: { id: true },
+        select: { id: true, price: true },
       });
 
       const student = await tx.user.findFirst({
@@ -224,6 +358,10 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
 
       if (!course) {
         throw new Error("Course is not published or does not belong to this tenant");
+      }
+      
+      if (receipt.priceAtPurchase && Number(course.price) !== Number(receipt.priceAtPurchase)) {
+        throw new Error("سعر الكورس قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد.");
       }
 
       // Conditional update: only one concurrent PENDING -> APPROVED transition can win.
@@ -270,12 +408,24 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
     });
 
     res.json({ message: "Payment securely approved and student enrolled", data: result });
+
+    // Notify student that enrollment was approved (fire-and-forget)
+    if (result.enrollment && result.updatedReceipt) {
+      const receipt = result.updatedReceipt as { studentId: string; courseId: string };
+      Promise.all([
+        prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
+        prisma.course.findUnique({ where: { id: receipt.courseId }, select: { title: true } }),
+      ]).then(([u, c]) => {
+        if (u?.email && c) notifyStudentEnrollmentApproved(u.email, "الأكاديمية", c.title);
+      }).catch(() => {});
+    }
   } catch (error: any) {
     if (
       error.message === "Pending receipt not found or invalid course" ||
       error.message === "Receipt student does not belong to this tenant or is suspended" ||
       error.message === "Course is not published or does not belong to this tenant" ||
-      error.message === "Pending receipt is no longer available"
+      error.message === "Pending receipt is no longer available" ||
+      error.message === "سعر الكورس قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد."
     ) {
       res.status(404).json({ error: error.message });
       return;
@@ -301,6 +451,7 @@ export const getPendingPayments = async (req: Request, res: Response, next: Next
         include: {
           student: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
           course: { select: { id: true, title: true, price: true } },
+          coupon: { select: { code: true, discountType: true, discountValue: true } },
         },
         orderBy: { createdAt: "desc" },
         skip: offset,
@@ -329,7 +480,7 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
     const updatedReceipt = await prisma.$transaction(async (tx) => {
       const receipt = await tx.paymentReceipt.findFirst({
         where: { id, tenantId, status: "PENDING" },
-        select: { id: true },
+        select: { id: true, couponId: true },
       });
       if (!receipt) return null;
 
@@ -340,6 +491,14 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
       });
 
       if (count === 0) return null;
+
+      // Restore the coupon use that was consumed at submission time.
+      if (receipt.couponId) {
+        await tx.coupon.updateMany({
+          where: { id: receipt.couponId, tenantId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
 
       return tx.paymentReceipt.findUniqueOrThrow({ where: { id } });
     });
@@ -356,7 +515,130 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
     });
 
     res.json({ message: "Payment rejected", data: updatedReceipt });
+
+    // Notify student that enrollment was rejected (fire-and-forget)
+    const rec = updatedReceipt as { studentId: string; courseId: string };
+    Promise.all([
+      prisma.user.findUnique({ where: { id: rec.studentId }, select: { email: true } }),
+      prisma.course.findUnique({ where: { id: rec.courseId }, select: { title: true } }),
+    ]).then(([u, c]) => {
+      if (u?.email && c) notifyStudentEnrollmentRejected(u.email, "الأكاديمية", c.title);
+    }).catch(() => {});
   } catch (error) {
+    next(error);
+  }
+};
+
+export const requestRefund = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const id = getParam(req, "id");
+    const tenantId = getTenantId(req);
+    const { reason } = req.body;
+    const studentId = req.user?.id;
+
+    if (!id || !tenantId || !studentId) {
+      res.status(400).json({ error: "Missing required fields" });
+      return;
+    }
+
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (!tenant || !getPlanLimits(tenant.plan).allowRefunds) {
+      res.status(403).json({
+        error: "ميزة طلبات الاسترداد غير متاحة في الباقة الحالية لهذه الأكاديمية. تواصل مع إدارة الأكاديمية.",
+      });
+      return;
+    }
+
+    const receipt = await prisma.paymentReceipt.findFirst({
+      where: { id, tenantId, studentId, status: "APPROVED" },
+    });
+
+    if (!receipt) {
+      res.status(404).json({ error: "Approved receipt not found or doesn't belong to you" });
+      return;
+    }
+
+    const existingRefund = await prisma.refundRequest.findUnique({
+      where: { receiptId: id },
+    });
+
+    if (existingRefund) {
+      res.status(409).json({ error: "Refund request already exists for this receipt" });
+      return;
+    }
+
+    const refund = await prisma.refundRequest.create({
+      data: {
+        receiptId: id,
+        tenantId,
+        amount: receipt.amount,
+        reason: isNonEmptyString(reason) ? reason.trim() : null,
+      },
+    });
+
+    audit("REFUND_REQUEST", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
+      refundId: refund.id,
+      receiptId: id,
+      amount: Number(refund.amount),
+    });
+
+    res.status(201).json({ message: "Refund requested successfully", refund });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const approveRefund = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const refundId = getParam(req, "id");
+    const tenantId = getTenantId(req);
+
+    if (!refundId || !tenantId) {
+      res.status(400).json({ error: "Refund id and tenant context are required" });
+      return;
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const refund = await tx.refundRequest.findFirst({
+        where: { id: refundId, tenantId, status: "PENDING" },
+        include: { receipt: true },
+      });
+
+      if (!refund) {
+        throw new Error("Pending refund request not found");
+      }
+
+      await tx.refundRequest.update({
+        where: { id: refundId },
+        data: { status: "APPROVED" },
+      });
+
+      if (refund.receipt.courseId) {
+        await tx.enrollment.updateMany({
+          where: {
+            studentId: refund.receipt.studentId,
+            courseId: refund.receipt.courseId,
+            tenantId,
+          },
+          data: { status: "SUSPENDED" }, // Suspend enrollment since they are refunded
+        });
+      }
+
+      return refund;
+    });
+
+    audit("REFUND_APPROVE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      refundId: result.id,
+      receiptId: result.receiptId,
+      amount: Number(result.amount),
+    });
+
+    res.json({ message: "Refund approved and enrollment suspended", refund: result });
+  } catch (error: any) {
+    if (error.message === "Pending refund request not found") {
+      res.status(404).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 };

@@ -5,7 +5,8 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
 import { env } from "../config/env";
 import { s3Client, S3_BUCKET } from "../config/s3";
-import { isValidHttpUrl, validateVideoUrl } from "../utils/storage";
+import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey } from "../utils/storage";
+import { cacheGet, cacheSet } from "../utils/cache";
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -19,11 +20,53 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       return;
     }
 
+    // Short-TTL cache: a student typically reloads the same lesson several
+    // times in one sitting and the presigned URL is valid for an hour, so a
+    // 60s cache removes ~4 DB queries from every repeat view of the lesson.
+    // The key is user-scoped, so revocation via cache expiry stays timely.
+    const streamCacheKey = `stream:${userId}:${lessonId}`;
+    const cachedStream = cacheGet<{ streamUrl: string }>(streamCacheKey);
+    if (cachedStream) {
+      res.json(cachedStream);
+      return;
+    }
+
+    // Load the tenant-scoped lesson plus its course. The suspension check
+    // (independent of the lesson lookup) runs concurrently, cutting the old
+    // 4-round-trip chain down to 2.
+    const lesson = await prisma.lesson.findFirst({
+      where: { id: lessonId, tenantId },
+      select: {
+        id: true,
+        videoUrl: true,
+        isFreePreview: true,
+        moduleId: true,
+        module: { select: { courseId: true } },
+      },
+    });
+
+    if (!lesson || !lesson.videoUrl || !lesson.module) {
+      res.status(404).json({ error: "Lesson not found or no video content available." });
+      return;
+    }
+
     if (userRole === "STUDENT") {
-      const studentUser = await prisma.user.findFirst({
-        where: { id: userId, tenantId, role: "STUDENT" },
-        select: { isSuspended: true },
-      });
+      const [studentUser, enrollment] = await Promise.all([
+        prisma.user.findFirst({
+          where: { id: userId, tenantId, role: "STUDENT" },
+          select: { isSuspended: true },
+        }),
+        lesson.isFreePreview
+          ? Promise.resolve(null)
+          : prisma.enrollment.findFirst({
+              where: {
+                studentId: userId,
+                courseId: lesson.module.courseId,
+                tenantId,
+                status: "ACTIVE",
+              },
+            }),
+      ]);
 
       if (!studentUser || studentUser.isSuspended) {
         res.status(403).json({
@@ -32,50 +75,16 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         });
         return;
       }
-    }
 
-    const lesson = await prisma.lesson.findFirst({
-      where: { id: lessonId, tenantId },
-      select: {
-        id: true,
-        videoUrl: true,
-        isFreePreview: true,
-        moduleId: true,
-      },
-    });
-
-    if (!lesson || !lesson.videoUrl) {
-      res.status(404).json({ error: "Lesson not found or no video content available." });
-      return;
-    }
-
-    const moduleItem = await prisma.module.findFirst({
-      where: { id: lesson.moduleId, tenantId },
-      select: { courseId: true },
-    });
-
-    if (!moduleItem) {
-      res.status(404).json({ error: "Lesson course hierarchy is invalid." });
-      return;
-    }
-
-    let isAuthorized = lesson.isFreePreview || userRole === "TENANT_ADMIN" || userRole === "INSTRUCTOR" || userRole === "SUPER_ADMIN";
-
-    if (!isAuthorized) {
-      const enrollment = await prisma.enrollment.findFirst({
-        where: {
-          studentId: userId,
-          courseId: moduleItem.courseId,
-          tenantId,
-          status: "ACTIVE",
-        },
-      });
-      isAuthorized = !!enrollment;
-    }
-
-    if (!isAuthorized) {
-      res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
-      return;
+      if (!lesson.isFreePreview && !enrollment) {
+        res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
+        return;
+      }
+    } else {
+      if (!lesson.isFreePreview && !["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(userRole)) {
+        res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
+        return;
+      }
     }
 
     // External URLs must be explicitly enabled and pass basic URL validation.
@@ -96,7 +105,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const isDevMockStorage = process.env.NODE_ENV !== "production" && (!process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID === "minioadmin" || env.AWS_ENDPOINT?.includes("localhost:9000"));
+    // isDevMockStorage is imported
     let streamUrl: string;
 
     if (isDevMockStorage) {
@@ -110,6 +119,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     }
 
     res.json({ streamUrl });
+    cacheSet(streamCacheKey, { streamUrl }, 60_000);
   } catch (error) {
     console.error("[Stream URL Error]:", error);
     next(error);
@@ -127,6 +137,20 @@ export const addAttachment = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
+    // Only tenant-owned attachment keys (or valid external http(s) URLs) may
+    // be stored. This prevents both cross-tenant object keys and leaking
+    // other purposes' objects (e.g. receipts) into lesson attachments.
+    const trimmedFileUrl = fileUrl.trim();
+    const isExternalUrl = trimmedFileUrl.startsWith("http://") || trimmedFileUrl.startsWith("https://");
+    if (!isExternalUrl && !isTenantObjectKey(trimmedFileUrl, tenantId, "attachments")) {
+      res.status(400).json({ error: "Attachment file must be a tenant-owned attachment key or a valid external URL." });
+      return;
+    }
+    if (isExternalUrl && !isValidHttpUrl(trimmedFileUrl)) {
+      res.status(400).json({ error: "Invalid attachment URL." });
+      return;
+    }
+
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId },
       select: { id: true },
@@ -140,7 +164,7 @@ export const addAttachment = async (req: Request, res: Response, next: NextFunct
     const attachment = await prisma.attachment.create({
       data: {
         title: title.trim(),
-        fileUrl: fileUrl.trim(),
+        fileUrl: trimmedFileUrl,
         lessonId,
         tenantId,
       },

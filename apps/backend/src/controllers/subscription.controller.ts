@@ -1,18 +1,12 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma, SubscriptionPlan, BillingCycle } from "@riwaq/database";
-import { getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS } from "../utils/request";
+import { getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
-import { getPlanLimits, PLAN_PRICES, TRIAL_DAYS } from "../config/plans";
+import { getPlanLimits, PLAN_PRICES, TRIAL_DAYS, planHierarchy } from "../config/plans";
 import { validateReceiptImageKey } from "../utils/storage";
 
 const VALID_PAYMENT_METHODS = ["VODAFONE_CASH", "INSTAPAY", "BANK_TRANSFER"];
 
-const planHierarchy: Record<SubscriptionPlan, number> = {
-  FREE: 0,
-  BASIC: 1,
-  PRO: 2,
-  ENTERPRISE: 3,
-};
 
 export const getSubscription = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -33,19 +27,18 @@ export const getSubscription = async (req: Request, res: Response, next: NextFun
     });
 
     if (!subscription) {
-      subscription = {
-        id: "",
-        tenantId,
-        plan: "FREE",
-        status: "TRIAL",
-        billingCycle: "MONTHLY",
-        trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
-        currentPeriodStart: null,
-        currentPeriodEnd: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        payments: []
-      } as any;
+      subscription = await prisma.tenantSubscription.create({
+        data: {
+          tenantId,
+          plan: "FREE",
+          status: "TRIAL",
+          billingCycle: "MONTHLY",
+          trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+        },
+        include: {
+          payments: true
+        }
+      });
     } else if (subscription.status === "TRIAL" && subscription.trialEndsAt && new Date() > new Date(subscription.trialEndsAt)) {
       subscription = await prisma.tenantSubscription.update({
         where: { tenantId },
@@ -96,12 +89,21 @@ export const getPlatformPaymentSettings = async (req: Request, res: Response, ne
 export const submitSubscriptionPayment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = getTenantId(req);
-    if (!tenantId) {
-      res.status(403).json({ error: "Missing tenant context" });
+    const { amount, receiptImageUrl, paymentMethod, requestedPlan, billingCycle, senderPhone, idempotencyKey } = req.body;
+
+    if (!tenantId || !amount || !receiptImageUrl || !paymentMethod || !requestedPlan || !billingCycle || !idempotencyKey) {
+      res.status(400).json({ error: "جميع الحقول متطلبة بما فيها مفتاح عدم التكرار (idempotencyKey)" });
       return;
     }
 
-    const { receiptImageUrl, paymentMethod, requestedPlan, billingCycle, amount, senderPhone } = req.body;
+    const existingPayment = await prisma.subscriptionPayment.findFirst({
+      where: { idempotencyKey: idempotencyKey.trim(), tenantId }
+    });
+    
+    if (existingPayment) {
+      res.status(200).json({ message: "تم إرسال الإيصال بنجاح", payment: existingPayment });
+      return;
+    }
 
     if (!isNonEmptyString(receiptImageUrl) || !isNonEmptyString(requestedPlan) || !isNonEmptyString(billingCycle) || amount === undefined) {
       res.status(400).json({ error: "جميع الحقول مطلوبة" });
@@ -188,7 +190,8 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
           senderPhone: isNonEmptyString(senderPhone) ? senderPhone.trim() : null,
           status: "PENDING",
           subscriptionId: subscription.id,
-          tenantId
+          tenantId,
+          idempotencyKey: idempotencyKey.trim()
         }
       });
 
@@ -203,6 +206,10 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
 
     res.status(201).json({ message: "تم إرسال الإيصال بنجاح", payment: result });
   } catch (error: any) {
+    if (error.code === "P2034") {
+      res.status(409).json({ error: "حدث تعارض أثناء معالجة الدفع. يرجى المحاولة مرة أخرى." });
+      return;
+    }
     if (error.message === "يوجد طلب دفع قيد المراجعة بالفعل" || error.message === "لا يمكن الاشتراك في خطة أقل أو مساوية لخطتك الحالية") {
       res.status(400).json({ error: error.message });
       return;
@@ -219,12 +226,19 @@ export const getSubscriptionPayments = async (req: Request, res: Response, next:
       return;
     }
 
-    const payments = await prisma.subscriptionPayment.findMany({
-      where: { tenantId },
-      orderBy: { createdAt: "desc" }
-    });
+    const { page, limit, offset } = getPagination(req, 50, 100);
 
-    res.json({ payments });
+    const [payments, total] = await Promise.all([
+      prisma.subscriptionPayment.findMany({
+        where: { tenantId },
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: limit,
+      }),
+      prisma.subscriptionPayment.count({ where: { tenantId } }),
+    ]);
+
+    res.json({ payments, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }

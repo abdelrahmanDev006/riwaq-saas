@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { getLessonStreamUrl, addAttachment, deleteAttachment } from "../controllers/lesson.controller";
 import { getLessonInteractions, addComment, deleteComment, toggleLike } from "../controllers/interaction.controller";
-import { getQuizByLesson, saveQuiz, deleteQuiz, submitQuiz, getQuizSubmissions, gradeQuizSubmission } from "../controllers/quiz.controller";
+import { getQuizForStudent, getQuizForAdmin, saveQuiz, deleteQuiz, submitQuiz, getQuizSubmissions, gradeQuizSubmission } from "../controllers/quiz.controller";
 import { enforceTenantAccess, resolveTenant, requireRoles } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 
@@ -27,7 +27,8 @@ router.delete("/attachments/:attachmentId", requireRoles("TENANT_ADMIN", "SUPER_
 // Quizzes & MCQs (Submissions & Grading)
 router.get("/quizzes/submissions", requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), getQuizSubmissions);
 router.patch("/quizzes/submissions/:submissionId/grade", requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), gradeQuizSubmission);
-router.get("/:lessonId/quiz", getQuizByLesson);
+router.get("/:lessonId/quiz", getQuizForStudent);
+router.get("/:lessonId/quiz/admin", requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), getQuizForAdmin);
 router.post("/:lessonId/quiz", requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), saveQuiz);
 router.delete("/:lessonId/quiz", requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), deleteQuiz);
 router.post("/:lessonId/quiz/submit", submitQuiz);
