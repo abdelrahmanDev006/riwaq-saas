@@ -22,7 +22,7 @@ describe("Admin Impersonation", () => {
   it("allows super admin to impersonate a tenant admin", async () => {
     const agent = await asSuperAdmin();
     const res = await agent
-      .post(`/api/admin/tenants/${data.tenantA.id}/impersonate`)
+      .post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`)
       .send({});
     assert.equal(res.status, 200);
     assert.equal(res.body.user.role, "TENANT_ADMIN");
@@ -32,12 +32,12 @@ describe("Admin Impersonation", () => {
   it("rejects impersonation by tenant admin", async () => {
     const agent = createAgent();
     await agent
-      .post("/api/auth/login")
+      .post("/api/v1/auth/login")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({ email: data.tenantAdminA.email, password: data.tenantAdminA.password });
 
     const res = await agent
-      .post(`/api/admin/tenants/${data.tenantA.id}/impersonate`)
+      .post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`)
       .send({});
     assert.equal(res.status, 401);
   });
@@ -45,19 +45,19 @@ describe("Admin Impersonation", () => {
   it("impersonated session stays within the tenant", async () => {
     const agent = await asSuperAdmin();
     const impersonateRes = await agent
-      .post(`/api/admin/tenants/${data.tenantA.id}/impersonate`)
+      .post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`)
       .send({});
     assert.equal(impersonateRes.status, 200);
 
     // The impersonated user should be able to access tenant A resources.
     const res = await agent
-      .get(`/api/courses/${data.courseA.id}`)
+      .get(`/api/v1/courses/${data.courseA.id}`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(res.status, 200);
 
     // But not tenant B resources.
     const crossTenantRes = await agent
-      .get(`/api/courses/${data.courseB.id}`)
+      .get(`/api/v1/courses/${data.courseB.id}`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(crossTenantRes.status, 404);
   });
@@ -65,12 +65,12 @@ describe("Admin Impersonation", () => {
   it("refresh endpoint works for impersonated session", async () => {
     const agent = await asSuperAdmin();
     const impersonateRes = await agent
-      .post(`/api/admin/tenants/${data.tenantA.id}/impersonate`)
+      .post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`)
       .send({});
     assert.equal(impersonateRes.status, 200);
 
     // The impersonation uses the regular auth cookie, so /auth/refresh should work.
-    const refreshRes = await agent.post("/api/auth/refresh");
+    const refreshRes = await agent.post("/api/v1/auth/refresh");
     assert.equal(refreshRes.status, 200);
     assert.equal(refreshRes.body.role, "TENANT_ADMIN");
   });
@@ -78,14 +78,14 @@ describe("Admin Impersonation", () => {
   it("logout from impersonated session removes cookies", async () => {
     const agent = await asSuperAdmin();
     const impersonateRes = await agent
-      .post(`/api/admin/tenants/${data.tenantA.id}/impersonate`)
+      .post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`)
       .send({});
     assert.equal(impersonateRes.status, 200);
 
-    const logoutRes = await agent.post("/api/auth/logout");
+    const logoutRes = await agent.post("/api/v1/auth/logout");
     assert.equal(logoutRes.status, 200);
 
-    const refreshRes = await agent.post("/api/auth/refresh");
+    const refreshRes = await agent.post("/api/v1/auth/refresh");
     assert.equal(refreshRes.status, 401);
   });
 });

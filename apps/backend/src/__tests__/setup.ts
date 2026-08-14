@@ -29,6 +29,14 @@ export const resetDatabase = async (): Promise<void> => {
   // Delete in dependency order to avoid foreign key errors.
   await prisma.$transaction([
     prisma.refreshToken.deleteMany(),
+    prisma.emailJob.deleteMany(),
+    prisma.quizResult.deleteMany(),
+    prisma.quizOption.deleteMany(),
+    prisma.quizQuestion.deleteMany(),
+    prisma.quiz.deleteMany(),
+    prisma.lessonProgress.deleteMany(),
+    prisma.lessonLike.deleteMany(),
+    prisma.lessonComment.deleteMany(),
     prisma.courseReview.deleteMany(),
     prisma.enrollment.deleteMany(),
     prisma.paymentReceipt.deleteMany(),
@@ -180,7 +188,7 @@ export const login = async (
   tenantSubdomain?: string
 ): Promise<void> => {
   const res = await agent
-    .post("/api/auth/login")
+    .post("/api/v1/auth/login")
     .set(tenantSubdomain ? "x-tenant-subdomain" : "x-no-tenant", tenantSubdomain || "")
     .send({ email, password });
 
@@ -190,7 +198,7 @@ export const login = async (
 };
 
 export const loginSuperAdmin = async (agent: TestAgent, email: string, password: string): Promise<void> => {
-  const res = await agent.post("/api/admin/login").send({ email, password });
+  const res = await agent.post("/api/v1/admin/login").send({ email, password });
   if (res.status !== 200) {
     throw new Error(`Super admin login failed for ${email}: ${res.body.error || res.status}`);
   }

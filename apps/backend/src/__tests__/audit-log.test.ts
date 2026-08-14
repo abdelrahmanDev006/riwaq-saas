@@ -31,7 +31,7 @@ describe("Audit Logging", () => {
   it("logs login success", async () => {
     const agent = createAgent();
     await agent
-      .post("/api/auth/login")
+      .post("/api/v1/auth/login")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({ email: data.studentA.email, password: data.studentA.password });
 
@@ -45,7 +45,7 @@ describe("Audit Logging", () => {
   it("logs login failure without password", async () => {
     const agent = createAgent();
     await agent
-      .post("/api/auth/login")
+      .post("/api/v1/auth/login")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({ email: data.studentA.email, password: "wrong-password" });
 
@@ -58,7 +58,7 @@ describe("Audit Logging", () => {
     const agent = createAgent();
     await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
     logMessages = []; // clear login logs
-    await agent.post("/api/auth/logout");
+    await agent.post("/api/v1/auth/logout");
 
     const auditLog = logMessages.find((m) => m.includes('"action":"AUTH_LOGOUT"'));
     assert.ok(auditLog, "Expected AUTH_LOGOUT audit log");
@@ -81,7 +81,7 @@ describe("Audit Logging", () => {
     await login(adminAgent, data.tenantAdminA.email, data.tenantAdminA.password, data.tenantA.subdomain);
     logMessages = [];
     await adminAgent
-      .post(`/api/payments/${receipt.id}/approve`)
+      .post(`/api/v1/payments/${receipt.id}/approve`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
 
     const auditLog = logMessages.find((m) => m.includes('"action":"PAYMENT_APPROVE"'));
@@ -95,7 +95,7 @@ describe("Audit Logging", () => {
     await loginSuperAdmin(agent, "superadmin@riwaq.test", "SuperAdminPass123!");
     logMessages = [];
 
-    await agent.post(`/api/admin/tenants/${data.tenantA.id}/impersonate`).send({});
+    await agent.post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`).send({});
 
     const auditLog = logMessages.find((m) => m.includes('"action":"ADMIN_IMPERSONATE"'));
     assert.ok(auditLog, "Expected ADMIN_IMPERSONATE audit log");
@@ -110,7 +110,7 @@ describe("Audit Logging", () => {
     logMessages = [];
 
     await agent
-      .post(`/api/students/${data.studentA.id}/toggle-status`)
+      .post(`/api/v1/students/${data.studentA.id}/toggle-status`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
 
     const auditLog = logMessages.find((m) => m.includes('"action":"STUDENT_STATUS_TOGGLE"'));

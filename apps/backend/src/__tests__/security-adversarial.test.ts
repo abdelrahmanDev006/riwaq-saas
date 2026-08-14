@@ -41,7 +41,7 @@ describe("Adversarial Security Verification", () => {
 
       const agent = createAgent();
       const loginRes = await agent
-        .post("/api/auth/login")
+        .post("/api/v1/auth/login")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({ email: data.studentA.email, password: data.studentA.password });
       assert.equal(loginRes.status, 200);
@@ -50,12 +50,12 @@ describe("Adversarial Security Verification", () => {
       assert.ok(refreshCookie, "Login response should set a refresh cookie");
 
       // Logout is now protected and revokes the user's refresh tokens.
-      const logoutRes = await agent.post("/api/auth/logout");
+      const logoutRes = await agent.post("/api/v1/auth/logout");
       assert.equal(logoutRes.status, 200);
 
       // Use a fresh agent with the stolen refresh cookie.
       const attacker = agentWithCookie(refreshCookie as string);
-      const refreshRes = await attacker.post("/api/auth/refresh");
+      const refreshRes = await attacker.post("/api/v1/auth/refresh");
       assert.equal(
         refreshRes.status,
         401,
@@ -69,14 +69,14 @@ describe("Adversarial Security Verification", () => {
       await createSuperAdmin(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
 
       const adminAgent = createAgent();
-      const loginRes = await adminAgent.post("/api/admin/login").send({
+      const loginRes = await adminAgent.post("/api/v1/admin/login").send({
         email: SUPER_ADMIN_EMAIL,
         password: SUPER_ADMIN_PASSWORD,
       });
       assert.equal(loginRes.status, 200);
 
       // Impersonate the teacher of Tenant A.
-      const impersonateRes = await adminAgent.post(`/api/admin/tenants/${data.tenantA.id}/impersonate`);
+      const impersonateRes = await adminAgent.post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`);
       assert.equal(impersonateRes.status, 200);
 
       // Capture the impersonated (regular) refresh cookie.
@@ -84,12 +84,12 @@ describe("Adversarial Security Verification", () => {
       assert.ok(impersonatedRefreshCookie, "Impersonate response should set a regular refresh cookie");
 
       // Admin logs out.
-      const logoutRes = await adminAgent.post("/api/admin/logout");
+      const logoutRes = await adminAgent.post("/api/v1/admin/logout");
       assert.equal(logoutRes.status, 200);
 
       // The impersonated session must no longer be usable.
       const teacherSession = agentWithCookie(impersonatedRefreshCookie as string);
-      const refreshRes = await teacherSession.post("/api/auth/refresh");
+      const refreshRes = await teacherSession.post("/api/v1/auth/refresh");
       assert.equal(
         refreshRes.status,
         401,
@@ -121,8 +121,8 @@ describe("Adversarial Security Verification", () => {
 
       // Race approve vs reject.
       const [approveRes, rejectRes] = await Promise.all([
-        adminA.post(`/api/payments/${receipt.id}/approve`).set("x-tenant-subdomain", data.tenantA.subdomain),
-        adminB.post(`/api/payments/${receipt.id}/reject`).set("x-tenant-subdomain", data.tenantA.subdomain),
+        adminA.post(`/api/v1/payments/${receipt.id}/approve`).set("x-tenant-subdomain", data.tenantA.subdomain),
+        adminB.post(`/api/v1/payments/${receipt.id}/reject`).set("x-tenant-subdomain", data.tenantA.subdomain),
       ]);
 
       assert.ok(
@@ -163,8 +163,8 @@ describe("Adversarial Security Verification", () => {
       };
 
       const [first, second] = await Promise.all([
-        studentAgentA.post("/api/payments/receipts").set("x-tenant-subdomain", data.tenantA.subdomain).send(payload),
-        studentAgentB.post("/api/payments/receipts").set("x-tenant-subdomain", data.tenantA.subdomain).send(payload),
+        studentAgentA.post("/api/v1/payments/receipts").set("x-tenant-subdomain", data.tenantA.subdomain).send({ ...payload, idempotencyKey: "sa-dup-1" }),
+        studentAgentB.post("/api/v1/payments/receipts").set("x-tenant-subdomain", data.tenantA.subdomain).send({ ...payload, idempotencyKey: "sa-dup-2" }),
       ]);
 
       assert.ok(
@@ -198,7 +198,7 @@ describe("Adversarial Security Verification", () => {
       await login(instructorAgent, data.instructorA.email, data.instructorA.password, data.tenantA.subdomain);
 
       const res = await instructorAgent
-        .put("/api/payments/settings")
+        .put("/api/v1/payments/settings")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({
           vodafoneCashNumber: "01099999999",
@@ -235,7 +235,7 @@ describe("Adversarial Security Verification", () => {
       await login(studentAgent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
 
       const res = await studentAgent
-        .get(`/api/lessons/${poisonedLesson.id}/stream-url`)
+        .get(`/api/v1/lessons/${poisonedLesson.id}/stream-url`)
         .set("x-tenant-subdomain", data.tenantA.subdomain);
 
       assert.equal(
@@ -262,12 +262,12 @@ describe("Adversarial Security Verification", () => {
       });
 
       const loginRes = await request(app)
-        .post("/api/auth/login")
+        .post("/api/v1/auth/login")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({ email: data.instructorA.email, password: data.instructorA.password });
       assert.equal(loginRes.status, 403, "Suspended instructor login must be rejected");
 
-      const meRes = await activeAgent.get("/api/auth/me");
+      const meRes = await activeAgent.get("/api/v1/auth/me");
       assert.equal(meRes.status, 403, "Suspended instructor access token must be rejected");
     });
 
@@ -277,7 +277,7 @@ describe("Adversarial Security Verification", () => {
 
       const agent = createAgent();
       const loginRes = await agent
-        .post("/api/auth/login")
+        .post("/api/v1/auth/login")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({ email: data.studentA.email, password: data.studentA.password });
       assert.equal(loginRes.status, 200);
@@ -286,8 +286,8 @@ describe("Adversarial Security Verification", () => {
       assert.ok(refreshCookie, "Login should set a refresh cookie");
 
       const [first, second] = await Promise.all([
-        request(app).post("/api/auth/refresh").set("Cookie", refreshCookie),
-        request(app).post("/api/auth/refresh").set("Cookie", refreshCookie),
+        request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie),
+        request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie),
       ]);
 
       const successes = [first, second].filter((r) => r.status === 200).length;
@@ -309,7 +309,7 @@ describe("Adversarial Security Verification", () => {
       const adminAgent = createAgent();
       await loginSuperAdmin(adminAgent, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
 
-      const res = await adminAgent.post(`/api/admin/tenants/${data.tenantA.id}/impersonate`);
+      const res = await adminAgent.post(`/api/v1/admin/tenants/${data.tenantA.id}/impersonate`);
       assert.equal(res.status, 404, "Impersonating a suspended teacher must fail");
     });
   });
@@ -322,7 +322,7 @@ describe("Adversarial Security Verification", () => {
       const agent = createAgent();
       await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
 
-      const res = await agent.get("/api/courses").set("x-tenant-subdomain", data.tenantA.subdomain);
+      const res = await agent.get("/api/v1/courses").set("x-tenant-subdomain", data.tenantA.subdomain);
       assert.equal(res.status, 200);
       assert.ok(res.body.courses.length > 0, "Expected at least one course");
       assert.equal(
@@ -347,7 +347,7 @@ describe("Adversarial Security Verification", () => {
       });
 
       const res = await request(app)
-        .get(`/api/courses/${data.courseA.id}/reviews`)
+        .get(`/api/v1/courses/${data.courseA.id}/reviews`)
         .set("x-tenant-subdomain", data.tenantA.subdomain);
 
       assert.equal(
@@ -365,7 +365,7 @@ describe("Adversarial Security Verification", () => {
       await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
 
       const res = await agent
-        .get(`/api/courses/${data.courseA.id}`)
+        .get(`/api/v1/courses/${data.courseA.id}`)
         .set("x-tenant-subdomain", data.tenantA.subdomain);
       assert.equal(res.status, 200);
       assert.equal(
@@ -383,7 +383,7 @@ describe("Adversarial Security Verification", () => {
       await login(agent, data.tenantAdminA.email, data.tenantAdminA.password, data.tenantA.subdomain);
 
       const res = await agent
-        .get("/api/students")
+        .get("/api/v1/students")
         .set("x-tenant-subdomain", data.tenantA.subdomain);
       assert.equal(res.status, 200);
       assert.ok(res.body.students.length > 0, "Expected at least one student");
@@ -396,26 +396,27 @@ describe("Adversarial Security Verification", () => {
   });
 
   describe("DeepSeek Audit Findings", () => {
-    it("REGRESSION: root-domain login is restricted to SUPER_ADMIN only", async () => {
+    it("REGRESSION: root-domain login allows tenant admins and super admins", async () => {
       await resetDatabase();
       const data = await seedTestData();
 
-      // A tenant-scoped admin must not be able to authenticate without a subdomain.
+      // A tenant-scoped admin can authenticate without a subdomain (root-domain login)
+      // to support redirect-to-academy flows.
       const res = await request(app)
-        .post("/api/auth/login")
+        .post("/api/v1/auth/login")
         .send({ email: data.tenantAdminA.email, password: data.tenantAdminA.password });
 
       assert.equal(
         res.status,
-        401,
-        "Tenant admin root-domain login must be rejected to avoid non-deterministic tenant selection"
+        200,
+        "Tenant admin root-domain login must succeed for redirect-to-academy flow"
       );
 
-      // Super admin root-domain login should still work.
+      // Super admin root-domain login should also work.
       await createSuperAdmin(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
       const adminAgent = createAgent();
       await loginSuperAdmin(adminAgent, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
-      const meRes = await adminAgent.get("/api/auth/me");
+      const meRes = await adminAgent.get("/api/v1/auth/me");
       assert.equal(meRes.status, 200);
       assert.equal(meRes.body.user.role, "SUPER_ADMIN");
     });
@@ -448,7 +449,7 @@ describe("Adversarial Security Verification", () => {
       const adminAgent = createAgent();
       await loginSuperAdmin(adminAgent, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
 
-      const res = await adminAgent.post(`/api/admin/payments/${receipt.id}/status`).send({ status: "REJECTED" });
+      const res = await adminAgent.post(`/api/v1/admin/payments/${receipt.id}/status`).send({ status: "REJECTED" });
       assert.equal(res.status, 404, "Transitioning APPROVED receipt to REJECTED must be rejected");
 
       const enrollment = await prisma.enrollment.findFirst({
@@ -465,8 +466,8 @@ describe("Adversarial Security Verification", () => {
         data: { name: "Free Tenant", subdomain: "free-tenant", status: "ACTIVE", plan: "FREE" },
       });
 
-      // Fill the FREE plan to its 20-student limit.
-      for (let i = 0; i < 20; i++) {
+      // Fill the FREE plan to its 50-student limit.
+      for (let i = 0; i < 50; i++) {
         await prisma.user.create({
           data: {
             email: `student-${i}@free.test`,
@@ -480,7 +481,7 @@ describe("Adversarial Security Verification", () => {
       }
 
       const res = await request(app)
-        .post("/api/auth/register")
+        .post("/api/v1/auth/register")
         .set("x-tenant-subdomain", tenant.subdomain)
         .send({
           email: "overflow@free.test",
@@ -501,7 +502,7 @@ describe("Adversarial Security Verification", () => {
 
       const longTitle = "A".repeat(300);
       const res = await adminAgent
-        .post("/api/courses/")
+        .post("/api/v1/courses/")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({ title: longTitle, price: 100 });
 
@@ -516,13 +517,14 @@ describe("Adversarial Security Verification", () => {
       await login(studentAgent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
 
       const res = await studentAgent
-        .post("/api/payments/receipts")
+        .post("/api/v1/payments/receipts")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({
           courseId: data.courseA.id,
           amount: data.courseA.price,
           receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
           paymentMethod: "BITCOIN",
+          idempotencyKey: "sa-invalid-pm",
         });
 
       assert.equal(res.status, 400, "Invalid payment method must be rejected");
@@ -538,7 +540,7 @@ describe("Adversarial Security Verification", () => {
       for (let i = 0; i < 12; i++) {
         const agent = createAgent();
         const loginRes = await agent
-          .post("/api/auth/login")
+          .post("/api/v1/auth/login")
           .set("x-tenant-subdomain", data.tenantA.subdomain)
           .send({ email: data.studentA.email, password: data.studentA.password });
         assert.equal(loginRes.status, 200);
@@ -551,13 +553,13 @@ describe("Adversarial Security Verification", () => {
 
       // The first session should have been evicted by the 11th and 12th logins.
       const firstSessionReuse = await request(app)
-        .post("/api/auth/refresh")
+        .post("/api/v1/auth/refresh")
         .set("Cookie", cookies[0]);
       assert.equal(firstSessionReuse.status, 401, "Oldest session beyond the cap must be revoked");
 
       // The most recent session must remain valid.
       const latestSession = await request(app)
-        .post("/api/auth/refresh")
+        .post("/api/v1/auth/refresh")
         .set("Cookie", cookies[cookies.length - 1]);
       assert.equal(latestSession.status, 200, "Latest session must remain valid");
     });
@@ -571,7 +573,7 @@ describe("Adversarial Security Verification", () => {
       env.ALLOW_SUPER_ADMIN_BOOTSTRAP = false;
       try {
         const agent = createAgent();
-        const res = await agent.post("/api/admin/login").send({
+        const res = await agent.post("/api/v1/admin/login").send({
           email: SUPER_ADMIN_EMAIL,
           password: SUPER_ADMIN_PASSWORD,
         });
@@ -630,11 +632,11 @@ describe("Adversarial Security Verification", () => {
       await resetDatabase();
       const data = await seedTestData();
 
-      const tenantRes = await request(app).get(`/api/public/tenants/${data.tenantA.subdomain}`);
+      const tenantRes = await request(app).get(`/api/v1/public/tenants/${data.tenantA.subdomain}`);
       assert.equal(tenantRes.status, 200);
       assert.equal(tenantRes.body.tenant.id, undefined, "Public tenant listing must not expose tenantId");
 
-      const courseRes = await request(app).get(`/api/public/tenants/${data.tenantA.subdomain}/courses/${data.courseA.id}`);
+      const courseRes = await request(app).get(`/api/v1/public/tenants/${data.tenantA.subdomain}/courses/${data.courseA.id}`);
       assert.equal(courseRes.status, 200);
       assert.equal(courseRes.body.tenant.id, undefined, "Public course page must not expose tenantId");
     });
@@ -650,7 +652,7 @@ describe("Adversarial Security Verification", () => {
       // Consume the auth rate limiter with failed login attempts from the same client ID.
       for (let i = 0; i < 12; i++) {
         await request(app)
-          .post("/api/auth/login")
+          .post("/api/v1/auth/login")
           .set("x-tenant-subdomain", data.tenantA.subdomain)
           .send({ email: data.studentA.email, password: "wrong" })
           .set("x-test-client-id", sharedClientId);
@@ -659,7 +661,7 @@ describe("Adversarial Security Verification", () => {
       // The refresh endpoint must remain reachable because it uses a separate limiter.
       const agent = request.agent(app).set("x-test-client-id", sharedClientId);
       const loginRes = await agent
-        .post("/api/auth/login")
+        .post("/api/v1/auth/login")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({ email: data.studentA.email, password: data.studentA.password });
       assert.equal(loginRes.status, 429, "Login should be blocked after exhausting the auth limiter");
@@ -668,7 +670,7 @@ describe("Adversarial Security Verification", () => {
       // Use a new client ID for refresh to prove it is independent.
       const refreshAgent = createAgent();
       await login(refreshAgent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
-      const refreshRes = await refreshAgent.post("/api/auth/refresh");
+      const refreshRes = await refreshAgent.post("/api/v1/auth/refresh");
       assert.equal(refreshRes.status, 200, "Refresh must not be blocked by the login rate limiter");
     });
   });

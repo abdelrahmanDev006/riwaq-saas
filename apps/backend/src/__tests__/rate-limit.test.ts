@@ -16,7 +16,7 @@ describe("Rate Limiting", () => {
     // Send requests sequentially to avoid overwhelming the test server.
     for (let i = 0; i < 12; i++) {
       const res = await agent
-        .post("/api/auth/login")
+        .post("/api/v1/auth/login")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({ email: data.studentA.email, password: "wrong" });
       if (res.status === 429) {
@@ -33,7 +33,7 @@ describe("Rate Limiting", () => {
 
     let rateLimited = false;
     for (let i = 0; i < 35; i++) {
-      const res = await agent.post("/api/auth/refresh");
+      const res = await agent.post("/api/v1/auth/refresh");
       if (res.status === 429) {
         rateLimited = true;
         break;
@@ -49,12 +49,13 @@ describe("Rate Limiting", () => {
     let rateLimited = false;
     for (let i = 0; i < 12; i++) {
       const res = await agent
-        .post("/api/payments/receipts")
+        .post("/api/v1/payments/receipts")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
         .send({
           courseId: data.courseA.id,
           amount: data.courseA.price,
           receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test-${i}.pdf`,
+          idempotencyKey: `rl-receipt-${i}`,
         });
       if (res.status === 429) {
         rateLimited = true;
@@ -72,7 +73,7 @@ describe("Rate Limiting", () => {
 
     let rateLimited = false;
     for (let i = 0; i < 35; i++) {
-      const res = await agent.post("/api/admin/tenants").send({
+      const res = await agent.post("/api/v1/admin/tenants").send({
         name: "Spam Academy",
         subdomain: `spam-${i}-${Date.now()}`,
         teacherName: "Teacher",

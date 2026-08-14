@@ -13,7 +13,7 @@ describe("Authentication", () => {
   it("logs in with valid credentials", async () => {
     const agent = createAgent();
     const res = await agent
-      .post("/api/auth/login")
+      .post("/api/v1/auth/login")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({ email: data.studentA.email, password: data.studentA.password });
 
@@ -25,7 +25,7 @@ describe("Authentication", () => {
   it("rejects invalid credentials", async () => {
     const agent = createAgent();
     const res = await agent
-      .post("/api/auth/login")
+      .post("/api/v1/auth/login")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({ email: data.studentA.email, password: "wrong-password" });
 
@@ -35,7 +35,7 @@ describe("Authentication", () => {
   it("rejects non-existent user", async () => {
     const agent = createAgent();
     const res = await agent
-      .post("/api/auth/login")
+      .post("/api/v1/auth/login")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({ email: "doesnotexist@example.com", password: "password" });
 
@@ -45,7 +45,7 @@ describe("Authentication", () => {
   it("rejects access with expired/missing token", async () => {
     const agent = createAgent();
     const res = await agent
-      .get("/api/auth/me")
+      .get("/api/v1/auth/me")
       .set("Authorization", "Bearer invalid-token");
     assert.equal(res.status, 401);
   });
@@ -55,7 +55,7 @@ describe("Authentication", () => {
     await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
 
     // Force a refresh by calling the refresh endpoint.
-    const refreshRes = await agent.post("/api/auth/refresh");
+    const refreshRes = await agent.post("/api/v1/auth/refresh");
     assert.equal(refreshRes.status, 200);
     assert.equal(refreshRes.body.role, "STUDENT");
     assert.ok(refreshRes.headers["set-cookie"]);
@@ -64,7 +64,7 @@ describe("Authentication", () => {
   it("refresh token rotation revokes the old refresh token", async () => {
     const agent = createAgent();
     const loginRes = await agent
-      .post("/api/auth/login")
+      .post("/api/v1/auth/login")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({ email: data.studentA.email, password: data.studentA.password });
     assert.equal(loginRes.status, 200);
@@ -77,25 +77,25 @@ describe("Authentication", () => {
     const oldRefreshCookie = loginCookies.find((c) => c.includes("riwaq_refresh"));
     assert.ok(oldRefreshCookie, "Expected a riwaq_refresh cookie after login");
 
-    const firstRefresh = await agent.post("/api/auth/refresh");
+    const firstRefresh = await agent.post("/api/v1/auth/refresh");
     assert.equal(firstRefresh.status, 200);
 
     // Reusing the old refresh cookie on a fresh agent should fail because it was rotated.
     const freshAgent = createAgent();
     const reuseRes = await freshAgent
-      .post("/api/auth/refresh")
+      .post("/api/v1/auth/refresh")
       .set("Cookie", oldRefreshCookie);
     assert.equal(reuseRes.status, 401);
 
     // The original agent should still be able to refresh because it holds the new cookie.
-    const secondRefresh = await agent.post("/api/auth/refresh");
+    const secondRefresh = await agent.post("/api/v1/auth/refresh");
     assert.equal(secondRefresh.status, 200);
   });
 
   it("invalid refresh token is rejected", async () => {
     const agent = createAgent();
     const res = await agent
-      .post("/api/auth/refresh")
+      .post("/api/v1/auth/refresh")
       .set("Cookie", "riwaq_refresh=invalid-token");
     assert.equal(res.status, 401);
   });
@@ -104,10 +104,10 @@ describe("Authentication", () => {
     const agent = createAgent();
     await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
 
-    const logoutRes = await agent.post("/api/auth/logout");
+    const logoutRes = await agent.post("/api/v1/auth/logout");
     assert.equal(logoutRes.status, 200);
 
-    const refreshRes = await agent.post("/api/auth/refresh");
+    const refreshRes = await agent.post("/api/v1/auth/refresh");
     assert.equal(refreshRes.status, 401);
   });
 });

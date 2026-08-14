@@ -27,25 +27,26 @@ describe("Payment Workflow", () => {
     const adminAgent = await asAdmin();
 
     const receiptRes = await studentAgent
-      .post("/api/payments/receipts")
+      .post("/api/v1/payments/receipts")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
         courseId: data.courseA.id,
         amount: data.courseA.price,
         receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        idempotencyKey: "pw-full-flow",
       });
     assert.equal(receiptRes.status, 201);
     assert.equal(receiptRes.body.receipt.status, "PENDING");
 
     const approveRes = await adminAgent
-      .post(`/api/payments/${receiptRes.body.receipt.id}/approve`)
+      .post(`/api/v1/payments/${receiptRes.body.receipt.id}/approve`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(approveRes.status, 200);
     assert.equal(approveRes.body.data.updatedReceipt.status, "APPROVED");
     assert.equal(approveRes.body.data.enrollment.status, "ACTIVE");
 
     const enrollmentCheck = await studentAgent
-      .get(`/api/courses/${data.courseA.id}/enrollment-status`)
+      .get(`/api/v1/courses/${data.courseA.id}/enrollment-status`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(enrollmentCheck.status, 200);
     assert.equal(enrollmentCheck.body.isEnrolled, true);
@@ -55,22 +56,24 @@ describe("Payment Workflow", () => {
     const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
 
     const firstRes = await studentAgent
-      .post("/api/payments/receipts")
+      .post("/api/v1/payments/receipts")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
         courseId: data.courseA.id,
         amount: data.courseA.price,
         receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        idempotencyKey: "pw-dup-1",
       });
     assert.equal(firstRes.status, 201);
 
     const secondRes = await studentAgent
-      .post("/api/payments/receipts")
+      .post("/api/v1/payments/receipts")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
         courseId: data.courseA.id,
         amount: data.courseA.price,
         receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test2.pdf`,
+        idempotencyKey: "pw-dup-2",
       });
     assert.equal(secondRes.status, 409);
   });
@@ -88,12 +91,13 @@ describe("Payment Workflow", () => {
 
     const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
     const res = await studentAgent
-      .post("/api/payments/receipts")
+      .post("/api/v1/payments/receipts")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
         courseId: data.courseA.id,
         amount: data.courseA.price,
         receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        idempotencyKey: "pw-enrolled",
       });
     assert.equal(res.status, 409);
   });
@@ -122,7 +126,7 @@ describe("Payment Workflow", () => {
 
     const adminAgent = await asAdmin();
     const res = await adminAgent
-      .post(`/api/payments/${receipt.id}/approve`)
+      .post(`/api/v1/payments/${receipt.id}/approve`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(res.status, 404);
 
@@ -153,7 +157,7 @@ describe("Payment Workflow", () => {
 
     const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
     const res = await studentAgent
-      .post(`/api/payments/${receipt.id}/approve`)
+      .post(`/api/v1/payments/${receipt.id}/approve`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(res.status, 403);
   });
@@ -173,12 +177,12 @@ describe("Payment Workflow", () => {
 
     const adminAgent = await asAdmin();
     const firstRes = await adminAgent
-      .post(`/api/payments/${receipt.id}/approve`)
+      .post(`/api/v1/payments/${receipt.id}/approve`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(firstRes.status, 200);
 
     const secondRes = await adminAgent
-      .post(`/api/payments/${receipt.id}/approve`)
+      .post(`/api/v1/payments/${receipt.id}/approve`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(secondRes.status, 404);
   });
@@ -198,7 +202,7 @@ describe("Payment Workflow", () => {
 
     const adminAgent = await asAdmin();
     const res = await adminAgent
-      .post(`/api/payments/${receipt.id}/reject`)
+      .post(`/api/v1/payments/${receipt.id}/reject`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(res.status, 200);
     assert.equal(res.body.data.status, "REJECTED");
@@ -224,7 +228,7 @@ describe("Payment Workflow", () => {
 
     const adminAgent = await asAdmin();
     const res = await adminAgent
-      .post(`/api/payments/${receipt.id}/approve`)
+      .post(`/api/v1/payments/${receipt.id}/approve`)
       .set("x-tenant-subdomain", data.tenantA.subdomain);
     assert.equal(res.status, 404);
   });
@@ -247,10 +251,10 @@ describe("Payment Workflow", () => {
     // Fire two approval requests concurrently for the same pending receipt.
     const [first, second] = await Promise.all([
       adminAgent
-        .post(`/api/payments/${receipt.id}/approve`)
+        .post(`/api/v1/payments/${receipt.id}/approve`)
         .set("x-tenant-subdomain", data.tenantA.subdomain),
       adminAgent
-        .post(`/api/payments/${receipt.id}/approve`)
+        .post(`/api/v1/payments/${receipt.id}/approve`)
         .set("x-tenant-subdomain", data.tenantA.subdomain),
     ]);
 
