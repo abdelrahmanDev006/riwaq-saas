@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const badgeVariants = {
   base: "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black border",
   variants: {
-    default: "bg-slate-100 text-slate-700 border-slate-200",
+    default: "bg-surface-hover text-foreground border-border-ui",
     primary: "bg-primary-50 text-primary-700 border-primary-200",
     secondary: "bg-secondary-50 text-secondary-700 border-secondary-200",
     accent: "bg-accent-50 text-accent-700 border-accent-200",

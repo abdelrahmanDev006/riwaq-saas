@@ -30,6 +30,11 @@ export default function Sidebar() {
 
   const fetchTenantPlan = async () => {
     try {
+      const meRes = await api.get("/auth/me");
+      const role = meRes.data?.user?.role;
+      if (role !== "TENANT_ADMIN" && role !== "INSTRUCTOR" && role !== "SUPER_ADMIN") {
+        return;
+      }
       const res = await api.get("/tenant/stats");
       if (res.data?.tenant && res.data?.usage) {
         setPlanInfo({
@@ -53,16 +58,18 @@ export default function Sidebar() {
   const isQuizzesActive = pathname.includes("/quizzes");
   const isCouponsActive = pathname.includes("/coupons");
   const isSubscriptionActive = pathname.includes("/subscription");
+  const isAnalyticsActive = pathname.includes("/analytics");
   const isSettingsActive = pathname.includes("/settings");
+  const isAccountActive = pathname.includes("/account");
 
   const getPlanBadge = (plan: string) => {
     switch (plan) {
       case "PRO":
-        return { label: "باقة PRO 💎", color: "bg-purple-100 text-purple-800 border-purple-300" };
+        return { label: "باقة PRO 💎", color: "bg-primary-100 text-primary-800 border-primary-300" };
       case "BASIC":
-        return { label: "باقة أساسية ⚡", color: "bg-sky-100 text-sky-800 border-sky-300" };
+        return { label: "باقة أساسية ⚡", color: "bg-secondary-100 text-secondary-800 border-secondary-300" };
       case "ENTERPRISE":
-        return { label: "باقة ذهبية 👑", color: "bg-amber-100 text-amber-900 border-amber-300" };
+        return { label: "باقة ذهبية 👑", color: "bg-accent-100 text-accent-900 border-accent-300" };
       default:
         return { label: "الباقة المجانية 🌱", color: "bg-surface-hover text-muted border-border-ui" };
     }
@@ -177,6 +184,20 @@ export default function Sidebar() {
           </Link>
 
           <Link
+            href="/dashboard/analytics"
+            className={`flex items-center gap-3.5 px-4 py-3.5 rounded-[2rem] font-bold transition-all ${
+              isAnalyticsActive
+                ? "bg-gradient-to-r from-primary-600 to-primary-500 text-white shadow-md shadow-primary-600/20 font-black"
+                : "text-muted hover:bg-surface-hover hover:text-primary-600"
+            }`}
+          >
+            <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <span>التحليلات</span>
+          </Link>
+
+          <Link
             href="/dashboard/settings"
             className={`flex items-center gap-3.5 px-4 py-3.5 rounded-[2rem] font-bold transition-all ${
               isSettingsActive
@@ -184,11 +205,25 @@ export default function Sidebar() {
                 : "text-muted hover:bg-surface-hover hover:text-primary-600"
             }`}
           >
-            <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+<svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 001.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
             <span>الإعدادات</span>
+          </Link>
+
+          <Link
+            href="/account"
+            className={`flex items-center gap-3.5 px-4 py-3.5 rounded-[2rem] font-bold transition-all ${
+              isAccountActive
+                ? "bg-gradient-to-r from-primary-600 to-primary-500 text-white shadow-md shadow-primary-600/20 font-black"
+                : "text-muted hover:bg-surface-hover hover:text-primary-600"
+            }`}
+          >
+<svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            <span>حسابي</span>
           </Link>
         </nav>
       </div>
@@ -232,7 +267,7 @@ export default function Sidebar() {
         <Link
           href="/"
           target="_blank"
-          className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-slate-900 to-slate-800 dark:from-primary-950 dark:to-primary-900 text-white rounded-[2rem] font-bold hover:shadow-lg transition-all text-xs group"
+          className="flex items-center justify-between px-4 py-3 gradient-vibrant text-white rounded-[2rem] font-bold hover:shadow-lg hover:glow-fuchsia transition-all text-xs group"
         >
           <div className="flex items-center gap-2.5">
             <svg className="w-4 h-4 text-primary-400 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">

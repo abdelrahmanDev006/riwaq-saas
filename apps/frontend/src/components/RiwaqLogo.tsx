@@ -6,7 +6,7 @@ export default function RiwaqLogo({ className = "w-11 h-11" }: { className?: str
   const [imgError, setImgError] = useState(false);
 
   return (
-    <div className={`rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-500 text-white flex items-center justify-center font-black shadow-md shadow-emerald-600/20 shrink-0 overflow-hidden relative border border-emerald-500/20 ${className}`}>
+    <div className={`rounded-2xl gradient-vibrant text-white flex items-center justify-center font-black shadow-md shadow-secondary-600/30 shrink-0 overflow-hidden relative border border-secondary-400/30 ${className}`}>
       {!imgError ? (
         <img 
           src="/logo.jpg" 

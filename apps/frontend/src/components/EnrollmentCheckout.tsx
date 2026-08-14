@@ -2,19 +2,20 @@
 
 import { useState, useEffect } from "react";
 import axios, { AxiosProgressEvent } from "axios";
-import api from "@/lib/api";
+import api, { isAuthenticated } from "@/lib/api";
 import Link from "next/link";
 
 interface EnrollmentCheckoutProps {
   courseId: string;
   coursePrice: number;
   tenantSubdomain: string;
+  tenantName?: string;
   firstLessonId?: string;
 }
 
 type UploadStatus = "IDLE" | "UPLOADING" | "SUBMITTING" | "SUCCESS" | "ERROR";
 
-export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonId }: EnrollmentCheckoutProps) {
+export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonId, tenantName }: EnrollmentCheckoutProps) {
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<UploadStatus>("IDLE");
   const [progress, setProgress] = useState<number>(0);
@@ -23,6 +24,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
   const [isPending, setIsPending] = useState<boolean>(false);
   const [isSuspended, setIsSuspended] = useState<boolean>(false);
   const [showUploadForm, setShowUploadForm] = useState<boolean>(false);
+  const [isGuest, setIsGuest] = useState<boolean>(false);
 
   // Payment Form & Details
   const [paymentSettings, setPaymentSettings] = useState<{
@@ -44,6 +46,10 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
 
   useEffect(() => {
     const initCheckout = async () => {
+      if (typeof window !== "undefined" && !isAuthenticated()) {
+        setIsGuest(true);
+        return;
+      }
       try {
         const [enrollRes, settingsRes] = await Promise.all([
           api.get(`/courses/${courseId}/enrollment-status`),
@@ -134,12 +140,15 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       });
 
       setStatus("SUBMITTING");
+      const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2) + Date.now().toString(36);
       await api.post("/payments/receipts", {
         courseId,
         amount: Number(amount) || coursePrice,
         receiptImageUrl: key,
         senderPhone,
-        paymentMethod
+        paymentMethod,
+        idempotencyKey,
+        ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {})
       });
 
       setStatus("SUCCESS");
@@ -222,6 +231,53 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
     );
   }
 
+  if (isGuest) {
+    return (
+      <div className="glass-card border-primary-500/30 rounded-[2.5rem] p-8 md:p-12 flex flex-col items-center text-center relative overflow-hidden group">
+        <div className="absolute -top-20 -right-20 w-56 h-56 bg-primary-500/10 rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
+        <div className="absolute -bottom-20 -left-20 w-56 h-56 bg-secondary-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div className="w-20 h-20 rounded-[2rem] bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0 border border-primary-500/20 shadow-inner relative z-10 mb-6 group-hover:scale-110 transition-transform duration-500">
+          <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+          </svg>
+        </div>
+
+        <h3 className="text-2xl md:text-3xl font-black text-foreground tracking-tight relative z-10 mb-3">
+          مرحباً بك في أكاديمية {tenantName || "الأكاديمية"} 🎓
+        </h3>
+        <p className="text-sm md:text-base text-muted font-medium max-w-md leading-relaxed relative z-10 mb-8">
+          للانضمام إلى هذه المحاضرة والمتابعة، يرجى إنشاء حساب أولاً لدى <span className="font-black text-primary-600 dark:text-primary-400">{tenantName || "معلم الأكاديمية"}</span> حتى يتمكن من تفعيل اشتراكك ومتابعة تقدمك في الدروس.
+        </p>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 relative z-10">
+          <button
+            type="button"
+            onClick={() => {
+              window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+            }}
+            className="px-8 py-3.5 gradient-primary hover:gradient-primary-hover text-white font-black rounded-2xl text-sm transition-all shadow-lg shadow-primary-500/30 hover:scale-105 flex items-center gap-2"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            <span>تسجيل الدخول للمتابعة</span>
+          </button>
+
+          <a
+            href="#courses"
+            className="px-8 py-3.5 bg-surface-hover/80 hover:bg-surface-hover text-foreground font-black rounded-2xl text-sm transition-all shadow-sm flex items-center gap-2 border border-border-ui"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+            <span>تصفح المحاضرات الأخرى</span>
+          </a>
+        </div>
+
+        <p className="text-[11px] text-muted font-bold mt-6 relative z-10">
+          🔒 حسابك مع المعلم يضمن لك متابعة تقدمك وحفظ نتائجك في الاختبارات
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="glass-panel rounded-[2.5rem] p-6 md:p-10 relative overflow-hidden z-10">
       <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay"></div>
@@ -282,7 +338,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           <div className="bg-surface-hover/80 p-5 rounded-2xl border border-border-ui/80 flex items-center justify-between group shadow-inner">
             <div>
               <span className="text-[11px] font-bold text-muted block uppercase tracking-wider">حساب إنستا باي (InstaPay)</span>
-              <span className="text-lg font-black text-indigo-600 dark:text-indigo-400 font-mono dir-ltr block mt-1 tracking-wider">
+              <span className="text-lg font-black text-bprimary-600 dark:text-bprimary-400 font-mono dir-ltr block mt-1 tracking-wider">
                 {paymentSettings?.instaPayId || "لم يتم إضافة انستا باي بعد"}
               </span>
             </div>
@@ -290,7 +346,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
               <button
                 type="button"
                 onClick={() => copyToClipboard(paymentSettings.instaPayId!, "انستا")}
-                className="w-10 h-10 flex items-center justify-center bg-surface hover:bg-indigo-500 hover:text-white border border-border-ui text-foreground rounded-xl transition-all shadow-sm shrink-0 group-hover:border-indigo-500/30"
+                className="w-10 h-10 flex items-center justify-center bg-surface hover:bg-bprimary-500 hover:text-white border border-border-ui text-foreground rounded-xl transition-all shadow-sm shrink-0 group-hover:border-bprimary-500/30"
                 title="نسخ الحساب"
               >
                 {copiedText === "انستا" ? "✓" : "📋"}

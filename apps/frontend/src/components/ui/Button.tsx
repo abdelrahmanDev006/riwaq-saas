@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 const buttonVariants = {
   base: "inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-95",
   variants: {
-    primary: "gradient-primary text-white shadow-md shadow-primary-600/20 hover:gradient-primary-hover hover:shadow-lg",
-    secondary: "bg-secondary-600 text-white shadow-md shadow-secondary-600/20 hover:bg-secondary-700",
-    outline: "border-2 border-slate-200 bg-white text-slate-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700",
-    ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-    danger: "bg-danger-600 text-white shadow-md shadow-danger-600/20 hover:bg-danger-700",
+    primary: "gradient-primary text-white shadow-md shadow-primary-600/30 hover:gradient-primary-hover hover:shadow-lg hover:shadow-primary-500/30 hover:scale-[1.02]",
+    secondary: "gradient-vibrant text-white shadow-md shadow-secondary-600/30 hover:opacity-95 hover:shadow-lg",
+    outline: "border-2 border-primary-200 bg-white text-primary-700 hover:border-primary-400 hover:bg-primary-50",
+    ghost: "text-foreground hover:bg-surface-hover hover:text-primary-600",
+    danger: "bg-danger-600 text-white shadow-md shadow-danger-600/30 hover:bg-danger-700",
     soft: "bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100",
   },
   sizes: {

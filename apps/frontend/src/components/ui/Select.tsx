@@ -15,15 +15,15 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className={cn("space-y-1.5", className)}>
         {label && (
-          <label htmlFor={selectId} className="block text-xs font-bold text-slate-700">
+          <label htmlFor={selectId} className="block text-xs font-bold text-foreground">
             {label}
           </label>
         )}
         <select
           id={selectId}
           className={cn(
-            "w-full rounded-xl border bg-slate-50 px-4 py-3 text-xs font-bold text-slate-900 focus:border-primary-600 focus:bg-white focus:outline-none disabled:opacity-50",
-            error ? "border-danger-300 focus:border-danger-500" : "border-slate-200"
+            "w-full rounded-xl border bg-surface px-4 py-3 text-xs font-bold text-foreground shadow-sm focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/25 dark:focus:bg-surface-hover focus:outline-none disabled:opacity-50 transition-all",
+            error ? "border-danger-300 focus:border-danger-500 focus:ring-danger-500/25" : "border-border-ui"
           )}
           ref={ref}
           {...props}
@@ -34,7 +34,7 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             </option>
           ))}
         </select>
-        {hint && !error && <p className="text-[11px] font-medium text-slate-400">{hint}</p>}
+        {hint && !error && <p className="text-[11px] font-medium text-muted">{hint}</p>}
         {error && <p className="text-[11px] font-bold text-danger-600">{error}</p>}
       </div>
     );

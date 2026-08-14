@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import api from "@/lib/api";
+import api, { isAuthenticated } from "@/lib/api";
 
 export default function CourseCurriculum({ 
   courseId, 
@@ -16,6 +16,9 @@ export default function CourseCurriculum({
 
   useEffect(() => {
     const checkStatus = async () => {
+      if (typeof window !== "undefined" && !isAuthenticated()) {
+        return;
+      }
       try {
         const res = await api.get(`/courses/${courseId}/enrollment-status`);
         if (res.data.isSuspended) {

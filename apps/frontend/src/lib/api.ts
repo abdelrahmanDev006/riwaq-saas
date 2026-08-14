@@ -2,7 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 const api = axios.create({
   // Automatically fallback to port 4000 if NEXT_PUBLIC_API_URL isn't set
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api',
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -11,37 +11,51 @@ const api = axios.create({
 
 const isIpLikeHost = (hostname: string) => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
 
-// --- Cross-Subdomain Token Handoff ---
+// Access tokens live in httpOnly cookies set by the backend; JS can never read
+// them, which neutralizes XSS token theft. Only non-sensitive UI state (role,
+// name) is mirrored to localStorage for rendering.
+export const isAuthenticated = (): boolean => {
+  if (typeof window === "undefined") return false;
+  return !!(localStorage.getItem("riwaq_role") || localStorage.getItem("riwaq_user"));
+};
+
+export const clearLocalSession = (admin = false): void => {
+  localStorage.removeItem("riwaq_role");
+  localStorage.removeItem("riwaq_name");
+  localStorage.removeItem("riwaq_user");
+  if (admin) {
+    localStorage.removeItem("riwaq_admin_role");
+  }
+};
+
+// --- Cross-Subdomain Token Handoff (secure code exchange) ---
 if (typeof window !== 'undefined') {
   const urlParams = new URLSearchParams(window.location.search);
-  const urlToken = urlParams.get('handoffToken');
-  const urlRefreshToken = urlParams.get('handoffRefresh');
-  const urlRole = urlParams.get('handoffRole');
-  const urlName = urlParams.get('handoffName');
-  if (urlToken) {
-    localStorage.setItem('riwaq_token', urlToken);
-    if (urlRefreshToken) {
-      localStorage.setItem('riwaq_refresh_token', urlRefreshToken);
-    }
-    if (urlRole) localStorage.setItem('riwaq_role', urlRole);
-    if (urlName) localStorage.setItem('riwaq_name', decodeURIComponent(urlName));
-    // Clean the URL without reloading
+  const handoffCode = urlParams.get('handoffCode');
+  if (handoffCode) {
+    // Clean the URL immediately to prevent code leakage
     const newUrl = window.location.pathname;
     window.history.replaceState({}, document.title, newUrl);
+    // Redeem the code for real tokens via API — tokens are set as httpOnly cookies
+    api.post('/auth/handoff', { code: handoffCode })
+      .then((res) => {
+        if (res.data?.role) localStorage.setItem('riwaq_role', res.data.role);
+        if (res.data?.firstName) localStorage.setItem('riwaq_name', res.data.firstName);
+        // Reload to apply the new session
+        window.location.reload();
+      })
+      .catch(() => {
+        // Code was invalid or expired — redirect to login
+        clearLocalSession();
+        window.location.href = '/login';
+      });
   }
 }
 
-// Interceptor to attach tenant subdomain context
+// Interceptor to attach tenant subdomain context (auth is carried by httpOnly cookies)
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const isAdminPath = config.url?.includes('/admin');
-    const token = isAdminPath
-      ? localStorage.getItem('riwaq_admin_token') || localStorage.getItem('riwaq_token')
-      : localStorage.getItem('riwaq_token');
-
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
 
     // Auto-detect subdomain (skip for admin routes)
     if (!isAdminPath) {
@@ -66,16 +80,16 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// --- Silent token refresh interceptor ---
+// --- Silent token refresh interceptor (cookies-only) ---
 let isRefreshing = false;
 let failedQueue: { resolve: (value?: unknown) => void; reject: (reason?: unknown) => void }[] = [];
 
-const processQueue = (error: Error | null, token: string | null = null) => {
+const processQueue = (error: Error | null) => {
   failedQueue.forEach((prom) => {
     if (error) {
       prom.reject(error);
     } else {
-      prom.resolve(token ?? undefined);
+      prom.resolve(undefined);
     }
   });
   failedQueue = [];
@@ -86,7 +100,8 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    if (!originalRequest) {
+    // Express 5 axios type quirk: interceptor config may be undefined on canceled requests
+    if (!originalRequest?.url) {
       return Promise.reject(error);
     }
 
@@ -110,49 +125,24 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       const refreshUrl = url.startsWith('/admin') ? '/admin/refresh' : '/auth/refresh';
-      const rToken = url.startsWith('/admin') 
-        ? localStorage.getItem('riwaq_admin_refresh_token') 
-        : localStorage.getItem('riwaq_refresh_token');
-
-      // If there is no refresh token, don't even try to refresh.
-      if (!rToken) {
-        isRefreshing = false;
-        return Promise.reject(error);
-      }
 
       try {
-        const refreshRes = await api.post(refreshUrl, { refreshToken: rToken }, { _retry: true } as unknown as InternalAxiosRequestConfig);
-        const newToken = refreshRes.data?.token;
-        const newRefreshToken = refreshRes.data?.refreshToken;
-        if (newToken && typeof window !== 'undefined') {
-          if (url.startsWith('/admin')) {
-            localStorage.setItem('riwaq_admin_token', newToken);
-            if (newRefreshToken) localStorage.setItem('riwaq_admin_refresh_token', newRefreshToken);
-          } else {
-            localStorage.setItem('riwaq_token', newToken);
-            if (newRefreshToken) localStorage.setItem('riwaq_refresh_token', newRefreshToken);
-          }
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-          }
-        }
-        processQueue(null, newToken);
+        // The refresh token is sent automatically via httpOnly cookie; the new
+        // access token is set as an httpOnly cookie by the backend response.
+        await api.post(refreshUrl, {}, { _retry: true } as unknown as InternalAxiosRequestConfig);
+        processQueue(null);
         return api(originalRequest);
       } catch (refreshError) {
-        processQueue(refreshError instanceof Error ? refreshError : new Error(String(refreshError)), null);
-        
+        processQueue(refreshError instanceof Error ? refreshError : new Error(String(refreshError)));
+
         // If refresh fails, it means the session is truly dead.
-        // Clean up tokens to prevent infinite loops.
+        // Clean up non-sensitive UI state to prevent loops.
         if (typeof window !== 'undefined') {
           if (url.startsWith('/admin')) {
-            localStorage.removeItem('riwaq_admin_token');
-            localStorage.removeItem('riwaq_admin_refresh_token');
-            window.location.href = '/admin/login';
+            clearLocalSession(true);
+            window.location.href = '/admin';
           } else {
-            localStorage.removeItem('riwaq_token');
-            localStorage.removeItem('riwaq_refresh_token');
-            localStorage.removeItem('riwaq_role');
-            localStorage.removeItem('riwaq_name');
+            clearLocalSession();
             if (!url.includes('/me')) {
               // Only force redirect if they are not already checking auth status
               window.location.href = '/login';

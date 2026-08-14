@@ -59,7 +59,7 @@ export default function ConfirmDialog({
         </>
       }
     >
-      {description && <p className="text-sm font-medium leading-relaxed text-slate-600">{description}</p>}
+      {description && <p className="text-sm font-medium leading-relaxed text-muted">{description}</p>}
     </Modal>
   );
 }

@@ -41,29 +41,29 @@ export default function Modal({ open, onClose, title, description, children, foo
 
   const content = (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0d0718]/60 p-4 backdrop-blur-md animate-in fade-in duration-200"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
         className={cn(
-          "w-full rounded-[2rem] border border-slate-200 bg-white p-6 md:p-8 shadow-2xl",
+          "w-full rounded-[2rem] glass-panel border border-border-ui bg-surface p-6 md:p-8 shadow-2xl shadow-primary-900/20",
           sizeClasses[size],
           className
         )}
         onClick={(e) => e.stopPropagation()}
       >
         {(title || description) && (
-          <div className="mb-6 flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="mb-6 flex items-start justify-between gap-4 border-b border-border-ui/60 pb-4">
             <div>
-              {title && <h3 className="text-xl font-black text-slate-900">{title}</h3>}
-              {description && <p className="mt-1 text-xs font-medium text-slate-500">{description}</p>}
+              {title && <h3 className="text-xl font-black text-foreground">{title}</h3>}
+              {description && <p className="mt-1 text-xs font-medium text-muted">{description}</p>}
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              className="rounded-xl p-2 text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
               aria-label="إغلاق"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -72,8 +72,8 @@ export default function Modal({ open, onClose, title, description, children, foo
             </button>
           </div>
         )}
-        <div className="text-slate-800">{children}</div>
-        {footer && <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-100 pt-4">{footer}</div>}
+        <div className="text-foreground">{children}</div>
+        {footer && <div className="mt-6 flex items-center justify-end gap-3 border-t border-border-ui/60 pt-4">{footer}</div>}
       </div>
     </div>
   );
