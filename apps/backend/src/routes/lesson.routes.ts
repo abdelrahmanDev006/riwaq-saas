@@ -3,16 +3,17 @@ import { getLessonStreamUrl, addAttachment, deleteAttachment } from "../controll
 import { getLessonInteractions, addComment, deleteComment, toggleLike } from "../controllers/interaction.controller";
 import { getQuizForStudent, getQuizForAdmin, saveQuiz, deleteQuiz, submitQuiz, getQuizSubmissions, gradeQuizSubmission } from "../controllers/quiz.controller";
 import { enforceTenantAccess, resolveTenant, requireRoles } from "../middlewares/tenant.middleware";
-import { authenticateJWT } from "../middlewares/auth.middleware";
+import { authenticateJWT, optionalAuthenticateJWT } from "../middlewares/auth.middleware";
 
 const router = Router();
 
-// Enforce strict multi-tenancy and authentication globally on these routes
 router.use(resolveTenant);
+
+router.get("/:lessonId/stream-url", optionalAuthenticateJWT, getLessonStreamUrl);
+
+// Enforce strict authentication on remaining lesson interaction routes
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);
-
-router.get("/:lessonId/stream-url", getLessonStreamUrl);
 
 // Lesson Interactions (Comments, Likes, Attachments)
 router.get("/:lessonId/interactions", getLessonInteractions);

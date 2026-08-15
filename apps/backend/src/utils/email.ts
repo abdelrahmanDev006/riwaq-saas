@@ -141,6 +141,22 @@ ${footer ? `<p style="color:#cbd5e1;font-size:10px;margin:6px 0 0;">${footer}</p
 
 // --- Templates ---
 
+export const sendEmailVerificationCode = (to: string, code: string): void => {
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`[EMAIL] Email verification code for ${to}: ${code}`);
+  }
+  notify(to, "كود تأكيد البريد الإلكتروني - رِواق",
+    wrap("🔑 كود تأكيد البريد الإلكتروني", "رِواق", `
+      <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 24px;">استخدم الكود التالي لتأكيد أن هذا البريد الإلكتروني يخصك بالفعل:</p>
+      <table width="100%"><tr><td align="center" style="padding:8px 0 24px;">
+        <span style="display:inline-block;background:#eff6ff;border:2px dashed #2563eb;color:#1e40af;padding:16px 40px;border-radius:14px;font-size:32px;font-weight:900;letter-spacing:8px;direction:ltr;">${code}</span>
+      </td></tr></table>
+      <table width="100%" cellpadding="0" cellspacing="0" style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;">
+      <tr><td style="padding:14px 16px;"><p style="color:#92400e;font-size:12px;line-height:1.6;margin:0;">⏱️ الكود صالح لمدة <strong>15 دقيقة</strong> فقط.</p></td></tr></table>
+    `, "إذا لم تقم بالتسجيل في رِواق، تجاهل هذا البريد.")
+  );
+};
+
 export const sendResetPasswordEmail = (to: string, resetLink: string, academy: string): void => {
   // Log the link only in dev/test so it's accessible even if email fails.
   // In production the live reset token must never reach the logs.

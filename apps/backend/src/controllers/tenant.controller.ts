@@ -3,6 +3,7 @@ import { prisma } from "@riwaq/database";
 import bcrypt from "bcrypt";
 import { getPlanLimits } from "../config/plans";
 import { isNonEmptyString } from "../utils/request";
+import { isTenantObjectKey } from "../utils/storage";
 import { audit } from "../utils/audit";
 
 export const getTenantStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -95,9 +96,17 @@ export const getTenantSettings = async (req: Request, res: Response, next: NextF
           lastName: true,
           email: true,
           phone: true,
+          avatarUrl: true,
+          passwordHash: true,
         },
       }),
     ]);
+
+    if (user) {
+      const { passwordHash, ...safeUser } = user;
+      res.json({ tenant, user: { ...safeUser, hasPassword: !!passwordHash } });
+      return;
+    }
 
     res.json({ tenant, user });
   } catch (error) {
@@ -114,13 +123,24 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    const { academyName, vodafoneCashNumber, instaPayId, paymentInstructions, firstName, lastName, phone, currentPassword, newPassword } = req.body;
+    const { academyName, vodafoneCashNumber, instaPayId, paymentInstructions, firstName, lastName, phone, currentPassword, newPassword, avatarUrl } = req.body;
 
     // Update User Profile
     const userUpdateData: any = {};
     if (isNonEmptyString(firstName)) userUpdateData.firstName = firstName.trim();
     if (isNonEmptyString(lastName)) userUpdateData.lastName = lastName.trim();
     if (phone !== undefined) userUpdateData.phone = phone ? phone.trim() : null;
+
+    if (avatarUrl !== undefined) {
+      if (avatarUrl === "" || avatarUrl === null) {
+        userUpdateData.avatarUrl = null;
+      } else if (typeof avatarUrl === "string" && isTenantObjectKey(avatarUrl, tenantId, "avatars")) {
+        userUpdateData.avatarUrl = avatarUrl.trim();
+      } else {
+        res.status(400).json({ error: "صورة الملف الشخصي غير صالحة." });
+        return;
+      }
+    }
 
     if (isNonEmptyString(newPassword)) {
       if (newPassword.length < 12) {
@@ -164,7 +184,7 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
 
     audit("PAYMENT_SETTINGS_UPDATE", { req, actorId: userId, tenantId }, { academyName, vodafoneCashNumber });
 
-    res.json({ message: "تم تحديث الإعدادات والبيانات بنجاح! 🎉" });
+    res.json({ message: "تم تحديث الإعدادات والبيانات بنجاح!" });
   } catch (error) {
     next(error);
   }
@@ -190,7 +210,11 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     const [
       totalStudents, newStudentsThisMonth, totalCourses, activeEnrollments,
       totalRevenue, approvedPayments, quizPassRate,
-      courseProgress, monthlyRevenue, topCourses
+      courseProgress, monthlyRevenue,
+      lessonCompletions, pendingPayments, paymentStatus,
+      monthlyEnrollments, quizStats, needsGradingCount,
+      reviewStats, ratingDistribution,
+      courseRevenueRows, courseEnrollmentRows, courseQuizRows,
     ] = await Promise.all([
       prisma.user.count({ where: { tenantId, role: "STUDENT" } }),
       prisma.user.count({ where: { tenantId, role: "STUDENT", createdAt: { gte: monthStart } } }),
@@ -279,33 +303,158 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
         }
         return months;
       }),
-      // Top courses by revenue
+      // Total completed lessons across the academy (engagement)
+      prisma.lessonProgress.count({ where: { tenantId, completed: true } }),
+      // Pending payments (amount waiting for review)
+      prisma.paymentReceipt.aggregate({
+        where: { tenantId, status: "PENDING" },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      // Payment status breakdown
+      prisma.paymentReceipt.groupBy({
+        by: ["status"],
+        where: { tenantId },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
+      // Monthly enrollments (last 6 months, single query)
+      prisma.$queryRaw<{ month: Date; count: string | number }[]>`
+        SELECT date_trunc('month', "createdAt") AS month, COUNT(*)::int AS count
+        FROM "Enrollment"
+        WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${sixMonthsAgo}
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `.then((rows) => {
+        const byMonth = new Map<string, number>();
+        for (const row of rows) {
+          const d = new Date(row.month);
+          byMonth.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, Number(row.count));
+        }
+        const months: { month: string; enrollments: number }[] = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          months.push({
+            month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+            enrollments: byMonth.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`) ?? 0,
+          });
+        }
+        return months;
+      }),
+      // Quiz attempts: average score + total attempts
+      prisma.quizResult.aggregate({
+        where: { tenantId },
+        _avg: { score: true },
+        _count: { _all: true },
+      }),
+      // Quizzes still needing manual grading
+      prisma.quizResult.count({ where: { tenantId, needsGrading: true } }),
+      // Review stats for the academy
+      prisma.courseReview.aggregate({
+        where: { tenantId },
+        _avg: { rating: true },
+        _count: { _all: true },
+      }),
+      // Rating distribution (1..5)
+      prisma.courseReview.groupBy({
+        by: ["rating"],
+        where: { tenantId },
+        _count: { _all: true },
+      }),
+      // Per-course approved revenue
       prisma.paymentReceipt.groupBy({
         by: ["courseId"],
         where: { tenantId, status: "APPROVED" },
         _sum: { amount: true },
-        orderBy: { _sum: { amount: "desc" } },
-        take: 5,
-      }).then(async (groups) => {
-        const ids = groups.map(g => g.courseId).filter((id): id is string => id !== null);
-        const courses = await prisma.course.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } });
-        return groups.map(g => ({
-          id: g.courseId,
-          title: courses.find(c => c.id === g.courseId)?.title || "محذوف",
-          revenue: Number(g._sum.amount || 0),
-        }));
       }),
+      // Per-course active enrollments
+      prisma.enrollment.groupBy({
+        by: ["courseId"],
+        where: { tenantId, status: "ACTIVE" },
+        _count: { _all: true },
+      }),
+      // Per-course quiz totals + pass counts (raw, single query)
+      prisma.$queryRaw<{ courseId: string | null; total: number; passed: number }[]>`
+        SELECT m."courseId", COUNT(*)::int AS total, COUNT(*) FILTER (WHERE r.passed)::int AS passed
+        FROM "QuizResult" r
+        JOIN "Quiz" q ON q.id = r."quizId"
+        JOIN "Lesson" l ON l.id = q."lessonId"
+        JOIN "Module" m ON m.id = l."moduleId"
+        WHERE r."tenantId" = ${tenantId}
+        GROUP BY m."courseId"
+      `,
     ]);
+
+    // --- Enrich courses with revenue, enrollments, quiz pass rate & ratings ---
+    const revenueByCourse = new Map<string | null, number>();
+    for (const g of courseRevenueRows) revenueByCourse.set(g.courseId, Number(g._sum.amount || 0));
+    const enrollByCourse = new Map<string | null, number>();
+    for (const g of courseEnrollmentRows) enrollByCourse.set(g.courseId, g._count._all);
+    const quizByCourse = new Map<string | null, { total: number; passed: number }>();
+    for (const g of courseQuizRows) quizByCourse.set(g.courseId, { total: g.total, passed: g.passed });
+
+    const courseList = await prisma.course.findMany({
+      where: { tenantId, isPublished: true },
+      select: { id: true, title: true, ratingAvg: true, ratingCount: true },
+      take: 12,
+    });
+    const completedByCourse = new Map<string, number>();
+    for (const c of courseProgress) completedByCourse.set(c.id, c.completedLessons);
+
+    const courses = courseList.map((c) => {
+      const quiz = quizByCourse.get(c.id);
+      const progress = courseProgress.find((p) => p.id === c.id);
+      const totalLessons = progress?.totalLessons ?? 0;
+      const completedLessons = completedByCourse.get(c.id) ?? 0;
+      const completionRate = totalLessons > 0 ? Math.min(100, Math.round((completedLessons / (totalLessons * Math.max(progress?.students ?? 0, 1))) * 100)) : 0;
+      return {
+        id: c.id,
+        title: c.title,
+        students: enrollByCourse.get(c.id) ?? 0,
+        revenue: revenueByCourse.get(c.id) ?? 0,
+        completionRate,
+        totalLessons,
+        completedLessons,
+        quizPassRate: quiz && quiz.total > 0 ? Math.round((quiz.passed / quiz.total) * 100) : 0,
+        quizAttempts: quiz?.total ?? 0,
+        ratingAvg: Number(c.ratingAvg || 0),
+        ratingCount: c.ratingCount,
+      };
+    });
+
+    const topCourses = [...courses]
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5)
+      .map((c) => ({ id: c.id, title: c.title, revenue: c.revenue }));
+
+    const pendingCount = pendingPayments._count._all;
+    const paymentBreakdown = paymentStatus.map((g) => ({
+      status: g.status,
+      count: g._count._all,
+      amount: Number(g._sum.amount || 0),
+    }));
 
     res.json({
       overview: {
         totalStudents, newStudentsThisMonth, totalCourses, activeEnrollments,
         totalRevenue: Number(totalRevenue._sum.amount || 0),
         approvedPayments, quizPassRate,
+        pendingPayments: pendingCount,
+        pendingRevenue: Number(pendingPayments._sum.amount || 0),
+        lessonCompletions,
+        quizAttempts: quizStats._count._all,
+        averageScore: Math.round(quizStats._avg.score || 0),
+        needsGrading: needsGradingCount,
+        reviewCount: reviewStats._count._all,
+        averageRating: Number((reviewStats._avg.rating || 0).toFixed(1)),
       },
       courseProgress,
       monthlyRevenue,
+      monthlyEnrollments,
+      paymentBreakdown,
+      ratingDistribution,
       topCourses,
+      courses,
     });
   } catch (error) {
     next(error);

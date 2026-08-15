@@ -1,0 +1,199 @@
+import { Request, Response, NextFunction } from "express";
+import { OAuth2Client } from "google-auth-library";
+import jwt from "jsonwebtoken";
+import { env } from "../config/env";
+import { resolveGoogleUser } from "./google.controller";
+import { setAuthCookie, setRefreshCookie } from "../utils/authCookies";
+import { createSession } from "../utils/authTokens";
+import { audit } from "../utils/audit";
+import { createHandoffCode } from "../utils/handoff";
+
+const STATE_TTL_SECONDS = 300; // 5 minutes
+
+const frontendUrl = (): string => env.FRONTEND_URL || "";
+
+/**
+ * Restrict open redirects to the platform's own frontend origins only:
+ * the exact frontend host, its subdomains, and localhost during development.
+ */
+export const sanitizeRedirectTo = (raw: string | null | undefined, fallback: string): string => {
+  if (!raw || typeof raw !== "string" || raw.length > 512) return fallback;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return fallback;
+    const host = u.hostname;
+    const isLocal = host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
+    if (isLocal) return raw;
+    const fe = new URL(fallback);
+    if (host === fe.hostname || host.endsWith(`.${fe.hostname}`)) return raw;
+  } catch {
+    return fallback;
+  }
+  return fallback;
+};
+
+interface OAuthState {
+  r: string; // sanitized redirect target
+  t?: string; // tenant subdomain (students)
+  s?: string; // academy subdomain (new teacher registration)
+  a?: string; // academy name (new teacher registration)
+}
+
+/**
+ * GET /auth/google/start?redirect_to=&tenant=&subdomain=&academyName=
+ *
+ * Begins the server-side Google authorization code flow. A single Google-side
+ * redirect URI (the API's root domain) means tenant subdomains never need
+ * per-origin configuration — production scales without console edits.
+ */
+export const googleOAuthStart = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const fallback = frontendUrl() || "http://localhost:3000";
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
+      res.status(503).json({ error: "Google Sign-In is not configured." });
+      return;
+    }
+
+    const state: OAuthState = {
+      r: sanitizeRedirectTo(String(req.query.redirect_to || ""), fallback),
+    };
+    if (typeof req.query.tenant === "string" && req.query.tenant) state.t = req.query.tenant;
+    if (typeof req.query.subdomain === "string" && req.query.subdomain) state.s = req.query.subdomain;
+    if (typeof req.query.academyName === "string" && req.query.academyName) state.a = req.query.academyName;
+
+    const signedState = jwt.sign(state, env.JWT_SECRET, { expiresIn: STATE_TTL_SECONDS });
+
+    const params = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID,
+      redirect_uri: env.GOOGLE_REDIRECT_URI,
+      response_type: "code",
+      scope: "openid email profile",
+      state: signedState,
+      prompt: "select_account",
+    });
+
+    res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const redirectWithError = (res: Response, fallback: string, error: string): void => {
+  res.redirect(`${fallback}${fallback.includes("?") ? "&" : "?"}error=${encodeURIComponent(error)}`);
+};
+
+/**
+ * GET /auth/google/callback?code=&state=
+ *
+ * Exchanges the authorization code, resolves/creates the local user, issues the
+ * platform session, and redirects the browser back to the frontend with a
+ * one-time handoff code (redeemed automatically by the SPA's api layer).
+ */
+export const googleOAuthCallback = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const fallback = frontendUrl() || "http://localhost:3000";
+    const { code, state, error } = req.query;
+
+    if (error) {
+      redirectWithError(res, fallback, "google_denied");
+      return;
+    }
+
+    let stateData: OAuthState;
+    try {
+      if (typeof state !== "string" || !state) throw new Error("missing state");
+      stateData = jwt.verify(state, env.JWT_SECRET) as OAuthState;
+    } catch {
+      redirectWithError(res, fallback, "invalid_google_state");
+      return;
+    }
+
+    const redirectTo = sanitizeRedirectTo(stateData.r, fallback);
+
+    if (typeof code !== "string" || !code) {
+      redirectWithError(res, redirectTo, "google_auth_failed");
+      return;
+    }
+
+    try {
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
+        redirectWithError(res, redirectTo, "google_not_configured");
+        return;
+      }
+
+    const oauthClient = new OAuth2Client({
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+      redirectUri: env.GOOGLE_REDIRECT_URI,
+    });
+
+    const { tokens } = await oauthClient.getToken(code);
+    if (!tokens.id_token) {
+      redirectWithError(res, redirectTo, "google_auth_failed");
+      return;
+    }
+
+    const ticket = await oauthClient.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email || !payload.email_verified || !payload.sub) {
+      redirectWithError(res, redirectTo, "google_verification_failed");
+      return;
+    }
+
+    const result = await resolveGoogleUser(
+      {
+        email: payload.email.toLowerCase().trim(),
+        givenName: payload.given_name,
+        familyName: payload.family_name,
+        googleId: payload.sub,
+        picture: payload.picture,
+      },
+      req,
+      { tenantSubdomain: stateData.t, subdomain: stateData.s, academyName: stateData.a },
+    );
+
+    if (!result.ok) {
+      if (!("needsAcademy" in result)) {
+        redirectWithError(res, redirectTo, result.error);
+        return;
+      }
+      redirectWithError(res, redirectTo, "needs_academy");
+      return;
+    }
+
+    const { user } = result;
+    const { accessToken, refreshToken } = await createSession(user);
+    setAuthCookie(res, accessToken);
+    setRefreshCookie(res, refreshToken);
+
+    audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+      method: "google_oauth",
+    });
+
+    const handoffCode = createHandoffCode(accessToken, refreshToken, user.role, user.firstName);
+
+    // Teachers land on their academy's dashboard; students return to the page
+    // they started from (their academy subdomain).
+    if (user.tenant?.subdomain && new URL(fallback).hostname) {
+      const fe = new URL(fallback);
+      let baseHost = fe.host;
+      if (fe.hostname !== "localhost" && fe.hostname !== "127.0.0.1" && !fe.hostname.endsWith(".localhost")) {
+        // Strip e.g. "www." so the tenant subdomain is prepended cleanly
+        baseHost = fe.host;
+      }
+      const target = `${fe.protocol}//${user.tenant.subdomain}.${baseHost}/dashboard?handoffCode=${handoffCode}`;
+      res.redirect(target);
+      return;
+    }
+
+    res.redirect(`${redirectTo}${redirectTo.includes("?") ? "&" : "?"}handoffCode=${handoffCode}`);
+    } catch {
+      redirectWithError(res, redirectTo, "google_auth_failed");
+    }
+  } catch {
+    redirectWithError(res, frontendUrl() || "http://localhost:3000", "google_auth_failed");
+  }
+};

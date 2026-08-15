@@ -21,6 +21,11 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       return;
     }
 
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
+      return;
+    }
+
     const quiz = await prisma.quiz.findFirst({
       where: { lessonId, tenantId },
       include: {
@@ -53,6 +58,11 @@ export const getQuizForAdmin = async (req: Request, res: Response, next: NextFun
 
     if (!lessonId || !tenantId) {
       res.status(400).json({ error: "Lesson ID and tenant context are required." });
+      return;
+    }
+
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
       return;
     }
 
@@ -275,6 +285,11 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
+      return;
+    }
+
     const quiz = await prisma.quiz.findFirst({
       where: { lessonId, tenantId },
       include: {
@@ -371,6 +386,11 @@ export const getQuizSubmissions = async (req: Request, res: Response, next: Next
       return;
     }
 
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
+      return;
+    }
+
     const { page, limit, offset } = getPagination(req, 20, 100);
 
     const [submissions, total] = await Promise.all([
@@ -415,6 +435,11 @@ export const gradeQuizSubmission = async (req: Request, res: Response, next: Nex
 
     if (!submissionId || !tenantId) {
       res.status(400).json({ error: "Submission ID required." });
+      return;
+    }
+
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
       return;
     }
 

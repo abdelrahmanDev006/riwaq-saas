@@ -19,6 +19,9 @@ import { logger } from "../utils/logger";
 
 const MAX_RECEIPT_SIZE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_AVATAR_SIZE_BYTES = 5 * 1024 * 1024;
+
+const ALLOWED_AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 interface PresignedUrlRequest {
   fileName: string;
@@ -77,6 +80,60 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
   } catch (error) {
     logger.error("[S3 Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
     res.status(500).json({ error: "Failed to generate secure upload URL." });
+  }
+};
+
+export const generateAvatarUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { fileName, fileType, fileSize } = req.body as PresignedUrlRequest;
+
+    if (!isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+      res.status(400).json({ error: "fileName and fileType are required." });
+      return;
+    }
+
+    if (!ALLOWED_AVATAR_MIME_TYPES.includes(fileType as (typeof ALLOWED_AVATAR_MIME_TYPES)[number])) {
+      res.status(400).json({ error: "Invalid image type. Only JPG, PNG, and WEBP are allowed." });
+      return;
+    }
+
+    if (!isValidFileSize(fileSize, MAX_AVATAR_SIZE_BYTES)) {
+      res.status(400).json({ error: "Avatar file size is required and must be between 1 byte and 5 MB." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Tenant context is missing for storage operation." });
+      return;
+    }
+
+    const userId = req.user?.id || "unknown";
+    const objectKey = `tenants/${tenantId}/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+    const command = new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: objectKey,
+      ContentType: fileType,
+      ContentLength: fileSize,
+      ContentDisposition: "inline",
+      CacheControl: "public, max-age=31536000, immutable",
+      Metadata: {
+        tenantId,
+        uploadedBy: userId,
+        purpose: "profile-avatar",
+      },
+    });
+
+    let uploadUrl: string;
+    if (isDevMockStorage) {
+      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_AVATAR_SIZE_BYTES)}`;
+    } else {
+      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+    }
+    res.json({ uploadUrl, key: objectKey });
+  } catch (error) {
+    logger.error("[S3 Avatar Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "Failed to generate secure avatar upload URL." });
   }
 };
 

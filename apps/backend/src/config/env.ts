@@ -108,4 +108,13 @@ export const env = {
   SUPER_ADMIN_FIRST_NAME: process.env.SUPER_ADMIN_FIRST_NAME || "Platform",
   SUPER_ADMIN_LAST_NAME: process.env.SUPER_ADMIN_LAST_NAME || "Admin",
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "",
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || "",
+  // The exact Google-side callback URL. In production this MUST point at the
+  // API's root domain (e.g. https://riwaq.com/api/v1/auth/google/callback) so
+  // that tenant subdomains never need per-origin Google configuration.
+  GOOGLE_REDIRECT_URI:
+    process.env.GOOGLE_REDIRECT_URI ||
+    (nodeEnv === "production" ? "" : "http://localhost:4000/api/v1/auth/google/callback"),
+  // Public frontend origin used to build tenant redirect URLs after Google OAuth.
+  FRONTEND_URL: process.env.FRONTEND_URL || (nodeEnv === "production" ? "" : "http://localhost:3000"),
 };

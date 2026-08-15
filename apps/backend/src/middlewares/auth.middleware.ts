@@ -68,3 +68,36 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
 
   next();
 };
+
+export const optionalAuthenticateJWT = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const token = getRequestToken(req);
+  if (!token) return next();
+
+  const payload = verifyAccessToken(token);
+  if (!payload) return next();
+
+  const cacheKey = `user:${payload.id}`;
+  let user = cacheGet<CachedUser>(cacheKey);
+
+  if (!user) {
+    const found = await prisma.user.findUnique({
+      where: { id: payload.id },
+      select: { id: true, role: true, tenantId: true, isSuspended: true },
+    });
+
+    if (found) {
+      user = { id: found.id, role: found.role, tenantId: found.tenantId, isSuspended: found.isSuspended };
+      cacheSet(cacheKey, user, USER_CACHE_TTL_MS);
+    }
+  }
+
+  if (user && !user.isSuspended && user.role === payload.role && user.tenantId === payload.tenantId) {
+    req.user = {
+      id: user.id,
+      role: user.role as "STUDENT" | "TENANT_ADMIN" | "INSTRUCTOR" | "SUPER_ADMIN",
+      tenantId: user.tenantId ?? null,
+    };
+  }
+
+  next();
+};

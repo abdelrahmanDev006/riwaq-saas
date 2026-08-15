@@ -44,13 +44,207 @@ async function verifyGoogleToken(idToken: string): Promise<GooglePayload | null>
   }
 }
 
+export type GoogleProfile = {
+  email: string;
+  givenName?: string;
+  familyName?: string;
+  googleId: string;
+  picture?: string;
+};
+
+export type ResolveGoogleResult =
+  | {
+      ok: true;
+      user: {
+        id: string;
+        email: string;
+        firstName: string;
+        lastName: string;
+        role: string;
+        isSuspended: boolean;
+        tenantId: string | null;
+        tenant?: { subdomain: string; status: string } | null;
+        passwordHash: string | null;
+      };
+    }
+  | { ok: false; status: number; error: string }
+  | { ok: false; needsAcademy: true; email: string; firstName?: string; lastName?: string; avatarUrl?: string };
+
+/**
+ * Shared Google user resolution used by both the legacy ID-token endpoint and
+ * the server-side OAuth code flow.
+ *
+ * - Tenant subdomain context  → find/link/create a STUDENT in that academy.
+ * - Root domain               → find/link/create a TENANT_ADMIN/INSTRUCTOR,
+ *                                creating a new academy when the teacher is new.
+ */
+export const resolveGoogleUser = async (
+  profile: GoogleProfile,
+  req: Request,
+  opts: { tenantSubdomain?: string; subdomain?: string; academyName?: string } = {},
+): Promise<ResolveGoogleResult> => {
+  const tenantSubdomain = normalizeTenantSubdomain(
+    opts.tenantSubdomain ?? (req.headers["x-tenant-subdomain"] as string | undefined),
+  );
+
+  // --- Academy context: student login/register ---
+  if (tenantSubdomain) {
+    const tenant = await prisma.tenant.findUnique({ where: { subdomain: tenantSubdomain } });
+    if (!tenant || tenant.status !== "ACTIVE") {
+      return { ok: false, status: 404, error: "الأكاديمية غير موجودة أو غير نشطة." };
+    }
+
+    let user = await prisma.user.findFirst({
+      where: { email: profile.email, tenantId: tenant.id },
+    });
+
+    if (user) {
+      if (!user.googleId) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { googleId: profile.googleId, avatarUrl: profile.picture || user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+        });
+      }
+      if (user.isSuspended) {
+        return { ok: false, status: 403, error: "حسابك موقوف مؤقتاً في هذه الأكاديمية." };
+      }
+    } else {
+      const limits = getPlanLimits(tenant.plan);
+      try {
+        user = await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
+          const currentStudentsCount = await tx.user.count({
+            where: { tenantId: tenant.id, role: "STUDENT" },
+          });
+          if (currentStudentsCount >= limits.maxStudents) {
+            throw new Error("PLAN_LIMIT_REACHED");
+          }
+          return tx.user.create({
+            data: {
+              email: profile.email,
+              firstName: profile.givenName || "مستخدم",
+              lastName: profile.familyName || "جوجل",
+              googleId: profile.googleId,
+              avatarUrl: profile.picture,
+              role: "STUDENT",
+              tenantId: tenant.id,
+              emailVerifiedAt: new Date(),
+            },
+          });
+        }, { isolationLevel: "Serializable" });
+      } catch (error: any) {
+        if (error?.message === "PLAN_LIMIT_REACHED" || error?.code === "P2034") {
+          return {
+            ok: false,
+            status: 403,
+            error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${limits.maxStudents} طالب).`,
+          };
+        }
+        throw error;
+      }
+    }
+
+    return { ok: true, user };
+  }
+
+  // --- Root domain: teacher login/register ---
+  let user = await prisma.user.findFirst({
+    where: { googleId: profile.googleId, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } },
+    include: { tenant: true },
+  });
+
+  if (!user) {
+    user = await prisma.user.findFirst({
+      where: { email: profile.email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+      include: { tenant: true },
+    });
+  }
+
+  if (user) {
+    if (user.tenant && user.tenant.status !== "ACTIVE") {
+      return { ok: false, status: 403, error: "هذه الأكاديمية غير نشطة حالياً." };
+    }
+    if (user.isSuspended) {
+      return { ok: false, status: 403, error: "حسابك موقوف مؤقتاً." };
+    }
+      if (!user.googleId) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { googleId: profile.googleId, avatarUrl: profile.picture || user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+          include: { tenant: true },
+        });
+      }
+      return { ok: true, user };
+  }
+
+  // New teacher — require subdomain for academy creation
+  const subdomain = normalizeTenantSubdomain(typeof opts.subdomain === "string" ? opts.subdomain : undefined);
+  if (!subdomain) {
+    return {
+      ok: false,
+      needsAcademy: true,
+      email: profile.email,
+      firstName: profile.givenName,
+      lastName: profile.familyName,
+      avatarUrl: profile.picture,
+    };
+  }
+
+  const existingTenant = await prisma.tenant.findUnique({ where: { subdomain } });
+  if (existingTenant) {
+    return { ok: false, status: 400, error: "رابط الأكاديمية مستخدم بالفعل. اختر رابطًا آخر." };
+  }
+
+  const existingRootUser = await prisma.user.findFirst({ where: { email: profile.email } });
+  if (existingRootUser) {
+    return { ok: false, status: 400, error: "هذا البريد الإلكتروني مستخدم مسبقاً." };
+  }
+
+  const academyName = isNonEmptyString(opts.academyName)
+    ? opts.academyName!.trim()
+    : `أكاديمية ${profile.givenName || "جديدة"}`;
+
+  const newUser = await prisma.$transaction(async (tx) => {
+    const newTenant = await tx.tenant.create({
+      data: {
+        name: academyName,
+        subdomain,
+        plan: "FREE",
+      },
+    });
+
+    await tx.tenantSubscription.create({
+      data: {
+        tenantId: newTenant.id,
+        plan: "FREE",
+        status: "TRIAL",
+        billingCycle: "MONTHLY",
+        trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    return tx.user.create({
+      data: {
+        email: profile.email,
+        firstName: (profile.givenName || "مستخدم").trim(),
+        lastName: (profile.familyName || "جوجل").trim(),
+        googleId: profile.googleId,
+        avatarUrl: profile.picture,
+        role: "TENANT_ADMIN",
+        tenantId: newTenant.id,
+        emailVerifiedAt: new Date(),
+      },
+      include: { tenant: true },
+    });
+  });
+
+  return { ok: true, user: newUser };
+};
+
 /**
  * POST /auth/google
  *
- * Handles both registration and login via Google Sign-In for teachers.
- *
- * - If the user already exists (matched by email or googleId), log them in.
- * - If the user is new, create a new tenant + TENANT_ADMIN user.
+ * Legacy Google Sign-In (GSI ID-token) endpoint.
  *
  * Body: { idToken, subdomain?, academyName? }
  */
@@ -73,226 +267,60 @@ export const googleAuth = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const { email, given_name, family_name, sub: googleId, picture } = googlePayload;
-    const tenantSubdomain = normalizeTenantSubdomain(req.headers["x-tenant-subdomain"] as string | undefined);
+    const result = await resolveGoogleUser(
+      {
+        email: googlePayload.email,
+        givenName: googlePayload.given_name,
+        familyName: googlePayload.family_name,
+        googleId: googlePayload.sub,
+        picture: googlePayload.picture,
+      },
+      req,
+      { subdomain: req.body.subdomain, academyName: req.body.academyName },
+    );
 
-    // --- Tenant subdomain context: student login/register on an academy ---
-    if (tenantSubdomain) {
-      const tenant = await prisma.tenant.findUnique({ where: { subdomain: tenantSubdomain } });
-      if (!tenant || tenant.status !== "ACTIVE") {
-        res.status(404).json({ error: "الأكاديمية غير موجودة أو غير نشطة." });
+    if (!result.ok) {
+      if (!("needsAcademy" in result)) {
+        res.status(result.status).json({ error: result.error });
         return;
       }
-
-      // Check if user exists in this tenant
-      let user = await prisma.user.findFirst({
-        where: { email, tenantId: tenant.id },
-      });
-
-      if (user) {
-        // Existing student — link Google if not linked
-        if (!user.googleId) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { googleId, avatarUrl: picture || user.avatarUrl },
-          });
-        }
-
-        if (user.isSuspended) {
-          res.status(403).json({ error: "حسابك موقوف مؤقتاً في هذه الأكاديمية." });
-          return;
-        }
-      } else {
-        // New student via Google
-        const limits = getPlanLimits(tenant.plan);
-        try {
-          user = await prisma.$transaction(async (tx) => {
-            await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
-            const currentStudentsCount = await tx.user.count({
-              where: { tenantId: tenant.id, role: "STUDENT" },
-            });
-            if (currentStudentsCount >= limits.maxStudents) {
-              throw new Error("PLAN_LIMIT_REACHED");
-            }
-            return tx.user.create({
-              data: {
-                email,
-                firstName: given_name || "مستخدم",
-                lastName: family_name || "جوجل",
-                googleId,
-                avatarUrl: picture,
-                role: "STUDENT",
-                tenantId: tenant.id,
-              },
-            });
-          }, { isolationLevel: "Serializable" });
-        } catch (error: any) {
-          if (error?.message === "PLAN_LIMIT_REACHED") {
-            res.status(403).json({
-              error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${limits.maxStudents} طالب).`,
-            });
-            return;
-          }
-          throw error;
-        }
-      }
-
-      const { accessToken, refreshToken } = await createSession(user);
-      setAuthCookie(res, accessToken);
-      setRefreshCookie(res, refreshToken);
-
-      audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        method: "google",
-        tenantSubdomain,
-      });
-
       res.status(200).json({
-        message: "Login successful",
-        token: accessToken,
-        role: user.role,
-        firstName: user.firstName,
+        needsAcademy: true,
+        email: result.email,
+        firstName: result.firstName || "",
+        lastName: result.lastName || "",
+        avatarUrl: result.avatarUrl,
       });
       return;
     }
 
-    // --- Root domain: teacher login/register ---
+    const { user } = result;
+    const { accessToken, refreshToken } = await createSession(user);
+    setAuthCookie(res, accessToken);
+    setRefreshCookie(res, refreshToken);
 
-    // 1) Try to find existing teacher by googleId
-    let user = await prisma.user.findFirst({
-      where: { googleId, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } },
-      include: { tenant: true },
+    audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+      method: "google",
     });
 
-    // 2) If not found by googleId, try by email
-    if (!user) {
-      user = await prisma.user.findFirst({
-        where: { email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
-        include: { tenant: true },
-      });
-    }
-
-    if (user) {
-      // Existing teacher — log them in
-      if (user.tenant && user.tenant.status !== "ACTIVE") {
-        res.status(403).json({ error: "هذه الأكاديمية غير نشطة حالياً." });
-        return;
-      }
-
-      if (user.isSuspended) {
-        res.status(403).json({ error: "حسابك موقوف مؤقتاً." });
-        return;
-      }
-
-      // Link Google account if not already linked
-      if (!user.googleId) {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { googleId, avatarUrl: picture || user.avatarUrl },
-        });
-      }
-
-      const { accessToken, refreshToken } = await createSession(user);
-      setAuthCookie(res, accessToken);
-      setRefreshCookie(res, refreshToken);
-
-      audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        method: "google",
-      });
-
+    if (user.tenant?.subdomain) {
       res.json({
         message: "Login successful",
         token: accessToken,
         role: user.role,
         tenantId: user.tenantId,
-        subdomain: user.tenant?.subdomain,
+        subdomain: user.tenant.subdomain,
         firstName: user.firstName,
         handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
       });
       return;
     }
 
-    // 3) New teacher — require subdomain for academy creation
-    const subdomain = normalizeTenantSubdomain(typeof req.body.subdomain === "string" ? req.body.subdomain : undefined);
-    if (!subdomain) {
-      // Signal to the frontend that we need academy info
-      res.status(200).json({
-        needsAcademy: true,
-        email,
-        firstName: given_name || "",
-        lastName: family_name || "",
-        avatarUrl: picture,
-      });
-      return;
-    }
-
-    // Check subdomain availability
-    const existingTenant = await prisma.tenant.findUnique({ where: { subdomain } });
-    if (existingTenant) {
-      res.status(400).json({ error: "رابط الأكاديمية مستخدم بالفعل. اختر رابطًا آخر." });
-      return;
-    }
-
-    // Check if email is already used at root level
-    const existingRootUser = await prisma.user.findFirst({ where: { email } });
-    if (existingRootUser) {
-      res.status(400).json({ error: "هذا البريد الإلكتروني مستخدم مسبقاً." });
-      return;
-    }
-
-    // Create tenant + teacher
-    const academyName = isNonEmptyString(req.body.academyName)
-      ? req.body.academyName.trim()
-      : `أكاديمية ${given_name || "جديدة"}`;
-
-    const newUser = await prisma.$transaction(async (tx) => {
-      const newTenant = await tx.tenant.create({
-        data: {
-          name: academyName,
-          subdomain,
-          plan: "FREE",
-        },
-      });
-
-      await tx.tenantSubscription.create({
-        data: {
-          tenantId: newTenant.id,
-          plan: "FREE",
-          status: "TRIAL",
-          billingCycle: "MONTHLY",
-          trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
-        },
-      });
-
-      return tx.user.create({
-        data: {
-          email,
-          firstName: (given_name || "مستخدم").trim(),
-          lastName: (family_name || "جوجل").trim(),
-          googleId,
-          avatarUrl: picture,
-          role: "TENANT_ADMIN",
-          tenantId: newTenant.id,
-        },
-        include: { tenant: true },
-      });
-    });
-
-    const { accessToken, refreshToken } = await createSession(newUser);
-    setAuthCookie(res, accessToken);
-    setRefreshCookie(res, refreshToken);
-
-    audit("AUTH_LOGIN_SUCCESS", { req, actorId: newUser.id, actorRole: newUser.role, tenantId: newUser.tenantId }, {
-      method: "google_register",
-    });
-
-    res.status(201).json({
-      message: "Registration successful",
+    res.status(200).json({
+      message: "Login successful",
       token: accessToken,
-      role: newUser.role,
-      tenantId: newUser.tenantId,
-      subdomain: newUser.tenant?.subdomain,
-      firstName: newUser.firstName,
-      handoffCode: createHandoffCode(accessToken, refreshToken, newUser.role, newUser.firstName),
+      role: user.role,
+      firstName: user.firstName,
     });
   } catch (error) {
     next(error);

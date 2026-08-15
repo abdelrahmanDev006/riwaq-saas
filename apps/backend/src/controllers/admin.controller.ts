@@ -4,6 +4,7 @@ import { prisma } from "@riwaq/database";
 import bcrypt from "bcrypt";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
+import { TRIAL_DAYS } from "../config/plans";
 import { getPagination, getParam, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail, paginationMeta } from "../utils/request";
 import {
   clearAdminAuthCookie,
@@ -305,6 +306,119 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
   }
 };
 
+const ARABIC_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+const buildMonthRanges = (count: number): { label: string; start: Date; end: Date }[] => {
+  const now = new Date();
+  const ranges: { label: string; start: Date; end: Date }[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    ranges.push({ label: ARABIC_MONTHS[start.getMonth()], start, end });
+  }
+  return ranges;
+};
+
+export const getPlatformReports = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const months = buildMonthRanges(6);
+
+    const [
+      revenueByMonth,
+      studentsByMonth,
+      teachersByMonth,
+      tenantsByMonth,
+      plansDistribution,
+      receiptsByStatus,
+      subscriptionPaymentsByStatus,
+      approvedByTenant,
+    ] = await Promise.all([
+      Promise.all(months.map((m) =>
+        prisma.paymentReceipt.aggregate({
+          where: { status: "APPROVED", createdAt: { gte: m.start, lt: m.end } },
+          _sum: { amount: true },
+        })
+      )),
+      Promise.all(months.map((m) =>
+        prisma.user.count({ where: { role: "STUDENT", createdAt: { gte: m.start, lt: m.end } } })
+      )),
+      Promise.all(months.map((m) =>
+        prisma.user.count({
+          where: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, createdAt: { gte: m.start, lt: m.end } },
+        })
+      )),
+      Promise.all(months.map((m) =>
+        prisma.tenant.count({ where: { createdAt: { gte: m.start, lt: m.end } } })
+      )),
+      prisma.tenant.groupBy({ by: ["plan"], _count: { _all: true } }),
+      prisma.paymentReceipt.groupBy({ by: ["status"], _count: { _all: true }, _sum: { amount: true } }),
+      prisma.subscriptionPayment.groupBy({ by: ["status"], _count: { _all: true }, _sum: { amount: true } }),
+      prisma.paymentReceipt.groupBy({ by: ["tenantId"], where: { status: "APPROVED" }, _sum: { amount: true } }),
+    ]);
+
+    const tenantRevenue = new Map(approvedByTenant.map((t) => [t.tenantId, Number(t._sum.amount || 0)]));
+    const topTenantIds = [...tenantRevenue.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([id]) => id);
+
+    const topTenants = topTenantIds.length
+      ? await prisma.tenant.findMany({
+          where: { id: { in: topTenantIds } },
+          select: {
+            id: true,
+            name: true,
+            subdomain: true,
+            plan: true,
+            status: true,
+            _count: { select: { users: true } },
+          },
+        })
+      : [];
+
+    const totalRevenue = (await prisma.paymentReceipt.aggregate({
+      where: { status: "APPROVED" },
+      _sum: { amount: true },
+    }))._sum.amount || 0;
+
+    const toStatusMap = <T extends { status: string; _count: { _all: number }; _sum: { amount: unknown } | null }>(
+      rows: T[]
+    ) =>
+      Object.fromEntries(rows.map((r) => [r.status, { count: r._count._all, amount: Number(r._sum?.amount || 0) }]));
+
+    res.json({
+      reports: {
+        months: months.map((m, i) => ({
+          label: m.label,
+          revenue: Number(revenueByMonth[i]._sum.amount || 0),
+          students: studentsByMonth[i],
+          teachers: teachersByMonth[i],
+          tenants: tenantsByMonth[i],
+        })),
+        totalRevenue: Number(totalRevenue),
+        plansDistribution: Object.fromEntries(
+          plansDistribution.map((p) => [p.plan, p._count._all])
+        ),
+        transferSummary: {
+          studentTransfers: toStatusMap(receiptsByStatus),
+          academySubscriptions: toStatusMap(subscriptionPaymentsByStatus),
+        },
+        topAcademies: topTenants.map((t) => ({
+          id: t.id,
+          name: t.name,
+          subdomain: t.subdomain,
+          plan: t.plan,
+          status: t.status,
+          students: t._count.users,
+          revenue: tenantRevenue.get(t.id) || 0,
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getAllTenants = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { page, limit, offset } = getPagination(req, 50, 100);
@@ -395,6 +509,7 @@ export const createTenantByAdmin = async (req: Request, res: Response, next: Nex
           phone: isNonEmptyString(teacherPhone) ? teacherPhone.trim() : null,
           role: "TENANT_ADMIN",
           tenantId: tenant.id,
+          emailVerifiedAt: new Date(),
         },
         select: {
           id: true,
@@ -487,10 +602,33 @@ export const updateTenantPlan = async (req: Request, res: Response, next: NextFu
       });
 
       if (existingSubscription) {
-        await tx.tenantSubscription.update({
-          where: { tenantId: id },
-          data: { plan }
-        });
+        const now = new Date();
+        if (plan === "FREE") {
+          await tx.tenantSubscription.update({
+            where: { tenantId: id },
+            data: {
+              plan,
+              status: "TRIAL",
+              trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+              currentPeriodStart: null,
+              currentPeriodEnd: null,
+            },
+          });
+        } else {
+          const periodStart = new Date();
+          const periodEnd = new Date(periodStart);
+          periodEnd.setDate(periodEnd.getDate() + 30);
+          await tx.tenantSubscription.update({
+            where: { tenantId: id },
+            data: {
+              plan,
+              status: "ACTIVE",
+              trialEndsAt: null,
+              currentPeriodStart: periodStart,
+              currentPeriodEnd: periodEnd,
+            },
+          });
+        }
       } else {
         await tx.tenantSubscription.create({
           data: {

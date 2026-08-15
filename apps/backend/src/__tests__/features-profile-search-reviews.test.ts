@@ -216,4 +216,41 @@ describe("Public course reviews", () => {
     assert.equal(after.body.myReview.rating, 5);
     assert.equal(after.body.myReview.comment, "Amazing");
   });
+
+  it("unenrolled student can review a free course (price = 0)", async () => {
+    const freeCourse = await prisma.course.create({
+      data: {
+        title: "Free Review Course",
+        description: "No charge",
+        price: 0,
+        isPublished: true,
+        tenantId: data.tenantA.id,
+      },
+    });
+    const agent = createAgent();
+    await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+
+    const submitted = await agent
+      .post(`/api/v1/courses/${freeCourse.id}/reviews`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ rating: 4, comment: "Free and useful" });
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.body.review.rating, 4);
+
+    const res = await agent
+      .get(`/api/v1/courses/${freeCourse.id}/reviews`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(res.body.myReview.comment, "Free and useful");
+  });
+
+  it("unenrolled student is still blocked from reviewing a paid course", async () => {
+    const agent = createAgent();
+    await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+
+    const res = await agent
+      .post(`/api/v1/courses/${data.courseA.id}/reviews`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ rating: 3, comment: "Not allowed yet" });
+    assert.equal(res.status, 403);
+  });
 });

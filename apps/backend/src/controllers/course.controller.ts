@@ -537,7 +537,7 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
     // All three queries are independent of each other — run them concurrently
     // instead of serially to cut this hot path (called on every course page)
     // from 3 sequential round trips to 1.
-    const [student, enrollment, pendingReceipt] = await Promise.all([
+    const [student, enrollment, pendingReceipt, course] = await Promise.all([
       prisma.user.findFirst({
         where: { id: studentId, tenantId },
         select: { isSuspended: true },
@@ -558,6 +558,10 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
           status: "PENDING",
         },
       }),
+      prisma.course.findFirst({
+        where: { id: courseId, tenantId },
+        select: { price: true },
+      }),
     ]);
 
     if (student?.isSuspended) {
@@ -565,8 +569,9 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       return;
     }
 
-    if (enrollment) {
-      res.json({ isEnrolled: true, isSuspended: false, isPending: false });
+    // Free courses (price = 0) are open to all non-suspended students
+    if (enrollment || (course && Number(course.price) === 0)) {
+      res.json({ isEnrolled: true, isSuspended: false, isPending: false, isFreeCourse: Number(course?.price) === 0 });
       return;
     }
 
@@ -600,11 +605,15 @@ export const submitCourseReview = async (req: Request, res: Response, next: Next
         where: { id: studentId, tenantId, role: "STUDENT", isSuspended: false },
         select: { firstName: true, lastName: true },
       }),
-      prisma.course.findFirst({ where: { id: courseId, tenantId, isPublished: true }, select: { id: true } }),
+      prisma.course.findFirst({ where: { id: courseId, tenantId, isPublished: true }, select: { id: true, price: true } }),
       prisma.enrollment.findFirst({ where: { studentId, courseId, tenantId, status: "ACTIVE" }, select: { id: true } }),
     ]);
 
-    if (!student || !course || !enrollment) {
+    // Free courses (price = 0) are open to all non-suspended students — mirror
+    // the enrollment/like/stream gates instead of requiring a paid enrollment.
+    const isFreeCourse = !!course && Number(course.price) === 0;
+
+    if (!student || !course || (!enrollment && !isFreeCourse)) {
       res.status(403).json({ error: "Only enrolled active students can review this course" });
       return;
     }

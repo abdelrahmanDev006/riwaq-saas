@@ -15,25 +15,18 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     const userId = req.user?.id;
     const userRole = req.user?.role;
 
-    if (!lessonId || !tenantId || !userId || !userRole) {
-      res.status(403).json({ error: "Missing authentication or tenant context." });
+    if (!lessonId || !tenantId) {
+      res.status(400).json({ error: "Missing lesson or tenant context." });
       return;
     }
 
-    // Short-TTL cache: a student typically reloads the same lesson several
-    // times in one sitting and the presigned URL is valid for an hour, so a
-    // 60s cache removes ~4 DB queries from every repeat view of the lesson.
-    // The key is user-scoped, so revocation via cache expiry stays timely.
-    const streamCacheKey = `stream:${userId}:${lessonId}`;
+    const streamCacheKey = `stream:${userId || "guest"}:${lessonId}`;
     const cachedStream = cacheGet<{ streamUrl: string }>(streamCacheKey);
     if (cachedStream) {
       res.json(cachedStream);
       return;
     }
 
-    // Load the tenant-scoped lesson plus its course. The suspension check
-    // (independent of the lesson lookup) runs concurrently, cutting the old
-    // 4-round-trip chain down to 2.
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId },
       select: {
@@ -41,7 +34,12 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         videoUrl: true,
         isFreePreview: true,
         moduleId: true,
-        module: { select: { courseId: true } },
+        module: {
+          select: {
+            courseId: true,
+            course: { select: { price: true } },
+          },
+        },
       },
     });
 
@@ -50,38 +48,46 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       return;
     }
 
-    if (userRole === "STUDENT") {
-      const [studentUser, enrollment] = await Promise.all([
-        prisma.user.findFirst({
-          where: { id: userId, tenantId, role: "STUDENT" },
-          select: { isSuspended: true },
-        }),
-        lesson.isFreePreview
-          ? Promise.resolve(null)
-          : prisma.enrollment.findFirst({
-              where: {
-                studentId: userId,
-                courseId: lesson.module.courseId,
-                tenantId,
-                status: "ACTIVE",
-              },
-            }),
-      ]);
+    // Check user suspension if logged in
+    if (userId) {
+      const studentUser = await prisma.user.findFirst({
+        where: { id: userId, tenantId },
+        select: { isSuspended: true, role: true },
+      });
 
-      if (!studentUser || studentUser.isSuspended) {
+      if (studentUser?.isSuspended) {
         res.status(403).json({
           error: "حسابك موقوف مؤقتاً. يرجى التواصل مع إدارة الأكاديمية أو الدعم الفني لإعادة تفعيل الحساب.",
           isSuspended: true,
         });
         return;
       }
+    }
 
-      if (!lesson.isFreePreview && !enrollment) {
+    const isCourseFree = Number(lesson.module.course?.price) === 0;
+
+    // Free preview lessons or free courses (price = 0) are accessible to all non-suspended users
+    if (!lesson.isFreePreview && !isCourseFree) {
+      if (!userId || !userRole) {
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
         return;
       }
-    } else {
-      if (!lesson.isFreePreview && !["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(userRole)) {
+
+      if (userRole === "STUDENT") {
+        const enrollment = await prisma.enrollment.findFirst({
+          where: {
+            studentId: userId,
+            courseId: lesson.module.courseId,
+            tenantId,
+            status: "ACTIVE",
+          },
+        });
+
+        if (!enrollment) {
+          res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
+          return;
+        }
+      } else if (!["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(userRole)) {
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
         return;
       }

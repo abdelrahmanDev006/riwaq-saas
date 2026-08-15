@@ -76,8 +76,10 @@ describe("Multi-Tenant Isolation", () => {
     const res = await agent
       .get(`/api/v1/lessons/${data.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", data.tenantB.subdomain);
-    // The user belongs to Tenant A, so a Tenant B context is rejected by enforceTenantAccess.
-    assert.equal(res.status, 403);
+    // stream-url is intentionally optional-auth (guests stream free previews), so
+    // the tenant-scoped lookup rejects the foreign lesson with 404 instead of
+    // leaking its existence via a 403.
+    assert.equal(res.status, 404);
   });
 
   it("Tenant A admin cannot update Tenant B module", async () => {

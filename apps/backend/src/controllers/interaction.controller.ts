@@ -22,14 +22,20 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
     if (req.user?.role === "STUDENT") {
       const lesson = await prisma.lesson.findFirst({
         where: { id: lessonId, tenantId },
-        select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true } } }
+        select: {
+          moduleId: true,
+          isFreePreview: true,
+          module: { select: { courseId: true, course: { select: { price: true } } } }
+        }
       });
       if (!lesson || !lesson.module) {
          res.status(404).json({ error: "Lesson not found." });
          return;
       }
       
-      if (!lesson.isFreePreview) {
+      const isCourseFree = Number(lesson.module.course?.price) === 0;
+
+      if (!lesson.isFreePreview && !isCourseFree) {
         const enrollment = await prisma.enrollment.findFirst({
           where: { studentId: userId!, courseId: lesson.module.courseId, tenantId }
         });
@@ -122,10 +128,16 @@ const canStudentInteract = async (
 ): Promise<{ allowed: true } | { allowed: false; status: number; error: string }> => {
   const lesson = await prisma.lesson.findFirst({
     where: { id: lessonId, tenantId },
-    select: { isFreePreview: true, module: { select: { courseId: true } } },
+    select: {
+      isFreePreview: true,
+      module: { select: { courseId: true, course: { select: { price: true } } } },
+    },
   });
   if (!lesson) return { allowed: false, status: 404, error: "Lesson not found." };
   if (lesson.isFreePreview) return { allowed: true };
+  // Free courses (price = 0) are open to any non-suspended student of the
+  // tenant — mirror the stream/interactions gates, not just free previews.
+  if (Number(lesson.module?.course?.price) === 0) return { allowed: true };
 
   const enrollment = await prisma.enrollment.findFirst({
     where: { studentId: userId, courseId: lesson.module?.courseId ?? "", tenantId },

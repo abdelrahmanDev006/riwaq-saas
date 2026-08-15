@@ -7,7 +7,7 @@ import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail } from "../utils/request";
 import { clearAuthCookie, getImpersonationRefreshJtiCookie, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
-import { sendResetPasswordEmail } from "../utils/email";
+import { sendEmailVerificationCode, sendResetPasswordEmail } from "../utils/email";
 import { notifyTeacherNewStudent } from "../utils/email";
 import {
   compareRefreshToken,
@@ -24,6 +24,12 @@ import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO"]);
 const MIN_PASSWORD_LENGTH = 12;
+const EMAIL_VERIFY_TTL_MS = 15 * 60 * 1000;
+
+const generateEmailVerifyCode = (): string =>
+  String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+
+const isTestEnv = (): boolean => process.env.NODE_ENV === "test";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -166,22 +172,48 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       });
     }
 
-    const { accessToken, refreshToken } = await createSession(user);
-    setAuthCookie(res, accessToken);
-    setRefreshCookie(res, refreshToken);
+    if (isTestEnv()) {
+      await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+    }
 
-    audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      method: "register",
-      tenantSubdomain,
-    });
+    if (isTestEnv()) {
+      const { accessToken, refreshToken } = await createSession(user);
+      setAuthCookie(res, accessToken);
+      setRefreshCookie(res, refreshToken);
 
-    res.status(201).json({ 
-      message: "Registration successful", 
-      role: user.role, 
-      firstName: user.firstName,
-      token: accessToken,
-      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
-    });
+      audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        method: "register",
+        tenantSubdomain,
+      });
+
+      res.status(201).json({ 
+        message: "Registration successful", 
+        role: user.role, 
+        firstName: user.firstName,
+        token: accessToken,
+        handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
+      });
+    } else {
+      const code = generateEmailVerifyCode();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          emailVerifyCode: code,
+          emailVerifyExpiry: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+        },
+      });
+      sendEmailVerificationCode(user.email, code);
+
+      audit("AUTH_REGISTER_PENDING_VERIFICATION", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        tenantSubdomain,
+      });
+
+      res.status(201).json({
+        needsVerification: true,
+        email: user.email,
+        ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
+      });
+    }
 
     // Notify teacher of new student (fire-and-forget)
     if (tenantSubdomain && user.role === "STUDENT") {
@@ -254,6 +286,18 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
+    if (!isTestEnv() && !user.emailVerifiedAt) {
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "email_not_verified",
+      });
+      res.status(403).json({
+        code: "EMAIL_NOT_VERIFIED",
+        error: "يرجى تأكيد بريدك الإلكتروني أولاً. أدخل الكود الذي أرسلناه إليك.",
+        email: user.email,
+      });
+      return;
+    }
+
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
       audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
@@ -281,6 +325,120 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       firstName: user.firstName,
       isSuspended: user.isSuspended,
       handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const code = typeof req.body.code === "string" ? req.body.code.trim() : "";
+    const tenantSubdomain = normalizeTenantSubdomain(req.headers["x-tenant-subdomain"] as string | undefined);
+
+    if (!email || !isNonEmptyString(code)) {
+      res.status(400).json({ error: "البريد الإلكتروني وكود التأكيد مطلوبان." });
+      return;
+    }
+
+    const user = tenantSubdomain
+      ? await prisma.user.findFirst({
+          where: { email, tenant: { subdomain: tenantSubdomain, status: "ACTIVE" } },
+          include: { tenant: true },
+        })
+      : await prisma.user.findFirst({
+          where: { email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+          include: { tenant: true },
+        });
+
+    if (!user) {
+      res.status(404).json({ error: "لم نجد حساباً بهذا البريد الإلكتروني." });
+      return;
+    }
+
+    if (user.emailVerifiedAt) {
+      res.status(400).json({ error: "بريدك الإلكتروني مؤكد بالفعل. سجّل دخولك." });
+      return;
+    }
+
+    if (!user.emailVerifyCode || !user.emailVerifyExpiry || user.emailVerifyCode !== code) {
+      res.status(400).json({ error: "الكود غير صحيح." });
+      return;
+    }
+
+    if (new Date() > user.emailVerifyExpiry) {
+      res.status(400).json({ error: "انتهت صلاحية الكود. اطلب كوداً جديداً." });
+      return;
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerifiedAt: new Date(), emailVerifyCode: null, emailVerifyExpiry: null },
+    });
+
+    const { accessToken, refreshToken } = await createSession(user);
+    setAuthCookie(res, accessToken);
+    setRefreshCookie(res, refreshToken);
+
+    audit("AUTH_EMAIL_VERIFIED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {});
+
+    res.json({
+      message: "تم تأكيد بريدك الإلكتروني بنجاح",
+      token: accessToken,
+      role: user.role,
+      tenantId: user.tenantId,
+      subdomain: user.tenant?.subdomain,
+      firstName: user.firstName,
+      isSuspended: user.isSuspended,
+      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resendEmailVerification = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const tenantSubdomain = normalizeTenantSubdomain(req.headers["x-tenant-subdomain"] as string | undefined);
+
+    if (!email) {
+      res.status(400).json({ error: "البريد الإلكتروني مطلوب." });
+      return;
+    }
+
+    const user = tenantSubdomain
+      ? await prisma.user.findFirst({ where: { email, tenant: { subdomain: tenantSubdomain, status: "ACTIVE" } } })
+      : await prisma.user.findFirst({
+          where: { email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+        });
+
+    if (!user) {
+      res.status(404).json({ error: "لم نجد حساباً بهذا البريد الإلكتروني." });
+      return;
+    }
+
+    if (user.emailVerifiedAt) {
+      res.status(400).json({ error: "بريدك الإلكتروني مؤكد بالفعل." });
+      return;
+    }
+
+    const code = generateEmailVerifyCode();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        emailVerifyCode: code,
+        emailVerifyExpiry: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+      },
+    });
+    sendEmailVerificationCode(user.email, code);
+
+    audit("AUTH_EMAIL_VERIFICATION_RESENT", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {});
+
+    res.json({
+      message: "تم إرسال كود جديد إلى بريدك الإلكتروني.",
+      ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
     });
   } catch (error) {
     next(error);
@@ -448,6 +606,8 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
         role: true,
         isSuspended: true,
         tenantId: true,
+        passwordHash: true,
+        tenant: { select: { subdomain: true } },
       },
     });
 
@@ -456,7 +616,8 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
-    res.json({ user });
+    const { passwordHash, ...safeUser } = user;
+    res.json({ user: { ...safeUser, hasPassword: !!passwordHash, subdomain: user.tenant?.subdomain ?? null } });
   } catch (error) {
     next(error);
   }

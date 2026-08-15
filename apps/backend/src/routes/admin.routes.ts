@@ -5,6 +5,7 @@ import {
   refreshAdminAccessToken,
   enforceSuperAdmin,
   getPlatformMetrics,
+  getPlatformReports,
   getAllTenants,
   createTenantByAdmin,
   toggleTenantStatus,
@@ -38,6 +39,7 @@ router.use(enforceSuperAdmin);
 router.post("/logout", logoutSuperAdmin);
 
 router.get("/metrics", getPlatformMetrics);
+router.get("/reports", getPlatformReports);
 router.get("/tenants", getAllTenants);
 router.get("/payments", getAllPlatformPayments);
 router.get("/subscriptions", getPendingSubscriptions);
