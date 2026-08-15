@@ -116,6 +116,10 @@ model User {
   isSuspended  Boolean        @default(false)
   deletedAt    DateTime?
 
+  emailVerifiedAt  DateTime?
+  emailVerifyCode  String?
+  emailVerifyExpiry DateTime?
+
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
   tenant       Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
