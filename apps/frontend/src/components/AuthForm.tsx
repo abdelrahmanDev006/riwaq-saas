@@ -1,51 +1,13 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { validateRegisterForm, validateLoginForm } from "@/lib/validation";
+import { isAuthenticated } from "@/lib/api";
 
 type AuthMode = "LOGIN" | "REGISTER";
-
-// --- Google Sign-In helpers ---
-
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (config: Record<string, unknown>) => void;
-          prompt: () => void;
-          renderButton: (el: HTMLElement, config: Record<string, unknown>) => void;
-        };
-      };
-    };
-  }
-}
-
-let gsiScriptLoaded = false;
-
-function loadGoogleScript(): Promise<void> {
-  if (gsiScriptLoaded && window.google?.accounts) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    if (document.querySelector('script[src="https://accounts.google.com/gsi/client"]')) {
-      // Script tag exists, wait for it to load
-      const check = setInterval(() => {
-        if (window.google?.accounts) { clearInterval(check); gsiScriptLoaded = true; resolve(); }
-      }, 100);
-      setTimeout(() => { clearInterval(check); reject(new Error("Google script timeout")); }, 5000);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-    script.onload = () => { gsiScriptLoaded = true; resolve(); };
-    script.onerror = () => reject(new Error("Failed to load Google Sign-In"));
-    document.head.appendChild(script);
-  });
-}
 
 // --- Google SVG Icon ---
 function GoogleIcon() {
@@ -71,18 +33,72 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     subdomain: ""
   });
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Google flow: after first call returns needsAcademy, we show academy fields
+  // Email verification (OTP) step
+  const [verifyStep, setVerifyStep] = useState(false);
+  const [verifyEmail, setVerifyEmail] = useState("");
+  const [verifyCode, setVerifyCode] = useState("");
+  const [devCode, setDevCode] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(0);
+
+  useEffect(() => {
+    if (!verifyStep || resendCountdown <= 0) return;
+    const t = setInterval(() => setResendCountdown(c => c - 1), 1000);
+    return () => clearInterval(t);
+  }, [verifyStep, resendCountdown]);
+
+  useEffect(() => {
+    setVerifyCode("");
+    setError("");
+  }, [verifyStep]);
+
+  // Google flow: root REGISTER needs academy fields before opening OAuth
   const [googleStep, setGoogleStep] = useState<"idle" | "needs_academy">("idle");
-  const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
 
   const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
-  const persistSession = (role: string, firstName?: string) => {
-    // Access token is set server-side as an httpOnly cookie; only non-sensitive
-    // UI state is mirrored to localStorage.
+  // OAuth callback errors + already-authenticated redirects (e.g. after the
+  // browser lands back here with a redeemed handoff code).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const errorParam = params.get("error");
+    if (errorParam) {
+      const known: Record<string, string> = {
+        google_denied: "قمت بإلغاء تسجيل الدخول بحساب جوجل.",
+        google_auth_failed: "فشل تسجيل الدخول بحساب جوجل. حاول مرة أخرى.",
+        google_verification_failed: "فشل التحقق من حساب جوجل. حاول مرة أخرى.",
+        google_not_configured: "Google Sign-In is not configured.",
+        invalid_google_state: "انتهت صلاحية محاولة تسجيل الدخول بجوجل. حاول مرة أخرى.",
+        needs_academy: "يرجى إدخال بيانات الأكاديمية والمحاولة مرة أخرى.",
+      };
+      setError(known[errorParam] || decodeURIComponent(errorParam));
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (isAuthenticated()) {
+      const role = localStorage.getItem("riwaq_role");
+      if (role === "TENANT_ADMIN" || role === "INSTRUCTOR") {
+        // Resolve the teacher's academy before redirecting, otherwise the
+        // login page would drop them on localhost:3000/dashboard (root host)
+        // instead of their tenant subdomain dashboard.
+        api.get("/auth/me")
+          .then((res) => {
+            const sub = res.data?.user?.subdomain;
+            window.location.href = sub ? tenantUrl(sub, "/dashboard") : "/dashboard";
+          })
+          .catch(() => {
+            window.location.href = "/dashboard";
+          });
+      } else {
+        window.location.href = "/";
+      }
+    }
+  }, []);
+
+  const persistSession = (role: string, firstName?: string, token?: string) => {
+    if (token) {
+      localStorage.setItem("riwaq_token", token);
+    }
     localStorage.setItem("riwaq_role", role);
     localStorage.setItem("riwaq_name", firstName || "");
   };
@@ -102,93 +118,106 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     return `/dashboard?handoffCode=${handoffCode}`;
   };
 
-  // Handle Google credential response
-  const handleGoogleResponse = useCallback(async (idToken: string) => {
-    setGoogleLoading(true);
-    setError("");
-
-    try {
-      const res = await api.post("/auth/google", {
-        idToken,
-        subdomain: formData.subdomain || undefined,
-        academyName: formData.academyName || undefined,
-      });
-
-      if (res.data.needsAcademy) {
-        // New teacher — needs to provide academy name & subdomain
-        setGoogleStep("needs_academy");
-        setGoogleIdToken(idToken);
-        setFormData(prev => ({
-          ...prev,
-          firstName: res.data.firstName || prev.firstName,
-          lastName: res.data.lastName || prev.lastName,
-          email: res.data.email || prev.email,
-        }));
-        setGoogleLoading(false);
-        return;
-      }
-
-      // Successful login or registration
-      persistSession(res.data.role, res.data.firstName);
-
-      if (res.data.subdomain) {
-        window.location.href = tenantUrl(res.data.subdomain, handoffPath(res.data.handoffCode));
-      } else if (isTenantDomain) {
-        if (res.data.role === "TENANT_ADMIN" || res.data.role === "INSTRUCTOR") {
-          window.location.href = "/dashboard";
-        } else {
-          window.location.href = "/";
-        }
+  const finishAuth = (data: any) => {
+    persistSession(data.role, data.firstName, data.token);
+    if (!isTenantDomain) {
+      if (data.subdomain) {
+        window.location.href = tenantUrl(data.subdomain, handoffPath(data.handoffCode));
+      } else if (data.role === "TENANT_ADMIN" || data.role === "INSTRUCTOR") {
+        window.location.href = "/dashboard";
       } else {
         window.location.href = "/";
       }
-    } catch (err: any) {
-      setError(err.response?.data?.error || "فشل تسجيل الدخول بجوجل. حاول مرة أخرى.");
-    } finally {
-      setGoogleLoading(false);
+    } else {
+      if (data.role === "TENANT_ADMIN" || data.role === "INSTRUCTOR") {
+        window.location.href = "/dashboard";
+      } else {
+        window.location.href = "/";
+      }
     }
-  }, [formData.subdomain, formData.academyName, isTenantDomain]);
+  };
+
+  const handleVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifyCode.trim()) {
+      setError("يرجى إدخال الكود.");
+      return;
+    }
+    setVerifying(true);
+    setError("");
+    try {
+      const res = await api.post("/auth/verify-email", {
+        email: verifyEmail,
+        code: verifyCode.trim(),
+      });
+      finishAuth(res.data);
+    } catch (err: any) {
+      setError(err.response?.data?.error || "حدث خطأ أثناء تأكيد البريد.");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setError("");
+    try {
+      const res = await api.post("/auth/resend-verification", { email: verifyEmail });
+      if (res.data?.devCode) setDevCode(res.data.devCode);
+      setResendCountdown(60);
+    } catch (err: any) {
+      setError(err.response?.data?.error || "حدث خطأ أثناء إعادة الإرسال.");
+    }
+  };
+
+  // Open the server-side Google OAuth flow. The callback redirects back here
+  // (or to the teacher's academy dashboard) with a handoff code the SPA
+  // redeems automatically.
+  const openGoogleOAuth = useCallback(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+    const redirectTo = window.location.origin + window.location.pathname;
+    const params = new URLSearchParams({ redirect_to: redirectTo });
+    if (isTenantDomain) {
+      const hostname = window.location.hostname;
+      const dot = hostname.indexOf(".");
+      // The first label is the academy subdomain (altfaowk.localhost,
+      // altfaowk.riwaq.com, ...). localhost / 127.0.0.1 have no academy context.
+      if (dot > 0) params.set("tenant", hostname.slice(0, dot));
+    } else if (mode === "REGISTER") {
+      params.set("subdomain", formData.subdomain);
+      params.set("academyName", formData.academyName);
+    }
+    window.location.href = `${apiBase}/auth/google/start?${params.toString()}`;
+  }, [isTenantDomain, mode, formData.subdomain, formData.academyName]);
 
   // Complete Google registration with academy info
   const handleGoogleAcademySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!googleIdToken) return;
-
     if (!formData.subdomain) {
       setError("يرجى إدخال رابط الأكاديمية.");
       return;
     }
-
-    await handleGoogleResponse(googleIdToken);
+    openGoogleOAuth();
   };
 
-  // Trigger Google Sign-In popup
-  const triggerGoogleSignIn = async () => {
+  // Trigger Google Sign-In (server-side OAuth redirect)
+  const triggerGoogleSignIn = () => {
     if (!GOOGLE_CLIENT_ID) {
       setError("Google Sign-In is not configured.");
       return;
     }
 
-    setGoogleLoading(true);
     setError("");
 
-    try {
-      await loadGoogleScript();
-
-      window.google!.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: (response: { credential: string }) => {
-          handleGoogleResponse(response.credential);
-        },
-        auto_select: false,
-        cancel_on_tap_outside: true,
-      });
-
-      window.google!.accounts.id.prompt();
-    } catch {
-      setError("فشل تحميل خدمة جوجل. تأكد من اتصالك بالإنترنت.");
-      setGoogleLoading(false);
+    // Root-domain REGISTER: academy name & subdomain must be ready before
+    // heading to Google so the callback can create the academy immediately.
+    if (!isTenantDomain && mode === "REGISTER") {
+      if (!formData.academyName.trim() || !formData.subdomain) {
+        setGoogleStep("needs_academy");
+        return;
+      }
     }
+
+    openGoogleOAuth();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -228,41 +257,101 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
           ...( !isTenantDomain && { subdomain: formData.subdomain, academyName: formData.academyName } )
         };
         const res = await api.post("/auth/register", payload);
-        persistSession(res.data.role, res.data.firstName);
-
-        if (!isTenantDomain) {
-           window.location.href = tenantUrl(formData.subdomain, handoffPath(res.data.handoffCode));
-        } else {
-           window.location.href = "/";
+        if (res.data.needsVerification) {
+          setVerifyEmail(res.data.email || formData.email);
+          setDevCode(res.data.devCode || null);
+          setResendCountdown(60);
+          setVerifyStep(true);
+          return;
         }
+        finishAuth(res.data);
       } else {
         const res = await api.post("/auth/login", {
           email: formData.email,
           password: formData.password
         });
-        persistSession(res.data.role, res.data.firstName);
-
-        if (!isTenantDomain) {
-          if (res.data.subdomain) {
-            window.location.href = tenantUrl(res.data.subdomain, handoffPath(res.data.handoffCode));
-          } else {
-            window.location.href = "/";
-          }
-        } else {
-          if (res.data.role === "TENANT_ADMIN" || res.data.role === "INSTRUCTOR") {
-            window.location.href = "/dashboard";
-          } else {
-            window.location.href = "/";
-          }
-        }
+        finishAuth(res.data);
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || "حدث خطأ غير متوقع.");
+      if (err.response?.data?.code === "EMAIL_NOT_VERIFIED") {
+        setVerifyEmail(err.response.data.email || formData.email);
+        setError(err.response.data.error || "");
+        setVerifyStep(true);
+      } else {
+        setError(err.response?.data?.error || "حدث خطأ غير متوقع.");
+      }
     } finally {
       setLoading(false);
     }
   };
 
+
+  // --- Email Verification (OTP) Step UI ---
+  if (verifyStep) {
+    return (
+      <AuthShell
+        title="تأكيد البريد الإلكتروني 📩"
+        subtitle={`أدخل الكود المكوّن من 6 أرقام الذي أرسلناه إلى ${verifyEmail}`}
+      >
+        {error && (
+          <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleVerifySubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-muted ms-1">كود التأكيد *</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              maxLength={6}
+              value={verifyCode}
+              onChange={e => setVerifyCode(e.target.value.replace(/\D/g, ""))}
+              className="field-input text-center text-2xl font-black tracking-[0.5em]"
+              dir="ltr"
+              placeholder="------"
+              autoFocus
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={verifying}
+            className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-base shadow-lg shadow-primary-600/30 hover:scale-[1.01] active:scale-95 transition-all disabled:opacity-50"
+          >
+            {verifying ? "جاري التأكيد..." : "تأكيد البريد الإلكتروني"}
+          </button>
+
+          <div className="text-center">
+            <button
+              type="button"
+              disabled={resendCountdown > 0}
+              onClick={() => {
+                setResendCountdown(60);
+                handleResendCode();
+              }}
+              className="text-xs font-bold text-muted hover:text-primary-600 dark:hover:text-primary-400 transition-colors disabled:opacity-50"
+            >
+              {resendCountdown > 0
+                ? `يمكنك إعادة الإرسال بعد ${resendCountdown} ثانية`
+                : "لم يصلك الكود؟ أعد الإرسال"}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setVerifyStep(false)}
+            className="w-full py-2 text-muted hover:text-foreground text-xs font-bold transition-colors"
+          >
+            ← {mode === "REGISTER" ? "رجوع لنموذج التسجيل" : "رجوع لتسجيل الدخول"}
+          </button>
+        </form>
+      </AuthShell>
+    );
+  }
 
   // --- Google Academy Step UI ---
   if (googleStep === "needs_academy") {
@@ -273,7 +362,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       >
         <div className="flex items-center justify-center gap-2 bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 rounded-xl px-4 py-2.5 mb-5">
           <GoogleIcon />
-          <span className="text-sm font-bold text-success-700 dark:text-success-400">تم التحقق من حساب جوجل بنجاح ✓</span>
+          <span className="text-sm font-bold text-success-700 dark:text-success-400">هتتوجه لقوقل بعد إدخال بيانات الأكاديمية</span>
         </div>
 
         {error && (
@@ -318,15 +407,14 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
           <button
             type="submit"
-            disabled={googleLoading}
-            className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-base shadow-lg shadow-primary-600/30 hover:scale-[1.01] active:scale-95 transition-all disabled:opacity-50"
+            className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-base shadow-lg shadow-primary-600/30 hover:scale-[1.01] active:scale-95 transition-all"
           >
-            {googleLoading ? "جاري الإنشاء..." : "إنشاء الأكاديمية 🚀"}
+            متابعة إلى حساب جوجل
           </button>
 
           <button
             type="button"
-            onClick={() => { setGoogleStep("idle"); setGoogleIdToken(null); setError(""); }}
+            onClick={() => { setGoogleStep("idle"); setError(""); }}
             className="w-full py-2.5 text-muted hover:text-foreground text-xs font-bold transition-colors"
           >
             ← رجوع
@@ -348,26 +436,28 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
             : "مرحباً بك في منصة رِواق التعليمية"
       }
     >
-      {error && (
-        <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
-          {error}
-        </div>
-      )}
+{error && (
+          <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+            {error}
+          </div>
+        )}
 
-      {/* Google Sign-In — shown on root domain (for teachers) */}
-      {!isTenantDomain && GOOGLE_CLIENT_ID && (
+        {devCode && (
+          <div className="mb-5 p-4 bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 rounded-xl text-success-700 dark:text-success-400 font-bold text-sm text-center animate-in fade-in" dir="ltr">
+            <span className="block text-xs mb-1">وضع التطوير — كود التأكيد</span>
+            <span className="text-3xl font-black tracking-[0.3em]">{devCode}</span>
+          </div>
+        )}
+
+      {/* Google Sign-In — teachers on root domain, students on academy subdomains */}
+      {GOOGLE_CLIENT_ID && (
         <>
           <button
             type="button"
             onClick={triggerGoogleSignIn}
-            disabled={googleLoading || loading}
-            className="w-full flex items-center justify-center gap-3 py-3.5 bg-white dark:bg-foreground/30 border-2 border-zinc-200 dark:border-border-ui rounded-xl font-bold text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-foreground/40 hover:border-primary-300 dark:hover:border-primary-500/50 active:scale-[0.98] transition-all disabled:opacity-50 shadow-sm"
+            className="w-full flex items-center justify-center gap-3 py-3.5 bg-white dark:bg-foreground/30 border-2 border-zinc-200 dark:border-border-ui rounded-xl font-bold text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-foreground/40 hover:border-primary-300 dark:hover:border-primary-500/50 active:scale-[0.98] transition-all shadow-sm"
           >
-            {googleLoading ? (
-              <span className="inline-block w-5 h-5 border-2 border-zinc-300 border-t-primary-600 rounded-full animate-spin" />
-            ) : (
-              <GoogleIcon />
-            )}
+            <GoogleIcon />
             {mode === "LOGIN" ? "تسجيل الدخول بجوجل" : "التسجيل بحساب جوجل"}
           </button>
 

@@ -59,12 +59,7 @@ export default function LessonViewerPage() {
           setRatingSubmitted(true);
         }
 
-        if (!isAuthenticated()) {
-          setStreamState("DENIED");
-          return;
-        }
-
-        // Independent data is fetched in parallel (was a 4-deep waterfall):
+        // Independent data is fetched in parallel:
         // progress, profile (watermark), curriculum and the secure stream URL.
         const [progressRes, meRes, courseRes, streamRes] = await Promise.allSettled([
           api.get(`/progress/courses/${resolvedCourseId}`),

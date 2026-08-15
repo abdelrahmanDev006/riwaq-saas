@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { User, Lock, ShieldCheck, LayoutDashboard, BookOpen } from "lucide-react";
+import { User, Lock, ShieldCheck, BookOpen } from "lucide-react";
 import api from "@/lib/api";
 import TenantHeader from "../../../components/TenantHeader";
 
@@ -16,6 +16,7 @@ type MeUser = {
   role: string;
   isSuspended: boolean;
   tenantId: string | null;
+  hasPassword?: boolean;
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -52,6 +53,12 @@ export default function AccountPage() {
         const user = res.data?.user as MeUser;
         if (!user) {
           window.location.href = "/login";
+          return;
+        }
+        // Teachers/admins manage their profile from the merged dashboard
+        // settings page; /account now exists for students only.
+        if (user.role !== "STUDENT") {
+          window.location.href = "/dashboard/settings";
           return;
         }
         setMe(user);
@@ -253,6 +260,7 @@ export default function AccountPage() {
         </form>
 
         {/* Change Password */}
+        {me.hasPassword !== false ? (
         <form onSubmit={handlePassword} className="glass-panel rounded-2xl p-6 space-y-5">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-secondary-500 text-white flex items-center justify-center shadow-md shadow-secondary-500/30">
@@ -299,15 +307,20 @@ export default function AccountPage() {
             {changing ? "جارٍ التغيير..." : "تغيير كلمة المرور"}
           </button>
         </form>
+        ) : (
+          <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
+            <div className="w-9 h-9 rounded-xl bg-success-500/15 text-success-500 flex items-center justify-center">
+              <Lock className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-foreground">حساب جوجل</h2>
+              <p className="text-xs text-muted font-bold mt-0.5">أنت مسجل عبر جوجل — لا تحتاج كلمة مرور. تسجيل الدخول يتم دائماً بزر جوجل.</p>
+            </div>
+          </div>
+        )}
 
         {/* Role shortcuts */}
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          {me.role !== "STUDENT" && me.role !== "SUPER_ADMIN" && (
-            <Link href="/dashboard" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-ui bg-surface text-foreground font-black text-sm hover:border-primary-400 hover:text-primary-500 transition-all">
-              <LayoutDashboard className="w-4 h-4" />
-              لوحة المعلم
-            </Link>
-          )}
           {me.role === "STUDENT" && (
             <Link href="/requests" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-ui bg-surface text-foreground font-black text-sm hover:border-primary-400 hover:text-primary-500 transition-all">
               <ShieldCheck className="w-4 h-4" />

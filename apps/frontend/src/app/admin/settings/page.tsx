@@ -67,47 +67,52 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6" dir="rtl">
-      <div>
-        <h1 className="text-3xl font-black text-foreground mb-2">إعدادات المنصة</h1>
-        <p className="text-muted font-medium">إدارة بيانات الدفع الخاصة بالمنصة لاشتراكات المعلمين.</p>
-      </div>
+    <div className="max-w-4xl space-y-6 text-foreground pt-4 animate-in fade-in duration-500" dir="rtl">
+      {/* Page Header */}
+      <header>
+        <p className="text-[11px] font-black text-primary-600 dark:text-primary-400 mb-1">الرئيسية / الإعدادات</p>
+        <h1 className="text-2xl font-black tracking-tight">إعدادات المنصة</h1>
+        <p className="text-sm text-muted font-medium mt-1">إدارة بيانات الدفع الخاصة بالمنصة لاشتراكات المعلمين.</p>
+      </header>
 
-      <div className="bg-surface glass-panel border border-border-ui rounded-[2.5rem] p-8 shadow-sm">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          
+      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-border-ui/60">
+          <h2 className="text-base font-black text-foreground">بيانات الدفع</h2>
+        </div>
+        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+
           {error && (
-            <div className="p-4 bg-danger-50 text-danger-600 rounded-2xl text-sm font-bold border border-danger-100">
+            <div className="p-4 bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-500 rounded-xl text-sm font-bold border border-danger-200 dark:border-danger-500/20">
               {error}
             </div>
           )}
-          
+
           {success && (
-            <div className="p-4 bg-primary-50 text-primary-700 rounded-2xl text-sm font-bold border border-emerald-100">
+            <div className="p-4 bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-400 rounded-xl text-sm font-bold border border-success-200 dark:border-success-500/20">
               تم حفظ الإعدادات بنجاح
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2">
-              <label className="text-sm font-bold text-foreground ms-1">رقم فودافون كاش للمنصة</label>
+              <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">رقم فودافون كاش للمنصة</label>
               <input
                 type="text"
                 value={formData.vodafoneCashNumber}
                 onChange={(e) => setFormData({ ...formData, vodafoneCashNumber: e.target.value })}
-                className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600 focus:bg-surface glass-panel transition-colors"
+                className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500 transition-colors font-mono"
                 placeholder="010XXXXXXXX"
                 dir="ltr"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-bold text-foreground ms-1">معرف إنستاباي للمنصة (InstaPay ID)</label>
+              <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">معرف إنستاباي للمنصة (InstaPay ID)</label>
               <input
                 type="text"
                 value={formData.instaPayId}
                 onChange={(e) => setFormData({ ...formData, instaPayId: e.target.value })}
-                className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600 focus:bg-surface glass-panel transition-colors"
+                className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500 transition-colors font-mono"
                 placeholder="riwaq@instapay"
                 dir="ltr"
               />
@@ -115,26 +120,46 @@ export default function AdminSettingsPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-foreground ms-1">تعليمات الدفع (تظهر للمعلمين)</label>
+            <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">تعليمات الدفع (تظهر للمعلمين)</label>
             <textarea
               value={formData.paymentInstructions}
               onChange={(e) => setFormData({ ...formData, paymentInstructions: e.target.value })}
-              className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600 focus:bg-surface glass-panel transition-colors min-h-[100px]"
+              className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500 transition-colors min-h-[100px]"
               placeholder="يرجى تحويل المبلغ المطلوب إلى أحد الحسابات الموضحة وإرفاق صورة الإيصال."
             />
           </div>
 
-          <div className="pt-4 flex justify-end">
+          <div className="pt-4 flex justify-end border-t border-border-ui/50">
             <button
               type="submit"
               disabled={saving}
-              className="bg-gradient-to-r from-primary-600 to-primary-500 text-white px-8 py-3 rounded-2xl text-sm font-bold shadow-lg shadow-primary-500/30 hover:shadow-xl hover:shadow-primary-500/40 hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl text-sm font-black shadow-sm shadow-primary-600/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {saving ? "جاري الحفظ..." : "حفظ الإعدادات"}
             </button>
           </div>
         </form>
-      </div>
+      </section>
+
+      {/* System Info */}
+      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-border-ui/60">
+          <h2 className="text-base font-black text-foreground">معلومات النظام</h2>
+        </div>
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div className="flex items-center justify-between gap-3 bg-background border border-border-ui rounded-xl px-4 py-3">
+            <span className="text-muted font-bold">منصة رِواق</span>
+            <span className="text-foreground font-black">الإصدار 1.0.0</span>
+          </div>
+          <div className="flex items-center justify-between gap-3 bg-background border border-border-ui rounded-xl px-4 py-3">
+            <span className="text-muted font-bold">حالة الخدمات</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-success-600 dark:text-success-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-success-500 animate-pulse"></span>
+              مباشر
+            </span>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
+import ProfileCompletionBanner from "./ProfileCompletionBanner";
+
+import { clearLocalSession } from "@/lib/api";
 
 export default function TenantHeader({ tenantName }: { tenantName: string }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -41,8 +44,7 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
       // Ignore network errors on logout
     }
     
-    localStorage.removeItem("riwaq_role");
-    localStorage.removeItem("riwaq_name");
+    clearLocalSession();
 
     setIsLoggedIn(false);
     setRole(null);
@@ -50,7 +52,7 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
     setIsSuspended(false);
     
     // Force a hard reload to ensure all states and client caches are completely wiped
-    window.location.href = "/";
+    window.location.href = "/login";
   };
 
   return (
@@ -136,6 +138,8 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
           </nav>
         </header>
       </div>
+
+      <ProfileCompletionBanner href="/account" />
 
       {isSuspended && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-2">

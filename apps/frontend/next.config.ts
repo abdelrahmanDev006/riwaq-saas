@@ -8,15 +8,23 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com",
+      // React dev (webpack/Turbopack Fast Refresh) requires eval-based source
+      // map reconstruction, so allow 'unsafe-eval' only in development. In
+      // production the strict policy stays in place.
+      `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""} https://accounts.google.com https://apis.google.com`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "media-src 'self' blob: https:",
+      // In development, uploaded files (avatars, receipts) are served over
+      // HTTP from the backend on localhost:4000, so img-src must allow it
+      // (same as media-src below). In production everything is served over https:.
+      `img-src 'self' data: blob: https:${isDevelopment ? " http://localhost:* http://127.0.0.1:*" : ""}`,
+      // In development, lesson videos and uploads are served over HTTP from
+      // the backend on localhost:4000, so media-src must allow it (same as
+      // connect-src below). In production everything is served over https:.
+      `media-src 'self' blob: https:${isDevelopment ? " http://localhost:* http://127.0.0.1:*" : ""}`,
       "font-src 'self' https: data:",
       // In development the frontend (localhost:3000) calls the API on
       // localhost:4000, so it must be allowed in the CSP connect-src.
       `connect-src 'self' https:${isDevelopment ? " http://localhost:* ws://localhost:*" : ""}`,
-      "frame-src 'self' https://accounts.google.com",
       "frame-src 'self' https://accounts.google.com",
       "object-src 'none'",
       "base-uri 'self'",

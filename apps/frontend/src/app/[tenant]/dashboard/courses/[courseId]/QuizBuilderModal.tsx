@@ -218,7 +218,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         passingScore,
         questions,
       });
-      setSuccess("تم حفظ الاختبار بنجاح! 🎉");
+      setSuccess("تم حفظ الاختبار بنجاح!");
       setTimeout(() => {
         onClose();
       }, 1000);
@@ -253,16 +253,16 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border-ui pb-4 shrink-0">
           <div>
-            <h2 className="text-2xl font-black text-foreground">بناء وتعديل اختبار الدرس 📝</h2>
+            <h2 className="text-2xl font-black text-foreground">بناء وتعديل اختبار الدرس</h2>
             <p className="text-xs font-bold text-muted mt-1">
               الدرس: <span className="text-primary-600 dark:text-primary-400">{lessonTitle}</span>
             </p>
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-surface-hover hover:bg-border-ui text-foreground flex items-center justify-center font-bold text-sm transition-colors"
+            className="w-9 h-9 rounded-full bg-surface-hover hover:bg-border-ui text-foreground flex items-center justify-center transition-colors"
           >
-            ✕
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
 
@@ -322,9 +322,9 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
                         onChange={(e) => handleTypeChange(qIndex, e.target.value as QuestionType)}
                         className="bg-surface border border-border-ui rounded-xl px-3 py-1 text-xs font-black text-foreground focus:outline-none focus:border-primary-500"
                       >
-                        <option value="MCQ">🔘 اختيار من متعدد (MCQ)</option>
-                        <option value="TRUE_FALSE">✔️❌ صح أو خطأ</option>
-                        <option value="ESSAY">✍️ سؤال مقالي</option>
+                        <option value="MCQ">اختيار من متعدد (MCQ)</option>
+                        <option value="TRUE_FALSE">صح أو خطأ</option>
+                        <option value="ESSAY">سؤال مقالي</option>
                       </select>
                     </div>
 
@@ -393,9 +393,9 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
                             <button
                               type="button"
                               onClick={() => handleRemoveOption(qIndex, optIndex)}
-                              className="text-xs font-bold text-muted hover:text-danger-500 px-2"
+                              className="text-muted hover:text-danger-500 p-2 transition-colors"
                             >
-                              ✕
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
                             </button>
                           )}
                         </div>
@@ -477,7 +477,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               <button
                 type="button"
                 onClick={() => handleAddQuestion("ESSAY")}
-                className="py-3 border border-dashed border-bprimary-500/40 text-bprimary-600 dark:text-bprimary-400 rounded-2xl font-black text-xs hover:bg-bprimary-500/5 transition-all"
+                className="py-3 border border-dashed border-primary-500/40 text-primary-600 dark:text-primary-400 rounded-2xl font-black text-xs hover:bg-primary-500/5 transition-all"
               >
                 + إضافة سؤال مقالي
               </button>
@@ -491,9 +491,10 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
             type="button"
             onClick={() => setShowDeleteConfirm(true)}
             disabled={saving}
-            className="px-5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 rounded-xl font-bold text-sm transition-all cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 rounded-xl font-bold text-sm transition-all cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
           >
-            حذف الاختبار 🗑️
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            حذف الاختبار
           </button>
 
           <div className="flex items-center gap-3">
@@ -510,7 +511,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               disabled={saving}
               className="px-6 py-2.5 gradient-primary text-white font-black text-xs rounded-xl shadow-lg shadow-primary-500/20 hover:scale-105 transition-all disabled:opacity-50"
             >
-              {saving ? "جاري الحفظ..." : "حفظ الاختبار 💾"}
+              {saving ? "جاري الحفظ..." : "حفظ الاختبار"}
             </button>
           </div>
         </div>
@@ -518,7 +519,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       {/* Custom Confirm Modal */}
       <ConfirmModal
         isOpen={showDeleteConfirm}
-        title="حذف الاختبار بالكامل ⚠️"
+        title="حذف الاختبار بالكامل"
         message="هل أنت متأكد من رغبتك في حذف هذا الاختبار بالكامل ومسح كافة أسئلته ودرجات الطلاب المتعلقة به؟"
         confirmText="نعم، احذف الاختبار"
         cancelText="تراجع"

@@ -156,7 +156,7 @@ export default function StudentQuizView({ lessonId }: { lessonId: string }) {
                 </span>
                 <span>{q.questionText}</span>
                 {q.type === "TRUE_FALSE" && <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-500/10 text-emerald-600 rounded-md border border-emerald-500/20">صح / خطأ</span>}
-                {q.type === "ESSAY" && <span className="text-[10px] font-bold px-2 py-0.5 bg-bprimary-500/10 text-bprimary-600 rounded-md border border-bprimary-500/20">سؤال مقالي</span>}
+                {q.type === "ESSAY" && <span className="text-[10px] font-bold px-2 py-0.5 bg-primary-500/10 text-primary-600 rounded-md border border-primary-500/20">سؤال مقالي</span>}
               </h4>
 
               {/* MCQ Options */}

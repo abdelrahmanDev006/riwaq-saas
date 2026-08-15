@@ -174,7 +174,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
     );
   }
 
-  if (isEnrolled) {
+  if (isEnrolled || coursePrice === 0) {
     return (
       <div className="glass-card border-success-500/30 rounded-[2.5rem] p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group">
          <div className="absolute -top-20 -right-20 w-48 h-48 bg-success-500/10 rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
@@ -184,10 +184,18 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           </div>
           <div>
             <div className="flex items-center gap-3">
-              <span className="text-xl font-black text-foreground">أنت مشترك في هذه المحاضرة 🎉</span>
-              <span className="px-3 py-1 rounded-full bg-success-500/10 text-success-600 dark:text-success-400 text-[11px] font-black border border-success-500/20 shadow-sm">مفعل</span>
+              <span className="text-xl font-black text-foreground">
+                {coursePrice === 0 ? "هذه المحاضرة مجانية بالكامل 🎁" : "أنت مشترك في هذه المحاضرة 🎉"}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-success-500/10 text-success-600 dark:text-success-400 text-[11px] font-black border border-success-500/20 shadow-sm">
+                {coursePrice === 0 ? "مجاني 0 ج.م" : "مفعل"}
+              </span>
             </div>
-            <p className="text-sm text-muted font-medium mt-1">تمت الموافقة على حسابك، يمكنك الوصول لجميع الدروس أدناه.</p>
+            <p className="text-sm text-muted font-medium mt-1">
+              {coursePrice === 0 
+                ? "جميع دروس هذه المحاضرة متاحة مجاناً، يمكنك البدء في مشاهدة المحتوى فورا." 
+                : "تمت الموافقة على حسابك، يمكنك الوصول لجميع الدروس أدناه."}
+            </p>
           </div>
         </div>
 
@@ -196,7 +204,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
             href={`/courses/${courseId}/lessons/${firstLessonId}`}
             className="w-full md:w-auto px-8 py-3.5 bg-success-600 hover:bg-success-700 text-white font-black rounded-2xl text-sm transition-all shadow-lg shadow-success-600/30 flex items-center justify-center gap-2 shrink-0 relative z-10 hover:scale-105"
           >
-            <span>ابدأ التعلم الآن</span>
+            <span>ابدأ التعلم الآن 🚀</span>
             <svg className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
           </Link>
         )}
@@ -338,7 +346,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           <div className="bg-surface-hover/80 p-5 rounded-2xl border border-border-ui/80 flex items-center justify-between group shadow-inner">
             <div>
               <span className="text-[11px] font-bold text-muted block uppercase tracking-wider">حساب إنستا باي (InstaPay)</span>
-              <span className="text-lg font-black text-bprimary-600 dark:text-bprimary-400 font-mono dir-ltr block mt-1 tracking-wider">
+              <span className="text-lg font-black text-primary-600 dark:text-primary-400 font-mono dir-ltr block mt-1 tracking-wider">
                 {paymentSettings?.instaPayId || "لم يتم إضافة انستا باي بعد"}
               </span>
             </div>
@@ -346,7 +354,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
               <button
                 type="button"
                 onClick={() => copyToClipboard(paymentSettings.instaPayId!, "انستا")}
-                className="w-10 h-10 flex items-center justify-center bg-surface hover:bg-bprimary-500 hover:text-white border border-border-ui text-foreground rounded-xl transition-all shadow-sm shrink-0 group-hover:border-bprimary-500/30"
+                className="w-10 h-10 flex items-center justify-center bg-surface hover:bg-primary-500 hover:text-white border border-border-ui text-foreground rounded-xl transition-all shadow-sm shrink-0 group-hover:border-primary-500/30"
                 title="نسخ الحساب"
               >
                 {copiedText === "انستا" ? "✓" : "📋"}

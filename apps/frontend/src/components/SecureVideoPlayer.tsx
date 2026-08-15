@@ -27,6 +27,7 @@ export default function SecureVideoPlayer({
   const [protectionReason, setProtectionReason] = useState<string>("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackError, setPlaybackError] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
@@ -248,9 +249,32 @@ export default function SecureVideoPlayer({
         onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
+        onError={() => { setPlaybackError(true); setIsPlaying(false); }}
         className="w-full h-full object-contain bg-black select-none pointer-events-none"
         autoPlay
       />
+
+      {/* Playback Error Overlay */}
+      {playbackError && (
+        <div className="absolute inset-0 z-30 bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-center p-8 text-center space-y-4 animate-in fade-in duration-200">
+          <div className="w-16 h-16 rounded-full bg-danger-500/20 text-danger-400 flex items-center justify-center text-3xl font-black border border-danger-500/30 animate-pulse">
+            !
+          </div>
+          <h3 className="text-xl font-black text-white">تعذر تحميل الفيديو</h3>
+          <p className="text-xs font-bold text-slate-300 max-w-md leading-relaxed">
+            ربما تم حذف ملف الفيديو أو أن رابط البث غير صالح. يرجى التواصل مع المعلم أو المحاولة لاحقاً.
+          </p>
+          <button
+            onClick={() => {
+              setPlaybackError(false);
+              if (videoRef.current) videoRef.current.load();
+            }}
+            className="px-6 py-2.5 bg-primary-600 hover:bg-primary-500 text-white font-black text-xs rounded-xl shadow-lg transition-transform hover:scale-105 cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
 
       {/* Compact Fullscreen Toggle Button */}
       <button

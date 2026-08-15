@@ -6,6 +6,11 @@ const api = axios.create({
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
+    // Bypass browser HTTP cache so late GET responses always return full
+    // bodies instead of 304-with-empty-body (which silently discards fields
+    // like avatarUrl).
+    'Cache-Control': 'no-store',
+    Pragma: 'no-cache',
   },
 });
 
@@ -23,8 +28,10 @@ export const clearLocalSession = (admin = false): void => {
   localStorage.removeItem("riwaq_role");
   localStorage.removeItem("riwaq_name");
   localStorage.removeItem("riwaq_user");
+  localStorage.removeItem("riwaq_token");
   if (admin) {
     localStorage.removeItem("riwaq_admin_role");
+    localStorage.removeItem("riwaq_admin_token");
   }
 };
 
@@ -39,6 +46,7 @@ if (typeof window !== 'undefined') {
     // Redeem the code for real tokens via API — tokens are set as httpOnly cookies
     api.post('/auth/handoff', { code: handoffCode })
       .then((res) => {
+        if (res.data?.token) localStorage.setItem('riwaq_token', res.data.token);
         if (res.data?.role) localStorage.setItem('riwaq_role', res.data.role);
         if (res.data?.firstName) localStorage.setItem('riwaq_name', res.data.firstName);
         // Reload to apply the new session
@@ -52,10 +60,17 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// Interceptor to attach tenant subdomain context (auth is carried by httpOnly cookies)
+// Interceptor to attach tenant subdomain context and Authorization header fallback
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const isAdminPath = config.url?.includes('/admin');
+    const token = isAdminPath
+      ? localStorage.getItem('riwaq_admin_token')
+      : localStorage.getItem('riwaq_token');
+
+    if (token && !config.headers['Authorization']) {
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
 
     // Auto-detect subdomain (skip for admin routes)
     if (!isAdminPath) {

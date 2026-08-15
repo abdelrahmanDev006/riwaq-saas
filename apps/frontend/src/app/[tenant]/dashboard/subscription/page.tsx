@@ -1,13 +1,72 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import api from "@/lib/api";
 
-const PLANS = {
-  FREE: { name: "تجربة مجانية 🎁", priceMonthly: 0, priceYearly: 0, features: ["1 كورس", "50 طالب"] },
-  BASIC: { name: "الباقة الأساسية ⚡", priceMonthly: 499, priceYearly: 4990, features: ["5 كورسات", "500 طالب", "كوبونات خصم", "طلبات استرداد"] },
-  PRO: { name: "الباقة الاحترافية PRO 💎", priceMonthly: 999, priceYearly: 9990, features: ["25 كورس", "3000 طالب", "كوبونات خصم", "اختبارات تفاعلية", "إضافة معلمين", "تقارير متقدمة"] },
-  ENTERPRISE: { name: "الباقة الشاملة 👑", priceMonthly: 2499, priceYearly: 24990, features: ["كورسات غير محدودة", "طلاب غير محدودين", "كل مميزات PRO", "ربط دومين مخصص", "دعم VIP 24/7"] }
+const PLANS: Record<string, { name: string; tagline: string; priceMonthly: number; priceYearly: number; strip: string; tile: string; ribbon?: string; features: string[] }> = {
+  FREE: {
+    name: "التجربة المجانية",
+    tagline: "ابدأ وانطلق مجاناً",
+    priceMonthly: 0,
+    priceYearly: 0,
+    strip: "bg-border-ui",
+    tile: "bg-surface-hover text-muted",
+    features: ["محاضرة واحدة", "حتى 50 طالب", "مشاهدات ومتابعة التقدم"],
+  },
+  BASIC: {
+    name: "الباقة الأساسية",
+    tagline: "للمدارس الصغيرة الناشئة",
+    priceMonthly: 499,
+    priceYearly: 4990,
+    strip: "bg-info-500/60",
+    tile: "bg-info-50 dark:bg-info-500/10 text-info-600 dark:text-info-400",
+    features: ["حتى 5 محاضرات", "حتى 500 طالب", "كوبونات خصم", "طلبات استرداد", "بدون علامات إعلانية قسرية"],
+  },
+  PRO: {
+    name: "الباقة الاحترافية",
+    tagline: "النمو الأسرع لأكاديميتك",
+    priceMonthly: 999,
+    priceYearly: 9990,
+    strip: "bg-primary-500/60",
+    tile: "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400",
+    ribbon: "الأكثر طلباً",
+    features: ["حتى 25 محاضرة", "حتى 3000 طالب", "اختبارات تفاعلية مع نتائج فورية", "إضافة معلمين مساعدين", "تقارير متقدمة وتحليلات", "كل مميزات الأساسية"],
+  },
+  ENTERPRISE: {
+    name: "الباقة الشاملة",
+    tagline: "لمنصة احترافية بلا حدود",
+    priceMonthly: 2499,
+    priceYearly: 24990,
+    strip: "bg-amber-500/60",
+    tile: "bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    features: ["محاضرات غير محدودة", "طلاب غير محدودين", "ربط دومين مخصص", "دعم VIP بأولوية قصوى", "كل مميزات PRO"],
+  },
+};
+
+const PLAN_ORDER = ["BASIC", "PRO", "ENTERPRISE"];
+
+const METHOD_META: Record<string, { label: string; icon: React.ReactNode }> = {
+  VODAFONE_CASH: {
+    label: "فودافون كاش",
+    icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2zm4-3h.01" /></svg>,
+  },
+  INSTAPAY: {
+    label: "إنستا باي",
+    icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm-4.5 8h.01M16.5 11h.01M12 3l1 4m-1 4l-1 3" /></svg>,
+  },
+};
+
+const STATUS_META: Record<string, { label: string; chip: string; dot: string }> = {
+  ACTIVE: { label: "نشطة", chip: "bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400 border-success-500/20", dot: "bg-success-500" },
+  TRIAL: { label: "تجريبية", chip: "bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400 border-warning-500/20", dot: "bg-warning-500" },
+  EXPIRED: { label: "منتهية", chip: "bg-danger-50 text-danger-600 dark:bg-danger-500/10 dark:text-danger-400 border-danger-500/20", dot: "bg-danger-500" },
+};
+
+const PAYMENT_STATUS_META: Record<string, { label: string; chip: string }> = {
+  PENDING: { label: "قيد المراجعة", chip: "bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400 border-warning-500/20" },
+  APPROVED: { label: "معتمد", chip: "bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400 border-success-500/20" },
+  REJECTED: { label: "مرفوض", chip: "bg-danger-50 text-danger-600 dark:bg-danger-500/10 dark:text-danger-400 border-danger-500/20" },
 };
 
 export default function SubscriptionPage() {
@@ -25,6 +84,42 @@ export default function SubscriptionPage() {
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [now, setNow] = useState<number>(0);
+
+  useEffect(() => {
+    setNow(Date.now());
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const plural = (n: number, single: string, dual: string, few: string, other: string) =>
+    n === 1 ? single : n === 2 ? dual : n <= 10 ? `${n} ${few}` : `${n} ${other}`;
+
+  const formatRemaining = (target: string | Date | null | undefined) => {
+    if (!target) return "";
+    const diff = new Date(target).getTime() - now;
+    if (diff <= 0) return "انتهت الفترة";
+    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    const minutes = Math.floor((diff % 3600000) / 60000);
+    const seconds = Math.floor((diff % 60000) / 1000);
+    const parts = [
+      days > 0 ? plural(days, "يوم", "يومان", "أيام", "يوماً") : "",
+      hours > 0 || days > 0 ? plural(hours, "ساعة", "ساعتان", "ساعات", "ساعة") : "",
+      plural(minutes, "دقيقة", "دقيقتان", "دقائق", "دقيقة"),
+      plural(seconds, "ثانية", "ثانيتان", "ثوانٍ", "ثانية"),
+    ].filter(Boolean);
+    return parts.join(" و");
+  };
+
+  const formatDateTime = (d: string | Date | null | undefined) =>
+    d ? new Date(d).toLocaleString("ar-EG", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }) : "";
 
   useEffect(() => {
     fetchData();
@@ -49,19 +144,6 @@ export default function SubscriptionPage() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "ACTIVE":
-        return <span className="bg-success/10 text-success border border-success/20 px-3 py-1 rounded-full text-xs font-bold">نشط</span>;
-      case "TRIAL":
-        return <span className="bg-warning/10 text-warning border border-warning/20 px-3 py-1 rounded-full text-xs font-bold">تجريبي</span>;
-      case "EXPIRED":
-        return <span className="bg-danger/10 text-danger border border-danger/20 px-3 py-1 rounded-full text-xs font-bold">منتهي</span>;
-      default:
-        return <span className="bg-background text-muted border border-border-ui px-3 py-1 rounded-full text-xs font-bold">{status || "غير معروف"}</span>;
-    }
-  };
-
   const calculateAmount = () => {
     if (!selectedPlan || selectedPlan === "FREE") return 0;
     const planDetails = PLANS[selectedPlan as keyof typeof PLANS];
@@ -71,6 +153,14 @@ export default function SubscriptionPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setReceiptImage(e.target.files[0]);
+    }
+  };
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // clipboard unavailable
     }
   };
 
@@ -97,7 +187,6 @@ export default function SubscriptionPage() {
       });
       const { uploadUrl, key } = urlRes.data;
 
-      // Import axios at the top if not imported, or just use fetch correctly, but let's use fetch as it is currently there:
       await fetch(uploadUrl, {
         method: "PUT",
         body: receiptImage,
@@ -120,7 +209,7 @@ export default function SubscriptionPage() {
       setReceiptImage(null);
       setSenderPhone("");
       if (fileInputRef.current) fileInputRef.current.value = "";
-      fetchData(); // Refresh history
+      fetchData();
     } catch (error: any) {
       setSubmitError(error.response?.data?.error || "حدث خطأ أثناء إرسال الدفع");
     } finally {
@@ -130,6 +219,14 @@ export default function SubscriptionPage() {
 
   const currentPlan = subscription?.plan || "FREE";
   const hasPendingPayment = payments.some(p => p.status === "PENDING");
+  const status = subscription?.status || "FREE";
+
+  const periodStart = subscription?.currentPeriodStart || subscription?.createdAt;
+  const periodEnd = subscription?.currentPeriodEnd || subscription?.trialEndsAt;
+  const periodProgress = periodStart && periodEnd
+    ? Math.min(100, Math.max(0, Math.round(((now - new Date(periodStart).getTime()) / (new Date(periodEnd).getTime() - new Date(periodStart).getTime())) * 100)))
+    : 0;
+  const planStatusMeta = STATUS_META[status] || { label: status, chip: "bg-surface-hover text-muted border-border-ui", dot: "bg-border-ui" };
 
   if (loading) return (
     <div className="flex h-96 items-center justify-center">
@@ -138,98 +235,138 @@ export default function SubscriptionPage() {
   );
 
   return (
-    <div className="space-y-10 pb-16 text-foreground" dir="rtl">
-      <header>
-        <h1 className="text-4xl font-black text-foreground tracking-tight">الاشتراك والباقات 💎</h1>
-        <p className="text-base text-muted font-medium mt-2">إدارة اشتراك الأكاديمية الخاص بك وتجديد الباقات.</p>
-      </header>
+    <div className="space-y-6 text-foreground" dir="rtl">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <nav className="flex items-center gap-1.5 text-[11px] font-bold text-muted mb-2">
+            <Link href="/dashboard" className="hover:text-foreground transition-colors">لوحة التحكم</Link>
+            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" /></svg>
+            <span className="text-foreground">الاشتراك والباقات</span>
+          </nav>
+          <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">اشتراك الأكاديمية</h1>
+          <p className="text-sm text-muted font-medium mt-1.5">إدارة باقتك، التجديد، والترقية بكل ما تحتاجه منصتك.</p>
+        </div>
+        <button
+          onClick={fetchData}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface border border-border-ui text-sm font-black text-foreground hover:bg-surface-hover transition-all"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+          تحديث
+        </button>
+      </div>
 
-      {subscription?.status === "EXPIRED" && (
-        <div className="p-6 bg-danger-500/10 border-2 border-danger-500/30 rounded-[2.5rem] space-y-2 shadow-lg">
-          <h3 className="text-xl font-black text-danger-600 flex items-center gap-2">
-            <span>⚠️</span> انتهت الفترة التجريبية لأكاديميتك!
-          </h3>
-          <p className="text-sm font-bold text-danger-600/90 leading-relaxed">
-            لقد انتهت مهلة الـ 7 أيام التجريبية المجانية. يرجى الترقية والاشتراك في إحدى الباقات المدفوعة أدناه واستكمال تحويل الرسوم لتفعيل كافة ميزات المنصة.
-          </p>
+      {/* Expired banner */}
+      {status === "EXPIRED" && (
+        <div className="relative overflow-hidden bg-danger-500/5 border border-danger-500/30 rounded-2xl p-6">
+          <span className="absolute top-0 inset-x-0 h-0.5 bg-danger-500/60"></span>
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <span className="w-11 h-11 rounded-xl bg-danger-50 dark:bg-danger-500/10 text-danger-600 dark:text-danger-400 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+              </span>
+              <div>
+                <p className="text-base font-black text-danger-600 dark:text-danger-400">انتهت الفترة التجريبية لأكاديميتك</p>
+                <p className="text-xs font-bold text-muted mt-1 max-w-xl leading-relaxed">
+                  يرجى الاشتراك في إحدى الباقات المدفوعة بالأسفل وتقديم إيصال التحويل لتفعيل كافة الميزات فوراً.
+                </p>
+              </div>
+            </div>
+            <a href="#plans" className="px-6 py-3 rounded-xl bg-danger-600 text-white text-sm font-black hover:bg-danger-700 transition-colors shrink-0">
+              اشترك الآن
+            </a>
+          </div>
         </div>
       )}
 
-      {/* Section 1: Current Subscription Status */}
-      <div className="bg-surface rounded-[2.5rem] p-8 md:p-10 border border-border-ui shadow-sm glass-panel">
-        <h2 className="text-2xl font-black text-foreground flex items-center gap-3 mb-6">
-          حالة الاشتراك الحالي
-        </h2>
-        
-        <div className="flex flex-col md:flex-row gap-6 items-center md:items-start p-6 bg-background border border-border-ui rounded-[2.5rem]">
-          <div className="flex-1 space-y-4 w-full">
-            <div className="flex items-center justify-between">
+      {/* Current subscription */}
+      <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
+        <span className="absolute top-0 inset-x-0 h-0.5 bg-primary-500/60"></span>
+        <div className="p-6 md:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <span className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${PLANS[currentPlan]?.tile || "bg-surface-hover text-muted"}`}>
+                <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+              </span>
               <div>
-                <p className="text-sm font-bold text-muted mb-1">الباقة الحالية</p>
-                <p className="text-2xl font-black text-foreground">
-                  {PLANS[currentPlan as keyof typeof PLANS]?.name || currentPlan}
-                </p>
-              </div>
-              <div>
-                {getStatusBadge(subscription?.status || "FREE")}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <p className="text-xl font-black text-foreground">{PLANS[currentPlan]?.name || currentPlan}</p>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black border ${planStatusMeta.chip}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${planStatusMeta.dot} ${status === "TRIAL" ? "animate-pulse" : ""}`}></span>
+                    {planStatusMeta.label}
+                  </span>
+                </div>
+                <p className="text-xs font-bold text-muted mt-1.5">{PLANS[currentPlan]?.tagline || ""}</p>
               </div>
             </div>
 
-            {(subscription?.status === "TRIAL" || subscription?.status === "ACTIVE") && (subscription?.currentPeriodEnd || subscription?.trialEndsAt) && (
-              <div className="pt-4 border-t border-border-ui space-y-3">
-                {subscription?.currentPeriodStart && (
-                  <div className="flex justify-between text-sm font-bold text-muted">
-                    <span>تاريخ الاشتراك</span>
-                    <span className="text-foreground" dir="ltr">
-                      {new Date(subscription.currentPeriodStart).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })}
-                    </span>
-                  </div>
-                )}
-                
-                <div className="flex justify-between text-sm font-bold text-muted">
-                  <span>
-                    {subscription.status === "TRIAL" ? "نهاية الفترة التجريبية" : "موعد التجديد القادم"}
-                  </span>
-                  <span className="text-success" dir="ltr">
-                    {new Date(subscription.currentPeriodEnd || subscription.trialEndsAt).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })}
-                  </span>
-                </div>
-              </div>
+            {currentPlan === "FREE" && (
+              <a href="#plans" className="px-5 py-2.5 rounded-xl bg-primary-600 text-white text-xs font-black hover:bg-primary-700 transition-colors">
+                ترقية الباقة
+              </a>
             )}
           </div>
+
+          {periodEnd && (
+            <div className="mt-6 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="bg-surface-hover border border-border-ui/60 rounded-xl px-4 py-3">
+                  <p className="text-[10px] font-bold text-muted">تاريخ الاشتراك</p>
+                  <p className="text-xs font-black text-foreground mt-1">{formatDateTime(periodStart)}</p>
+                </div>
+                <div className="bg-surface-hover border border-border-ui/60 rounded-xl px-4 py-3">
+                  <p className="text-[10px] font-bold text-muted">{status === "TRIAL" ? "نهاية الفترة التجريبية" : "موعد التجديد القادم"}</p>
+                  <p className="text-xs font-black text-success-600 dark:text-success-400 mt-1">{formatDateTime(periodEnd)}</p>
+                </div>
+                <div className="relative bg-primary-500/5 border border-primary-500/20 rounded-xl px-4 py-3 overflow-hidden">
+                  <span className="absolute top-0 inset-x-0 h-0.5 bg-primary-500/50"></span>
+                  <p className="text-[10px] font-bold text-muted">{status === "TRIAL" ? "متبقي على التجربة" : "متبقي على التجديد"}</p>
+                  <p className="text-sm font-black text-primary-600 dark:text-primary-400 mt-1 tabular-nums">{formatRemaining(periodEnd)}</p>
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-[10px] font-bold text-muted mb-1.5">
+                  <span>نهاية الفترة</span>
+                  <span className="tabular-nums">{Math.round(periodProgress)}%</span>
+                </div>
+                <div className="bg-surface-hover rounded-full h-2 overflow-hidden">
+                  <div className="bg-primary-500/70 h-2 rounded-full transition-all duration-500" style={{ width: `${periodProgress}%` }}></div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Section 2: Upgrade & Payment */}
-      <div className="bg-surface rounded-[2.5rem] p-8 md:p-10 border border-border-ui shadow-sm space-y-8 glass-panel">
-        <div>
-          <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
-            ترقية الباقة 🚀
-          </h2>
-          <p className="text-sm text-muted font-medium mt-1">اختر الباقة المناسبة لاحتياجات أكاديميتك واستمتع بمميزات أكثر.</p>
-        </div>
-
-        <div className="flex justify-center">
-          <div className="bg-surface-hover p-1 rounded-xl flex gap-1 inline-flex">
+      {/* Plans */}
+      <div id="plans" className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden p-6 md:p-7">
+        <span className="absolute top-0 inset-x-0 h-0.5 bg-secondary-500/60"></span>
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 className="text-lg font-black text-foreground">اختر باقتك</h2>
+            <p className="text-[11px] font-bold text-muted mt-1">ادفع شهرياً أو سنوياً ووفّر حتى 20% سنوياً.</p>
+          </div>
+          <div className="bg-surface-hover p-1 rounded-xl flex gap-1">
             <button
               onClick={() => setBillingCycle("MONTHLY")}
-              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${billingCycle === "MONTHLY" ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-muted"}`}
+              className={`px-5 py-2 rounded-lg text-xs font-black transition-all ${billingCycle === "MONTHLY" ? "bg-surface text-foreground border border-border-ui shadow-sm" : "text-muted hover:text-foreground"}`}
             >
               شهري
             </button>
             <button
               onClick={() => setBillingCycle("YEARLY")}
-              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${billingCycle === "YEARLY" ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-muted"}`}
+              className={`px-5 py-2 rounded-lg text-xs font-black transition-all ${billingCycle === "YEARLY" ? "bg-surface text-foreground border border-border-ui shadow-sm" : "text-muted hover:text-foreground"}`}
             >
-              سنوي (وفر 20%)
+              سنوي (خصم 20%)
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {["BASIC", "PRO", "ENTERPRISE"].map((planKey) => {
-            const plan = PLANS[planKey as keyof typeof PLANS];
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {PLAN_ORDER.map((planKey) => {
+            const plan = PLANS[planKey];
             const price = billingCycle === "MONTHLY" ? plan.priceMonthly : plan.priceYearly;
+            const effectiveMonthly = billingCycle === "YEARLY" ? Math.round(plan.priceYearly / 12) : null;
             const isCurrent = currentPlan === planKey;
             const isSelected = selectedPlan === planKey;
 
@@ -237,124 +374,202 @@ export default function SubscriptionPage() {
               <div
                 key={planKey}
                 onClick={() => !isCurrent && setSelectedPlan(planKey)}
-                className={`relative flex flex-col h-full p-6 rounded-[2.5rem] border-2 transition-all cursor-pointer ${
+                className={`relative flex flex-col bg-surface border rounded-2xl overflow-hidden transition-all cursor-pointer ${
                   isCurrent
-                    ? "border-primary-500 bg-success/10 opacity-70"
+                    ? "border-success-500/40 opacity-60"
                     : isSelected
-                    ? "border-primary-600 bg-surface shadow-xl scale-[1.02]"
-                    : "border-border-ui bg-surface hover:border-primary-500"
+                    ? "border-primary-600 shadow-lg shadow-primary-500/10 scale-[1.02]"
+                    : "border-border-ui hover:border-primary-400/60"
                 }`}
               >
-                {isCurrent && (
-                  <div className="absolute top-0 right-1/2 translate-x-1/2 -translate-y-1/2 bg-success/100 text-white px-3 py-1 rounded-full text-[10px] font-black">
-                    باقتك الحالية
-                  </div>
+                <span className={`absolute top-0 inset-x-0 h-0.5 ${plan.strip}`}></span>
+                {plan.ribbon && (
+                  <span className="absolute top-3 left-3 bg-primary-600 text-white text-[9px] font-black px-2.5 py-1 rounded-full z-10">
+                    {plan.ribbon}
+                  </span>
                 )}
-                
-                <h3 className="text-xl font-black text-foreground mb-2">{plan.name}</h3>
-                <div className="flex items-baseline gap-1 mb-6">
-                  <span className="text-3xl font-black text-foreground">{price}</span>
-                  <span className="text-sm font-bold text-muted">ج.م / {billingCycle === "MONTHLY" ? "شهر" : "سنة"}</span>
-                </div>
-
-                <ul className="space-y-3 mb-6">
-                  {plan.features.map((feature, i) => (
-                    <li key={i} className="flex items-center gap-2 text-sm font-bold text-muted">
-                      <svg className="w-5 h-5 text-success shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-auto pt-4">
-                  {!isCurrent ? (
-                    <div className={`w-full py-3 rounded-xl font-black text-sm text-center transition-all ${
-                      isSelected
-                        ? "gradient-primary text-white shadow-md shadow-primary-500/20"
-                        : "bg-surface-hover text-muted"
-                    }`}>
-                      {isSelected ? "تم الاختيار" : "اختيار الباقة"}
+                <div className="p-5 flex-1 flex flex-col">
+                  <div className="flex items-center gap-3">
+                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${plan.tile}`}>
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-black text-foreground leading-tight">{plan.name}</h3>
+                      <p className="text-[10px] font-bold text-muted mt-0.5 truncate">{plan.tagline}</p>
                     </div>
-                  ) : (
-                    <div className="w-full py-3 rounded-xl font-black text-sm text-center bg-success/20 text-success opacity-50 cursor-not-allowed">
-                      مُفعلة حالياً
-                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-baseline gap-1.5">
+                    <span className="text-3xl font-black text-foreground tabular-nums tracking-tight">{price.toLocaleString()}</span>
+                    <span className="text-[11px] font-bold text-muted">ج.م / {billingCycle === "MONTHLY" ? "شهرياً" : "سنوياً"}</span>
+                  </div>
+                  {effectiveMonthly && (
+                    <p className="text-[10px] font-bold text-success-600 dark:text-success-400 mt-1">أي ما يعادل {effectiveMonthly.toLocaleString()} ج.م شهرياً</p>
                   )}
+
+                  <ul className="mt-5 space-y-2.5 flex-1">
+                    {plan.features.map((feature, i) => (
+                      <li key={i} className="flex items-start gap-2.5 text-[11px] font-bold text-foreground leading-relaxed">
+                        <span className={`mt-0.5 w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${isSelected || planKey === "PRO" ? "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400" : "bg-surface-hover text-muted"}`}>
+                          <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>
+                        </span>
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-5 pt-4 border-t border-border-ui/60">
+                    {isCurrent ? (
+                      <div className="w-full py-2.5 rounded-xl bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400 font-black text-xs text-center border border-success-500/20">
+                        باقتك الحالية
+                      </div>
+                    ) : (
+                      <div className={`w-full py-2.5 rounded-xl font-black text-xs text-center transition-all ${
+                        isSelected
+                          ? "bg-primary-600 text-white shadow-md shadow-primary-600/20"
+                          : "bg-surface-hover text-muted hover:text-foreground"
+                      }`}>
+                        {isSelected ? "تم الاختيار" : "اختيار هذه الباقة"}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
 
+        {/* Payment section */}
         {selectedPlan && (
-          <div className="mt-8 p-8 bg-background border border-border-ui rounded-[2.5rem] animate-in fade-in slide-in-from-top-4 space-y-6">
-            <h3 className="text-xl font-black text-foreground">تأكيد الدفع والتفعيل 💳</h3>
-            
+          <div className="mt-6 border border-border-ui bg-background rounded-2xl animate-in fade-in slide-in-from-top-4 p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-foreground">تأكيد الدفع والتفعيل</h3>
+                <p className="text-[11px] font-bold text-muted mt-1">
+                  {PLANS[selectedPlan]?.name} — {calculateAmount().toLocaleString()} ج.م {(billingCycle === "YEARLY" ? "سنوياً" : "شهرياً")}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedPlan("")}
+                className="text-[11px] font-black text-muted hover:text-foreground transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+
             {hasPendingPayment ? (
-              <div className="p-4 bg-warning/10 border border-warning/20 rounded-[2rem]">
-                <p className="font-bold text-warning text-sm">لديك طلب ترقية قيد المراجعة حالياً. يرجى الانتظار حتى يتم اعتماده.</p>
+              <div className="flex items-center gap-3 bg-warning-50 dark:bg-warning-500/10 border border-warning-500/20 rounded-xl px-4 py-3.5">
+                <span className="w-2 h-2 rounded-full bg-warning-500 animate-pulse shrink-0"></span>
+                <p className="text-xs font-bold text-warning-600 dark:text-warning-400">لديك طلب ترقية قيد المراجعة حالياً. يرجى الانتظار حتى يتم اعتماده.</p>
               </div>
             ) : (
-              <form onSubmit={handleSubmitPayment} className="space-y-6">
-                <div className="p-4 bg-surface border border-border-ui rounded-[2rem] text-sm font-bold text-muted space-y-2 glass-panel">
-                  <p>لترقية حسابك، يرجى تحويل مبلغ <span className="text-success font-black">{calculateAmount()} ج.م</span> إلى أحد الحسابات التالية:</p>
-                  <ul className="list-disc list-inside text-muted mt-2 space-y-1">
+              <form onSubmit={handleSubmitPayment} className="space-y-5">
+                <div className="border border-border-ui bg-surface rounded-xl p-4 space-y-2.5">
+                  <p className="text-xs font-bold text-muted leading-relaxed">
+                    حوّل مبلغ <span className="text-success-600 dark:text-success-400 font-black text-sm">{calculateAmount().toLocaleString()} ج.م</span> لإحدى المحافظ التالية ثم ارفع إيصال التحويل:
+                  </p>
+                  <div className="flex flex-wrap gap-2.5 pt-1">
                     {platformSettings?.vodafoneCashNumber && (
-                      <li>فودافون كاش: <span className="font-black text-foreground" dir="ltr">{platformSettings.vodafoneCashNumber}</span></li>
+                      <button
+                        type="button"
+                        onClick={() => copyText(platformSettings.vodafoneCashNumber)}
+                        className="inline-flex items-center gap-2 bg-success-50 dark:bg-success-500/10 border border-success-500/20 rounded-lg px-3.5 py-2 text-[11px] font-black text-success-600 dark:text-success-400 hover:bg-success-100 dark:hover:bg-success-500/20 transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                        فودافون كاش
+                        <span className="font-black tabular-nums underline decoration-dotted underline-offset-2">{platformSettings.vodafoneCashNumber}</span>
+                      </button>
                     )}
                     {platformSettings?.instaPayId && (
-                      <li>إنستا باي: <span className="font-black text-foreground" dir="ltr">{platformSettings.instaPayId}</span></li>
+                      <button
+                        type="button"
+                        onClick={() => copyText(platformSettings.instaPayId)}
+                        className="inline-flex items-center gap-2 bg-primary-50 dark:bg-primary-500/10 border border-primary-500/20 rounded-lg px-3.5 py-2 text-[11px] font-black text-primary-600 dark:text-primary-400 hover:bg-primary-100 dark:hover:bg-primary-500/20 transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm-4.5 8h.01M16.5 11h.01M12 3l1 4m-1 4l-1 3" /></svg>
+                        إنستا باي
+                        <span className="font-black tabular-nums underline decoration-dotted underline-offset-2">{platformSettings.instaPayId}</span>
+                      </button>
                     )}
-                  </ul>
+                  </div>
                   {platformSettings?.paymentInstructions && (
-                    <p className="text-xs text-warning mt-2 bg-warning/10 p-2 rounded-lg">{platformSettings.paymentInstructions}</p>
+                    <p className="text-[11px] font-bold text-warning-600 dark:text-warning-400 bg-warning-50 dark:bg-warning-500/10 border border-warning-500/20 rounded-lg px-3 py-2">
+                      {platformSettings.paymentInstructions}
+                    </p>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-muted">طريقة الدفع المحول منها</label>
-                    <select
-                      value={paymentMethod}
-                      onChange={(e: any) => setPaymentMethod(e.target.value)}
-                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary-600 glass-panel"
-                    >
-                      <option value="VODAFONE_CASH">فودافون كاش / محفظة إلكترونية</option>
-                      <option value="INSTAPAY">إنستا باي</option>
-                    </select>
+                    <label className="text-[11px] font-black text-muted">طريقة الدفع المحول منها</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(Object.keys(METHOD_META) as Array<"VODAFONE_CASH" | "INSTAPAY">).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setPaymentMethod(m)}
+                          className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-black transition-all ${
+                            paymentMethod === m
+                              ? "border-primary-600 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400"
+                              : "border-border-ui bg-surface text-muted hover:border-primary-400/60"
+                          }`}
+                        >
+                          {METHOD_META[m].icon}
+                          {METHOD_META[m].label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  
+
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-muted">رقم الهاتف / الحساب المحول منه</label>
+                    <label className="text-[11px] font-black text-muted">رقم الهاتف / الحساب المحول منه</label>
                     <input
                       type="text"
                       value={senderPhone}
                       onChange={(e) => setSenderPhone(e.target.value)}
-                      placeholder="رقم الموبايل أو يوزر انستا باي"
-                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary-600 glass-panel"
+                      placeholder="رقم الموبايل أو يوزر إنستا باي"
+                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary-600"
                       dir="ltr"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setReceiptImage(null)}
+                      className={`text-[10px] font-black transition-colors ${receiptImage ? "text-danger-600 dark:text-danger-400 hover:underline" : "text-muted"}`}
+                    >
+                      {receiptImage ? "إزالة الإيصال المرفق" : "صورة الإيصال غير مرفقة بعد"}
+                    </button>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-muted">صورة إيصال التحويل</label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    ref={fileInputRef}
-                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-sm font-bold text-foreground focus:outline-none file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-black file:bg-success/10 file:text-success hover:file:bg-success/20 glass-panel"
-                  />
+                  <label className="text-[11px] font-black text-muted">صورة إيصال التحويل</label>
+                  <label className={`flex items-center justify-center gap-3 border-2 border-dashed rounded-xl px-4 py-5 cursor-pointer transition-all ${receiptImage ? "border-success-500/50 bg-success-50/50 dark:bg-success-500/5" : "border-border-ui bg-surface hover:border-primary-400/60 hover:bg-surface-hover"}`}>
+                    <svg className="w-6 h-6 text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4m4-4v12" /></svg>
+                    <div className="text-center">
+                      <p className={`text-xs font-black ${receiptImage ? "text-success-600 dark:text-success-400" : "text-foreground"}`}>
+                        {receiptImage ? `تم اختيار: ${receiptImage.name}` : "اضغط لاختيار صورة الإيصال"}
+                      </p>
+                      <p className="text-[10px] font-bold text-muted mt-0.5">PNG / JPG — صورة واضحة للتحويل</p>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      ref={fileInputRef}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
 
                 {submitError && (
-                  <div className="p-3 bg-danger/10 text-danger text-sm font-bold border border-danger/20 rounded-xl">
+                  <div className="flex items-center gap-2.5 bg-danger-50 dark:bg-danger-500/10 text-danger-600 dark:text-danger-400 text-xs font-bold border border-danger-500/20 rounded-xl px-4 py-3">
+                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
                     {submitError}
                   </div>
                 )}
                 {submitSuccess && (
-                  <div className="p-3 bg-success/10 text-success text-sm font-bold border border-success/20 rounded-xl">
+                  <div className="flex items-center gap-2.5 bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400 text-xs font-bold border border-success-500/20 rounded-xl px-4 py-3">
+                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
                     {submitSuccess}
                   </div>
                 )}
@@ -362,9 +577,9 @@ export default function SubscriptionPage() {
                 <button
                   type="submit"
                   disabled={uploading}
-                  className="w-full py-4 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-sm shadow-md shadow-primary-500/20 transition-all disabled:opacity-50"
+                  className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-black text-sm shadow-md shadow-primary-600/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {uploading ? "جاري الإرسال..." : "تأكيد الدفع 🚀"}
+                  {uploading ? "جاري إرسال الإيصال..." : "إرسال الإيصال وطلب التفعيل"}
                 </button>
               </form>
             )}
@@ -372,84 +587,87 @@ export default function SubscriptionPage() {
         )}
       </div>
 
-      {/* Section 3: Payment History */}
-      <div className="bg-surface rounded-[2.5rem] p-8 md:p-10 border border-border-ui shadow-sm glass-panel">
-        <h2 className="text-2xl font-black text-foreground mb-8 flex items-center gap-3">
-          سجل المدفوعات والاشتراكات 📄
-        </h2>
-
-        {payments.length === 0 ? (
-          <div className="text-center py-12">
-             <p className="text-muted font-bold text-base">لا توجد أي مدفوعات سابقة.</p>
+      {/* Payment history */}
+      <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
+        <span className="absolute top-0 inset-x-0 h-0.5 bg-warning-500/60"></span>
+        <div className="p-6 md:p-7">
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-lg font-black text-foreground">سجل المدفوعات</h2>
+              <p className="text-[11px] font-bold text-muted mt-1">كل طلبات الاشتراك والترقية التي قدمتها</p>
+            </div>
+            <span className="text-[11px] font-black text-muted bg-surface-hover border border-border-ui px-3 py-1.5 rounded-full">{payments.length} عملية</span>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse">
-              <thead>
-                <tr className="border-b border-border-ui text-muted text-sm">
-                  <th className="py-4 px-4 font-bold text-start whitespace-nowrap">التاريخ</th>
-                  <th className="py-4 px-4 font-bold text-start whitespace-nowrap">الباقة</th>
-                  <th className="py-4 px-4 font-bold text-start whitespace-nowrap">المبلغ</th>
-                  <th className="py-4 px-4 font-bold text-start whitespace-nowrap">وسيلة الدفع</th>
-                  <th className="py-4 px-4 font-bold text-start whitespace-nowrap">الحالة</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {payments.map((payment: any) => (
-                  <tr key={payment.id} className="hover:bg-background transition-colors group">
-                    <td className="py-4 px-4 text-sm font-bold text-muted whitespace-nowrap">
-                      {new Date(payment.createdAt).toLocaleDateString('ar-EG')}
-                    </td>
-                    <td className="py-4 px-4 text-sm font-black text-foreground whitespace-nowrap">
-                      {PLANS[payment.requestedPlan as keyof typeof PLANS]?.name || payment.requestedPlan || "غير معروف"}
-                    </td>
-                    <td className="py-4 px-4 text-sm font-black text-foreground whitespace-nowrap">
-                      {payment.amount} <span className="text-xs text-muted font-bold">ج.م</span>
-                    </td>
-                    <td className="py-4 px-4 text-sm whitespace-nowrap">
-                      {payment.paymentMethod === "INSTAPAY" ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bprimary-500/10 text-bprimary-600 dark:text-bprimary-400 font-bold border border-bprimary-500/20 text-xs">
-                          <span>🟣</span> إنستا باي
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 font-bold border border-red-500/20 text-xs">
-                          <span>🔴</span> فودافون كاش
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      {payment.status === "PENDING" && (
-                        <span className="inline-flex items-center gap-1.5 bg-warning-500/10 text-warning-600 dark:text-warning-400 px-3 py-1.5 rounded-full text-xs font-black border border-warning-500/20 shadow-sm">
-                          <span className="w-1.5 h-1.5 rounded-full bg-warning-500 animate-pulse"></span>
-                          قيد المراجعة
-                        </span>
-                      )}
-                      {payment.status === "APPROVED" && (
-                        <span className="inline-flex items-center gap-1.5 bg-success-500/10 text-success-600 dark:text-success-400 px-3 py-1.5 rounded-full text-xs font-black border border-success-500/20 shadow-sm">
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
-                          معتمد
-                        </span>
-                      )}
-                      {payment.status === "REJECTED" && (
-                        <div className="flex flex-col items-start gap-1">
-                          <span className="inline-flex items-center gap-1.5 bg-danger-500/10 text-danger-600 dark:text-danger-400 px-3 py-1.5 rounded-full text-xs font-black border border-danger-500/20 shadow-sm">
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l12 12"></path></svg>
-                            مرفوض
+
+          {payments.length === 0 ? (
+            <div className="text-center py-12">
+              <span className="w-12 h-12 rounded-xl bg-surface-hover text-muted mx-auto flex items-center justify-center mb-3">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+              </span>
+              <p className="text-muted font-bold text-sm">لا توجد أي مدفوعات سابقة بعد.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto -mx-2 px-2">
+              <table className="w-full text-start border-collapse min-w-[640px]">
+                <thead>
+                  <tr className="border-b border-border-ui">
+                    <th className="py-3 px-3 font-bold text-start text-[11px] text-muted whitespace-nowrap">التاريخ</th>
+                    <th className="py-3 px-3 font-bold text-start text-[11px] text-muted whitespace-nowrap">الباقة</th>
+                    <th className="py-3 px-3 font-bold text-start text-[11px] text-muted whitespace-nowrap">المدة</th>
+                    <th className="py-3 px-3 font-bold text-start text-[11px] text-muted whitespace-nowrap">المبلغ</th>
+                    <th className="py-3 px-3 font-bold text-start text-[11px] text-muted whitespace-nowrap">الوسيلة</th>
+                    <th className="py-3 px-3 font-bold text-start text-[11px] text-muted whitespace-nowrap">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-ui/60">
+                  {payments.map((payment: any) => {
+                    const statusMeta = PAYMENT_STATUS_META[payment.status] || { label: payment.status, chip: "bg-surface-hover text-muted border-border-ui" };
+                    return (
+                      <tr key={payment.id} className="hover:bg-surface-hover/50 transition-colors">
+                        <td className="py-3.5 px-3 text-xs font-bold text-muted whitespace-nowrap">
+                          {new Date(payment.createdAt).toLocaleDateString("ar-EG")}
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-black text-foreground whitespace-nowrap">
+                            <span className={`w-1.5 h-1.5 rounded-full ${PLANS[payment.requestedPlan]?.strip || "bg-border-ui"}`}></span>
+                            {PLANS[payment.requestedPlan as keyof typeof PLANS]?.name || payment.requestedPlan || "غير معروف"}
                           </span>
-                          {payment.rejectionReason && (
-                            <p className="text-[11px] text-danger-600/80 font-bold max-w-[150px] truncate" title={payment.rejectionReason}>
+                        </td>
+                        <td className="py-3.5 px-3 text-xs font-bold text-muted whitespace-nowrap">
+                          {payment.billingCycle === "YEARLY" ? "سنوي" : "شهري"}
+                        </td>
+                        <td className="py-3.5 px-3 text-xs font-black text-foreground whitespace-nowrap tabular-nums">
+                          {Number(payment.amount || 0).toLocaleString()} <span className="text-[10px] font-bold text-muted">ج.م</span>
+                        </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black border ${
+                            payment.paymentMethod === "INSTAPAY"
+                              ? "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border-primary-500/20"
+                              : "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400 border-success-500/20"
+                          }`}>
+                            {METHOD_META[payment.paymentMethod]?.icon || null}
+                            {METHOD_META[payment.paymentMethod]?.label || payment.paymentMethod || "—"}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black border ${statusMeta.chip}`}>
+                            {payment.status === "PENDING" && <span className="w-1.5 h-1.5 rounded-full bg-warning-500 animate-pulse"></span>}
+                            {statusMeta.label}
+                          </span>
+                          {payment.status === "REJECTED" && payment.rejectionReason && (
+                            <p className="text-[10px] font-bold text-danger-600/80 dark:text-danger-400/80 mt-1 max-w-[150px] truncate" title={payment.rejectionReason}>
                               {payment.rejectionReason}
                             </p>
                           )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

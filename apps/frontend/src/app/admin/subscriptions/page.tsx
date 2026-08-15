@@ -5,10 +5,10 @@ import { createPortal } from "react-dom";
 import api from "@/lib/api";
 
 const PLANS = {
-  FREE: { name: "الباقة المجانية 🌱" },
-  BASIC: { name: "باقة أساسية ⚡" },
-  PRO: { name: "باقة PRO 💎" },
-  ENTERPRISE: { name: "باقة ذهبية 👑" }
+  FREE: { name: "تجربة مجانية 🎁" },
+  BASIC: { name: "الباقة الأساسية ⚡" },
+  PRO: { name: "الباقة الاحترافية PRO 💎" },
+  ENTERPRISE: { name: "الباقة الشاملة 👑" }
 };
 
 export default function AdminSubscriptionsPage() {
@@ -103,130 +103,141 @@ export default function AdminSubscriptionsPage() {
   );
 
   return (
-    <div className="space-y-8 pb-24 text-foreground" dir="rtl">
+    <div className="space-y-6 pb-16 text-foreground pt-4 animate-in fade-in duration-500" dir="rtl">
+      {/* Page Header */}
       <header>
-        <h1 className="text-4xl font-black text-foreground tracking-tight">اشتراكات المنصة 👑</h1>
-        <p className="text-base text-muted font-medium mt-2">إدارة طلبات الترقية واشتراكات المعلمين والأكاديميات.</p>
+        <p className="text-[11px] font-black text-primary-600 dark:text-primary-400 mb-1">الرئيسية / الاشتراكات</p>
+        <h1 className="text-2xl font-black tracking-tight">اشتراكات المنصة</h1>
+        <p className="text-sm text-muted font-medium mt-1">إدارة طلبات الترقية واشتراكات المعلمين والأكاديميات.</p>
       </header>
 
-      <div className="bg-surface glass-panel rounded-[2.5rem] p-8 md:p-12 border border-border-ui shadow-sm overflow-hidden">
-        <h2 className="text-2xl font-black text-foreground mb-8">طلبات الترقية المعلقة</h2>
+      {/* Pending Requests Panel */}
+      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-border-ui/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-black text-foreground">طلبات الترقية المعلقة</h2>
+            <span className="px-2 py-0.5 bg-warning-50 dark:bg-warning-500/10 text-warning-700 dark:text-warning-400 border border-warning-200 dark:border-warning-500/30 rounded-full text-[11px] font-black">
+              {subscriptions.length}
+            </span>
+          </div>
+          <p className="text-xs text-muted font-medium">مراجعة الإيصال وقبول أو رفض الطلب ⏳</p>
+        </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-start border-separate border-spacing-y-3">
-            <thead>
-              <tr className="text-muted text-sm px-4">
-                <th className="py-4 px-6 font-bold text-start">الأكاديمية</th>
-                <th className="py-4 px-6 font-bold text-start">الباقة المطلوبة</th>
-                <th className="py-4 px-6 font-bold text-start">المبلغ و وسيلة الدفع</th>
-                <th className="py-4 px-6 font-bold text-start">رقم المحول منه</th>
-                <th className="py-4 px-6 font-bold text-start">التاريخ</th>
-                <th className="py-4 px-6 font-bold text-center">إيصال التحويل</th>
-                <th className="py-4 px-6 font-bold text-end">الإجراءات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {subscriptions.map((s: any) => {
-                const receiptUrl = getStorageUrl(s.receiptImageUrl);
-                return (
-                <tr key={s.id} className="bg-surface glass-panel hover:-translate-y-1 hover:shadow-lg transition-all duration-300 rounded-2xl group">
-                  <td className="py-5 px-6">
-                    <div className="flex flex-col">
-                      <span className="text-foreground font-bold text-sm">{s.subscription?.tenant?.name || "أكاديمية"}</span>
-                      <span className="text-muted font-bold text-xs" dir="ltr">{tenantHost(s.subscription?.tenant?.subdomain)}</span>
-                    </div>
-                  </td>
-                  <td className="py-5 px-6">
-                    <span className="text-primary-700 font-black text-sm">
-                      {PLANS[s.requestedPlan as keyof typeof PLANS]?.name || s.requestedPlan}
-                    </span>
-                    <p className="text-[10px] font-bold text-muted mt-0.5">{s.billingCycle === "YEARLY" ? "سنوي" : "شهري"}</p>
-                  </td>
-                  <td className="py-5 px-6">
-                    <div className="flex flex-col">
-                      <span className="text-primary-700 font-black text-sm mt-0.5">
-                        {s.amount.toLocaleString()} ج.م
-                      </span>
-                      <span className="text-muted font-bold text-xs">
-                        {s.paymentMethod === "INSTAPAY" ? "إنستا باي" : "فودافون كاش"}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-5 px-6 text-sm font-bold text-foreground" dir="ltr">
-                    {s.senderPhone}
-                  </td>
-                  <td className="py-5 px-6 text-sm font-bold text-muted" dir="ltr">
-                    {new Date(s.createdAt).toLocaleDateString('ar-EG')}
-                  </td>
-                  <td className="py-5 px-6 text-center">
-                    {receiptUrl ? (
-                      <button
-                        onClick={() => setSelectedImage(receiptUrl)}
-                        className="px-3.5 py-1.5 bg-primary-50 hover:bg-primary-100 text-primary-700 border border-primary-200 rounded-2xl font-bold text-xs transition-colors inline-flex items-center gap-1.5"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                        <span>عرض الصورة</span>
-                      </button>
-                    ) : (
-                      <span className="text-muted text-xs">بدون صورة</span>
-                    )}
-                  </td>
-                  <td className="py-5 px-6 text-end">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => handleApprove(s.id)}
-                        disabled={processingId === s.id}
-                        className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-bold text-xs transition-all disabled:opacity-50 shadow-sm"
-                      >
-                        قبول ✅
-                      </button>
-                      <button
-                        onClick={() => setRejectModalId(s.id)}
-                        disabled={processingId === s.id}
-                        className="px-3.5 py-1.5 bg-danger-50 hover:bg-danger-100 text-danger-700 border border-danger-200 rounded-2xl font-bold text-xs transition-colors disabled:opacity-50 shadow-sm"
-                      >
-                        رفض ❌
-                      </button>
-                    </div>
-                  </td>
+          {subscriptions.length === 0 ? (
+            <p className="text-center text-muted font-bold py-14 text-sm">لا توجد طلبات اشتراك معلقة حالياً ✅</p>
+          ) : (
+            <table className="w-full text-start">
+              <thead>
+                <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
+                  <th className="py-3 px-4 text-start">الأكاديمية</th>
+                  <th className="py-3 px-4 text-start">الباقة المطلوبة</th>
+                  <th className="py-3 px-4 text-start">المبلغ والدفع</th>
+                  <th className="py-3 px-4 text-start">رقم المحول منه</th>
+                  <th className="py-3 px-4 text-start">التاريخ</th>
+                  <th className="py-3 px-4 text-center">الإيصال</th>
+                  <th className="py-3 px-4 text-end">الإجراءات</th>
                 </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {subscriptions.length === 0 && (
-            <p className="text-center text-muted font-bold py-12">لا توجد طلبات اشتراك معلقة حالياً.</p>
+              </thead>
+              <tbody className="divide-y divide-border-ui/40">
+                {subscriptions.map((s: any) => {
+                  const receiptUrl = getStorageUrl(s.receiptImageUrl);
+                  return (
+                    <tr key={s.id} className="hover:bg-surface-hover/50 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="min-w-0">
+                          <p className="text-foreground font-bold text-sm truncate">{s.subscription?.tenant?.name || "أكاديمية"}</p>
+                          <p className="text-muted font-bold text-[11px] mt-0.5 truncate" dir="ltr">{tenantHost(s.subscription?.tenant?.subdomain)}</p>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="px-2.5 py-1 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-full text-[11px] font-black">
+                          {PLANS[s.requestedPlan as keyof typeof PLANS]?.name || s.requestedPlan}
+                        </span>
+                        <p className="text-[10px] font-bold text-muted mt-1">{s.billingCycle === "YEARLY" ? "سنوي" : "شهري"}</p>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <p className="text-primary-700 dark:text-primary-400 font-black text-sm">{s.amount.toLocaleString()} ج.م</p>
+                        <p className="text-muted font-bold text-[11px] mt-0.5">{s.paymentMethod === "INSTAPAY" ? "إنستا باي" : "فودافون كاش"}</p>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="text-sm font-bold text-foreground" dir="ltr">{s.senderPhone}</span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="text-sm font-bold text-muted" dir="ltr">{new Date(s.createdAt).toLocaleDateString('ar-EG')}</span>
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        {receiptUrl ? (
+                          <button
+                            onClick={() => setSelectedImage(receiptUrl)}
+                            className="px-2.5 py-1.5 bg-primary-50 dark:bg-primary-500/10 hover:bg-primary-100 dark:hover:bg-primary-500/20 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1.5"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                            عرض الصورة
+                          </button>
+                        ) : (
+                          <span className="text-muted text-[11px] font-bold">بدون صورة</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-end">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => handleApprove(s.id)}
+                            disabled={processingId === s.id}
+                            className="px-3 py-2 bg-success-600 hover:bg-success-700 text-white rounded-lg text-[11px] font-bold transition-all shadow-sm disabled:opacity-50"
+                          >
+                            قبول
+                          </button>
+                          <button
+                            onClick={() => setRejectModalId(s.id)}
+                            disabled={processingId === s.id}
+                            className="px-3 py-2 bg-danger-50 hover:bg-danger-100 text-danger-700 dark:text-danger-400 border border-danger-200 dark:border-danger-500/30 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-50"
+                          >
+                            رفض
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
         </div>
-      </div>
+      </section>
 
       {/* Reject Modal */}
       {rejectModalId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-md flex items-center justify-center p-6">
-          <div className="bg-surface glass-panel border border-border-ui rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl space-y-6 text-foreground">
-            <h3 className="text-2xl font-black text-foreground">رفض الاشتراك</h3>
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+          <div className="bg-surface border border-border-ui rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-5 text-foreground">
+            <div className="flex items-center justify-between border-b border-border-ui/50 pb-4">
+              <h3 className="text-lg font-black text-foreground">رفض الاشتراك</h3>
+              <button onClick={() => setRejectModalId(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm">
+                ✕
+              </button>
+            </div>
             <p className="text-sm font-bold text-muted">يرجى كتابة سبب الرفض ليظهر للأكاديمية:</p>
             <form onSubmit={handleReject} className="space-y-4">
               <textarea
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="مثال: صورة الإيصال غير واضحة أو المبلغ غير مطابق"
-                className="w-full bg-background border border-border-ui rounded-2xl p-4 text-sm font-bold text-foreground focus:outline-none focus:border-danger-600"
+                className="w-full bg-background border border-border-ui rounded-xl p-4 text-sm font-bold text-foreground focus:outline-none focus:border-danger-500"
                 rows={3}
                 required
               />
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setRejectModalId(null)}
-                  className="px-6 py-3 bg-surface-hover text-foreground rounded-2xl font-bold text-sm hover:bg-surface-hover transition-colors"
+                  className="px-5 py-3 text-sm font-bold text-muted hover:bg-surface-hover rounded-xl transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={processingId === rejectModalId}
-                  className="px-6 py-3 bg-danger-600 text-white rounded-2xl font-bold text-sm hover:bg-danger-700 shadow-md transition-all disabled:opacity-50"
+                  className="px-5 py-3 bg-danger-600 hover:bg-danger-700 text-white rounded-xl text-sm font-black transition-all shadow-sm disabled:opacity-50"
                 >
                   {processingId === rejectModalId ? "جاري الرفض..." : "تأكيد الرفض"}
                 </button>
@@ -238,21 +249,21 @@ export default function AdminSubscriptionsPage() {
 
       {/* Image Preview Modal */}
       {selectedImage && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-6" onClick={() => setSelectedImage(null)}>
-          <div className="relative max-w-3xl w-full bg-surface glass-panel border border-border-ui rounded-3xl p-4 overflow-hidden shadow-2xl flex flex-col max-h-screen text-foreground" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui pb-3 shrink-0">
-              <h3 className="text-lg font-black text-foreground">معاينة إيصال التحويل البنكي 📑</h3>
-              <button onClick={() => setSelectedImage(null)} className="text-muted hover:text-foreground p-2 text-xl font-bold rounded-full hover:bg-surface-hover transition-colors">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-md flex items-center justify-center p-6" onClick={() => setSelectedImage(null)}>
+          <div className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-4 overflow-hidden shadow-2xl flex flex-col max-h-screen text-foreground" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui/50 pb-3 shrink-0">
+              <h3 className="text-base font-black text-foreground">معاينة إيصال التحويل البنكي</h3>
+              <button onClick={() => setSelectedImage(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm">
                 ✕
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto flex items-center justify-center rounded-2xl bg-background border border-border-ui mt-4 p-2 min-h-[300px]">
-              <img 
-                src={selectedImage} 
-                alt="إيصال الدفع" 
-                className="max-w-full max-h-[70vh] object-contain shadow-sm rounded-2xl"
+            <div className="flex-1 overflow-y-auto flex items-center justify-center rounded-xl bg-background border border-border-ui mt-4 p-2 min-h-[300px]">
+              <img
+                src={selectedImage}
+                alt="إيصال الدفع"
+                className="max-w-full max-h-[70vh] object-contain shadow-sm rounded-xl"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = "/placeholder-receipt.png"; 
+                  (e.target as HTMLImageElement).src = "/placeholder-receipt.png";
                   // If the image fails to load, maybe the backend static serving isn't working or CORS.
                   console.error("Failed to load image:", selectedImage);
                 }}

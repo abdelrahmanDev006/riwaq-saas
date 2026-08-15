@@ -67,14 +67,14 @@ useEffect(() => {
       }));
 
       setModalState({
-        title: isSuspended ? "تم إيقاف الطالب مؤقتاً 🛑" : "تم إعادة التنشيط بنجاح 🎉",
+        title: isSuspended ? "تم إيقاف الطالب مؤقتاً" : "تم إعادة التنشيط بنجاح",
         message: isSuspended ? "تم إيقاف حساب الطالب مؤقتاً ولن يستطيع الوصول للمحاضرات." : "تم تنشيط حساب الطالب بنجاح ويمكنه الآن الدخول للمحاضرات.",
         type: isSuspended ? "info" : "success"
       });
     } catch (error: any) {
       console.error("Failed to toggle status", error);
       setModalState({
-        title: "حدث خطأ ⚠️",
+        title: "حدث خطأ",
         message: error.response?.data?.error || "حدث خطأ أثناء تغيير حالة الطالب.",
         type: "error"
       });
@@ -103,14 +103,14 @@ useEffect(() => {
       setStudents(prev => prev.map(s => s.id === editingStudent.id ? { ...s, ...editForm } : s));
       setEditingStudent(null);
       setModalState({
-        title: "تم تحديث البيانات ✨",
+        title: "تم تحديث البيانات",
         message: "تم حفظ التعديلات الجديدة للطالب بنجاح.",
         type: "success"
       });
     } catch (error: any) {
       console.error("Failed to update student", error);
       setModalState({
-        title: "حدث خطأ ⚠️",
+        title: "حدث خطأ",
         message: error.response?.data?.error || "حدث خطأ أثناء تعديل بيانات الطالب.",
         type: "error"
       });
@@ -132,14 +132,14 @@ useEffect(() => {
           await api.delete(`/students/${studentId}`);
           setStudents(prev => prev.filter(s => s.id !== studentId));
           setModalState({
-            title: "تم حذف الطالب 🗑️",
+            title: "تم حذف الطالب",
             message: `تم مسح الطالب ${studentName} بنجاح.`,
             type: "success"
           });
         } catch (error: any) {
           console.error("Failed to delete student", error);
           setModalState({
-            title: "حدث خطأ ⚠️",
+            title: "حدث خطأ",
             message: error.response?.data?.error || "حدث خطأ أثناء حذف الطالب.",
             type: "error"
           });
@@ -160,7 +160,7 @@ useEffect(() => {
     <div className="space-y-8 pb-24 text-foreground font-sans relative">
       <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay pointer-events-none rounded-[3rem]"></div>
       <header>
-        <h1 className="text-4xl font-black text-foreground tracking-tight">إدارة الطلاب 👨‍🎓</h1>
+        <h1 className="text-4xl font-black text-foreground tracking-tight">إدارة الطلاب</h1>
         <p className="text-base text-muted font-medium mt-2">إدارة طلاب أكاديميتك ومتابعة التسجيلات والتحكم بالحسابات.</p>
       </header>
 
@@ -168,7 +168,7 @@ useEffect(() => {
         <div className="flex justify-between items-center mb-8">
           <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
             قائمة الطلاب المسجلين
-            <span className="text-xs font-bold bg-success/10 text-success px-4 py-1.5 rounded-full border border-success/20">
+            <span className="text-xs font-bold bg-success-500/10 text-success-500 px-4 py-1.5 rounded-full border border-success-500/20">
               {students.length} طالب
             </span>
           </h2>
@@ -205,7 +205,7 @@ useEffect(() => {
                         <div className="flex flex-wrap gap-1.5 max-w-xs">
                           {student.enrollments.map((enrollment: any) => (
                             <div key={enrollment.id} className="inline-flex items-center gap-1.5 bg-background text-foreground border border-border-ui px-3 py-1 rounded-xl text-xs font-bold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-success/100 shrink-0"></span>
+                              <span className="w-1.5 h-1.5 rounded-full bg-success-500/100 shrink-0"></span>
                               <span className="truncate max-w-[160px]">{enrollment.course?.title || "دورة دراسية"}</span>
                             </div>
                           ))}
@@ -244,18 +244,20 @@ useEffect(() => {
                         <button
                           onClick={() => handleStartEdit(student)}
                           disabled={processingId === student.id}
-                          className="px-3.5 py-2 bg-surface-hover hover:bg-surface-hover/80 text-foreground border border-border-ui rounded-xl font-bold text-xs transition-colors shadow-sm"
+                          className="px-3.5 py-2 bg-surface-hover hover:bg-surface-hover/80 text-foreground border border-border-ui rounded-xl font-bold text-xs transition-colors shadow-sm inline-flex items-center gap-1.5"
                         >
-                          تعديل ✏️
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                          تعديل
                         </button>
 
                         {/* Delete Button */}
                         <button
                           onClick={() => handleDeleteStudent(student.id, `${student.firstName} ${student.lastName}`)}
                           disabled={processingId === student.id}
-                          className="px-3.5 py-2 bg-danger-500/10 text-danger-600 border border-danger-500/20 rounded-xl font-bold text-xs hover:bg-danger-500/20 transition-colors shadow-sm"
+                          className="px-3.5 py-2 bg-danger-500/10 text-danger-600 border border-danger-500/20 rounded-xl font-bold text-xs hover:bg-danger-500/20 transition-colors shadow-sm inline-flex items-center gap-1.5"
                         >
-                          حذف 🗑️
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                          حذف
                         </button>
                       </div>
                     </td>
@@ -280,12 +282,12 @@ useEffect(() => {
         <div className="fixed inset-0 z-[9999] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
           <div className="bg-surface rounded-[2.5rem] p-8 md:p-10 max-w-md w-full shadow-2xl space-y-6 border border-border-ui text-foreground relative glass-panel">
             <div className="flex justify-between items-center border-b border-border-ui pb-4">
-              <h3 className="text-2xl font-black text-foreground">تعديل بيانات الطالب ✏️</h3>
+              <h3 className="text-2xl font-black text-foreground">تعديل بيانات الطالب</h3>
               <button
                 onClick={() => setEditingStudent(null)}
-                className="w-8 h-8 rounded-full bg-surface-hover text-muted hover:text-muted flex items-center justify-center font-bold transition-colors"
+                className="w-8 h-8 rounded-full bg-surface-hover text-muted hover:text-muted flex items-center justify-center transition-colors"
               >
-                ✕
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
 
@@ -327,7 +329,7 @@ useEffect(() => {
                   type="text"
                   value={editForm.phone}
                   onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                  className="w-full mt-1.5 bg-background border border-border-ui rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-bprimary-500 transition-colors"
+                  className="w-full mt-1.5 bg-background border border-border-ui rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-primary-500 transition-colors"
                 />
               </div>
             </div>
@@ -344,7 +346,7 @@ useEffect(() => {
                 disabled={saveLoading}
                 className="px-6 py-3 gradient-primary text-white font-bold rounded-xl text-sm shadow-md disabled:opacity-50"
               >
-                {saveLoading ? "جاري الحفظ..." : "حفظ التغييرات ✨"}
+                {saveLoading ? "جاري الحفظ..." : "حفظ التغييرات"}
               </button>
             </div>
           </div>
@@ -354,12 +356,12 @@ useEffect(() => {
 
       {/* Center Modal Notification Overlay */}
       {modalState && mounted && createPortal(
-        <div className="fixed inset-0 z-[99999] bg-background/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[99999] bg-black/50 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-surface rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-border-ui text-center space-y-5 glass-panel">
             <div className={`w-16 h-16 rounded-[2rem] mx-auto flex items-center justify-center border shadow-sm ${
-              modalState.type === "success" ? "bg-success/10 text-success border-success/20" :
-              modalState.type === "error" ? "bg-danger/10 text-danger border-danger/20" :
-              "bg-warning/10 text-warning border-warning/20"
+              modalState.type === "success" ? "bg-success-500/10 text-success-500 border-success-500/20" :
+              modalState.type === "error" ? "bg-danger-500/10 text-danger-500 border-danger-500/20" :
+              "bg-warning-500/10 text-warning-500 border-warning-500/20"
             }`}>
               {modalState.type === "success" ? (
                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
@@ -377,7 +379,7 @@ useEffect(() => {
 
             <button
               onClick={() => setModalState(null)}
-              className="w-full py-3.5 bg-bprimary-600 hover:bg-bprimary-700 text-white font-bold rounded-[2rem] text-sm transition-all shadow-lg shadow-primary-500/20"
+              className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-[2rem] text-sm transition-all shadow-lg shadow-primary-500/20"
             >
               حسناً، فهمت
             </button>
@@ -388,9 +390,9 @@ useEffect(() => {
 
       {/* Confirmation Dialog Overlay */}
       {confirmAction && mounted && createPortal(
-        <div className="fixed inset-0 z-[99999] bg-background/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[99999] bg-black/50 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-surface rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-border-ui text-center space-y-6 glass-panel">
-            <div className="w-16 h-16 rounded-[2rem] bg-danger/10 text-danger border border-danger/20 mx-auto flex items-center justify-center shadow-sm">
+            <div className="w-16 h-16 rounded-[2rem] bg-danger-500/10 text-danger-500 border border-danger-500/20 mx-auto flex items-center justify-center shadow-sm">
               <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
             </div>
 

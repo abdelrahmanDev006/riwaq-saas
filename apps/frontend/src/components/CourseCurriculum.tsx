@@ -6,10 +6,12 @@ import api, { isAuthenticated } from "@/lib/api";
 
 export default function CourseCurriculum({ 
   courseId, 
-  modules 
+  modules,
+  coursePrice = 0
 }: { 
   courseId: string; 
-  modules: any[] 
+  modules: any[];
+  coursePrice?: number;
 }) {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isSuspended, setIsSuspended] = useState(false);
@@ -66,7 +68,7 @@ export default function CourseCurriculum({
                 {mod.lessons && mod.lessons.length > 0 ? (
                   mod.lessons.map((lesson: any) => {
                     globalLessonCounter += 1;
-                    const canAccess = !isSuspended && (isEnrolled || lesson.isFreePreview);
+                    const canAccess = !isSuspended && (isEnrolled || lesson.isFreePreview || Number(coursePrice) === 0);
                     const formattedIndex = String(globalLessonCounter).padStart(2, '0');
 
                     const content = (
