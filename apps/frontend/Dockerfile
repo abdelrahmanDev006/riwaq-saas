@@ -19,4 +19,5 @@ RUN npm run build
 
 EXPOSE 3000
 ENV NODE_TLS_REJECT_UNAUTHORIZED=0
-CMD ["npm", "start"]
+ENV HOSTNAME=0.0.0.0
+CMD ["node", ".next/standalone/apps/frontend/server.js"]
