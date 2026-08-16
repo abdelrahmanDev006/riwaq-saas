@@ -16,6 +16,8 @@ ENV NEXT_PUBLIC_ROOT_DOMAIN=$NEXT_PUBLIC_ROOT_DOMAIN
 ENV NEXT_PUBLIC_STORAGE_BASE_URL=$NEXT_PUBLIC_STORAGE_BASE_URL
 RUN rm -f .env.local .env
 RUN npm run build
+RUN cp -R .next/static .next/standalone/apps/frontend/.next/static
+RUN cp -R public .next/standalone/apps/frontend/public
 
 EXPOSE 3000
 ENV NODE_TLS_REJECT_UNAUTHORIZED=0
