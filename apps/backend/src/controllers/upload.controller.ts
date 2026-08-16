@@ -16,6 +16,8 @@ import {
   verifyLocalUploadQuery,
 } from "../utils/storage";
 import { logger } from "../utils/logger";
+import fs from "fs";
+import path from "path";
 
 const MAX_RECEIPT_SIZE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
@@ -266,9 +268,6 @@ export const generateAttachmentUploadUrl = async (req: Request, res: Response, _
     res.status(500).json({ error: "Failed to generate attachment upload URL." });
   }
 };
-
-import fs from "fs";
-import path from "path";
 
 export const handleLocalDirectUpload = async (req: Request, res: Response): Promise<void> => {
   if (!isDevMockStorage) {

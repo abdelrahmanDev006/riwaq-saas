@@ -127,9 +127,13 @@ const createRateLimiter = (
 
       const ip = req.ip || "unknown";
       const ipKey = ipKeyGenerator(ip);
-      const testClientId = req.headers["x-test-client-id"];
-      if (typeof testClientId === "string" && testClientId) {
-        return `${ipKey}:${testClientId}`;
+      // Only honour x-test-client-id in the test environment to avoid
+      // attackers bypassing rate limits in production by rotating headers.
+      if (isTest) {
+        const testClientId = req.headers["x-test-client-id"];
+        if (typeof testClientId === "string" && testClientId) {
+          return `${ipKey}:${testClientId}`;
+        }
       }
       return ipKey;
     },

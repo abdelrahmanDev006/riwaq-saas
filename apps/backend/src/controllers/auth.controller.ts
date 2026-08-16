@@ -10,6 +10,7 @@ import { clearAuthCookie, getImpersonationRefreshJtiCookie, setAuthCookie, setIm
 import { sendEmailVerificationCode, sendResetPasswordEmail } from "../utils/email";
 import { notifyTeacherNewStudent } from "../utils/email";
 import {
+  BCRYPT_ROUNDS,
   compareRefreshToken,
   createSession,
   generateRefreshToken,
@@ -62,7 +63,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     let user;
 
     if (tenantSubdomain) {
@@ -211,7 +212,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       res.status(201).json({
         needsVerification: true,
         email: user.email,
-        ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
+        ...(process.env.NODE_ENV === "development" ? { devCode: code } : {}),
       });
     }
 
@@ -438,7 +439,7 @@ export const resendEmailVerification = async (req: Request, res: Response, next:
 
     res.json({
       message: "تم إرسال كود جديد إلى بريدك الإلكتروني.",
-      ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
+      ...(process.env.NODE_ENV === "development" ? { devCode: code } : {}),
     });
   } catch (error) {
     next(error);
@@ -734,7 +735,7 @@ export const changeMyPassword = async (req: Request, res: Response, next: NextFu
       return;
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     await prisma.user.update({
       where: { id: userId },
       data: { passwordHash },
@@ -867,7 +868,7 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const now = new Date();
 
     // Single-use consumption: atomically claim the token row. Exactly one of

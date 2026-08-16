@@ -4,6 +4,14 @@ import bcrypt from "bcrypt";
 import { prisma, UserRole } from "@riwaq/database";
 import { env } from "../config/env";
 
+/**
+ * Bcrypt cost factor for password and refresh-token hashing.
+ * OWASP recommends ≥ 12 for production systems.
+ * Changing this only affects newly hashed values; existing hashes remain
+ * verifiable since bcrypt encodes the cost factor inside the hash itself.
+ */
+export const BCRYPT_ROUNDS = 12;
+
 export type AccessTokenPayload = {
   id: string;
   role: UserRole;
@@ -67,7 +75,7 @@ export const parseRefreshToken = (token: string): RefreshTokenParts | null => {
 };
 
 export const hashRefreshToken = async (secret: string): Promise<string> => {
-  return bcrypt.hash(secret, 10);
+  return bcrypt.hash(secret, BCRYPT_ROUNDS);
 };
 
 export const compareRefreshToken = async (secret: string, hash: string): Promise<boolean> => {

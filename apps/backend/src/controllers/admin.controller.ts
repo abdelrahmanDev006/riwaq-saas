@@ -17,6 +17,7 @@ import {
   setImpersonationRefreshJtiCookie,
 } from "../utils/authCookies";
 import {
+  BCRYPT_ROUNDS,
   compareRefreshToken,
   createSession,
   generateRefreshToken,
@@ -64,7 +65,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       admin = await prisma.user.create({
         data: {
           email,
-          passwordHash: await bcrypt.hash(password, 10),
+          passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
           firstName: env.SUPER_ADMIN_FIRST_NAME,
           lastName: env.SUPER_ADMIN_LAST_NAME,
           role: "SUPER_ADMIN",
@@ -486,7 +487,7 @@ export const createTenantByAdmin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const hashedPassword = await bcrypt.hash(teacherPassword, 10);
+    const hashedPassword = await bcrypt.hash(teacherPassword, BCRYPT_ROUNDS);
     const [firstName, ...lastNameParts] = (isNonEmptyString(teacherName) ? teacherName : "المعلم").trim().split(" ");
     const lastName = lastNameParts.join(" ");
 

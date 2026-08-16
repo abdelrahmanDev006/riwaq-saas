@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import bcrypt from "bcrypt";
+import { BCRYPT_ROUNDS } from "../utils/authTokens";
 import { getPlanLimits } from "../config/plans";
 import { isNonEmptyString } from "../utils/request";
 import { isTenantObjectKey } from "../utils/storage";
@@ -161,7 +162,7 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
         res.status(400).json({ error: "كلمة المرور الحالية غير صحيحة." });
         return;
       }
-      userUpdateData.passwordHash = await bcrypt.hash(newPassword, 10);
+      userUpdateData.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     }
 
     // Update Tenant

@@ -15,6 +15,7 @@ import { initSentry } from "./utils/sentry";
 import { prisma } from "@riwaq/database";
 import { initCronJobs } from "./cron";
 import { isDevMockStorage } from "./utils/storage";
+import path from "path";
 
 import uploadRoutes from "./routes/upload.routes";
 import courseRoutes from "./routes/course.routes";
@@ -102,8 +103,6 @@ app.use(express.json({ limit: "1mb" }));
 app.use(requestId);
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(apiRateLimiter);
-
-import path from "path";
 
 app.get("/health", (_req, res) => {
   res.json({ status: "OK", timestamp: new Date() });
