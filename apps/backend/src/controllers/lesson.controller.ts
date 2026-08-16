@@ -7,6 +7,7 @@ import { env } from "../config/env";
 import { s3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey } from "../utils/storage";
 import { cacheGet, cacheSet } from "../utils/cache";
+import { logger } from "../utils/logger";
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -127,7 +128,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     res.json({ streamUrl });
     cacheSet(streamCacheKey, { streamUrl }, 60_000);
   } catch (error) {
-    console.error("[Stream URL Error]:", error);
+    logger.error("[Stream URL Error]", { error: error instanceof Error ? error.message : String(error) });
     next(error);
   }
 };

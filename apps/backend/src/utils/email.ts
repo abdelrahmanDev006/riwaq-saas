@@ -66,7 +66,9 @@ export const notify = (to: string, subject: string, html: string): void => {
     })
     .then(() => {
       // Log every email so links are accessible in dev even without a provider.
-      console.log(`[EMAIL] Queued -> To: ${to} | Subject: ${subject}`);
+      if (process.env.NODE_ENV === "development") {
+        console.log(`[EMAIL] Queued -> To: ${to} | Subject: ${subject}`);
+      }
     })
     .catch((error) => {
       logger.error("[EMAIL] Failed to enqueue email job:", { error: error instanceof Error ? error.message : String(error) });
