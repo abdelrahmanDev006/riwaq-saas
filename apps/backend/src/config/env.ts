@@ -117,4 +117,6 @@ export const env = {
     (nodeEnv === "production" ? "" : "http://localhost:4000/api/v1/auth/google/callback"),
   // Public frontend origin used to build tenant redirect URLs after Google OAuth.
   FRONTEND_URL: process.env.FRONTEND_URL || (nodeEnv === "production" ? "" : "http://localhost:3000"),
+  // Email verification (OTP) is opt-in via REQUIRE_EMAIL_VERIFICATION=true
+  REQUIRE_EMAIL_VERIFICATION: parseBooleanEnv(process.env.REQUIRE_EMAIL_VERIFICATION),
 };

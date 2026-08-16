@@ -102,6 +102,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
               phone: isNonEmptyString(phone) ? phone.trim() : null,
               role: "STUDENT",
               tenantId: tenant.id,
+              ...(!env.REQUIRE_EMAIL_VERIFICATION ? { emailVerifiedAt: new Date() } : {}),
             },
           });
         }, { isolationLevel: "Serializable" });
@@ -168,33 +169,13 @@ export const register = async (req: Request, res: Response, next: NextFunction):
             phone: isNonEmptyString(phone) ? phone.trim() : null,
             role: "TENANT_ADMIN",
             tenantId: newTenant.id,
+            ...(!env.REQUIRE_EMAIL_VERIFICATION ? { emailVerifiedAt: new Date() } : {}),
           },
         });
       });
     }
 
-    if (isTestEnv()) {
-      await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
-    }
-
-    if (isTestEnv()) {
-      const { accessToken, refreshToken } = await createSession(user);
-      setAuthCookie(res, accessToken);
-      setRefreshCookie(res, refreshToken);
-
-      audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        method: "register",
-        tenantSubdomain,
-      });
-
-      res.status(201).json({ 
-        message: "Registration successful", 
-        role: user.role, 
-        firstName: user.firstName,
-        token: accessToken,
-        handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
-      });
-    } else {
+    if (env.REQUIRE_EMAIL_VERIFICATION && !isTestEnv()) {
       const code = generateEmailVerifyCode();
       await prisma.user.update({
         where: { id: user.id },
@@ -213,6 +194,30 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         needsVerification: true,
         email: user.email,
         ...(process.env.NODE_ENV === "development" ? { devCode: code } : {}),
+      });
+    } else {
+      if (!user.emailVerifiedAt) {
+        await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+      }
+
+      const { accessToken, refreshToken } = await createSession(user);
+      setAuthCookie(res, accessToken);
+      setRefreshCookie(res, refreshToken);
+
+      audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        method: "register",
+        tenantSubdomain,
+      });
+
+      const resolvedSubdomain = tenantSubdomain || (typeof req.body.subdomain === "string" ? normalizeTenantSubdomain(req.body.subdomain) : undefined);
+
+      res.status(201).json({ 
+        message: "Registration successful", 
+        role: user.role, 
+        firstName: user.firstName,
+        token: accessToken,
+        subdomain: resolvedSubdomain,
+        handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
       });
     }
 
@@ -287,7 +292,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
-    if (!isTestEnv() && !user.emailVerifiedAt) {
+    if (env.REQUIRE_EMAIL_VERIFICATION && !isTestEnv() && !user.emailVerifiedAt) {
       audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
         reason: "email_not_verified",
       });
