@@ -76,18 +76,20 @@ api.interceptors.request.use((config) => {
     if (!isAdminPath) {
       const hostname = window.location.hostname;
       let subdomain = '';
-      const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'riwaq.com';
+      const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'riwaq.com').split(':')[0];
 
-      if (
-        hostname !== 'localhost' &&
-        hostname !== rootDomain &&
-        hostname !== `www.${rootDomain}` &&
-        !isIpLikeHost(hostname)
-      ) {
-        subdomain = hostname.split('.')[0];
+      // Localhost subdomains: academy.localhost
+      if (hostname.endsWith('.localhost')) {
+        subdomain = hostname.slice(0, hostname.indexOf('.localhost'));
       }
+      // Production subdomains: academy.riwaq.com (hostname must end with .rootDomain)
+      else if (rootDomain !== 'localhost' && hostname.endsWith(`.${rootDomain}`) && hostname !== `www.${rootDomain}`) {
+        subdomain = hostname.slice(0, hostname.indexOf(`.${rootDomain}`));
+      }
+      // All other hostnames (Railway, Vercel, raw IPs, etc.) are treated as the
+      // root domain — no tenant subdomain header is attached.
 
-      if (subdomain && subdomain !== 'localhost' && subdomain !== 'www' && subdomain !== 'admin' && !subdomain.match(/^\d+$/)) {
+      if (subdomain && subdomain !== 'www' && subdomain !== 'admin' && !subdomain.match(/^\d+$/)) {
         config.headers['x-tenant-subdomain'] = subdomain;
       }
     }

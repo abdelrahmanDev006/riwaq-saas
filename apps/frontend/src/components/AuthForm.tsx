@@ -5,7 +5,7 @@ import Link from "next/link";
 import api from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { validateRegisterForm, validateLoginForm } from "@/lib/validation";
-import { isAuthenticated } from "@/lib/api";
+import { isAuthenticated, clearLocalSession } from "@/lib/api";
 
 type AuthMode = "LOGIN" | "REGISTER";
 
@@ -76,22 +76,26 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       setError(known[errorParam] || decodeURIComponent(errorParam));
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (isAuthenticated()) {
-      const role = localStorage.getItem("riwaq_role");
-      if (role === "TENANT_ADMIN" || role === "INSTRUCTOR") {
-        // Resolve the teacher's academy before redirecting, otherwise the
-        // login page would drop them on localhost:3000/dashboard (root host)
-        // instead of their tenant subdomain dashboard.
-        api.get("/auth/me")
-          .then((res) => {
-            const sub = res.data?.user?.subdomain;
+      // Validate the session with a real API call instead of trusting
+      // localStorage blindly — stale tokens would redirect in a loop.
+      api.get("/auth/me")
+        .then((res) => {
+          const user = res.data?.user;
+          const role = user?.role;
+          if (role === "TENANT_ADMIN" || role === "INSTRUCTOR") {
+            const sub = user?.subdomain;
             window.location.href = sub ? tenantUrl(sub, "/dashboard") : "/dashboard";
-          })
-          .catch(() => {
-            window.location.href = "/dashboard";
-          });
-      } else {
-        window.location.href = "/";
-      }
+          } else if (role === "STUDENT") {
+            // Students stay on their current page — don't redirect to "/"
+            // because that causes a loop when visiting /login from the landing.
+            window.location.href = "/";
+          }
+        })
+        .catch(() => {
+          // Session is dead / token expired — clear stale localStorage
+          // so the user can actually use the login form.
+          clearLocalSession();
+        });
     }
   }, []);
 
