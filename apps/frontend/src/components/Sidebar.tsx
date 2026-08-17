@@ -121,11 +121,11 @@ export default function Sidebar() {
   const getPlanBadge = (plan: string) => {
     switch (plan) {
       case "PRO":
-        return { label: "باقة PRO الاحترافية", color: "gradient-gold text-white border-accent-400/40 shadow-sm" };
+        return { label: "باقة PRO الاحترافية", color: "bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-500/20" };
       case "BASIC":
-        return { label: "الباقة الأساسية", color: "bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-500/20" };
+        return { label: "الباقة الأساسية", color: "bg-secondary-100 dark:bg-secondary-800 text-secondary-800 dark:text-secondary-200 border-secondary-200" };
       case "ENTERPRISE":
-        return { label: "باقة المؤسسات VIP", color: "gradient-academic text-white border-primary-400/40 shadow-sm" };
+        return { label: "باقة المؤسسات VIP", color: "bg-primary-900 text-white border-primary-700" };
       default:
         return { label: "الباقة التجريبية", color: "bg-surface-hover text-muted border-border-ui" };
     }
@@ -136,23 +136,23 @@ export default function Sidebar() {
 
   const lockBadge = (label: string) => (
     <span className="ms-auto inline-flex items-center gap-1" title="غير متاحة في باقتك الحالية">
-      <Lock className="w-3 h-3 text-accent-500" />
-      <span className="text-[9px] font-black bg-accent-50 dark:bg-accent-500/10 text-accent-700 dark:text-accent-300 border border-accent-200 dark:border-accent-500/20 px-1.5 py-0.5 rounded-md">
+      <Lock className="w-3 h-3 text-muted" />
+      <span className="text-[9px] font-bold bg-surface-hover text-muted border border-border-ui px-1.5 py-0.5 rounded">
         {label}
       </span>
     </span>
   );
 
   const sectionLabel = (text: string) => (
-    <div className="px-3.5 pt-4 pb-1.5 text-[10px] font-black uppercase tracking-widest text-muted/60">
+    <div className="px-3.5 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted/60">
       {text}
     </div>
   );
 
   const linkCls = (active: boolean) =>
-    `relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+    `relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors ${
       active
-        ? "gradient-primary text-white font-black shadow-md shadow-primary-700/25 scale-[1.01]"
+        ? "bg-primary-600 text-white font-bold shadow-sm"
         : "text-muted hover:bg-surface-hover hover:text-foreground"
     }`;
 
@@ -162,10 +162,10 @@ export default function Sidebar() {
         {/* Brand Header */}
         <div className="px-5 pt-5 pb-4 border-b border-border-ui flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
-            <RiwaqLogo className="w-9 h-9 shrink-0 shadow-md shadow-primary-700/25" />
+            <RiwaqLogo className="w-9 h-9 shrink-0 shadow-sm" />
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-black text-foreground tracking-tight leading-tight truncate">منصة رِواق</h2>
-              <p className="text-[10px] font-bold text-accent-600 dark:text-accent-400 truncate">بوابة إدارة المعلم</p>
+              <p className="text-[10px] font-bold text-muted truncate">بوابة إدارة المعلم</p>
             </div>
           </Link>
           <ThemeToggle />
@@ -204,7 +204,7 @@ export default function Sidebar() {
             {planInfo?.allowCoupons === false && lockBadge("BASIC")}
           </Link>
 
-          {sectionLabel("النمو والاشتراك")}
+          {sectionLabel("التقارير والاشتراك")}
 
           <Link href="/dashboard/analytics" className={linkCls(isAnalyticsActive)}>
             <BarChart3 className="w-4 h-4 shrink-0" />
@@ -233,7 +233,7 @@ export default function Sidebar() {
       </div>
 
       {/* Plan Usage & Upgrade Footer */}
-      <div className="p-3 space-y-2.5 border-t border-border-ui bg-surface/50">
+      <div className="p-3 space-y-2 border-t border-border-ui bg-surface">
         {profile && (
           <Link
             href="/dashboard/settings"
@@ -243,30 +243,30 @@ export default function Sidebar() {
               <img
                 src={profile.avatarUrl.startsWith("http") ? profile.avatarUrl : `${storageBaseUrl}/${profile.avatarUrl}`}
                 alt={`${profile.firstName} ${profile.lastName}`}
-                className="w-8 h-8 rounded-xl object-cover border-2 border-border-ui shrink-0 shadow-sm"
+                className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
               />
             ) : (
-              <span className="w-8 h-8 rounded-xl gradient-primary text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
+              <span className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
                 {`${profile.firstName} ${profile.lastName}`.trim().charAt(0) || "م"}
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground truncate">{`${profile.firstName} ${profile.lastName}`.trim() || "المعلم"}</p>
-              <p className="text-[10px] font-bold text-muted group-hover:text-primary-600 transition-colors">إعدادات الحساب</p>
+              <p className="text-xs font-bold text-foreground truncate">{`${profile.firstName} ${profile.lastName}`.trim() || "المعلم"}</p>
+              <p className="text-[10px] text-muted group-hover:text-primary-600 transition-colors">إعدادات الحساب</p>
             </div>
             <ChevronLeft className="w-3.5 h-3.5 text-muted shrink-0" />
           </Link>
         )}
 
         {planInfo && (
-          <div className="p-3 bg-surface-hover rounded-2xl border border-border-ui space-y-2 shadow-sm">
+          <div className="p-3 bg-surface-hover rounded-xl border border-border-ui space-y-2">
             <div className="flex items-center justify-between">
-              <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${badge.color}`}>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge.color}`}>
                 {badge.label}
               </span>
               <button
                 onClick={() => router.push("/dashboard/subscription")}
-                className="text-[10px] font-black text-primary-700 dark:text-primary-300 hover:text-accent-600 transition-colors"
+                className="text-[10px] font-bold text-primary-600 hover:underline"
               >
                 ترقية الباقة
               </button>
@@ -276,14 +276,14 @@ export default function Sidebar() {
             <div className="space-y-1">
               <div className="flex justify-between text-[10px] font-bold text-muted">
                 <span>استهلاك الكورسات:</span>
-                <span className={isCoursesMaxed ? "text-danger-500 font-black" : "text-foreground font-black"}>
+                <span className={isCoursesMaxed ? "text-danger-500 font-black" : "text-foreground font-bold"}>
                   {planInfo.coursesUsed} من {planInfo.coursesLimit >= 999 ? "∞" : planInfo.coursesLimit}
                 </span>
               </div>
-              <div className="w-full bg-border-ui/60 rounded-full h-1.5 overflow-hidden">
+              <div className="w-full bg-border-ui rounded-full h-1.5 overflow-hidden">
                 <div
                   className={`h-1.5 rounded-full transition-all ${
-                    isCoursesMaxed ? "bg-danger-500" : "gradient-primary"
+                    isCoursesMaxed ? "bg-danger-500" : "bg-primary-600"
                   }`}
                   style={{
                     width: `${Math.min(100, (planInfo.coursesUsed / (planInfo.coursesLimit || 1)) * 100)}%`,
@@ -297,10 +297,10 @@ export default function Sidebar() {
         <Link
           href="/"
           target="_blank"
-          className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-border-ui bg-surface text-foreground/80 hover:bg-surface-hover hover:text-primary-600 transition-colors text-xs font-bold shadow-sm group"
+          className="flex items-center justify-between px-3 py-2 rounded-xl border border-border-ui bg-background text-foreground/80 hover:bg-surface-hover hover:text-primary-600 transition-colors text-xs font-bold group"
         >
           <div className="flex items-center gap-2">
-            <ExternalLink className="w-3.5 h-3.5 text-accent-500 group-hover:scale-110 transition-transform" />
+            <ExternalLink className="w-3.5 h-3.5 text-primary-600 group-hover:scale-105 transition-transform" />
             <span>معاينة متجر الطلاب</span>
           </div>
           <span className="text-[10px] text-muted font-mono">↖</span>
@@ -315,7 +315,7 @@ export default function Sidebar() {
       <header className="lg:hidden fixed top-0 inset-x-0 z-40 flex items-center justify-between px-4 py-3 bg-surface/90 backdrop-blur-2xl border-b border-border-ui">
         <div className="flex items-center gap-3">
           <RiwaqLogo className="w-8 h-8 shadow-sm" />
-          <span className="font-black text-sm text-foreground">منصة رِواق</span>
+          <span className="font-bold text-sm text-foreground">منصة رِواق</span>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -340,7 +340,7 @@ export default function Sidebar() {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-72 bg-surface/95 backdrop-blur-2xl border-e border-border-ui shadow-sm flex-col h-screen sticky top-0 z-30 transition-all">
+      <aside className="hidden lg:flex w-72 bg-surface border-e border-border-ui shadow-sm flex-col h-screen sticky top-0 z-30 transition-all">
         {navContent}
       </aside>
     </>

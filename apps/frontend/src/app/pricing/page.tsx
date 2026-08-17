@@ -89,10 +89,10 @@ export default function PricingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary-500/30 overflow-x-hidden" dir="rtl">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary-500/20 overflow-x-hidden" dir="rtl">
       {/* ===== NAVBAR ===== */}
-      <header className="sticky top-0 z-50 border-b border-border-ui bg-background/90 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-5 h-18 flex items-center justify-between">
+      <header className="sticky top-0 z-50 border-b border-border-ui bg-surface/90 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-5 h-16 md:h-18 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
             <RiwaqLogo showText size="md" />
           </Link>
@@ -101,18 +101,18 @@ export default function PricingPage() {
             <Link href="/#features" className="hover:text-primary-600 transition-colors">المميزات</Link>
             <Link href="/#simulator" className="hover:text-primary-600 transition-colors">حاسبة الأرباح</Link>
             <Link href="/#how-it-works" className="hover:text-primary-600 transition-colors">طريقة العمل</Link>
-            <Link href="/pricing" className="text-primary-600 dark:text-primary-400 font-black">الباقات والأسعار</Link>
+            <Link href="/pricing" className="text-primary-600 dark:text-primary-400 font-bold">الباقات والأسعار</Link>
             <Link href="/#testimonials" className="hover:text-primary-600 transition-colors">آراء المعلمين</Link>
           </nav>
 
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <Link href="/login" className="hidden sm:block text-sm font-bold px-4 py-2 hover:text-primary-600 transition-colors">
+            <Link href="/login" className="hidden sm:block text-sm font-bold px-3 py-2 hover:text-primary-600 transition-colors">
               تسجيل الدخول
             </Link>
             <Link
               href="/register"
-              className="text-sm font-black text-white gradient-primary hover:gradient-primary-hover rounded-xl px-5 py-2.5 shadow-lg shadow-primary-700/25 transition-all"
+              className="text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 rounded-xl px-5 py-2.5 shadow-sm transition-all"
             >
               أنشئ أكاديميتك
             </Link>
@@ -128,22 +128,19 @@ export default function PricingPage() {
       </header>
 
       {/* ===== HERO ===== */}
-      <section className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28">
-        <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)] pointer-events-none"></div>
-        <div className="absolute -top-24 start-1/3 w-[500px] h-[300px] bg-gradient-to-b from-primary-500/15 via-accent-500/10 to-transparent blur-[120px] pointer-events-none"></div>
-
-        <div className="relative max-w-5xl mx-auto px-5 text-center space-y-6">
+      <section className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-24">
+        <div className="max-w-5xl mx-auto px-5 text-center space-y-5">
           <Reveal>
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary-500/30 bg-primary-50/80 dark:bg-primary-500/10 text-xs font-black text-primary-800 dark:text-primary-300">
-              <Sparkles className="w-3.5 h-3.5 text-accent-500" />
-              <span>اشتراكات واضحة بدون عمولات خفية</span>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary-200 dark:border-primary-500/20 bg-primary-50 dark:bg-primary-500/10 text-xs font-bold text-primary-700 dark:text-primary-300">
+              <Sparkles className="w-3.5 h-3.5 text-primary-600" />
+              <span>اشتراكات واضحة بدون أي عمولات خفية</span>
             </div>
           </Reveal>
 
           <Reveal delay={100}>
-            <h1 className="text-4xl md:text-6xl font-black leading-tight tracking-tight text-foreground text-balance">
+            <h1 className="text-4xl md:text-5xl font-black leading-tight tracking-tight text-foreground text-balance">
               استثمر في نمو أكاديميتك
-              <span className="block text-gradient-vibrant py-1">بالباقة التي تناسب تطلعاتك</span>
+              <span className="block text-primary-600 dark:text-primary-400 py-1">بالباقة التي تناسب تطلعاتك</span>
             </h1>
           </Reveal>
 
@@ -155,12 +152,12 @@ export default function PricingPage() {
 
           {/* Billing Switcher */}
           <Reveal delay={300}>
-            <div className="pt-4 inline-flex items-center gap-3 rounded-full border border-border-ui bg-surface p-1.5 shadow-sm">
+            <div className="pt-4 inline-flex items-center gap-2 rounded-full border border-border-ui bg-surface p-1 shadow-sm">
               <button
                 onClick={() => setBillingCycle("monthly")}
-                className={`px-6 py-2.5 rounded-full text-sm font-bold transition-all ${
+                className={`px-5 py-2 rounded-full text-sm font-bold transition-all ${
                   billingCycle === "monthly"
-                    ? "gradient-primary text-white shadow-md shadow-primary-700/30"
+                    ? "bg-primary-600 text-white shadow-sm"
                     : "text-muted hover:text-foreground"
                 }`}
               >
@@ -168,9 +165,9 @@ export default function PricingPage() {
               </button>
               <button
                 onClick={() => setBillingCycle("yearly")}
-                className={`px-6 py-2.5 rounded-full text-sm font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-5 py-2 rounded-full text-sm font-bold transition-all flex items-center gap-1.5 ${
                   billingCycle === "yearly"
-                    ? "gradient-gold text-white shadow-md shadow-accent-600/30"
+                    ? "bg-primary-600 text-white shadow-sm"
                     : "text-muted hover:text-foreground"
                 }`}
               >
@@ -194,43 +191,42 @@ export default function PricingPage() {
                 : plan.priceYearly;
 
             return (
-              <Reveal key={plan.name} delay={i * 100} className="h-full">
+              <Reveal key={plan.name} delay={i * 70} className="h-full">
                 <div
-                  className={`relative flex flex-col rounded-3xl p-8 h-full transition-all duration-300 ${
+                  className={`relative flex flex-col rounded-2xl p-7 h-full transition-all duration-200 ${
                     plan.highlight
-                      ? "bg-surface-hover/80 dark:bg-slate-900 text-foreground shadow-2xl border-2 border-accent-400 shadow-accent-600/15 lg:-translate-y-4"
+                      ? "bg-secondary-900 text-white shadow-xl border-2 border-primary-500 lg:-translate-y-3"
                       : "border border-border-ui bg-surface hover:border-primary-400"
                   }`}
                 >
                   {plan.highlight && (
-                    <span className="absolute -top-4 right-8 gradient-gold text-white text-[11px] font-black px-4 py-1.5 rounded-full shadow-lg shadow-accent-600/40 flex items-center gap-1.5">
-                      <Sparkles className="w-3 h-3" />
+                    <span className="absolute -top-3.5 right-6 bg-primary-600 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-md">
                       الأكثر طلباً
                     </span>
                   )}
 
-                  <h3 className="font-black text-xl">{plan.name}</h3>
-                  <div className="mt-4 mb-2 flex items-baseline gap-1.5">
-                    <span className="text-4xl md:text-5xl font-black tracking-tight">{price}</span>
-                    <span className="text-xs font-bold text-muted">
+                  <h3 className="font-black text-lg">{plan.name}</h3>
+                  <div className="mt-3.5 mb-1.5 flex items-baseline gap-1.5">
+                    <span className="text-4xl font-black tracking-tight">{price}</span>
+                    <span className={`text-xs font-bold ${plan.highlight ? "text-white/70" : "text-muted"}`}>
                       {"price" in plan ? "مجاناً" : "ج.م / " + (billingCycle === "monthly" ? "شهرياً" : "سنوياً")}
                     </span>
                   </div>
-                  <p className="text-xs text-muted font-medium mb-6">{plan.desc}</p>
+                  <p className={`text-xs font-medium mb-6 ${plan.highlight ? "text-white/60" : "text-muted"}`}>{plan.desc}</p>
 
-                  <div className="h-px bg-border-ui mb-6"></div>
+                  <div className={`h-px mb-6 ${plan.highlight ? "bg-white/10" : "bg-border-ui"}`}></div>
 
-                  <ul className="space-y-3.5 text-xs font-bold mb-8 flex-1">
+                  <ul className="space-y-3 text-xs font-bold mb-8 flex-1">
                     {plan.features.map((f) => (
                       <li key={f} className="flex items-start gap-2.5 leading-relaxed">
                         <span
-                          className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center ${
+                          className={`mt-0.5 w-4 h-4 shrink-0 rounded-full flex items-center justify-center ${
                             plan.highlight
-                              ? "gradient-gold text-white"
+                              ? "bg-primary-600 text-white"
                               : "bg-primary-50 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
                           }`}
                         >
-                          <Check className="w-3 h-3" strokeWidth={3} />
+                          <Check className="w-2.5 h-2.5" strokeWidth={3} />
                         </span>
                         <span>{f}</span>
                       </li>
@@ -239,10 +235,10 @@ export default function PricingPage() {
 
                   <Link
                     href={plan.href}
-                    className={`block text-center py-3.5 rounded-xl font-black text-sm transition-all ${
+                    className={`block text-center py-3 rounded-xl font-bold text-sm transition-all ${
                       plan.highlight
-                        ? "gradient-gold hover:gradient-gold-hover text-white shadow-lg shadow-accent-600/30 hover:scale-[1.02]"
-                        : "border-2 border-border-ui bg-surface hover:border-primary-500 hover:text-primary-600"
+                        ? "bg-primary-600 hover:bg-primary-500 text-white shadow-md"
+                        : "border border-border-ui bg-surface hover:bg-surface-hover hover:border-primary-400 text-foreground"
                     }`}
                   >
                     {plan.cta}
@@ -255,28 +251,28 @@ export default function PricingPage() {
       </section>
 
       {/* ===== FAQS ===== */}
-      <section className="py-20 bg-surface/50 border-t border-border-ui">
+      <section className="py-20 bg-surface border-t border-border-ui">
         <div className="max-w-3xl mx-auto px-5">
           <div className="text-center mb-12">
             <h2 className="text-2xl md:text-3xl font-black text-foreground">الأسئلة الشائعة حول الباقات</h2>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-3">
             {faqs.map((f, i) => (
               <div
                 key={f.q}
-                className={`rounded-2xl border bg-surface overflow-hidden transition-colors ${
-                  openFaq === i ? "border-primary-400 shadow-md" : "border-border-ui"
+                className={`rounded-2xl border bg-background overflow-hidden transition-colors ${
+                  openFaq === i ? "border-primary-400" : "border-border-ui"
                 }`}
               >
                 <button
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full flex items-center justify-between gap-4 px-6 py-5 text-start font-black text-base text-foreground"
+                  className="w-full flex items-center justify-between gap-4 px-6 py-4.5 text-start font-black text-sm md:text-base text-foreground"
                 >
                   <span>{f.q}</span>
                   <span
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 ${
-                      openFaq === i ? "gradient-primary text-white rotate-180" : "bg-surface-hover text-muted"
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 ${
+                      openFaq === i ? "bg-primary-600 text-white rotate-180" : "bg-surface-hover text-muted"
                     }`}
                   >
                     <ChevronDown className="w-4 h-4" />
@@ -294,7 +290,7 @@ export default function PricingPage() {
       </section>
 
       {/* ===== FOOTER ===== */}
-      <footer className="border-t border-border-ui bg-secondary-900 text-white py-12">
+      <footer className="border-t border-border-ui bg-secondary-950 text-white py-10">
         <div className="max-w-7xl mx-auto px-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-white/70">
           <RiwaqLogo showText size="sm" />
           <p>© {new Date().getFullYear()} منصة رِواق التعليمية. جميع الحقوق محفوظة.</p>

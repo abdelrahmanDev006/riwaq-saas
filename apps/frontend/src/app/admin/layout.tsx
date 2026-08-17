@@ -93,10 +93,8 @@ export default function SuperAdminLayout({
   // If not logged in as SUPER_ADMIN, present sleek login screen
   if (!user || user.role !== "SUPER_ADMIN") {
     return (
-      <div className="min-h-screen bg-background text-foreground font-sans relative overflow-hidden selection:bg-primary-500/30" dir="rtl">
+      <div className="min-h-screen bg-background text-foreground font-sans relative overflow-hidden selection:bg-primary-500/20" dir="rtl">
         <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_70%)] pointer-events-none"></div>
-        <div className="absolute -top-32 -start-32 w-[500px] h-[400px] bg-gradient-to-b from-primary-500/15 via-accent-500/10 to-transparent blur-[120px] pointer-events-none"></div>
-        <div className="absolute bottom-0 -end-32 w-[450px] h-[350px] bg-gradient-to-t from-primary-500/10 to-transparent blur-[110px] pointer-events-none"></div>
 
         <div className="absolute top-6 end-6 z-20">
           <ThemeToggle />
@@ -111,34 +109,34 @@ export default function SuperAdminLayout({
 
             <h2 className="text-4xl xl:text-5xl font-black leading-[1.18] tracking-tight text-foreground text-balance">
               لوحة تحكم المنصة
-              <span className="block text-gradient-vibrant py-1">إدارة شاملة لجميع الأكاديميات</span>
+              <span className="block text-primary-600 dark:text-primary-400 py-1">إدارة شاملة لجميع الأكاديميات</span>
             </h2>
 
-            <ul className="mt-6 space-y-5">
+            <ul className="mt-4 space-y-4">
               <li className="flex items-start gap-4">
-                <span className="mt-0.5 w-12 h-12 shrink-0 rounded-2xl border border-primary-500/20 bg-primary-50/80 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 flex items-center justify-center icon-bounce shadow-sm">
-                  <ShieldCheck className="w-6 h-6" />
+                <span className="mt-0.5 w-11 h-11 shrink-0 rounded-xl border border-primary-200 dark:border-primary-500/20 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center icon-bounce">
+                  <ShieldCheck className="w-5 h-5" />
                 </span>
                 <div>
-                  <p className="font-black text-base">إدارة آمنة ومشفرة بالكامل</p>
+                  <p className="font-bold text-base">إدارة آمنة ومشفرة بالكامل</p>
                   <p className="text-sm text-muted font-medium leading-relaxed mt-0.5">تحكم فائق في صلاحيات المستأجرين والوصول للنظام.</p>
                 </div>
               </li>
               <li className="flex items-start gap-4">
-                <span className="mt-0.5 w-12 h-12 shrink-0 rounded-2xl border border-primary-500/20 bg-primary-50/80 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 flex items-center justify-center icon-bounce shadow-sm">
-                  <Wallet className="w-6 h-6" />
+                <span className="mt-0.5 w-11 h-11 shrink-0 rounded-xl border border-primary-200 dark:border-primary-500/20 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center icon-bounce">
+                  <Wallet className="w-5 h-5" />
                 </span>
                 <div>
-                  <p className="font-black text-base">متابعة مالية وتقارير نمو</p>
+                  <p className="font-bold text-base">متابعة مالية وتقارير نمو</p>
                   <p className="text-sm text-muted font-medium leading-relaxed mt-0.5">إيرادات الاشتراكات والمستخدمين النشطين في لوحة واحدة.</p>
                 </div>
               </li>
               <li className="flex items-start gap-4">
-                <span className="mt-0.5 w-12 h-12 shrink-0 rounded-2xl border border-primary-500/20 bg-primary-50/80 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 flex items-center justify-center icon-bounce shadow-sm">
-                  <Building2 className="w-6 h-6" />
+                <span className="mt-0.5 w-11 h-11 shrink-0 rounded-xl border border-primary-200 dark:border-primary-500/20 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center icon-bounce">
+                  <Building2 className="w-5 h-5" />
                 </span>
                 <div>
-                  <p className="font-black text-base">إدارة شاملة لجميع الأكاديميات</p>
+                  <p className="font-bold text-base">إدارة شاملة لجميع الأكاديميات</p>
                   <p className="text-sm text-muted font-medium leading-relaxed mt-0.5">مراقبة الأداء وتفعيل الباقات وإدارة المستأجرين بنقرة واحدة.</p>
                 </div>
               </li>
@@ -147,20 +145,20 @@ export default function SuperAdminLayout({
 
           {/* Login form side */}
           <div>
-            <div className="glass-panel border border-border-ui rounded-3xl p-8 md:p-11 shadow-2xl shadow-primary-900/10">
+            <div className="glass-panel border border-border-ui rounded-3xl p-8 md:p-10 shadow-xl">
               <div className="mb-8 text-center">
                 <div className="lg:hidden flex items-center justify-center mb-6">
                   <RiwaqLogo showText size="md" />
                 </div>
-                <div className="w-16 h-16 rounded-2xl gradient-primary shadow-xl shadow-primary-700/25 flex items-center justify-center mx-auto mb-4">
-                  <ShieldCheck className="w-8 h-8 text-white" />
+                <div className="w-14 h-14 rounded-xl bg-primary-600 shadow-md shadow-primary-600/20 flex items-center justify-center mx-auto mb-4 text-white">
+                  <ShieldCheck className="w-7 h-7" />
                 </div>
-                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">بوابة الإدارة العليا</h1>
-                <p className="mt-2 text-sm text-muted font-medium leading-relaxed">يرجى تسجيل الدخول للوصول إلى لوحة التحكم</p>
+                <h1 className="text-2xl font-black tracking-tight text-foreground">بوابة الإدارة العليا</h1>
+                <p className="mt-1.5 text-sm text-muted font-medium leading-relaxed">يرجى تسجيل الدخول للوصول إلى لوحة التحكم</p>
               </div>
 
               {loginError && (
-                <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+                <div className="mb-5 p-3.5 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center">
                   {loginError}
                 </div>
               )}
@@ -195,7 +193,7 @@ export default function SuperAdminLayout({
                 <button
                   type="submit"
                   disabled={loggingIn}
-                  className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-sm shadow-lg shadow-primary-700/25 hover:scale-[1.01] active:scale-95 transition-all disabled:opacity-50"
+                  className="w-full py-3.5 mt-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
                 >
                   {loggingIn ? "جاري التحقق والدخول..." : "تسجيل الدخول كـ Super Admin"}
                 </button>
@@ -214,30 +212,28 @@ export default function SuperAdminLayout({
   }
 
   const linkCls = (active: boolean) =>
-    `flex items-center gap-3.5 px-4 py-3 rounded-2xl font-bold text-xs transition-all ${
+    `flex items-center gap-3.5 px-4 py-2.5 rounded-xl font-bold text-xs transition-colors ${
       active
-        ? "gradient-primary text-white shadow-md shadow-primary-700/25 font-black scale-[1.01]"
+        ? "bg-primary-600 text-white shadow-sm"
         : "text-muted hover:bg-surface-hover hover:text-foreground"
     }`;
 
   return (
     <div className="flex h-screen bg-background overflow-hidden relative text-foreground font-sans" dir="rtl">
-      <div className="absolute inset-0 z-0 bg-mesh opacity-20 pointer-events-none"></div>
-
       {/* Super Admin Sidebar */}
-      <aside className="w-72 bg-surface/95 backdrop-blur-2xl border-e border-border-ui shadow-sm flex flex-col z-20 transition-all">
+      <aside className="w-72 bg-surface border-e border-border-ui shadow-sm flex flex-col z-20 transition-all">
         <div className="p-6 border-b border-border-ui flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
-            <RiwaqLogo className="w-10 h-10 shadow-md shadow-primary-700/25" />
+            <RiwaqLogo className="w-9 h-9 shadow-sm" />
             <div>
               <h2 className="text-base font-black text-foreground tracking-tight leading-tight">منصة رِواق</h2>
-              <p className="text-[10px] text-accent-600 dark:text-accent-400 font-bold mt-0.5">الإدارة العليا العامة</p>
+              <p className="text-[10px] text-muted font-bold mt-0.5">الإدارة العليا العامة</p>
             </div>
           </Link>
           <ThemeToggle />
         </div>
 
-        <nav className="flex-1 p-4 flex flex-col gap-1.5 overflow-y-auto sidebar-scroll">
+        <nav className="flex-1 p-4 flex flex-col gap-1 overflow-y-auto sidebar-scroll">
           <Link href="/admin" className={linkCls(pathname === "/admin")}>
             <LayoutDashboard className="w-4 h-4 shrink-0" />
             <span>لوحة القيادة والمؤشرات</span>
@@ -265,16 +261,16 @@ export default function SuperAdminLayout({
         </nav>
 
         {/* Admin Profile Footer */}
-        <div className="p-4 border-t border-border-ui bg-surface/50">
-          <div className="flex items-center justify-between bg-surface-hover p-3 rounded-2xl border border-border-ui">
+        <div className="p-4 border-t border-border-ui bg-surface">
+          <div className="flex items-center justify-between bg-surface-hover p-3 rounded-xl border border-border-ui">
             <div className="overflow-hidden min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground truncate">{user.name || "مدير النظام"}</p>
+              <p className="text-xs font-bold text-foreground truncate">{user.name || "مدير النظام"}</p>
               <p className="text-[10px] text-muted truncate font-mono" dir="ltr">{user.email}</p>
             </div>
             <button
               onClick={handleLogout}
               title="تسجيل الخروج"
-              className="p-2 text-danger-600 dark:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-500/10 rounded-xl transition-colors shrink-0"
+              className="p-1.5 text-danger-600 dark:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-500/10 rounded-lg transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
