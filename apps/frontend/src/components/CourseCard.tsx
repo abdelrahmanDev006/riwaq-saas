@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { BookOpen, Star } from "lucide-react";
+import { BookOpen, Star, Play, Sparkles, ShieldCheck, ArrowLeft } from "lucide-react";
 
 interface Course {
   id: string;
@@ -25,7 +25,7 @@ export default function CourseCard({ course, isSuspended = false }: CourseCardPr
   const handleClick = (e: React.MouseEvent) => {
     if (isSuspended) {
       e.preventDefault();
-      alert("حسابك موقوف مؤقتاً في هذه الأكاديمية. لا يمكنك الدخول لمحتوى الدورة أو الشراء. يرجى التواصل مع الدعم الفني لإعادة تفعيل الحساب.");
+      alert("حسابك موقوف مؤقتاً في هذه الأكاديمية. لا يمكنك الدخول لمحتوى الدورة أو الشراء. يرجى التواصل مع الإدارة.");
     }
   };
 
@@ -36,85 +36,114 @@ export default function CourseCard({ course, isSuspended = false }: CourseCardPr
     <Link
       href={`/courses/${course.id}`}
       onClick={handleClick}
-      className={`group flex flex-col glass-card rounded-2xl overflow-hidden hover:shadow-xl hover:shadow-primary-500/10 hover:-translate-y-1 transition-all duration-300 ${isSuspended ? "border-danger-200/50 bg-danger-50/10" : "border-border-ui"}`}
+      className={`group flex flex-col glass-card rounded-3xl overflow-hidden hover:shadow-2xl hover:shadow-primary-800/15 hover:-translate-y-1.5 transition-all duration-300 ${
+        isSuspended ? "border-danger-300/60 bg-danger-50/10" : "border-border-ui"
+      }`}
     >
-      {/* Thumbnail */}
-      <div className="relative h-52 w-full bg-surface-hover/50 overflow-hidden border-b border-border-ui/50">
-        <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay"></div>
+      {/* Thumbnail Container */}
+      <div className="relative h-56 w-full bg-surface-hover overflow-hidden border-b border-border-ui/60">
+        <div className="absolute inset-0 bg-mesh opacity-15 mix-blend-overlay"></div>
         {course.thumbnailUrl ? (
-          <Image src={course.thumbnailUrl} alt={course.title} fill className={`object-cover transition-transform duration-700 ${isSuspended ? "grayscale" : "group-hover:scale-110"}`} />
+          <Image
+            src={course.thumbnailUrl}
+            alt={course.title}
+            fill
+            className={`object-cover transition-transform duration-700 ${isSuspended ? "grayscale" : "group-hover:scale-108"}`}
+          />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <div className="w-20 h-20 rounded-2xl gradient-primary text-white flex items-center justify-center shadow-xl shadow-primary-500/30 group-hover:scale-110 transition-transform duration-500">
-              <BookOpen className="w-9 h-9" />
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary-900/10 via-surface to-accent-500/10">
+            <div className="w-20 h-20 rounded-2xl gradient-primary text-white flex items-center justify-center shadow-xl shadow-primary-700/25 group-hover:scale-110 transition-transform duration-500">
+              <BookOpen className="w-9 h-9 text-white" />
             </div>
           </div>
         )}
 
-        <div className="absolute top-4 start-4 flex items-center gap-2">
+        {/* Play Icon overlay on hover */}
+        <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+          <div className="w-14 h-14 rounded-full gradient-gold text-white flex items-center justify-center shadow-xl shadow-accent-600/40 scale-75 group-hover:scale-100 transition-transform duration-300">
+            <Play className="w-6 h-6 fill-white text-white translate-x-[-1px]" />
+          </div>
+        </div>
+
+        {/* Top Badges */}
+        <div className="absolute top-4 start-4 flex items-center gap-2 z-10">
           {isSuspended ? (
-            <span className="bg-danger-600/90 backdrop-blur text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm">موقوف</span>
+            <span className="bg-danger-600 text-white px-3.5 py-1 rounded-full text-[11px] font-black shadow-md">
+              الحساب موقوف
+            </span>
           ) : (
-            <span className="bg-background/85 backdrop-blur border border-border-ui px-3 py-1.5 rounded-full text-[11px] font-bold text-foreground shadow-sm">
-              محاضرة مسجلة
+            <span className="bg-background/90 backdrop-blur-md border border-border-ui px-3.5 py-1 rounded-full text-[11px] font-black text-foreground shadow-sm flex items-center gap-1.5">
+              <Sparkles className="w-3 h-3 text-accent-500" />
+              محاضرة معتمدة
             </span>
           )}
         </div>
 
+        {/* Free Badge */}
         {isFree && !isSuspended && (
-          <div className="absolute bottom-4 end-4 gradient-primary text-white px-3 py-1.5 rounded-lg text-[11px] font-black shadow-lg shadow-primary-500/30">
-            مجانية
+          <div className="absolute bottom-4 end-4 gradient-gold text-white px-3.5 py-1 rounded-xl text-xs font-black shadow-lg shadow-accent-600/30 z-10">
+            مجانية بالكامل
           </div>
         )}
       </div>
 
-      {/* Body */}
-      <div className="p-5 md:p-6 flex flex-col flex-1 gap-3">
-        <h3 className="text-lg font-black text-foreground line-clamp-1 leading-snug group-hover:text-primary-500 transition-colors">
+      {/* Content Body */}
+      <div className="p-6 flex flex-col flex-1 gap-3.5">
+        <h3 className="text-lg font-black text-foreground line-clamp-1 leading-snug group-hover:text-primary-600 transition-colors">
           {course.title}
         </h3>
 
-        <p className="text-muted text-sm line-clamp-2 flex-1 leading-relaxed font-medium">
-          {course.description || "لا يوجد وصف متاح لهذه المحاضرة حالياً."}
+        <p className="text-muted text-xs line-clamp-2 flex-1 leading-relaxed font-medium">
+          {course.description || "تصفح المحتوى والدروس المتاحة في هذه المحاضرة لتطوير مهاراتك بشكل متكامل."}
         </p>
 
-        {hasRating && (
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1" dir="ltr">
+        {/* Rating Stars */}
+        {hasRating ? (
+          <div className="flex items-center gap-2 pt-1">
+            <span className="inline-flex items-center gap-0.5" dir="ltr">
               {[1, 2, 3, 4, 5].map((star) => (
                 <Star
                   key={star}
                   className={`w-3.5 h-3.5 ${
-                    star <= Math.round(course.avgRating!) ? "fill-amber-400 text-amber-400" : "fill-border-ui text-border-ui"
+                    star <= Math.round(course.avgRating!)
+                      ? "fill-amber-400 text-amber-400"
+                      : "fill-border-ui text-border-ui"
                   }`}
                 />
               ))}
             </span>
-            <span className="text-xs font-bold text-muted">
-              {course.avgRating} ({course.ratingCount})
+            <span className="text-xs font-black text-foreground">
+              {course.avgRating} <span className="text-muted font-normal">({course.ratingCount} تقييم)</span>
             </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 text-xs font-bold text-muted pt-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-primary-500" />
+            <span>مشاهدة آمنة ومحمية</span>
           </div>
         )}
 
+        {/* Price & Action Footer */}
         <div className="flex items-center justify-between pt-4 mt-auto border-t border-border-ui/60">
-          <span className="text-xl font-black text-foreground flex items-baseline gap-1">
+          <div className="flex items-baseline gap-1">
             {!isFree ? (
               <>
-                {Number(course.price)}
+                <span className="text-2xl font-black text-foreground">{Number(course.price)}</span>
                 <span className="text-xs font-bold text-muted">ج.م</span>
               </>
             ) : (
-              <span className="text-success-600 dark:text-success-400 font-bold text-base">مجانًا</span>
+              <span className="text-success-600 dark:text-success-400 font-black text-lg">مجاناً</span>
             )}
-          </span>
+          </div>
 
           {isSuspended ? (
             <span className="text-[11px] font-bold text-danger-600 bg-danger-50 dark:bg-danger-500/10 px-3 py-1.5 rounded-xl border border-danger-200 dark:border-danger-500/20">
-              الحساب موقوف
+              موقوف
             </span>
           ) : (
-            <span className="flex items-center justify-center w-9 h-9 rounded-full bg-surface-hover group-hover:gradient-primary group-hover:text-white text-foreground transition-all shadow-sm group-hover:scale-110">
-              <svg className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"></path></svg>
+            <span className="inline-flex items-center gap-1.5 text-xs font-black text-primary-700 dark:text-primary-300 group-hover:text-accent-600 transition-colors">
+              <span>عرض المحاضرة</span>
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-1 transition-transform" />
             </span>
           )}
         </div>

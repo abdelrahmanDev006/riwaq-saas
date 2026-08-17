@@ -1,25 +1,26 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Check, ShieldCheck, Sparkles, Wallet, GraduationCap } from "lucide-react";
 import Reveal from "@/components/Reveal";
+import RiwaqLogo from "@/components/RiwaqLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const highlights = [
   {
     icon: ShieldCheck,
-    title: "حماية صارمة للمحتوى",
-    desc: "فيديوهات محمية وعلامة مائية لتظل دوراتك حصرية.",
+    title: "حماية مشددة للمحاضرات",
+    desc: "مشغل فيديو آمن وعلامة مائية ذكية لحماية محتواك الحصري.",
   },
   {
     icon: Wallet,
     title: "دفع مباشر بلا عمولات",
-    desc: "فودافون كاش وإنستا باي مع موافقات بنقرة واحدة.",
+    desc: "استقبل أموالك عبر فودافون كاش وإنستا باي بنقرة واحدة.",
   },
   {
     icon: GraduationCap,
-    title: "لوحة إدارة متكاملة",
-    desc: "كورسات وطلاب وتقارير في نظام واحد أنيق.",
+    title: "صرح تعليمي متكامل",
+    desc: "كورسات، طلاب، اختبارات، وتقارير في لوحة تحكم واحدة.",
   },
 ];
 
@@ -32,38 +33,41 @@ interface AuthShellProps {
 export default function AuthShell({ title, subtitle, children }: AuthShellProps) {
   return (
     <div className="min-h-screen bg-background text-foreground font-sans relative overflow-hidden selection:bg-primary-500/30" dir="rtl">
+      {/* Background patterns */}
       <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_70%)] pointer-events-none"></div>
-      <div className="absolute -top-32 -start-32 w-[500px] h-[400px] bg-gradient-to-b from-primary-500/15 to-transparent blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-0 -end-32 w-[450px] h-[350px] bg-gradient-to-t from-secondary-500/10 to-transparent blur-[110px] pointer-events-none"></div>
+      <div className="absolute -top-32 -start-32 w-[550px] h-[400px] bg-gradient-to-b from-primary-500/15 via-accent-500/10 to-transparent blur-[130px] pointer-events-none"></div>
+      <div className="absolute bottom-0 -end-32 w-[500px] h-[350px] bg-gradient-to-t from-primary-500/10 to-transparent blur-[120px] pointer-events-none"></div>
 
-      <div className="relative max-w-6xl mx-auto px-5 py-10 md:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center min-h-[100svh]">
-        {/* Brand / marketing side */}
-        <div className="hidden lg:flex flex-col justify-center">
+      {/* Top right theme toggle */}
+      <div className="absolute top-6 end-6 z-20">
+        <ThemeToggle />
+      </div>
+
+      <div className="relative max-w-7xl mx-auto px-5 py-10 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center min-h-[100svh]">
+        {/* Brand Side */}
+        <div className="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-8">
           <Reveal>
-            <Link href="/" className="flex items-center gap-3 group w-fit">
-              <div className="relative w-12 h-12 rounded-2xl overflow-hidden border border-primary-300 group-hover:scale-105 transition-transform shadow-md">
-                <Image src="/logo.jpg" alt="منصة رِواق التعليمية" fill className="object-cover" />
-              </div>
-              <span className="text-xl font-black tracking-tight">منصة رِواق التعليمية</span>
+            <Link href="/" className="inline-flex items-center gap-3 group w-fit">
+              <RiwaqLogo showText size="lg" />
             </Link>
           </Reveal>
 
           <Reveal delay={120}>
-            <h2 className="mt-8 text-4xl xl:text-5xl font-black leading-[1.15] tracking-tight text-balance">
-              أكاديميتك الخاصة
-              <span className="block text-gradient-vibrant py-1">على الإنترنت في دقائق</span>
+            <h2 className="text-4xl xl:text-5xl font-black leading-[1.18] tracking-tight text-foreground text-balance">
+              صرحك التعليمي المستقل
+              <span className="block text-gradient-vibrant py-1">جاهز للانطلاق في دقائق</span>
             </h2>
           </Reveal>
 
           <Reveal delay={240}>
-            <ul className="mt-9 space-y-5">
+            <ul className="space-y-5">
               {highlights.map((p) => (
                 <li key={p.title} className="flex items-start gap-4">
-                  <span className="mt-0.5 w-11 h-11 shrink-0 rounded-xl border border-primary-100 dark:border-primary-500/20 bg-primary-50/70 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center icon-bounce">
-                    <p.icon className="w-5 h-5" />
+                  <span className="mt-0.5 w-12 h-12 shrink-0 rounded-2xl border border-primary-500/20 bg-primary-50/80 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 flex items-center justify-center icon-bounce shadow-sm">
+                    <p.icon className="w-6 h-6" />
                   </span>
                   <div>
-                    <p className="font-black text-base">{p.title}</p>
+                    <p className="font-black text-base text-foreground">{p.title}</p>
                     <p className="text-sm text-muted font-medium leading-relaxed mt-0.5">{p.desc}</p>
                   </div>
                 </li>
@@ -72,32 +76,30 @@ export default function AuthShell({ title, subtitle, children }: AuthShellProps)
           </Reveal>
 
           <Reveal delay={340}>
-            <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-bold text-muted">
-              <span className="flex items-center gap-1.5">
-                <Check className="w-4 h-4 text-secondary-600 dark:text-secondary-400" /> تجربة مجانية 7 أيام
+            <div className="pt-2 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-bold text-muted">
+              <span className="flex items-center gap-1.5 text-foreground">
+                <Check className="w-4 h-4 text-accent-600 dark:text-accent-400" /> تجربة مجانية 7 أيام
               </span>
-              <span className="flex items-center gap-1.5">
-                <Check className="w-4 h-4 text-secondary-600 dark:text-secondary-400" /> بدون بطاقة ائتمان
+              <span className="flex items-center gap-1.5 text-foreground">
+                <Check className="w-4 h-4 text-accent-600 dark:text-accent-400" /> بدون بطاقة بنكية
               </span>
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400" /> دعم فني 24/7
+              <span className="flex items-center gap-1.5 text-foreground">
+                <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400" /> دعم فني متواصل 24/7
               </span>
             </div>
           </Reveal>
         </div>
 
-        {/* Form side */}
-        <div className="relative">
+        {/* Form Container Side */}
+        <div className="lg:col-span-6 relative">
           <Reveal delay={150} direction="left">
-            <div className="glass-panel border border-border-ui rounded-3xl p-7 md:p-10 shadow-2xl shadow-primary-600/10">
+            <div className="glass-panel border border-border-ui rounded-3xl p-7 sm:p-10 md:p-12 shadow-2xl shadow-primary-800/10 relative overflow-hidden">
               <div className="mb-8 text-center">
-                <div className="lg:hidden flex items-center justify-center gap-2.5 mb-6">
-                  <div className="relative w-11 h-11 rounded-xl overflow-hidden border border-primary-300 shadow-md">
-                    <Image src="/logo.jpg" alt="رِواق" fill className="object-cover" />
-                  </div>
+                <div className="lg:hidden flex items-center justify-center mb-6">
+                  <RiwaqLogo showText size="md" />
                 </div>
-                <h1 className="text-2xl md:text-3xl font-black tracking-tight">{title}</h1>
-                <p className="mt-2.5 text-sm text-muted font-medium leading-relaxed">{subtitle}</p>
+                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">{title}</h1>
+                <p className="mt-2 text-sm text-muted font-medium leading-relaxed">{subtitle}</p>
               </div>
               {children}
             </div>

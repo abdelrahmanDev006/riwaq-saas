@@ -1,12 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import api, { clearLocalSession } from "@/lib/api";
+import {
+  LayoutDashboard,
+  BookOpen,
+  Users,
+  FileQuestion,
+  Tag,
+  BarChart3,
+  CreditCard,
+  Settings,
+  LogOut,
+  ExternalLink,
+  Lock,
+  ChevronLeft,
+  Menu,
+} from "lucide-react";
 
 const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000/uploads";
 
@@ -107,13 +121,13 @@ export default function Sidebar() {
   const getPlanBadge = (plan: string) => {
     switch (plan) {
       case "PRO":
-        return { label: "باقة PRO", color: "bg-primary-100 text-primary-800 border-primary-300" };
+        return { label: "باقة PRO الاحترافية", color: "gradient-gold text-white border-accent-400/40 shadow-sm" };
       case "BASIC":
-        return { label: "باقة أساسية", color: "bg-secondary-100 text-secondary-800 border-secondary-300" };
+        return { label: "الباقة الأساسية", color: "bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-500/20" };
       case "ENTERPRISE":
-        return { label: "باقة ذهبية", color: "bg-accent-100 text-accent-900 border-accent-300" };
+        return { label: "باقة المؤسسات VIP", color: "gradient-academic text-white border-primary-400/40 shadow-sm" };
       default:
-        return { label: "الباقة المجانية", color: "bg-surface-hover text-muted border-border-ui" };
+        return { label: "الباقة التجريبية", color: "bg-surface-hover text-muted border-border-ui" };
     }
   };
 
@@ -121,136 +135,105 @@ export default function Sidebar() {
   const isCoursesMaxed = planInfo ? planInfo.coursesUsed >= planInfo.coursesLimit && planInfo.coursesLimit < 999 : false;
 
   const lockBadge = (label: string) => (
-    <span className="ms-auto inline-flex items-center gap-1.5" title="غير متاحة في باقتك الحالية">
-      <svg className="w-3.5 h-3.5 text-warning-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-      </svg>
-      <span className="text-[9px] font-black bg-warning-500/10 text-warning-600 border border-warning-500/20 px-1.5 py-0.5 rounded-md">{label}</span>
+    <span className="ms-auto inline-flex items-center gap-1" title="غير متاحة في باقتك الحالية">
+      <Lock className="w-3 h-3 text-accent-500" />
+      <span className="text-[9px] font-black bg-accent-50 dark:bg-accent-500/10 text-accent-700 dark:text-accent-300 border border-accent-200 dark:border-accent-500/20 px-1.5 py-0.5 rounded-md">
+        {label}
+      </span>
     </span>
   );
 
   const sectionLabel = (text: string) => (
-    <div className="px-3.5 pt-4 pb-1 text-[10px] font-black uppercase tracking-widest text-muted/40">{text}</div>
+    <div className="px-3.5 pt-4 pb-1.5 text-[10px] font-black uppercase tracking-widest text-muted/60">
+      {text}
+    </div>
   );
 
   const linkCls = (active: boolean) =>
-    `relative flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors ${
+    `relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
       active
-        ? "bg-primary-500/10 text-primary-700 dark:text-primary-300 font-black shadow-sm"
+        ? "gradient-primary text-white font-black shadow-md shadow-primary-700/25 scale-[1.01]"
         : "text-muted hover:bg-surface-hover hover:text-foreground"
     }`;
-
-  const activeBar = (active: boolean) => (
-    <span
-      className={`absolute start-0 inset-y-1.5 w-[3px] rounded-full bg-primary-500 transition-opacity ${
-        active ? "opacity-100" : "opacity-0"
-      }`}
-    />
-  );
 
   const navContent = (
     <div className="flex flex-col justify-between h-full">
       <div className="flex-1 overflow-y-auto sidebar-scroll">
         {/* Brand Header */}
-        <div className="px-5 pt-5 pb-4 border-b border-border-ui flex items-center gap-3">
-          <RiwaqLogo className="w-9 h-9 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-black text-foreground tracking-tight leading-tight truncate">منصة رِواق</h2>
-            <p className="text-[10px] font-bold text-muted truncate">بوابة المعلم</p>
-          </div>
+        <div className="px-5 pt-5 pb-4 border-b border-border-ui flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-3">
+            <RiwaqLogo className="w-9 h-9 shrink-0 shadow-md shadow-primary-700/25" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-black text-foreground tracking-tight leading-tight truncate">منصة رِواق</h2>
+              <p className="text-[10px] font-bold text-accent-600 dark:text-accent-400 truncate">بوابة إدارة المعلم</p>
+            </div>
+          </Link>
           <ThemeToggle />
         </div>
 
         {/* Navigation Menu */}
-        <nav className="px-2.5 py-1 space-y-0.5">
+        <nav className="px-3 py-2 space-y-1">
           {sectionLabel("الرئيسية")}
 
           <Link href="/dashboard" className={linkCls(isDashboardActive)}>
-            {activeBar(isDashboardActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10" />
-            </svg>
-            <span className="truncate">لوحة التحكم</span>
+            <LayoutDashboard className="w-4 h-4 shrink-0" />
+            <span className="truncate">لوحة المؤشرات</span>
           </Link>
 
-          {sectionLabel("الإدارة")}
+          {sectionLabel("المحتوى والطلاب")}
 
           <Link href="/dashboard/courses" className={linkCls(isCoursesActive)}>
-            {activeBar(isCoursesActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
-            <span className="truncate">المحاضرات</span>
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span className="truncate">المحاضرات والدورات</span>
           </Link>
 
           <Link href="/dashboard/students" className={linkCls(isStudentsActive)}>
-            {activeBar(isStudentsActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-            </svg>
-            <span className="truncate">الطلاب</span>
+            <Users className="w-4 h-4 shrink-0" />
+            <span className="truncate">شؤون الطلاب</span>
           </Link>
 
           <Link href="/dashboard/quizzes" className={linkCls(isQuizzesActive)}>
-            {activeBar(isQuizzesActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-            </svg>
-            <span className="truncate">نتائج الاختبارات</span>
+            <FileQuestion className="w-4 h-4 shrink-0" />
+            <span className="truncate">الاختبارات التفاعلية</span>
             {planInfo?.allowQuizzes === false && lockBadge("PRO")}
           </Link>
 
           <Link href="/dashboard/coupons" className={linkCls(isCouponsActive)}>
-            {activeBar(isCouponsActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h10M7 12h10m-7 5h7M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z" />
-            </svg>
+            <Tag className="w-4 h-4 shrink-0" />
             <span className="truncate">كوبونات الخصم</span>
             {planInfo?.allowCoupons === false && lockBadge("BASIC")}
           </Link>
 
-          {sectionLabel("التقارير والاشتراك")}
+          {sectionLabel("النمو والاشتراك")}
 
           <Link href="/dashboard/analytics" className={linkCls(isAnalyticsActive)}>
-            {activeBar(isAnalyticsActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
+            <BarChart3 className="w-4 h-4 shrink-0" />
             <span className="truncate">التقارير المتقدمة</span>
             {planInfo?.allowAdvancedAnalytics === false && lockBadge("PRO")}
           </Link>
 
           <Link href="/dashboard/subscription" className={linkCls(isSubscriptionActive)}>
-            {activeBar(isSubscriptionActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-            </svg>
+            <CreditCard className="w-4 h-4 shrink-0" />
             <span className="truncate">الاشتراك والترقية</span>
           </Link>
 
           <Link href="/dashboard/settings" className={linkCls(isSettingsActive)}>
-            {activeBar(isSettingsActive)}
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 001.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span className="truncate">الإعدادات</span>
+            <Settings className="w-4 h-4 shrink-0" />
+            <span className="truncate">إعدادات الأكاديمية</span>
           </Link>
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors text-danger-500 hover:bg-danger-500/10 hover:text-danger-600"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors text-danger-600 dark:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-500/10"
           >
-            <svg className="w-5 h-5 shrink-0 [stroke-width:1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
+            <LogOut className="w-4 h-4 shrink-0" />
             <span>تسجيل الخروج</span>
           </button>
         </nav>
       </div>
 
-      {/* Plan Usage & Upgrade Section */}
-      <div className="p-3 space-y-2.5 border-t border-border-ui">
+      {/* Plan Usage & Upgrade Footer */}
+      <div className="p-3 space-y-2.5 border-t border-border-ui bg-surface/50">
         {profile && (
           <Link
             href="/dashboard/settings"
@@ -260,30 +243,30 @@ export default function Sidebar() {
               <img
                 src={profile.avatarUrl.startsWith("http") ? profile.avatarUrl : `${storageBaseUrl}/${profile.avatarUrl}`}
                 alt={`${profile.firstName} ${profile.lastName}`}
-                className="w-9 h-9 rounded-full object-cover border-2 border-border-ui shrink-0"
+                className="w-8 h-8 rounded-xl object-cover border-2 border-border-ui shrink-0 shadow-sm"
               />
             ) : (
-              <span className="w-9 h-9 rounded-full bg-primary-100 dark:bg-primary-500/15 border-2 border-border-ui flex items-center justify-center shrink-0">
-                <span className="text-sm font-black text-primary-700 dark:text-primary-400">{`${profile.firstName} ${profile.lastName}`.trim().charAt(0) || "م"}</span>
+              <span className="w-8 h-8 rounded-xl gradient-primary text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
+                {`${profile.firstName} ${profile.lastName}`.trim().charAt(0) || "م"}
               </span>
             )}
             <div className="min-w-0 flex-1">
               <p className="text-xs font-black text-foreground truncate">{`${profile.firstName} ${profile.lastName}`.trim() || "المعلم"}</p>
-              <p className="text-[10px] font-bold text-muted group-hover:text-primary-600 transition-colors">الملف الشخصي والإعدادات</p>
+              <p className="text-[10px] font-bold text-muted group-hover:text-primary-600 transition-colors">إعدادات الحساب</p>
             </div>
-            <svg className="w-3.5 h-3.5 text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" /></svg>
+            <ChevronLeft className="w-3.5 h-3.5 text-muted shrink-0" />
           </Link>
         )}
 
         {planInfo && (
-          <div className="p-3 bg-surface-hover rounded-xl border border-border-ui space-y-2">
+          <div className="p-3 bg-surface-hover rounded-2xl border border-border-ui space-y-2 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${badge.color}`}>
+              <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${badge.color}`}>
                 {badge.label}
               </span>
               <button
                 onClick={() => router.push("/dashboard/subscription")}
-                className="text-[10px] font-black text-primary-700 hover:underline"
+                className="text-[10px] font-black text-primary-700 dark:text-primary-300 hover:text-accent-600 transition-colors"
               >
                 ترقية الباقة
               </button>
@@ -292,14 +275,16 @@ export default function Sidebar() {
             {/* Courses Limit Progress */}
             <div className="space-y-1">
               <div className="flex justify-between text-[10px] font-bold text-muted">
-                <span>الكورسات:</span>
+                <span>استهلاك الكورسات:</span>
                 <span className={isCoursesMaxed ? "text-danger-500 font-black" : "text-foreground font-black"}>
                   {planInfo.coursesUsed} من {planInfo.coursesLimit >= 999 ? "∞" : planInfo.coursesLimit}
                 </span>
               </div>
-              <div className="w-full bg-border-ui rounded-full h-1.5 overflow-hidden">
+              <div className="w-full bg-border-ui/60 rounded-full h-1.5 overflow-hidden">
                 <div
-                  className={`h-1.5 rounded-full transition-all ${isCoursesMaxed ? "bg-danger-500/100" : "bg-primary-500"}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    isCoursesMaxed ? "bg-danger-500" : "gradient-primary"
+                  }`}
                   style={{
                     width: `${Math.min(100, (planInfo.coursesUsed / (planInfo.coursesLimit || 1)) * 100)}%`,
                   }}
@@ -312,14 +297,11 @@ export default function Sidebar() {
         <Link
           href="/"
           target="_blank"
-          className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-border-ui text-foreground/80 hover:bg-surface-hover hover:text-primary-600 transition-colors text-xs font-bold group"
+          className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-border-ui bg-surface text-foreground/80 hover:bg-surface-hover hover:text-primary-600 transition-colors text-xs font-bold shadow-sm group"
         >
-          <div className="flex items-center gap-2.5">
-            <svg className="w-4 h-4 text-primary-600 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-            <span>معاينة منصة الطلاب</span>
+          <div className="flex items-center gap-2">
+            <ExternalLink className="w-3.5 h-3.5 text-accent-500 group-hover:scale-110 transition-transform" />
+            <span>معاينة متجر الطلاب</span>
           </div>
           <span className="text-[10px] text-muted font-mono">↖</span>
         </Link>
@@ -332,19 +314,17 @@ export default function Sidebar() {
       {/* Mobile Top Bar */}
       <header className="lg:hidden fixed top-0 inset-x-0 z-40 flex items-center justify-between px-4 py-3 bg-surface/90 backdrop-blur-2xl border-b border-border-ui">
         <div className="flex items-center gap-3">
-          <RiwaqLogo className="w-9 h-9" />
+          <RiwaqLogo className="w-8 h-8 shadow-sm" />
           <span className="font-black text-sm text-foreground">منصة رِواق</span>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <button
             onClick={() => setMobileOpen(true)}
-            className="w-10 h-10 rounded-xl bg-surface-hover border border-border-ui text-foreground flex items-center justify-center active:scale-95 transition-all"
+            className="w-9 h-9 rounded-xl bg-surface-hover border border-border-ui text-foreground flex items-center justify-center active:scale-95 transition-all"
             aria-label="فتح القائمة"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16"></path>
-            </svg>
+            <Menu className="w-5 h-5" />
           </button>
         </div>
       </header>
@@ -360,7 +340,7 @@ export default function Sidebar() {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-72 bg-surface/90 backdrop-blur-2xl border-e border-border-ui shadow-sm flex-col h-screen sticky top-0 z-30 transition-all">
+      <aside className="hidden lg:flex w-72 bg-surface/95 backdrop-blur-2xl border-e border-border-ui shadow-sm flex-col h-screen sticky top-0 z-30 transition-all">
         {navContent}
       </aside>
     </>
