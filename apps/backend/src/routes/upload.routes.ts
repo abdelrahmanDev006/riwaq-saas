@@ -4,6 +4,7 @@ import {
   generateVideoUploadUrl,
   generateAttachmentUploadUrl,
   generateAvatarUploadUrl,
+  generateThumbnailUploadUrl,
   handleLocalDirectUpload,
   initiateMultipartUpload,
   presignMultipartParts,
@@ -29,6 +30,7 @@ router.post("/presigned-url", uploadRateLimiter, requireRoles("STUDENT", "TENANT
 router.post("/presigned-video-url", uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN"), generateVideoUploadUrl);
 router.post("/presigned-attachment-url", uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), generateAttachmentUploadUrl);
 router.post("/presigned-avatar-url", uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), generateAvatarUploadUrl);
+router.post("/presigned-thumbnail-url", uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), generateThumbnailUploadUrl);
 
 // S3 Multipart Upload endpoints for large videos
 router.post("/multipart/initiate", uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN"), initiateMultipartUpload);

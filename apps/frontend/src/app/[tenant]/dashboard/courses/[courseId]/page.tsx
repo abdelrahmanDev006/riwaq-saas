@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
+import { resolveStorageUrl } from "@/lib/storage";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import LessonAttachments from "./LessonAttachments";
@@ -22,6 +23,9 @@ import {
   Plus,
   Layers,
   Link2,
+  Image as ImageIcon,
+  Camera,
+  Sparkles,
 } from "lucide-react";
 
 function YouTubeIcon({ className = "w-5 h-5" }: { className?: string }) {
@@ -48,6 +52,9 @@ export default function CourseBuilderPage() {
   const [youTubeModalLesson, setYouTubeModalLesson] = useState<{ moduleId: string; lessonId: string; currentUrl?: string; lessonTitle: string } | null>(null);
   const [youTubeInputUrl, setYouTubeInputUrl] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
+  const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
   
   useEffect(() => {
     setMounted(true);
@@ -259,15 +266,81 @@ export default function CourseBuilderPage() {
     });
   };
 
+  const handleThumbnailUpload = async (file: File) => {
+    if (!course) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("يرجى اختيار ملف صورة صالح (JPG, PNG, WebP).");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("حجم الصورة كبير جداً. الحد الأقصى المسموح به هو 5 ميجابايت.");
+      return;
+    }
+
+    setUploadingThumbnail(true);
+    try {
+      const presignRes = await api.post("/uploads/presigned-thumbnail-url", {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+      });
+
+      const { uploadUrl, key } = presignRes.data;
+
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+
+      if (!putRes.ok) {
+        throw new Error(`فشل رفع الصورة (${putRes.status})`);
+      }
+
+      setCourse((prev: any) => ({ ...prev, thumbnailUrl: key }));
+      setThumbnailPreview(URL.createObjectURL(file));
+
+      // Auto save thumbnail to DB
+      await api.put(`/courses/${course.id}`, { thumbnailUrl: key });
+      setToast({ message: "تم رفع وتعيين صورة غلاف المحاضرة بنجاح!", type: "success" });
+      setTimeout(() => setToast(null), 3000);
+    } catch (err: any) {
+      console.error("Thumbnail upload failed", err);
+      alert(err.response?.data?.error || err.message || "فشل رفع صورة غلاف المحاضرة.");
+    } finally {
+      setUploadingThumbnail(false);
+      if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveThumbnail = async () => {
+    if (!course) return;
+    try {
+      setCourse((prev: any) => ({ ...prev, thumbnailUrl: "" }));
+      setThumbnailPreview(null);
+      await api.put(`/courses/${course.id}`, { thumbnailUrl: "" });
+      setToast({ message: "تمت إزالة صورة غلاف المحاضرة بنجاح", type: "success" });
+      setTimeout(() => setToast(null), 3000);
+    } catch (err) {
+      console.error("Failed to remove thumbnail", err);
+      setToast({ message: "فشل إزالة صورة الغلاف", type: "error" });
+    } finally {
+      if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
+    }
+  };
+
   const handleSave = async () => {
     if (!course) return;
     setSaving(true);
     try {
-      // 1. Save course title, price, and description
+      // 1. Save course title, price, description, and thumbnailUrl
       await api.put(`/courses/${course.id}`, { 
         title: course.title,
         price: Number(course.price || 0),
-        description: course.description || ""
+        description: course.description || "",
+        thumbnailUrl: course.thumbnailUrl || null
       });
 
       // 2. Save modules and lessons
@@ -323,49 +396,139 @@ export default function CourseBuilderPage() {
 
       <div className="bg-surface backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-12 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
         
-        {/* Course Details Section (Title, Price, Description) */}
-        <div className="mb-12 grid grid-cols-1 md:grid-cols-3 gap-6 bg-background p-6 md:p-8 rounded-[2.5rem] border border-border-ui shadow-inner">
-          <div className="md:col-span-2 space-y-2">
-            <label className="text-sm font-black text-muted block ms-1">
-              عنوان المحاضرة الأساسي
-            </label>
-            <input 
-              type="text" 
-              value={course?.title || ""}
-              onChange={(e) => setCourse({ ...course, title: e.target.value })}
-              placeholder="مثال: مراجعة الفيزياء للثانوية العامة"
-              className="w-full text-xl font-black text-foreground bg-surface border border-border-ui rounded-[2rem] p-4 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all placeholder:text-slate-300 glass-panel"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-black text-muted block ms-1">
-              سعر المحاضرة للطلاب
-            </label>
-            <div className="relative">
-              <input 
-                type="number" 
-                min="0"
-                value={course?.price ?? 0}
-                onChange={(e) => setCourse({ ...course, price: e.target.value })}
-                placeholder="150"
-                className="w-full text-xl font-black text-primary-900 bg-surface border border-border-ui rounded-[2rem] p-4 pe-14 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all glass-panel"
-              />
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-muted text-sm">ج.م</span>
+        {/* Course Details Section (Title, Price, Description, Cover Image) */}
+        <div className="mb-12 bg-background p-6 md:p-8 rounded-[2.5rem] border border-border-ui shadow-inner space-y-6">
+          <div className="flex items-center justify-between border-b border-border-ui pb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-primary-500/10 border border-primary-500/20 text-primary-600 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-foreground">بيانات وغلاف المحاضرة</h3>
+                <p className="text-xs text-muted font-medium">هذه المعلومات وصورة الغلاف ستظهر للطلاب في الصفحة الرئيسية ومعاينة الكورس.</p>
+              </div>
             </div>
           </div>
 
-          <div className="md:col-span-3 space-y-2">
-            <label className="text-sm font-black text-muted block ms-1">
-              وصف المحاضرة (اختياري)
-            </label>
-            <textarea 
-              rows={2}
-              value={course?.description || ""}
-              onChange={(e) => setCourse({ ...course, description: e.target.value })}
-              placeholder="اكتب تفاصيل ومحتوى هذه المحاضرة ليطلع عليها الطلاب قبل الشراء..."
-              className="w-full text-base font-bold text-foreground bg-surface border border-border-ui rounded-[2rem] p-4 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all placeholder:text-slate-300 glass-panel"
-            />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Left Column: Title, Price, Description */}
+            <div className="lg:col-span-2 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2 space-y-2">
+                  <label className="text-xs font-black text-muted block ms-1">
+                    عنوان المحاضرة الأساسي *
+                  </label>
+                  <input 
+                    type="text" 
+                    value={course?.title || ""}
+                    onChange={(e) => setCourse({ ...course, title: e.target.value })}
+                    placeholder="مثال: مراجعة الفيزياء للثانوية العامة"
+                    className="w-full text-lg font-black text-foreground bg-surface border border-border-ui rounded-2xl p-3.5 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all placeholder:text-muted/40 glass-panel"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-black text-muted block ms-1">
+                    سعر المحاضرة للطلاب
+                  </label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      min="0"
+                      value={course?.price ?? 0}
+                      onChange={(e) => setCourse({ ...course, price: e.target.value })}
+                      placeholder="150"
+                      className="w-full text-lg font-black text-primary-900 dark:text-primary-400 bg-surface border border-border-ui rounded-2xl p-3.5 pe-12 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all glass-panel"
+                    />
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-black text-muted text-xs">ج.م</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-black text-muted block ms-1">
+                  وصف المحاضرة (اختياري)
+                </label>
+                <textarea 
+                  rows={3}
+                  value={course?.description || ""}
+                  onChange={(e) => setCourse({ ...course, description: e.target.value })}
+                  placeholder="اكتب تفاصيل ومحتوى هذه المحاضرة ليطلع عليها الطلاب قبل الشراء..."
+                  className="w-full text-sm font-bold text-foreground bg-surface border border-border-ui rounded-2xl p-3.5 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all placeholder:text-muted/40 glass-panel"
+                />
+              </div>
+            </div>
+
+            {/* Right Column: Course Cover Image / Thumbnail */}
+            <div className="space-y-2 flex flex-col">
+              <label className="text-xs font-black text-muted block ms-1 flex items-center justify-between">
+                <span>صورة غلاف المحاضرة</span>
+                <span className="text-[10px] text-muted font-normal">JPG, PNG, WebP (بحد أقصى 5MB)</span>
+              </label>
+              
+              <div className="flex-1 bg-surface border border-border-ui rounded-2xl p-4 flex flex-col items-center justify-center relative overflow-hidden group/thumb min-h-[160px]">
+                {course?.thumbnailUrl ? (
+                  <div className="relative w-full h-full min-h-[140px] rounded-xl overflow-hidden border border-border-ui/60 bg-black/5">
+                    <img 
+                      src={thumbnailPreview || resolveStorageUrl(course.thumbnailUrl) || ""} 
+                      alt={course.title}
+                      className="w-full h-full object-cover rounded-xl"
+                    />
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-xs">
+                      <button
+                        type="button"
+                        onClick={() => thumbnailInputRef.current?.click()}
+                        disabled={uploadingThumbnail}
+                        className="px-3 py-1.5 bg-white/90 hover:bg-white text-slate-900 rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>تغيير الصورة</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveThumbnail}
+                        disabled={uploadingThumbnail}
+                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>إزالة</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div 
+                    onClick={() => !uploadingThumbnail && thumbnailInputRef.current?.click()}
+                    className="w-full h-full min-h-[140px] border-2 border-dashed border-border-ui hover:border-primary-500/50 rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:bg-primary-50/20"
+                  >
+                    {uploadingThumbnail ? (
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="w-6 h-6 border-2 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
+                        <span className="text-xs font-bold text-primary-600">جاري رفع صورة الغلاف...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="w-10 h-10 rounded-full bg-primary-500/10 text-primary-600 flex items-center justify-center mb-2">
+                          <ImageIcon className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-black text-foreground mb-0.5">اضغط لرفع صورة غلاف المحاضرة</span>
+                        <span className="text-[10px] font-bold text-muted">تظهر للطلاب في كارت الكورس والصفحة الرئيسية</span>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <input 
+                  ref={thumbnailInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleThumbnailUpload(file);
+                  }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
+import { resolveStorageUrl } from "@/lib/storage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PaginationBar from "@/components/PaginationBar";
+import { Image as ImageIcon, Camera, Trash2, Sparkles } from "lucide-react";
 
 export default function CoursesListPage() {
   const [courses, setCourses] = useState<any[]>([]);
@@ -44,6 +46,11 @@ export default function CoursesListPage() {
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newThumbnailUrl, setNewThumbnailUrl] = useState<string | null>(null);
+  const [newThumbnailPreview, setNewThumbnailPreview] = useState<string | null>(null);
+  const [uploadingNewThumbnail, setUploadingNewThumbnail] = useState(false);
+  const newThumbnailInputRef = useRef<HTMLInputElement | null>(null);
+
   const [creating, setCreating] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; actionText?: string; onConfirm: () => void } | null>(null);
   const [showLimitModal, setShowLimitModal] = useState(false);
@@ -73,7 +80,52 @@ export default function CoursesListPage() {
       return;
     }
     setLimitError(null);
+    setNewTitle("");
+    setNewDescription("");
+    setNewPrice("");
+    setNewThumbnailUrl(null);
+    setNewThumbnailPreview(null);
     setShowCreateModal(true);
+  };
+
+  const handleUploadNewThumbnail = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      alert("يرجى اختيار ملف صورة صالح (JPG, PNG, WebP).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert("حجم الصورة كبير جداً. الحد الأقصى المسموح به هو 5 ميجابايت.");
+      return;
+    }
+
+    setUploadingNewThumbnail(true);
+    try {
+      const presignRes = await api.post("/uploads/presigned-thumbnail-url", {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+      });
+      const { uploadUrl, key } = presignRes.data;
+
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+
+      if (!putRes.ok) {
+        throw new Error(`فشل رفع الصورة (${putRes.status})`);
+      }
+
+      setNewThumbnailUrl(key);
+      setNewThumbnailPreview(URL.createObjectURL(file));
+    } catch (err: any) {
+      console.error("Thumbnail upload failed", err);
+      alert(err.response?.data?.error || err.message || "فشل رفع صورة غلاف المحاضرة.");
+    } finally {
+      setUploadingNewThumbnail(false);
+      if (newThumbnailInputRef.current) newThumbnailInputRef.current.value = "";
+    }
   };
 
   const handleCreateCourse = async () => {
@@ -85,6 +137,7 @@ export default function CoursesListPage() {
         title: newTitle.trim(),
         description: newDescription.trim(),
         price: Number(newPrice || 0),
+        thumbnailUrl: newThumbnailUrl || null,
         isPublished: false
       });
       if (res.data.course) {
@@ -93,6 +146,8 @@ export default function CoursesListPage() {
         setNewTitle("");
         setNewDescription("");
         setNewPrice("");
+        setNewThumbnailUrl(null);
+        setNewThumbnailPreview(null);
         router.push(`/dashboard/courses/${res.data.course.id}`);
       }
     } catch (error: any) {
@@ -168,16 +223,41 @@ export default function CoursesListPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {courses.map(course => (
-            <div key={course.id} className="bg-surface border border-border-ui rounded-[2.5rem] p-6 md:p-8 shadow-sm hover:shadow-md transition-all group flex flex-col justify-between glass-panel">
+            <div key={course.id} className="bg-surface border border-border-ui rounded-[2.5rem] p-6 md:p-8 shadow-sm hover:shadow-md transition-all group flex flex-col justify-between glass-panel overflow-hidden">
               <div>
-                <div className="flex justify-between items-start mb-4">
-                  <div className={`px-3 py-1 rounded-full text-xs font-black border ${course.isPublished ? 'bg-success-500/10 text-success-500 border-success-500/20' : 'bg-background text-muted border-border-ui'}`}>
-                    {course.isPublished ? 'منشور للطلاب ✓' : 'مسودة مخفية'}
+                {/* Course Cover Image Banner */}
+                {course.thumbnailUrl && resolveStorageUrl(course.thumbnailUrl) ? (
+                  <div className="relative w-full h-44 rounded-2xl overflow-hidden mb-5 border border-border-ui/60 bg-black/5">
+                    <img 
+                      src={resolveStorageUrl(course.thumbnailUrl)!} 
+                      alt={course.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute top-3 right-3">
+                      <div className={`px-3 py-1 rounded-full text-xs font-black backdrop-blur-md border shadow-xs ${course.isPublished ? 'bg-success-500/90 text-white border-success-400' : 'bg-slate-900/80 text-white border-white/20'}`}>
+                        {course.isPublished ? 'منشور للطلاب ✓' : 'مسودة مخفية'}
+                      </div>
+                    </div>
                   </div>
-                  <button onClick={() => handleDelete(course.id, course.title)} className="text-rose-400 hover:text-danger-500 hover:bg-danger-500/10 p-2 rounded-xl transition-colors" title="مسح الكورس">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                  </button>
-                </div>
+                ) : (
+                  <div className="flex justify-between items-start mb-4">
+                    <div className={`px-3 py-1 rounded-full text-xs font-black border ${course.isPublished ? 'bg-success-500/10 text-success-500 border-success-500/20' : 'bg-background text-muted border-border-ui'}`}>
+                      {course.isPublished ? 'منشور للطلاب ✓' : 'مسودة مخفية'}
+                    </div>
+                    <button onClick={() => handleDelete(course.id, course.title)} className="text-rose-400 hover:text-danger-500 hover:bg-danger-500/10 p-2 rounded-xl transition-colors" title="مسح الكورس">
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                  </div>
+                )}
+
+                {course.thumbnailUrl && resolveStorageUrl(course.thumbnailUrl) && (
+                  <div className="flex justify-end mb-2">
+                    <button onClick={() => handleDelete(course.id, course.title)} className="text-rose-400 hover:text-danger-500 hover:bg-danger-500/10 p-1.5 rounded-xl transition-colors" title="مسح الكورس">
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                  </div>
+                )}
+
                 <h3 className="text-2xl font-black text-foreground mb-2 truncate">{course.title}</h3>
                 <p className="text-muted text-sm mb-4 line-clamp-2">{course.description || "لا يوجد وصف لهذه الدورة حتى الآن..."}</p>
                 
@@ -269,7 +349,12 @@ export default function CoursesListPage() {
         <div className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
           <div className="bg-surface border border-border-ui rounded-[2.5rem] p-8 md:p-10 max-w-lg w-full shadow-2xl space-y-6 text-foreground glass-panel">
             <div className="flex items-center justify-between border-b border-border-ui pb-4">
-              <h3 className="text-2xl font-black text-foreground">إنشاء محاضرة جديدة</h3>
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-primary-500/10 border border-primary-500/20 text-primary-600 flex items-center justify-center">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <h3 className="text-2xl font-black text-foreground">إنشاء محاضرة جديدة</h3>
+              </div>
               <button 
                 onClick={() => { setShowCreateModal(false); setLimitError(null); }}
                 className="p-2 text-muted hover:text-muted hover:bg-surface-hover rounded-xl"
@@ -301,12 +386,12 @@ export default function CoursesListPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">وصف المحاضرة</label>
+                <label className="block text-xs font-bold text-muted mb-1.5">وصف المحاضرة (اختياري)</label>
                 <textarea
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   placeholder="اكتب نبذة مختصرة عن محتوى المحاضرة..."
-                  rows={3}
+                  rows={2}
                   className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
                 />
               </div>
@@ -319,6 +404,75 @@ export default function CoursesListPage() {
                   onChange={(e) => setNewPrice(e.target.value)}
                   placeholder="0 (مجانية)"
                   className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
+                />
+              </div>
+
+              {/* Cover Image Upload in Create Modal */}
+              <div>
+                <label className="block text-xs font-bold text-muted mb-1.5 flex items-center justify-between">
+                  <span>صورة غلاف المحاضرة (اختياري)</span>
+                  <span className="text-[10px] text-muted">JPG, PNG, WebP (بحد أقصى 5MB)</span>
+                </label>
+                
+                {newThumbnailPreview ? (
+                  <div className="relative w-full h-36 rounded-xl overflow-hidden border border-border-ui bg-black/5 group/newthumb">
+                    <img 
+                      src={newThumbnailPreview} 
+                      alt="غلاف المحاضرة" 
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/newthumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => newThumbnailInputRef.current?.click()}
+                        disabled={uploadingNewThumbnail}
+                        className="px-3 py-1.5 bg-white text-slate-900 rounded-xl text-xs font-black shadow-md flex items-center gap-1.5"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>تغيير</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewThumbnailUrl(null);
+                          setNewThumbnailPreview(null);
+                        }}
+                        disabled={uploadingNewThumbnail}
+                        className="px-3 py-1.5 bg-rose-600 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>إزالة</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div 
+                    onClick={() => !uploadingNewThumbnail && newThumbnailInputRef.current?.click()}
+                    className="w-full h-24 border-2 border-dashed border-border-ui hover:border-primary-500/50 rounded-xl p-3 flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:bg-primary-50/20"
+                  >
+                    {uploadingNewThumbnail ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 border-2 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
+                        <span className="text-xs font-bold text-primary-600">جاري رفع الغلاف...</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-muted">
+                        <ImageIcon className="w-4 h-4 text-primary-600" />
+                        <span className="text-xs font-bold text-foreground">اضغط لاختيار صورة غلاف المحاضرة</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <input 
+                  ref={newThumbnailInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleUploadNewThumbnail(file);
+                  }}
                 />
               </div>
             </div>

@@ -143,6 +143,57 @@ export const generateAvatarUploadUrl = async (req: Request, res: Response, _next
   }
 };
 
+export const generateThumbnailUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { fileName, fileType, fileSize } = req.body as PresignedUrlRequest;
+
+    if (!isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+      res.status(400).json({ error: "fileName and fileType are required." });
+      return;
+    }
+
+    if (!ALLOWED_AVATAR_MIME_TYPES.includes(fileType as (typeof ALLOWED_AVATAR_MIME_TYPES)[number])) {
+      res.status(400).json({ error: "Invalid image type. Only JPG, PNG, and WEBP are allowed." });
+      return;
+    }
+
+    if (!isValidFileSize(fileSize, MAX_AVATAR_SIZE_BYTES)) {
+      res.status(400).json({ error: "Thumbnail file size is required and must be between 1 byte and 5 MB." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Tenant context is missing for storage operation." });
+      return;
+    }
+
+    const userId = req.user?.id || "unknown";
+    const objectKey = `tenants/${tenantId}/thumbnails/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+    const command = new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: objectKey,
+      ContentType: fileType,
+      Metadata: {
+        tenantId,
+        uploadedBy: userId,
+        purpose: "course-thumbnail",
+      },
+    });
+
+    let uploadUrl: string;
+    if (isDevMockStorage) {
+      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_AVATAR_SIZE_BYTES)}`;
+    } else {
+      uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 300 });
+    }
+    res.json({ uploadUrl, key: objectKey });
+  } catch (error) {
+    logger.error("[S3 Thumbnail Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "Failed to generate secure thumbnail upload URL." });
+  }
+};
+
 export const generateVideoUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
     const { courseId, fileName, fileType: rawFileType, fileSize } = req.body;
