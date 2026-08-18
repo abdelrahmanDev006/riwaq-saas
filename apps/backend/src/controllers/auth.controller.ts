@@ -6,7 +6,7 @@ import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail } from "../utils/request";
-import { clearAuthCookie, getImpersonationRefreshJtiCookie, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
+import { clearAuthCookie, getCookie, getImpersonationRefreshJtiCookie, REFRESH_COOKIE_NAME, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
 import { sendEmailVerificationCode, sendResetPasswordEmail } from "../utils/email";
 import { notifyTeacherNewStudent } from "../utils/email";
 import {
@@ -458,19 +458,28 @@ export const logout = async (req: Request, res: Response, next: NextFunction): P
     const tenantId = req.user?.tenantId;
 
     if (userId) {
-      // Revoke all refresh tokens for the user. In the future this can be
-      // scoped to a single session if a session ID is tracked.
       await prisma.refreshToken.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      audit("AUTH_LOGOUT", { req, actorId: userId, actorRole: userRole, tenantId });
     }
 
-    audit("AUTH_LOGOUT", { req, actorId: userId, actorRole: userRole, tenantId });
+    const rawRefreshToken = req.cookies?.riwaq_refresh || getCookie(req, REFRESH_COOKIE_NAME);
+    if (rawRefreshToken && typeof rawRefreshToken === "string") {
+      const parsed = parseRefreshToken(rawRefreshToken);
+      if (parsed?.jti) {
+        await prisma.refreshToken.updateMany({
+          where: { jti: parsed.jti, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+    }
+  } catch (error) {
+    // Ignore database errors on logout
+  } finally {
     clearAuthCookie(res);
     res.json({ message: "Logged out successfully" });
-  } catch (error) {
-    next(error);
   }
 };
 
@@ -936,6 +945,7 @@ export const redeemHandoff = async (req: Request, res: Response, next: NextFunct
       token: entry.accessToken,
       role: entry.role,
       firstName: entry.firstName,
+      subdomain: entry.subdomain,
     });
   } catch (error) {
     next(error);

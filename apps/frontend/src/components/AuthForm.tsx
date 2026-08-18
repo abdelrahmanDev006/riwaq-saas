@@ -2,10 +2,9 @@
 
 import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
-import api from "@/lib/api";
+import api, { isAuthenticated, clearLocalSession, getApiBaseUrl } from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { validateRegisterForm, validateLoginForm } from "@/lib/validation";
-import { isAuthenticated, clearLocalSession } from "@/lib/api";
 
 type AuthMode = "LOGIN" | "REGISTER";
 
@@ -57,7 +56,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   // Google flow: root REGISTER needs academy fields before opening OAuth
   const [googleStep, setGoogleStep] = useState<"idle" | "needs_academy">("idle");
 
-  const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "361950713737-vspfl5hmi3bjtjqgtg2g5ucqbcq7hbb8.apps.googleusercontent.com";
 
   // OAuth callback errors + already-authenticated redirects (e.g. after the
   // browser lands back here with a redeemed handoff code).
@@ -75,36 +74,39 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       };
       setError(known[errorParam] || decodeURIComponent(errorParam));
       window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (isAuthenticated()) {
-      // Validate the session with a real API call instead of trusting
-      // localStorage blindly — stale tokens would redirect in a loop.
+      return;
+    }
+
+    // Check if session is already active or just redeemed via handoff
+    const hasLocalAuth = isAuthenticated() || (typeof window !== "undefined" && !!new URLSearchParams(window.location.search).get("handoffCode"));
+    if (hasLocalAuth) {
       api.get("/auth/me")
         .then((res) => {
           const user = res.data?.user;
-          const role = user?.role;
+          if (!user || user.role === "SUPER_ADMIN") return;
+          const role = user.role;
           if (role === "TENANT_ADMIN" || role === "INSTRUCTOR") {
-            const sub = user?.subdomain;
+            const sub = user.subdomain;
             window.location.href = sub ? tenantUrl(sub, "/dashboard") : "/dashboard";
           } else if (role === "STUDENT") {
-            // Students stay on their current page — don't redirect to "/"
-            // because that causes a loop when visiting /login from the landing.
             window.location.href = "/";
           }
         })
         .catch(() => {
-          // Session is dead / token expired — clear stale localStorage
-          // so the user can actually use the login form.
           clearLocalSession();
         });
     }
   }, []);
 
-  const persistSession = (role: string, firstName?: string, token?: string) => {
+  const persistSession = (role: string, firstName?: string, token?: string, subdomain?: string) => {
     if (token) {
       localStorage.setItem("riwaq_token", token);
     }
     localStorage.setItem("riwaq_role", role);
     localStorage.setItem("riwaq_name", firstName || "");
+    if (subdomain) {
+      localStorage.setItem("riwaq_subdomain", subdomain);
+    }
   };
 
   const tenantUrl = (subdomain: string, path: string) => {
@@ -123,7 +125,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   };
 
   const finishAuth = (data: any) => {
-    persistSession(data.role, data.firstName, data.token);
+    persistSession(data.role, data.firstName, data.token, data.subdomain);
     if (!isTenantDomain) {
       if (data.subdomain) {
         window.location.href = tenantUrl(data.subdomain, handoffPath(data.handoffCode));
@@ -177,7 +179,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   // (or to the teacher's academy dashboard) with a handoff code the SPA
   // redeems automatically.
   const openGoogleOAuth = useCallback(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+    const apiBase = getApiBaseUrl();
     const redirectTo = window.location.origin + window.location.pathname;
     const params = new URLSearchParams({ redirect_to: redirectTo });
     if (isTenantDomain) {

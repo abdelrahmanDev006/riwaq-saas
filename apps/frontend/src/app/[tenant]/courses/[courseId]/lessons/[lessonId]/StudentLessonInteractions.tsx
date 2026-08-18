@@ -3,14 +3,32 @@
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
 import StudentQuizView from "./StudentQuizView";
+import {
+  BookOpen,
+  CheckCircle2,
+  FileText,
+  Heart,
+  HelpCircle,
+  MessageSquare,
+  Paperclip,
+  Reply,
+  Send,
+  Sparkles,
+} from "lucide-react";
 
-export default function StudentLessonInteractions({ lessonId, lessonDescription }: { lessonId: string, lessonDescription?: string }) {
+interface StudentLessonInteractionsProps {
+  lessonId: string;
+  lessonDescription?: string;
+}
+
+export default function StudentLessonInteractions({ lessonId, lessonDescription }: StudentLessonInteractionsProps) {
+  const [activeTab, setActiveTab] = useState<"overview" | "quiz" | "attachments" | "comments">("overview");
   const [comments, setComments] = useState<any[]>([]);
   const [attachments, setAttachments] = useState<any[]>([]);
   const [likesCount, setLikesCount] = useState(0);
   const [userLiked, setUserLiked] = useState(false);
   const [loading, setLoading] = useState(true);
-  
+
   const [newComment, setNewComment] = useState("");
   const [replyContent, setReplyContent] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
@@ -36,12 +54,11 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
   const toggleLike = async () => {
     try {
       setUserLiked(!userLiked);
-      setLikesCount(prev => userLiked ? prev - 1 : prev + 1);
+      setLikesCount((prev) => (userLiked ? prev - 1 : prev + 1));
       await api.post(`/lessons/${lessonId}/like`);
-    } catch (error) {
-      // revert
+    } catch {
       setUserLiked(userLiked);
-      setLikesCount(prev => userLiked ? prev + 1 : prev - 1);
+      setLikesCount((prev) => (userLiked ? prev + 1 : prev - 1));
     }
   };
 
@@ -51,7 +68,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
       await api.post(`/lessons/${lessonId}/comments`, { content: newComment });
       setNewComment("");
       fetchInteractions();
-    } catch (error) {
+    } catch {
       alert("فشل إضافة التعليق");
     }
   };
@@ -63,144 +80,261 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
       setReplyContent("");
       setReplyingTo(null);
       fetchInteractions();
-    } catch (error) {
+    } catch {
       alert("فشل إضافة الرد");
     }
   };
 
   if (loading) {
-    return <div className="mt-8 text-center text-muted font-bold animate-pulse">جاري تحميل التفاعلات...</div>;
+    return (
+      <div className="mt-8 text-center text-muted font-bold animate-pulse p-8 glass-panel rounded-3xl">
+        جاري تحميل محتوى وتفاعلات الدرس...
+      </div>
+    );
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto mt-8 space-y-8 pb-20">
-      {/* Interactive Lesson Quiz */}
-      <StudentQuizView lessonId={lessonId} />
+    <div className="w-full max-w-5xl mx-auto mt-6 space-y-6 pb-20 font-sans" dir="rtl">
+      {/* ===== MODERN TABS NAVIGATION BAR ===== */}
+      <div className="flex items-center gap-2 p-1.5 bg-surface border border-border-ui rounded-2xl shadow-xs overflow-x-auto custom-scrollbar">
+        <button
+          onClick={() => setActiveTab("overview")}
+          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+            activeTab === "overview"
+              ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+              : "text-muted hover:text-foreground hover:bg-surface-hover"
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          <span>نظرة عامة والوصف</span>
+        </button>
 
-      {/* Lesson Description & Actions */}
-      <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-[2.5rem] shadow-sm flex flex-col md:flex-row gap-6 justify-between items-start">
-        <div className="flex-1">
-          <h3 className="text-xl font-black text-foreground mb-3">وصف الدرس</h3>
-          {lessonDescription ? (
-            <p className="text-foreground/90 leading-relaxed font-medium whitespace-pre-wrap text-sm">{lessonDescription}</p>
-          ) : (
-            <p className="text-muted/60 italic text-sm font-medium">لم يقم المعلم بإضافة وصف لهذا الدرس.</p>
-          )}
-        </div>
-        
-        <div className="flex flex-col gap-3 shrink-0">
-          <button 
-            onClick={toggleLike}
-            className={`flex items-center gap-2 px-6 py-3 rounded-full font-bold transition-all shadow-sm ${userLiked ? 'bg-danger-500/10 text-danger-500 border border-danger-500/20 hover:bg-danger-500/20' : 'bg-surface hover:bg-surface-hover text-muted hover:text-foreground border border-border-ui'}`}
+        <button
+          onClick={() => setActiveTab("quiz")}
+          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+            activeTab === "quiz"
+              ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+              : "text-muted hover:text-foreground hover:bg-surface-hover"
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-primary-500" />
+          <span>اختبار الدرس (Quiz)</span>
+        </button>
+
+        {attachments.length > 0 && (
+          <button
+            onClick={() => setActiveTab("attachments")}
+            className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+              activeTab === "attachments"
+                ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+                : "text-muted hover:text-foreground hover:bg-surface-hover"
+            }`}
           >
-            <svg className={`w-5 h-5 ${userLiked ? 'fill-current' : 'fill-none'}`} stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
-            <span>إعجاب ({likesCount})</span>
+            <Paperclip className="w-4 h-4" />
+            <span>المرفقات ({attachments.length})</span>
           </button>
-        </div>
+        )}
+
+        <button
+          onClick={() => setActiveTab("comments")}
+          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+            activeTab === "comments"
+              ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+              : "text-muted hover:text-foreground hover:bg-surface-hover"
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>النقاشات والأسئلة ({comments.length})</span>
+        </button>
       </div>
 
-      {/* Attachments Section */}
-      {attachments.length > 0 && (
-        <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-[2.5rem] shadow-sm">
-          <h3 className="text-lg font-black text-foreground mb-4 flex items-center gap-2">
-            <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
-            المرفقات والملفات
+      {/* ===== TAB CONTENT: OVERVIEW ===== */}
+      {activeTab === "overview" && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Lesson Description & Actions */}
+          <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-3xl shadow-sm flex flex-col md:flex-row gap-6 justify-between items-start">
+            <div className="flex-1 space-y-3">
+              <h3 className="text-xl font-black text-foreground">وصف ومحتوى الدرس</h3>
+              {lessonDescription ? (
+                <p className="text-foreground/90 leading-relaxed font-medium whitespace-pre-wrap text-sm">
+                  {lessonDescription}
+                </p>
+              ) : (
+                <p className="text-muted/70 italic text-sm font-medium">لم يقم المعلم بإضافة وصف نصي لهذا الدرس.</p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-3 shrink-0">
+              <button
+                onClick={toggleLike}
+                className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-xs transition-all shadow-xs ${
+                  userLiked
+                    ? "bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20"
+                    : "bg-surface hover:bg-surface-hover text-muted hover:text-foreground border border-border-ui"
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${userLiked ? "fill-current" : ""}`} />
+                <span>إعجاب بالدرس ({likesCount})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Dedicated Quiz Trigger Banner */}
+          <StudentQuizView lessonId={lessonId} />
+        </div>
+      )}
+
+      {/* ===== TAB CONTENT: QUIZ ===== */}
+      {activeTab === "quiz" && (
+        <div className="animate-in fade-in duration-200">
+          <StudentQuizView lessonId={lessonId} />
+        </div>
+      )}
+
+      {/* ===== TAB CONTENT: ATTACHMENTS ===== */}
+      {activeTab === "attachments" && (
+        <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-3xl shadow-sm space-y-4 animate-in fade-in duration-200">
+          <h3 className="text-lg font-black text-foreground flex items-center gap-2">
+            <Paperclip className="w-5 h-5 text-primary-500" />
+            <span>المرفقات والملفات الخاصة بالدرس</span>
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-2">
             {attachments.map((file) => (
-              <a 
-                key={file.id} 
+              <a
+                key={file.id}
                 href={file.fileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 p-4 bg-background border border-border-ui rounded-2xl hover:border-primary-300 hover:shadow-md transition-all group"
+                className="flex items-center gap-3.5 p-4 bg-surface border border-border-ui rounded-2xl hover:border-primary-300 hover:shadow-md transition-all group"
               >
-                <div className="w-10 h-10 bg-primary-50 text-primary-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <div className="w-10 h-10 bg-primary-500/10 text-primary-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                  <FileText className="w-5 h-5" />
                 </div>
-                <span className="font-bold text-sm text-foreground truncate" dir="ltr">{file.title}</span>
+                <span className="font-bold text-sm text-foreground truncate" dir="ltr">
+                  {file.title}
+                </span>
               </a>
             ))}
           </div>
         </div>
       )}
 
-      {/* Comments Section */}
-      <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-[2.5rem] shadow-sm">
-        <h3 className="text-lg font-black text-foreground mb-6">النقاشات والأسئلة ({comments.length})</h3>
-        
-        {/* Add Comment Input */}
-        <div className="flex gap-3 mb-8">
-          <div className="w-10 h-10 rounded-full bg-primary-100 text-primary-700 font-black flex items-center justify-center shrink-0">؟</div>
-          <div className="flex-1">
-            <textarea 
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder="هل لديك سؤال حول هذا الدرس؟"
-              rows={2}
-              className="w-full bg-background border border-border-ui rounded-2xl p-4 text-sm font-medium focus:outline-none focus:border-primary-500 transition-colors resize-none"
-            />
-            <button 
-              onClick={handleAddComment}
-              disabled={!newComment.trim()}
-              className="mt-3 px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-colors"
-            >
-              إضافة تعليق
-            </button>
+      {/* ===== TAB CONTENT: COMMENTS ===== */}
+      {activeTab === "comments" && (
+        <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-3xl shadow-sm space-y-6 animate-in fade-in duration-200">
+          <h3 className="text-lg font-black text-foreground">النقاشات والأسئلة ({comments.length})</h3>
+
+          {/* Add Comment Input */}
+          <div className="flex gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-primary-500/10 text-primary-600 font-black flex items-center justify-center shrink-0">
+              ؟
+            </div>
+            <div className="flex-1 space-y-2">
+              <textarea
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder="هل لديك استفسار أو سؤال حول هذا الدرس؟ اكتبه هنا..."
+                rows={3}
+                className="w-full bg-surface border border-border-ui rounded-2xl p-4 text-sm font-medium text-foreground focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all resize-none shadow-xs"
+              />
+              <button
+                onClick={handleAddComment}
+                disabled={!newComment.trim()}
+                className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-black rounded-xl text-xs transition-colors flex items-center gap-2 shadow-xs"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>إرسال التعليق</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Comments List */}
+          <div className="space-y-4 pt-4 border-t border-border-ui">
+            {comments.length === 0 ? (
+              <p className="text-center py-8 text-xs font-bold text-muted">لا توجد أسئلة أو تعليقات بعد. كن أول من يسأل!</p>
+            ) : (
+              comments.map((comment) => (
+                <div key={comment.id} className="bg-surface border border-border-ui p-5 rounded-2xl space-y-3.5 shadow-xs">
+                  <div>
+                    <h5 className="font-bold text-sm text-foreground flex items-center gap-2">
+                      <span>
+                        {comment.user.firstName} {comment.user.lastName}
+                      </span>
+                      {comment.user.role === "INSTRUCTOR" && (
+                        <span className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-2 py-0.5 rounded-md text-[10px] font-black">
+                          المعلم
+                        </span>
+                      )}
+                    </h5>
+                    <p className="text-sm text-foreground/90 font-medium whitespace-pre-wrap leading-relaxed mt-1.5">
+                      {comment.content}
+                    </p>
+                  </div>
+
+                  {/* Replies */}
+                  {comment.replies && comment.replies.length > 0 && (
+                    <div className="ms-6 md:ms-10 space-y-2.5 pt-2 border-r-2 border-primary-500/20 pr-4">
+                      {comment.replies.map((reply: any) => (
+                        <div key={reply.id} className="bg-surface-hover/50 border border-border-ui p-3.5 rounded-xl">
+                          <h6 className="font-bold text-xs text-foreground flex items-center gap-2">
+                            <span>
+                              {reply.user.firstName} {reply.user.lastName}
+                            </span>
+                            {reply.user.role === "INSTRUCTOR" && (
+                              <span className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[9px] font-black">
+                                المعلم
+                              </span>
+                            )}
+                          </h6>
+                          <p className="text-xs text-foreground/80 mt-1">{reply.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Reply Input */}
+                  {replyingTo === comment.id ? (
+                    <div className="mt-3 flex gap-2">
+                      <input
+                        type="text"
+                        value={replyContent}
+                        onChange={(e) => setReplyContent(e.target.value)}
+                        placeholder="اكتب ردك هنا..."
+                        className="flex-1 bg-surface border border-border-ui rounded-xl px-4 py-2 text-xs font-medium focus:outline-none focus:border-primary-500"
+                        autoFocus
+                      />
+                      <button
+                        onClick={() => handleReply(comment.id)}
+                        className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-xl text-xs font-black transition-colors"
+                      >
+                        إرسال
+                      </button>
+                      <button
+                        onClick={() => {
+                          setReplyingTo(null);
+                          setReplyContent("");
+                        }}
+                        className="bg-surface-hover text-muted px-4 py-2 rounded-xl text-xs font-bold transition-colors"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setReplyingTo(comment.id)}
+                      className="text-primary-600 text-xs font-bold hover:underline flex items-center gap-1"
+                    >
+                      <Reply className="w-3.5 h-3.5" />
+                      <span>رد</span>
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </div>
-
-        {/* Comments List */}
-        <div className="space-y-6">
-          {comments.map((comment) => (
-            <div key={comment.id} className="bg-background border border-border-ui p-5 rounded-2xl space-y-4">
-              <div>
-                <h5 className="font-bold text-sm text-foreground flex items-center gap-2">
-                  {comment.user.firstName} {comment.user.lastName}
-                  {comment.user.role === "INSTRUCTOR" && <span className="bg-success-500/10 text-success-500 px-2 py-0.5 rounded-md text-[10px] uppercase">المعلم</span>}
-                </h5>
-                <p className="text-sm text-foreground/90 font-medium whitespace-pre-wrap leading-relaxed mt-2">{comment.content}</p>
-              </div>
-
-              {/* Replies */}
-              {comment.replies && comment.replies.length > 0 && (
-                <div className="ms-8 md:ms-12 space-y-3 mt-4 border-r-2 border-primary-100 pr-4">
-                  {comment.replies.map((reply: any) => (
-                    <div key={reply.id} className="bg-surface border border-border-ui p-4 rounded-xl">
-                      <h6 className="font-bold text-xs text-foreground flex items-center gap-2">
-                        {reply.user.firstName} {reply.user.lastName}
-                        {reply.user.role === "INSTRUCTOR" && <span className="bg-success-500/10 text-success-500 px-2 py-0.5 rounded-md text-[10px] uppercase">المعلم</span>}
-                      </h6>
-                      <p className="text-sm text-foreground/80 mt-1">{reply.content}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Reply Input */}
-              {replyingTo === comment.id ? (
-                <div className="mt-4 flex gap-2">
-                  <input 
-                    type="text" 
-                    value={replyContent}
-                    onChange={(e) => setReplyContent(e.target.value)}
-                    placeholder="اكتب ردك هنا..."
-                    className="flex-1 bg-surface border border-border-ui rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-primary-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleReply(comment.id)} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors">إرسال</button>
-                  <button onClick={() => { setReplyingTo(null); setReplyContent(""); }} className="bg-surface-hover text-muted px-4 py-2 rounded-xl text-xs font-bold transition-colors">إلغاء</button>
-                </div>
-              ) : (
-                <button onClick={() => setReplyingTo(comment.id)} className="text-primary-600 text-xs font-bold hover:underline mt-2 flex items-center gap-1">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
-                  رد
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

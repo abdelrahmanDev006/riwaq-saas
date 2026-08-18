@@ -153,6 +153,14 @@ export const authRateLimiter = createRateLimiter(
   { failClosed: true },
 );
 
+// OAuth and token handoff limiter: higher threshold to allow normal login/navigation flows
+export const oauthRateLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  100,
+  "Too many authentication attempts. Please try again later.",
+  "oauthRateLimit",
+);
+
 // Refresh token rotation endpoint: moderate limit to prevent brute-force guessing
 // while allowing legitimate clients to rotate during normal browsing. Keyed per
 // user, so a synchronized classroom-wide token-expiry wave stays under budget.

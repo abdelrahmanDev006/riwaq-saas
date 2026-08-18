@@ -1,16 +1,28 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
+export const getApiBaseUrl = (): string => {
+  if (typeof window !== "undefined") {
+    const hostname = window.location.hostname;
+    if (hostname !== "localhost" && hostname !== "127.0.0.1" && !hostname.endsWith(".localhost")) {
+      const parts = hostname.split(".");
+      const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : hostname;
+      return `https://api.${rootDomain}/api/v1`;
+    }
+  }
+  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+};
+
 const api = axios.create({
   // Automatically fallback to port 4000 if NEXT_PUBLIC_API_URL isn't set
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1",
   withCredentials: true,
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
     // Bypass browser HTTP cache so late GET responses always return full
     // bodies instead of 304-with-empty-body (which silently discards fields
     // like avatarUrl).
-    'Cache-Control': 'no-store',
-    Pragma: 'no-cache',
+    "Cache-Control": "no-store",
+    Pragma: "no-cache",
   },
 });
 
@@ -28,41 +40,93 @@ export const clearLocalSession = (admin = false): void => {
   localStorage.removeItem("riwaq_role");
   localStorage.removeItem("riwaq_name");
   localStorage.removeItem("riwaq_user");
+  localStorage.removeItem("riwaq_subdomain");
   localStorage.removeItem("riwaq_token");
   if (admin) {
     localStorage.removeItem("riwaq_admin_role");
     localStorage.removeItem("riwaq_admin_token");
   }
+  if (typeof document !== "undefined") {
+    document.cookie = "riwaq_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+    document.cookie = "riwaq_refresh=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+    const host = window.location.hostname;
+    const parts = host.split(".");
+    if (parts.length >= 2) {
+      const root = parts.slice(-2).join(".");
+      document.cookie = `riwaq_token=; path=/; domain=.${root}; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
+      document.cookie = `riwaq_refresh=; path=/; domain=.${root}; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
+    }
+  }
 };
 
 // --- Cross-Subdomain Token Handoff (secure code exchange) ---
+let handoffPromise: Promise<any> | null = null;
+
 if (typeof window !== 'undefined') {
   const urlParams = new URLSearchParams(window.location.search);
   const handoffCode = urlParams.get('handoffCode');
   if (handoffCode) {
     // Clean the URL immediately to prevent code leakage
-    const newUrl = window.location.pathname;
-    window.history.replaceState({}, document.title, newUrl);
+    const cleanUrl = window.location.pathname;
+    window.history.replaceState({}, document.title, cleanUrl);
+
     // Redeem the code for real tokens via API — tokens are set as httpOnly cookies
-    api.post('/auth/handoff', { code: handoffCode })
+    handoffPromise = api.post('/auth/handoff', { code: handoffCode })
       .then((res) => {
         if (res.data?.token) localStorage.setItem('riwaq_token', res.data.token);
         if (res.data?.role) localStorage.setItem('riwaq_role', res.data.role);
         if (res.data?.firstName) localStorage.setItem('riwaq_name', res.data.firstName);
-        // Reload to apply the new session
-        window.location.reload();
+        if (res.data?.subdomain) localStorage.setItem('riwaq_subdomain', res.data.subdomain);
+
+        const currentPath = window.location.pathname;
+        if (currentPath.endsWith('/login') || currentPath.endsWith('/register')) {
+          const role = res.data?.role;
+          const sub = res.data?.subdomain;
+          const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'riwaq-academy.org').split(':')[0];
+          const isLocal = rootDomain.includes('localhost');
+          const protocol = window.location.protocol;
+          const port = window.location.port ? `:${window.location.port}` : '';
+          const hostname = window.location.hostname;
+          const isTenant = hostname.includes('.') && !hostname.startsWith('www.') && !hostname.startsWith('api.') && hostname !== rootDomain;
+
+          if (role === 'TENANT_ADMIN' || role === 'INSTRUCTOR') {
+            if (isTenant) {
+              window.location.href = '/dashboard';
+            } else if (sub) {
+              window.location.href = `${protocol}//${sub}.${isLocal ? 'localhost' : rootDomain}${port}/dashboard`;
+            } else {
+              window.location.href = '/dashboard';
+            }
+          } else if (role === 'STUDENT') {
+            window.location.href = '/';
+          }
+        }
+
+        return res.data;
       })
-      .catch(() => {
-        // Code was invalid or expired — redirect to login
+      .catch((err) => {
+        console.error("Handoff exchange failed:", err);
         clearLocalSession();
-        window.location.href = '/login';
+        return null;
       });
   }
 }
 
 // Interceptor to attach tenant subdomain context and Authorization header fallback
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
   if (typeof window !== 'undefined') {
+    // If a handoff code is actively being redeemed, wait for completion before making any auth requests!
+    if (handoffPromise && !config.url?.includes('/auth/handoff')) {
+      try {
+        await handoffPromise;
+      } catch {}
+    }
+
+    const dynamicBase = getApiBaseUrl();
+    if (config.baseURL && (config.baseURL.includes('localhost:4000') || !config.baseURL)) {
+      config.baseURL = dynamicBase;
+    }
+
     const isAdminPath = config.url?.includes('/admin');
     const token = isAdminPath
       ? localStorage.getItem('riwaq_admin_token')
@@ -125,8 +189,8 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const url = originalRequest.url ?? '';
 
-    // Only attempt refresh once per request on 401 and avoid refreshing the refresh endpoint itself
-    if (status === 401 && !originalRequest._retry && !url.includes('/refresh') && !url.includes('/login')) {
+    // Only attempt refresh once per request on 401 and avoid refreshing the refresh, login, or logout endpoints
+    if (status === 401 && !originalRequest._retry && !url.includes('/refresh') && !url.includes('/login') && !url.includes('/logout')) {
       if (isRefreshing) {
         try {
           await new Promise((resolve, reject) => {

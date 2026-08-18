@@ -117,6 +117,18 @@ describe("storage utilities", () => {
       assert.equal(result.valid, true);
     });
 
+    it("accepts valid YouTube links", () => {
+      const urls = [
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "https://youtu.be/dQw4w9WgXcQ",
+        "https://youtube.com/embed/dQw4w9WgXcQ",
+      ];
+      for (const url of urls) {
+        const result = validateVideoUrl(url, "tenant-123");
+        assert.equal(result.valid, true);
+      }
+    });
+
     it("rejects cross-tenant video keys", () => {
       const result = validateVideoUrl("tenants/other-tenant/courses/course-1/lessons/video.mp4", "tenant-123");
       assert.equal(result.valid, false);

@@ -124,7 +124,7 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    const { academyName, vodafoneCashNumber, instaPayId, paymentInstructions, firstName, lastName, phone, currentPassword, newPassword, avatarUrl } = req.body;
+    const { academyName, subdomain, vodafoneCashNumber, instaPayId, paymentInstructions, firstName, lastName, phone, currentPassword, newPassword, avatarUrl } = req.body;
 
     // Update User Profile
     const userUpdateData: any = {};
@@ -172,6 +172,48 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
     if (instaPayId !== undefined) tenantUpdateData.instaPayId = instaPayId ? instaPayId.trim() : null;
     if (paymentInstructions !== undefined) tenantUpdateData.paymentInstructions = paymentInstructions ? paymentInstructions.trim() : null;
 
+    let subdomainChanged = false;
+    let newSubdomainClean = "";
+
+    if (isNonEmptyString(subdomain)) {
+      const currentTenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { subdomain: true } });
+      newSubdomainClean = subdomain.trim().toLowerCase();
+
+      if (currentTenant && newSubdomainClean !== currentTenant.subdomain) {
+        // Validate format: 3 to 30 lowercase alphanumeric and hyphens
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(newSubdomainClean) || newSubdomainClean.length < 3 || newSubdomainClean.length > 30) {
+          res.status(400).json({
+            error: "الرابط الفرعي يجب أن يتكون من 3 إلى 30 حرفاً إنجليزياً أو أرقام وشرطات فقط وبدون مسافات أو رموز خاصة.",
+          });
+          return;
+        }
+
+        const RESERVED_SUBDOMAINS = [
+          "admin", "api", "www", "app", "auth", "support", "billing", "mail",
+          "status", "portal", "static", "assets", "cdn", "staging", "test", "demo",
+          "riwaq", "dashboard", "course", "courses", "lesson", "lessons", "quiz",
+          "quizzes", "payment", "payments", "login", "register", "pricing", "account",
+        ];
+
+        if (RESERVED_SUBDOMAINS.includes(newSubdomainClean)) {
+          res.status(400).json({ error: "هذا الرابط الفرعي محجوز ككلمة سيادية للنظام. يرجى اختيار رابط آخر." });
+          return;
+        }
+
+        const existingTenant = await prisma.tenant.findFirst({
+          where: { subdomain: newSubdomainClean, id: { not: tenantId } },
+        });
+
+        if (existingTenant) {
+          res.status(400).json({ error: "هذا الرابط الفرعي محجوز بالفعل لمعلم أو أكاديمية أخرى." });
+          return;
+        }
+
+        tenantUpdateData.subdomain = newSubdomainClean;
+        subdomainChanged = true;
+      }
+    }
+
     await Promise.all([
       prisma.user.update({
         where: { id: userId },
@@ -183,9 +225,15 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
       }),
     ]);
 
-    audit("PAYMENT_SETTINGS_UPDATE", { req, actorId: userId, tenantId }, { academyName, vodafoneCashNumber });
+    audit("PAYMENT_SETTINGS_UPDATE", { req, actorId: userId, tenantId }, { academyName, vodafoneCashNumber, subdomainChanged, newSubdomain: newSubdomainClean });
 
-    res.json({ message: "تم تحديث الإعدادات والبيانات بنجاح!" });
+    res.json({
+      message: subdomainChanged
+        ? "تم تحديث الإعدادات والرابط الفرعي بنجاح! جاري تحويلك للرابط الجديد..."
+        : "تم تحديث الإعدادات والبيانات بنجاح!",
+      subdomainChanged,
+      newSubdomain: subdomainChanged ? newSubdomainClean : undefined,
+    });
   } catch (error) {
     next(error);
   }

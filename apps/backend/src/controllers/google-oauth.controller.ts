@@ -10,7 +10,17 @@ import { createHandoffCode } from "../utils/handoff";
 
 const STATE_TTL_SECONDS = 300; // 5 minutes
 
-const frontendUrl = (): string => env.FRONTEND_URL || "";
+const frontendUrl = (): string => env.FRONTEND_URL || "https://riwaq-academy.org";
+
+const getPlatformRootDomain = (): string => {
+  if (env.ROOT_DOMAIN) return env.ROOT_DOMAIN.split(":")[0];
+  if (env.FRONTEND_URL) {
+    try {
+      return new URL(env.FRONTEND_URL).hostname;
+    } catch {}
+  }
+  return "riwaq-academy.org";
+};
 
 /**
  * Restrict open redirects to the platform's own frontend origins only:
@@ -24,8 +34,14 @@ export const sanitizeRedirectTo = (raw: string | null | undefined, fallback: str
     const host = u.hostname;
     const isLocal = host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
     if (isLocal) return raw;
-    const fe = new URL(fallback);
-    if (host === fe.hostname || host.endsWith(`.${fe.hostname}`)) return raw;
+
+    const rootDomain = getPlatformRootDomain();
+    if (host === rootDomain || host.endsWith(`.${rootDomain}`) || host.endsWith("nip.io")) return raw;
+
+    if (fallback) {
+      const fe = new URL(fallback);
+      if (host === fe.hostname || host.endsWith(`.${fe.hostname}`)) return raw;
+    }
   } catch {
     return fallback;
   }
@@ -173,18 +189,29 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
       method: "google_oauth",
     });
 
-    const handoffCode = createHandoffCode(accessToken, refreshToken, user.role, user.firstName);
+    const effectiveSubdomain = user.tenant?.subdomain || stateData.t;
 
-    // Teachers land on their academy's dashboard; students return to the page
-    // they started from (their academy subdomain).
-    if (user.tenant?.subdomain && new URL(fallback).hostname) {
-      const fe = new URL(fallback);
-      let baseHost = fe.host;
-      if (fe.hostname !== "localhost" && fe.hostname !== "127.0.0.1" && !fe.hostname.endsWith(".localhost")) {
-        // Strip e.g. "www." so the tenant subdomain is prepended cleanly
-        baseHost = fe.host;
-      }
-      const target = `${fe.protocol}//${user.tenant.subdomain}.${baseHost}/dashboard?handoffCode=${handoffCode}`;
+    const handoffCode = createHandoffCode(
+      accessToken,
+      refreshToken,
+      user.role,
+      user.firstName,
+      effectiveSubdomain,
+    );
+
+    const rootDomain = getPlatformRootDomain();
+    const proto = env.NODE_ENV === "production" ? "https:" : "http:";
+
+    // Teachers land directly on their academy's dashboard without any intermediate login page hop
+    if ((user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") && effectiveSubdomain) {
+      const target = `${proto}//${effectiveSubdomain}.${rootDomain}/dashboard?handoffCode=${handoffCode}`;
+      res.redirect(target);
+      return;
+    }
+
+    // Students land directly on their academy's storefront without any intermediate login page hop
+    if (user.role === "STUDENT" && effectiveSubdomain) {
+      const target = `${proto}//${effectiveSubdomain}.${rootDomain}/?handoffCode=${handoffCode}`;
       res.redirect(target);
       return;
     }

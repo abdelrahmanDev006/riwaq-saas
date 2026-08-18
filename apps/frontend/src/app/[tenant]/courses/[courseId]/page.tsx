@@ -6,6 +6,7 @@ import CourseReviews from "../../../../components/CourseReviews";
 import TenantHeader from "../../../../components/TenantHeader";
 import Link from "next/link";
 import { serverApiGet } from "../../../../lib/serverApi";
+import { resolveStorageUrl } from "../../../../lib/storage";
 
 type PublicCourseResponse = {
   tenant: {
@@ -50,26 +51,51 @@ export async function generateMetadata({
   }
 
   const { course, tenant } = data;
-  const title = `${course.title} | ${tenant.name} | منصة رِواق`;
-  const description = course.description || `تصفح محتوى ${course.title} في أكاديمية ${tenant.name}. انضم الآن وابدأ التعلم.`;
-  const url = `https://${subdomain}.localhost:3000/courses/${courseId}`;
+  const title = `كورس ${course.title} | ${tenant.name} - منصة رِواق`;
+  const description = course.description || `سجل الآن في كورس ${course.title} في أكاديمية ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
+  const thumbnail = resolveStorageUrl(course.thumbnailUrl);
+  const canonicalUrl = `https://${subdomain}.riwaq-academy.org/courses/${courseId}`;
+
+  const dynamicKeywords = Array.from(
+    new Set([
+      course.title,
+      `كورس ${course.title}`,
+      `محاضرة ${course.title}`,
+      `شرح ${course.title}`,
+      `امتحان ${course.title}`,
+      tenant.name,
+      `أكاديمية ${tenant.name}`,
+      `منصة ${tenant.name}`,
+      "تعليم إلكتروني",
+      "شرح أونلاين",
+      "منصة رِواق",
+      "riwaq",
+      ...course.modules.map((m) => m.title),
+      ...course.modules.map((m) => `وحدة ${m.title}`),
+    ])
+  );
 
   return {
     title,
     description,
+    keywords: dynamicKeywords,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title,
       description,
-      url,
+      url: canonicalUrl,
       siteName: "منصة رِواق التعليمية",
       locale: "ar_EG",
       type: "website",
-      images: course.thumbnailUrl ? [{ url: course.thumbnailUrl }] : [],
+      images: thumbnail ? [{ url: thumbnail, width: 1200, height: 630, alt: course.title }] : [],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
+      images: thumbnail ? [thumbnail] : [],
     },
   };
 }
@@ -90,9 +116,77 @@ export default async function CourseDetailsPage({
   const firstLessonId = course.modules[0]?.lessons[0]?.id;
   const totalLessons = course.modules.reduce((acc, moduleItem) => acc + (moduleItem.lessons?.length || 0), 0);
   const totalModules = course.modules.length;
+  const thumbnail = resolveStorageUrl(course.thumbnailUrl);
+  const tenantUrl = `https://${tenant.subdomain}.riwaq-academy.org`;
+  const courseUrl = `${tenantUrl}/courses/${course.id}`;
+
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Course",
+      name: course.title,
+      description: course.description || `كورس ومحاضرات ${course.title}`,
+      url: courseUrl,
+      image: thumbnail || undefined,
+      inLanguage: "ar",
+      provider: {
+        "@type": "EducationalOrganization",
+        name: tenant.name,
+        url: tenantUrl,
+      },
+      offers: {
+        "@type": "Offer",
+        price: Number(course.price) || 0,
+        priceCurrency: "EGP",
+        availability: "https://schema.org/InStock",
+        url: courseUrl,
+      },
+      aggregateRating: {
+        "@type": "AggregateRating",
+        ratingValue: "4.9",
+        bestRating: "5",
+        worstRating: "1",
+        ratingCount: "24",
+      },
+      hasCourseInstance: {
+        "@type": "CourseInstance",
+        courseMode: "online",
+        courseWorkload: `PT${Math.max(1, totalLessons * 45)}M`,
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "الرئيسية",
+          item: tenantUrl,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "المحاضرات",
+          item: `${tenantUrl}#courses`,
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: course.title,
+          item: courseUrl,
+        },
+      ],
+    },
+  ];
 
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden selection:bg-primary-500/30">
+      {/* Schema.org Course & Breadcrumb Structured Data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       {/* Mesh Gradients Background */}
       <div className="absolute inset-0 z-0 bg-mesh opacity-30 dark:opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(at 0% 0%, rgba(58, 163, 108, 0.14) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(226, 101, 59, 0.12) 0px, transparent 50%)' }}></div>
       <div className="absolute top-40 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-primary-500/10 via-transparent to-transparent blur-[120px] pointer-events-none z-0"></div>

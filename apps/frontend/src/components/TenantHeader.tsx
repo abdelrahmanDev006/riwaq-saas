@@ -6,22 +6,32 @@ import api, { clearLocalSession } from "@/lib/api";
 import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import ProfileCompletionBanner from "./ProfileCompletionBanner";
-import { ArrowLeft, BookOpen, GraduationCap, ShieldAlert } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Menu, ShieldAlert, User, LogOut, X, LayoutDashboard, Clock } from "lucide-react";
+import { resolveStorageUrl } from "@/lib/storage";
 
-export default function TenantHeader({ tenantName }: { tenantName: string }) {
+export default function TenantHeader({
+  tenantName,
+  teacherAvatar,
+}: {
+  tenantName: string;
+  teacherAvatar?: string | null;
+}) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [role, setRole] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isSuspended, setIsSuspended] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     api.get("/auth/me")
       .then((res) => {
         const user = res.data?.user;
-        if (!user) return;
+        if (!user || user.role === "SUPER_ADMIN") return;
         setIsLoggedIn(true);
         setRole(user.role);
         setName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.firstName || null);
+        setAvatarUrl(user.avatarUrl || null);
         setIsSuspended(!!user.isSuspended);
         localStorage.setItem("riwaq_role", user.role);
         localStorage.setItem("riwaq_name", user.firstName || "");
@@ -30,6 +40,7 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
         setIsLoggedIn(false);
         setRole(null);
         setName(null);
+        setAvatarUrl(null);
         setIsSuspended(false);
       });
   }, []);
@@ -46,7 +57,9 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
     setIsLoggedIn(false);
     setRole(null);
     setName(null);
+    setAvatarUrl(null);
     setIsSuspended(false);
+    setMobileOpen(false);
     
     window.location.href = "/login";
   };
@@ -56,20 +69,28 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
       <div className="w-full sticky top-0 z-50 bg-surface/90 backdrop-blur-xl border-b border-border-ui">
         <header className="max-w-7xl mx-auto px-4 sm:px-6 h-16 md:h-18 flex items-center justify-between">
           {/* Logo & Academy Name */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <RiwaqLogo className="w-9 h-9 shadow-sm" />
-            <div className="flex flex-col">
-              <span className="text-base md:text-lg font-black text-foreground group-hover:text-primary-600 transition-colors tracking-tight leading-tight">
+          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0 max-w-[65%] sm:max-w-none">
+            {teacherAvatar && resolveStorageUrl(teacherAvatar) ? (
+              <img
+                src={resolveStorageUrl(teacherAvatar)!}
+                alt={tenantName}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-border-ui shadow-sm group-hover:scale-105 transition-transform shrink-0"
+              />
+            ) : (
+              <RiwaqLogo className="w-8 h-8 sm:w-9 sm:h-9 shadow-sm shrink-0" />
+            )}
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm sm:text-base md:text-lg font-black text-foreground group-hover:text-primary-600 transition-colors tracking-tight leading-tight truncate">
                 {tenantName}
               </span>
-              <span className="text-[10px] font-bold text-muted uppercase tracking-wider flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary-600"></span>
+              <span className="text-[9px] sm:text-[10px] font-bold text-muted uppercase tracking-wider flex items-center gap-1.5 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-600 shrink-0"></span>
                 صرح تعليمي معتمد
               </span>
             </div>
           </Link>
 
-          {/* Center Links */}
+          {/* Center Links (Desktop) */}
           <div className="hidden md:flex items-center gap-7 text-sm font-bold text-muted">
             <Link href="/" className="hover:text-primary-600 transition-colors">
               الرئيسية
@@ -86,20 +107,30 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
             )}
           </div>
 
-          {/* User Auth Actions */}
-          <nav className="flex items-center gap-3">
+          {/* User Auth Actions & Mobile Toggle */}
+          <nav className="flex items-center gap-2 sm:gap-3">
             <ThemeToggle />
+
+            {/* Desktop Auth Actions */}
             {isLoggedIn ? (
-              <div className="flex items-center gap-2.5">
+              <div className="hidden sm:flex items-center gap-2.5">
                 {name && (
                   <Link
                     href="/account"
-                    className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border-ui bg-background shadow-sm hover:border-primary-400 hover:text-primary-600 transition-all"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-ui bg-background shadow-sm hover:border-primary-400 hover:text-primary-600 transition-all"
                   >
-                    <div className="w-7 h-7 rounded-lg bg-primary-600 text-white font-black text-xs flex items-center justify-center shadow-sm">
-                      {name.charAt(0)}
-                    </div>
-                    <span className="font-bold text-xs text-foreground">{name}</span>
+                    {avatarUrl && resolveStorageUrl(avatarUrl) ? (
+                      <img
+                        src={resolveStorageUrl(avatarUrl)!}
+                        alt={name}
+                        className="w-7 h-7 rounded-full object-cover border border-primary-500/30 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-7 h-7 rounded-full bg-primary-600 text-white font-black text-xs flex items-center justify-center shadow-sm shrink-0">
+                        {name.charAt(0)}
+                      </div>
+                    )}
+                    <span className="font-bold text-xs text-foreground truncate max-w-[100px]">{name}</span>
                   </Link>
                 )}
                 
@@ -130,7 +161,7 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-2">
                 <Link
                   href="/login"
                   className="font-bold text-xs text-foreground hover:text-primary-600 px-3.5 py-2 rounded-xl transition-all"
@@ -145,15 +176,140 @@ export default function TenantHeader({ tenantName }: { tenantName: string }) {
                 </Link>
               </div>
             )}
+
+            {/* Mobile Hamburger Button */}
+            <button
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="md:hidden p-2 rounded-xl border border-border-ui bg-surface hover:bg-surface-hover text-foreground flex items-center justify-center transition-all active:scale-95"
+              aria-label="القائمة"
+            >
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </nav>
         </header>
+
+        {/* Mobile Navigation Drawer */}
+        {mobileOpen && (
+          <div className="md:hidden border-t border-border-ui px-4 py-4 bg-surface space-y-2.5 animate-in fade-in slide-in-from-top-2 shadow-xl">
+            {isLoggedIn && name && (
+              <div className="flex items-center gap-3 p-3 bg-surface-hover/70 rounded-2xl border border-border-ui mb-2">
+                {avatarUrl && resolveStorageUrl(avatarUrl) ? (
+                  <img
+                    src={resolveStorageUrl(avatarUrl)!}
+                    alt={name}
+                    className="w-10 h-10 rounded-full object-cover border border-primary-500/30 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-primary-600 text-white font-black text-sm flex items-center justify-center shadow-sm shrink-0">
+                    {name.charAt(0)}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-black text-foreground truncate">{name}</p>
+                  <p className="text-[10px] font-bold text-primary-600 dark:text-primary-400">
+                    {role === "TENANT_ADMIN" ? "مدير الأكاديمية (معلم)" : "طالب مسجل"}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <Link
+              href="/"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+            >
+              <RiwaqLogo className="w-4 h-4 shrink-0" />
+              <span>الرئيسية</span>
+            </Link>
+
+            <a
+              href="#courses"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+            >
+              <BookOpen className="w-4 h-4 text-primary-600 shrink-0" />
+              <span>المحاضرات والدورات</span>
+            </a>
+
+            {isLoggedIn && role === "STUDENT" && (
+              <>
+                <Link
+                  href="/my-courses"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-primary-600 bg-primary-50 dark:bg-primary-500/10 hover:bg-primary-100 transition-colors"
+                >
+                  <GraduationCap className="w-4 h-4 text-primary-600 shrink-0" />
+                  <span>دوراتي المسجلة</span>
+                </Link>
+
+                <Link
+                  href="/requests"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+                >
+                  <Clock className="w-4 h-4 text-muted shrink-0" />
+                  <span>طلبات الاشتراكات والإيصالات</span>
+                </Link>
+
+                <Link
+                  href="/account"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+                >
+                  <User className="w-4 h-4 text-muted shrink-0" />
+                  <span>الملف الشخصي والحساب</span>
+                </Link>
+              </>
+            )}
+
+            {isLoggedIn && role === "TENANT_ADMIN" && (
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-black text-white bg-primary-600 hover:bg-primary-700 transition-colors"
+              >
+                <LayoutDashboard className="w-4 h-4 shrink-0" />
+                <span>الدخول إلى لوحة المعلم</span>
+              </Link>
+            )}
+
+            {isLoggedIn ? (
+              <div className="pt-2 border-t border-border-ui">
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-danger-600 dark:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-500/10 transition-colors text-right"
+                >
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  <span>تسجيل الخروج</span>
+                </button>
+              </div>
+            ) : (
+              <div className="pt-2 border-t border-border-ui flex flex-col gap-2">
+                <Link
+                  href="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full text-center font-bold text-xs text-foreground bg-surface-hover py-2.5 rounded-xl transition-all"
+                >
+                  تسجيل الدخول
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full text-center py-2.5 bg-primary-600 text-white rounded-xl font-bold text-xs shadow-sm transition-all"
+                >
+                  إنشاء حساب جديد
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <ProfileCompletionBanner href="/account" />
 
       {isSuspended && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-3">
-          <div className="w-full bg-danger-600 text-white px-6 py-3 rounded-xl shadow-md flex items-center justify-center gap-3 text-center">
+          <div className="w-full bg-danger-600 text-white px-4 sm:px-6 py-3 rounded-xl shadow-md flex items-center justify-center gap-3 text-center">
             <ShieldAlert className="w-5 h-5 shrink-0 text-white" />
             <span className="font-bold text-xs md:text-sm">
               تنبيه: حسابك موقوف مؤقتاً في هذه الأكاديمية. يرجى التواصل مع إدارة المعلم لإعادة التفعيل.

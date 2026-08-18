@@ -101,6 +101,9 @@ export default function AccountPage() {
       });
       setMe(res.data?.user || me);
       localStorage.setItem("riwaq_name", res.data?.user?.firstName || "");
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("riwaq_profile_updated"));
+      }
       setSaveSuccess(true);
     } catch (err: any) {
       setSaveError(err.response?.data?.error || "حدث خطأ أثناء حفظ البيانات.");

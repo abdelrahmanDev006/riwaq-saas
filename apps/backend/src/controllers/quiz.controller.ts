@@ -45,7 +45,19 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       },
     });
 
-    res.json({ quiz });
+    let lastResult = null;
+    if (req.user?.id && quiz) {
+      lastResult = await prisma.quizResult.findFirst({
+        where: {
+          quizId: quiz.id,
+          studentId: req.user.id,
+          tenantId,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+    }
+
+    res.json({ quiz, lastResult });
   } catch (error) {
     next(error);
   }
@@ -87,7 +99,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
   try {
     const lessonId = getParam(req, "lessonId");
     const tenantId = getTenantId(req);
-    const { title, passingScore, questions } = req.body;
+    const { title, passingScore, timeLimitMinutes, questions } = req.body;
 
     if (!lessonId || !tenantId) {
       res.status(400).json({ error: "Lesson ID and tenant context are required." });
@@ -134,6 +146,8 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
         include: { questions: true }
       });
 
+      const parsedTimeLimit = Math.max(0, Number(timeLimitMinutes) || 0);
+
       if (!currentQuiz) {
         const created = await tx.quiz.create({
           data: {
@@ -141,6 +155,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
             tenantId,
             title: title.trim(),
             passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
+            timeLimitMinutes: parsedTimeLimit,
           }
         });
         currentQuizId = created.id;
@@ -150,6 +165,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
           data: {
             title: title.trim(),
             passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
+            timeLimitMinutes: parsedTimeLimit,
           }
         });
         currentQuizId = updated.id;
@@ -273,6 +289,28 @@ export const deleteQuiz = async (req: Request, res: Response, next: NextFunction
   }
 };
 
+const normalizeText = (text: string): string => {
+  if (!text) return "";
+  return text
+    .trim()
+    .toLowerCase()
+    // Remove Tashkeel (Arabic diacritics)
+    .replace(/[\u064B-\u0652\u0670]/g, "")
+    // Remove Tatweel
+    .replace(/\u0640/g, "")
+    // Normalize Alif variations
+    .replace(/[أإآ]/g, "ا")
+    // Normalize Taa Marbuta to Haa
+    .replace(/ة/g, "ه")
+    // Normalize Yaa
+    .replace(/ى/g, "ي")
+    // Normalize punctuation to spaces
+    .replace(/[.,،!?:؟\-_()[\]{}""''`~\\/]/g, " ")
+    // Normalize multiple spaces
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
 export const submitQuiz = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const lessonId = getParam(req, "lessonId");
@@ -326,6 +364,20 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       }
     }
 
+    // Enforce single attempt: students can only submit each quiz once
+    const existingSubmission = await prisma.quizResult.findFirst({
+      where: {
+        quizId: quiz.id,
+        studentId: userId,
+        tenantId,
+      },
+    });
+
+    if (existingSubmission) {
+      res.status(400).json({ error: "لقد قمت بتقديم هذا الاختبار مسبقاً، ولا يُسمح بإعادة المحاولة." });
+      return;
+    }
+
     let totalPoints = 0;
     let earnedPoints = 0;
     let hasPendingEssay = false;
@@ -338,7 +390,22 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
 
       if (question.type === "ESSAY") {
         if (typeof studentAnswer === "string" && studentAnswer.trim().length > 0) {
-          hasPendingEssay = true;
+          if (question.sampleAnswer && question.sampleAnswer.trim().length > 0) {
+            const normStudent = normalizeText(studentAnswer);
+            const normSample = normalizeText(question.sampleAnswer);
+
+            // If normalized match or substring inclusion for flexible answers
+            if (
+              normStudent === normSample ||
+              (normSample.length >= 3 && (normStudent.includes(normSample) || normSample.includes(normStudent)))
+            ) {
+              earnedPoints += qPoints;
+            } else {
+              hasPendingEssay = true;
+            }
+          } else {
+            hasPendingEssay = true;
+          }
         }
       } else {
         if (studentAnswer) {

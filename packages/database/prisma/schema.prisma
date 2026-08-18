@@ -531,11 +531,12 @@ model Coupon {
 }
 
 model Quiz {
-  id           String         @id @default(uuid())
-  title        String
-  passingScore Int            @default(70)
+  id               String         @id @default(uuid())
+  title            String
+  passingScore     Int            @default(70)
+  timeLimitMinutes Int?           @default(0)
 
-  lessonId     String         @unique
+  lessonId         String         @unique
   lesson       Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   tenantId     String

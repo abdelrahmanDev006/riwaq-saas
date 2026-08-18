@@ -1,16 +1,24 @@
 import { Request, Response, NextFunction } from "express";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  PutObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { prisma } from "@riwaq/database";
 import crypto from "crypto";
 import { getTenantId, isNonEmptyString } from "../utils/request";
-import { s3Client, S3_BUCKET } from "../config/s3";
+import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import {
   isValidFileSize,
   isValidReceiptUpload,
   isValidVideoUpload,
   isValidAttachmentUpload,
+  normalizeMimeType,
   sanitizeFileName,
+  isTenantObjectKey,
   isDevMockStorage,
   buildLocalUploadQuery,
   verifyLocalUploadQuery,
@@ -33,13 +41,14 @@ interface PresignedUrlRequest {
 
 export const generateUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
-    const { fileName, fileType, fileSize } = req.body as PresignedUrlRequest;
+    const { fileName, fileType: rawFileType, fileSize } = req.body as PresignedUrlRequest;
 
-    if (!isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+    if (!isNonEmptyString(fileName) || !isNonEmptyString(rawFileType)) {
       res.status(400).json({ error: "fileName and fileType are required." });
       return;
     }
 
+    const fileType = normalizeMimeType(fileName, rawFileType);
     const validation = isValidReceiptUpload(fileName, fileType);
     if (!validation.valid) {
       res.status(400).json({ error: validation.error });
@@ -62,8 +71,6 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
       Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
-      ContentLength: fileSize,
-      ContentDisposition: "attachment",
       Metadata: {
         tenantId,
         uploadedBy: req.user?.id || "unknown",
@@ -76,7 +83,7 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
     if (isDevMockStorage) {
       uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_RECEIPT_SIZE_BYTES)}`;
     } else {
-      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+      uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 300 });
     }
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
@@ -116,9 +123,6 @@ export const generateAvatarUploadUrl = async (req: Request, res: Response, _next
       Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
-      ContentLength: fileSize,
-      ContentDisposition: "inline",
-      CacheControl: "public, max-age=31536000, immutable",
       Metadata: {
         tenantId,
         uploadedBy: userId,
@@ -130,7 +134,7 @@ export const generateAvatarUploadUrl = async (req: Request, res: Response, _next
     if (isDevMockStorage) {
       uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_AVATAR_SIZE_BYTES)}`;
     } else {
-      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+      uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 300 });
     }
     res.json({ uploadUrl, key: objectKey });
   } catch (error) {
@@ -141,13 +145,14 @@ export const generateAvatarUploadUrl = async (req: Request, res: Response, _next
 
 export const generateVideoUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
-    const { courseId, fileName, fileType, fileSize } = req.body;
+    const { courseId, fileName, fileType: rawFileType, fileSize } = req.body;
 
-    if (!isNonEmptyString(courseId) || !isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+    if (!isNonEmptyString(courseId) || !isNonEmptyString(fileName) || !isNonEmptyString(rawFileType)) {
       res.status(400).json({ error: "courseId, fileName, and fileType are required." });
       return;
     }
 
+    const fileType = normalizeMimeType(fileName, rawFileType);
     const validation = isValidVideoUpload(fileName, fileType);
     if (!validation.valid) {
       res.status(400).json({ error: validation.error });
@@ -179,7 +184,6 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
       Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
-      ContentLength: fileSize,
       Metadata: {
         tenantId,
         courseId,
@@ -193,7 +197,7 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
     if (isDevMockStorage) {
       uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_VIDEO_SIZE_BYTES, 900)}`;
     } else {
-      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
+      uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 900 });
     }
 
     res.json({ uploadUrl, key: objectKey });
@@ -205,13 +209,14 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
 
 export const generateAttachmentUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
-    const { lessonId, fileName, fileType, fileSize } = req.body;
+    const { lessonId, fileName, fileType: rawFileType, fileSize } = req.body;
 
-    if (!isNonEmptyString(lessonId) || !isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+    if (!isNonEmptyString(lessonId) || !isNonEmptyString(fileName) || !isNonEmptyString(rawFileType)) {
       res.status(400).json({ error: "lessonId, fileName, and fileType are required." });
       return;
     }
 
+    const fileType = normalizeMimeType(fileName, rawFileType);
     const validation = isValidAttachmentUpload(fileName, fileType);
     if (!validation.valid) {
       res.status(400).json({ error: validation.error });
@@ -244,8 +249,6 @@ export const generateAttachmentUploadUrl = async (req: Request, res: Response, _
       Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
-      ContentLength: fileSize,
-      ContentDisposition: `attachment; filename="${fileName}"`,
       Metadata: {
         tenantId,
         lessonId,
@@ -259,7 +262,7 @@ export const generateAttachmentUploadUrl = async (req: Request, res: Response, _
     if (isDevMockStorage) {
       uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, 50 * 1024 * 1024, 900)}`;
     } else {
-      uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
+      uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 900 });
     }
 
     res.json({ uploadUrl, key: objectKey });
@@ -344,6 +347,189 @@ export const handleLocalDirectUpload = async (req: Request, res: Response): Prom
   });
 
   req.pipe(writeStream);
+};
+
+export const initiateMultipartUpload = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { courseId, fileName, fileType: rawFileType, fileSize } = req.body;
+
+    if (!isNonEmptyString(courseId) || !isNonEmptyString(fileName) || !isNonEmptyString(rawFileType)) {
+      res.status(400).json({ error: "courseId, fileName, and fileType are required." });
+      return;
+    }
+
+    const fileType = normalizeMimeType(fileName, rawFileType);
+    const validation = isValidVideoUpload(fileName, fileType);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    if (!isValidFileSize(fileSize, MAX_VIDEO_SIZE_BYTES)) {
+      res.status(400).json({ error: "Video file size is required and must be between 1 byte and 2 GB." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Tenant context is missing." });
+      return;
+    }
+
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, tenantId },
+      select: { id: true, tenantId: true },
+    });
+    if (!course) {
+      res.status(404).json({ error: "Course not found or unauthorized access attempt." });
+      return;
+    }
+
+    const objectKey = `tenants/${tenantId}/courses/${courseId}/lessons/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+
+    const createCmd = new CreateMultipartUploadCommand({
+      Bucket: S3_BUCKET,
+      Key: objectKey,
+      ContentType: fileType,
+      Metadata: {
+        tenantId,
+        courseId,
+        uploadedBy: req.user?.id || "unknown",
+        purpose: "lesson-video",
+      },
+    });
+
+    const createRes = await s3Client.send(createCmd);
+    if (!createRes.UploadId) {
+      res.status(500).json({ error: "Failed to initiate multipart upload session." });
+      return;
+    }
+
+    res.json({
+      uploadId: createRes.UploadId,
+      key: objectKey,
+    });
+  } catch (error) {
+    logger.error("[S3 Multipart Initiate Error]:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "Failed to initiate video upload session." });
+  }
+};
+
+export const presignMultipartParts = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { key, uploadId, partsCount } = req.body;
+
+    if (!isNonEmptyString(key) || !isNonEmptyString(uploadId) || typeof partsCount !== "number") {
+      res.status(400).json({ error: "key, uploadId, and partsCount (number) are required." });
+      return;
+    }
+
+    const count = Math.floor(partsCount);
+    if (count < 1 || count > 1000) {
+      res.status(400).json({ error: "partsCount must be between 1 and 1000." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId || !isTenantObjectKey(key, tenantId, "courses")) {
+      res.status(403).json({ error: "Unauthorized access to object key." });
+      return;
+    }
+
+    const parts = await Promise.all(
+      Array.from({ length: count }, (_, i) => i + 1).map(async (partNumber) => {
+        const cmd = new UploadPartCommand({
+          Bucket: S3_BUCKET,
+          Key: key,
+          UploadId: uploadId,
+          PartNumber: partNumber,
+        });
+        const uploadUrl = await getSignedUrl(presignS3Client, cmd, { expiresIn: 7200 });
+        return { partNumber, uploadUrl };
+      })
+    );
+
+    res.json({ parts });
+  } catch (error) {
+    logger.error("[S3 Multipart Presign Parts Error]:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "Failed to generate part upload URLs." });
+  }
+};
+
+export const completeMultipartUpload = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { key, uploadId, parts } = req.body;
+
+    if (!isNonEmptyString(key) || !isNonEmptyString(uploadId) || !Array.isArray(parts) || parts.length === 0) {
+      res.status(400).json({ error: "key, uploadId, and parts array are required." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId || !isTenantObjectKey(key, tenantId, "courses")) {
+      res.status(403).json({ error: "Unauthorized access to object key." });
+      return;
+    }
+
+    const sortedParts = [...parts]
+      .map((p: any) => ({
+        PartNumber: Number(p.PartNumber || p.partNumber),
+        ETag: String(p.ETag || p.etag).replace(/^"|"$/g, ""),
+      }))
+      .filter((p) => Number.isInteger(p.PartNumber) && p.PartNumber > 0 && p.ETag)
+      .sort((a, b) => a.PartNumber - b.PartNumber);
+
+    const completeCmd = new CompleteMultipartUploadCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      UploadId: uploadId,
+      MultipartUpload: {
+        Parts: sortedParts.map((p) => ({
+          PartNumber: p.PartNumber,
+          ETag: `"${p.ETag}"`,
+        })),
+      },
+    });
+
+    await s3Client.send(completeCmd);
+
+    res.json({
+      message: "Multipart upload completed successfully.",
+      key,
+    });
+  } catch (error) {
+    logger.error("[S3 Multipart Complete Error]:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "Failed to finalize video upload." });
+  }
+};
+
+export const abortMultipartUpload = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { key, uploadId } = req.body;
+
+    if (!isNonEmptyString(key) || !isNonEmptyString(uploadId)) {
+      res.status(400).json({ error: "key and uploadId are required." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId || !isTenantObjectKey(key, tenantId, "courses")) {
+      res.status(403).json({ error: "Unauthorized access to object key." });
+      return;
+    }
+
+    const abortCmd = new AbortMultipartUploadCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      UploadId: uploadId,
+    });
+
+    await s3Client.send(abortCmd);
+    res.json({ message: "Multipart upload aborted successfully." });
+  } catch (error) {
+    logger.error("[S3 Multipart Abort Error]:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "Failed to abort upload session." });
+  }
 };
 
 

@@ -44,7 +44,7 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
   },
 };
 
-const PLAN_ORDER = ["BASIC", "PRO", "ENTERPRISE"];
+const PLAN_ORDER = ["BASIC", "PRO"];
 
 const METHOD_META: Record<string, { label: string; icon: React.ReactNode }> = {
   VODAFONE_CASH: {
@@ -362,7 +362,7 @@ export default function SubscriptionPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto">
           {PLAN_ORDER.map((planKey) => {
             const plan = PLANS[planKey];
             const price = billingCycle === "MONTHLY" ? plan.priceMonthly : plan.priceYearly;
@@ -585,6 +585,33 @@ export default function SubscriptionPage() {
             )}
           </div>
         )}
+      </div>
+
+      {/* Dedicated Independent Platform Service Banner */}
+      <div className="relative overflow-hidden rounded-2xl border-2 border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-surface to-amber-500/5 p-6 md:p-7 shadow-sm">
+        <span className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-600"></span>
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-black">
+              <span>خدمة خاصة للمعلمين والمؤسسات 👑</span>
+            </div>
+            <h3 className="text-lg md:text-xl font-black text-foreground">
+              هل ترغب في امتلاك منصتك التعليمية المستقلة بالكامل؟
+            </h3>
+            <p className="text-xs font-bold text-muted leading-relaxed">
+              إذا كنت ترغب في بناء صرح تعليمي مستقل تماماً خارج النظام السحابي المشترك، بسيرفراتك وبنيتك التحتية المستقلة ونطاقك الخاص وهوية بصرية حصرية دون أي قيود؛ يمكنك طلب خدمة المنصة المستقلة وسيتواصل معك الفريق لتحديد المواصفات وتجهيزها لك.
+            </p>
+          </div>
+          <a
+            href="https://wa.me/201026449249?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A8%D9%86%D8%A7%D8%A1%20%D9%85%D9%86%D8%B5%D8%A9%20%D8%AA%D8%B9%D9%84%D9%8A%D9%85%D9%8A%D8%A9%20%D8%AE%D8%A7%D8%B5%D8%A9%20%D9%88%D9%85%D8%B3%D8%AA%D9%82%D9%84%D8%A9"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shadow-lg shadow-amber-500/20 transition-all shrink-0 active:scale-95"
+          >
+            <span>تواصل لطلب منصة مستقلة</span>
+            <span>💬</span>
+          </a>
+        </div>
       </div>
 
       {/* Payment history */}

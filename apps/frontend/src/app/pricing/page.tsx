@@ -53,18 +53,29 @@ const plans = [
     highlight: true,
   },
   {
-    name: "المؤسسات والسناتر",
-    priceMonthly: "2,499",
-    priceYearly: "24,990",
-    desc: "حل متكامل وشامل للمراكز والمؤسسات الكبرى.",
-    features: ["كورسات وطلاب بلا حدود", "كل مميزات باقة PRO", "ربط نطاق مخصص (Custom Domain)", "تخصيص كامل للهوية", "مدير حساب ودعم VIP 24/7"],
-    cta: "تواصل مع فريق رِواق",
-    href: "/register?plan=ENTERPRISE",
+    name: "منصة خاصة ومستقلة",
+    isCustomService: true,
+    desc: "خدمة تطوير وتجهيز منصة ويب تعليمية متكاملة بسيرفرات خاصة خارج النظام المشترك.",
+    features: [
+      "سيرفرات وبنية تحتية سحابية مستقلة 100%",
+      "لوحة تحكم إدارية خاصة ومتكاملة بالكامل",
+      "نطاق خاص (Custom Domain) وهوية حصرية",
+      "ربط بوابات دفع إلكترونية وبنكية مباشرة",
+      "كورسات وطلاب ومساحات تخزين غير محدودة",
+      "فريق دعم فني وتطوير مخصص لمشروعك",
+    ],
+    cta: "تواصل لطلب منصتك الخاصة 💬",
+    href: "https://wa.me/201026449249?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A8%D9%86%D8%A7%D8%A1%20%D9%85%D9%86%D8%B5%D8%A9%20%D8%AA%D8%B9%D9%84%D9%8A%D9%85%D9%8A%D8%A9%20%D8%AE%D8%A7%D8%B5%D8%A9%20%D9%88%D9%85%D8%B3%D8%AA%D9%82%D9%84%D8%A9",
     highlight: false,
+    badge: "خدمة مخصصة 👑",
   },
 ];
 
 const faqs = [
+  {
+    q: "ما هي خدمة المنصة والتطبيقات المستقلة؟",
+    a: "هي خدمة تطوير برمجية متكاملة نقدمها للمعلمين والمؤسسات الكبرى لبناء منصتهم وتطبيقات الموبايل (iOS & Android) على سيرفرات وبنية تحتية خاصة ومستقلة تماماً عن النظام السحابي المشترك.",
+  },
   {
     q: "هل أحتاج بطاقة ائتمان للتجربة المجانية؟",
     a: "لا، التجربة المجانية 7 أيام بدون أي بيانات دفع. يمكنك إنشاء حسابك والبدء مباشرة وتفعيل أي باقة لاحقاً وقتما تشاء.",
@@ -182,9 +193,12 @@ export default function PricingPage() {
       {/* ===== PLANS GRID ===== */}
       <section className="max-w-7xl mx-auto px-5 pb-24">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-          {plans.map((plan, i) => {
+          {plans.map((plan: any, i) => {
+            const isCustom = !!plan.isCustomService;
             const price =
-              "price" in plan
+              isCustom
+                ? "سعر مخصص"
+                : "price" in plan
                 ? plan.price
                 : billingCycle === "monthly"
                 ? plan.priceMonthly
@@ -196,6 +210,8 @@ export default function PricingPage() {
                   className={`relative flex flex-col rounded-2xl p-7 h-full transition-all duration-200 ${
                     plan.highlight
                       ? "bg-secondary-900 text-white shadow-xl border-2 border-primary-500 lg:-translate-y-3"
+                      : isCustom
+                      ? "border-2 border-amber-500/40 bg-amber-500/5 dark:bg-amber-500/10 hover:border-amber-500 shadow-md"
                       : "border border-border-ui bg-surface hover:border-primary-400"
                   }`}
                 >
@@ -205,11 +221,17 @@ export default function PricingPage() {
                     </span>
                   )}
 
+                  {isCustom && (
+                    <span className="absolute -top-3.5 right-6 bg-amber-500 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-md">
+                      {plan.badge || "خدمة مخصصة 👑"}
+                    </span>
+                  )}
+
                   <h3 className="font-black text-lg">{plan.name}</h3>
                   <div className="mt-3.5 mb-1.5 flex items-baseline gap-1.5">
-                    <span className="text-4xl font-black tracking-tight">{price}</span>
-                    <span className={`text-xs font-bold ${plan.highlight ? "text-white/70" : "text-muted"}`}>
-                      {"price" in plan ? "مجاناً" : "ج.م / " + (billingCycle === "monthly" ? "شهرياً" : "سنوياً")}
+                    <span className={`${isCustom ? "text-2xl" : "text-4xl"} font-black tracking-tight`}>{price}</span>
+                    <span className={`text-xs font-bold ${plan.highlight ? "text-white/70" : isCustom ? "text-amber-700 dark:text-amber-300" : "text-muted"}`}>
+                      {isCustom ? "حسب المتطلبات" : "price" in plan ? "مجاناً" : "ج.م / " + (billingCycle === "monthly" ? "شهرياً" : "سنوياً")}
                     </span>
                   </div>
                   <p className={`text-xs font-medium mb-6 ${plan.highlight ? "text-white/60" : "text-muted"}`}>{plan.desc}</p>
@@ -217,12 +239,14 @@ export default function PricingPage() {
                   <div className={`h-px mb-6 ${plan.highlight ? "bg-white/10" : "bg-border-ui"}`}></div>
 
                   <ul className="space-y-3 text-xs font-bold mb-8 flex-1">
-                    {plan.features.map((f) => (
+                    {plan.features.map((f: string) => (
                       <li key={f} className="flex items-start gap-2.5 leading-relaxed">
                         <span
                           className={`mt-0.5 w-4 h-4 shrink-0 rounded-full flex items-center justify-center ${
                             plan.highlight
                               ? "bg-primary-600 text-white"
+                              : isCustom
+                              ? "bg-amber-500 text-white"
                               : "bg-primary-50 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
                           }`}
                         >
@@ -233,16 +257,31 @@ export default function PricingPage() {
                     ))}
                   </ul>
 
-                  <Link
-                    href={plan.href}
-                    className={`block text-center py-3 rounded-xl font-bold text-sm transition-all ${
-                      plan.highlight
-                        ? "bg-primary-600 hover:bg-primary-500 text-white shadow-md"
-                        : "border border-border-ui bg-surface hover:bg-surface-hover hover:border-primary-400 text-foreground"
-                    }`}
-                  >
-                    {plan.cta}
-                  </Link>
+                  {plan.href.startsWith("http") ? (
+                    <a
+                      href={plan.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`block text-center py-3 rounded-xl font-bold text-sm transition-all shadow-sm ${
+                        isCustom
+                          ? "bg-amber-500 hover:bg-amber-600 text-white"
+                          : "bg-surface hover:bg-surface-hover text-foreground"
+                      }`}
+                    >
+                      {plan.cta}
+                    </a>
+                  ) : (
+                    <Link
+                      href={plan.href}
+                      className={`block text-center py-3 rounded-xl font-bold text-sm transition-all ${
+                        plan.highlight
+                          ? "bg-primary-600 hover:bg-primary-500 text-white shadow-md"
+                          : "border border-border-ui bg-surface hover:bg-surface-hover hover:border-primary-400 text-foreground"
+                      }`}
+                    >
+                      {plan.cta}
+                    </Link>
+                  )}
                 </div>
               </Reveal>
             );

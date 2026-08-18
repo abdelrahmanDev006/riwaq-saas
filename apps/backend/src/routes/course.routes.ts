@@ -1,5 +1,21 @@
 import { Router } from "express";
-import { createCourse, getCourses, createModule, createLesson, updateCourse, deleteCourse, getCourseById, updateModule, updateLesson, checkEnrollmentStatus, submitCourseReview, getTenantReviews, getCourseReviews } from "../controllers/course.controller";
+import {
+  createCourse,
+  getCourses,
+  createModule,
+  createLesson,
+  updateCourse,
+  deleteCourse,
+  getCourseById,
+  updateModule,
+  deleteModule,
+  updateLesson,
+  deleteLesson,
+  checkEnrollmentStatus,
+  submitCourseReview,
+  getTenantReviews,
+  getCourseReviews,
+} from "../controllers/course.controller";
 import { enforceTenantAccess, requireRoles, resolveTenant } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 import { courseMutationRateLimiter } from "../middlewares/rateLimit.middleware";
@@ -26,7 +42,9 @@ router.delete("/:courseId", courseMutationRateLimiter, canManageCourses, deleteC
 // Nested routes for Hierarchy
 router.post("/:courseId/modules", courseMutationRateLimiter, canManageCourses, createModule);
 router.put("/modules/:moduleId", courseMutationRateLimiter, canManageCourses, updateModule);
+router.delete("/modules/:moduleId", courseMutationRateLimiter, canManageCourses, deleteModule);
 router.post("/modules/:moduleId/lessons", courseMutationRateLimiter, canManageCourses, createLesson);
 router.put("/modules/lessons/:lessonId", courseMutationRateLimiter, canManageCourses, updateLesson);
+router.delete("/modules/lessons/:lessonId", courseMutationRateLimiter, canManageCourses, deleteLesson);
 
 export default router;

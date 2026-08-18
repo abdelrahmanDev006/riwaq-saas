@@ -27,6 +27,7 @@ import {
   signAccessToken,
 } from "../utils/authTokens";
 import { audit } from "../utils/audit";
+import { notifyTeacherSubscriptionApproved, notifyTeacherSubscriptionRejected } from "../utils/email";
 
 const timingSafeStringCompare = (a: string, b: string): boolean => {
   const bufA = Buffer.from(a);
@@ -961,6 +962,21 @@ export const approveSubscriptionPayment = async (req: Request, res: Response, ne
     });
 
     res.json({ message: "تم الموافقة على الدفع وتحديث الباقة بنجاح", data: result });
+
+    // Fire-and-forget: notify teacher of approval
+    prisma.user.findFirst({
+      where: { tenantId: result.updatedTenant.id, role: "TENANT_ADMIN" },
+      select: { email: true },
+    }).then((teacher) => {
+      if (teacher?.email) {
+        notifyTeacherSubscriptionApproved(
+          teacher.email,
+          result.updatedTenant.name,
+          result.updatedSubscription.plan,
+          result.updatedSubscription.billingCycle
+        );
+      }
+    }).catch(() => {});
   } catch (error: any) {
     if (error.message === "Pending payment not found or already processed") {
       res.status(404).json({ error: error.message });
@@ -997,7 +1013,10 @@ export const rejectSubscriptionPayment = async (req: Request, res: Response, nex
         throw new Error("Pending payment not found or already processed");
       }
 
-      return await tx.subscriptionPayment.findUniqueOrThrow({ where: { id } });
+      return await tx.subscriptionPayment.findUniqueOrThrow({
+        where: { id },
+        include: { subscription: { include: { tenant: true } } },
+      });
     });
 
     audit("ADMIN_REJECT_SUBSCRIPTION", { req, actorId: adminId, actorRole: req.user?.role }, {
@@ -1006,6 +1025,21 @@ export const rejectSubscriptionPayment = async (req: Request, res: Response, nex
     });
 
     res.json({ message: "تم رفض الدفع", data: result });
+
+    // Fire-and-forget: notify teacher of rejection
+    prisma.user.findFirst({
+      where: { tenantId: result.tenantId, role: "TENANT_ADMIN" },
+      select: { email: true },
+    }).then((teacher) => {
+      if (teacher?.email) {
+        notifyTeacherSubscriptionRejected(
+          teacher.email,
+          result.subscription.tenant.name || "الأكاديمية",
+          result.requestedPlan,
+          typeof reason === "string" ? reason.trim() : undefined
+        );
+      }
+    }).catch(() => {});
   } catch (error: any) {
     if (error.message === "Pending payment not found or already processed") {
       res.status(404).json({ error: error.message });

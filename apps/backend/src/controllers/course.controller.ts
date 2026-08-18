@@ -510,6 +510,60 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
   }
 };
 
+export const deleteLesson = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const lessonId = getParam(req, "lessonId");
+    const tenantId = getTenantId(req);
+    if (!lessonId || !tenantId) {
+      res.status(400).json({ error: "Context missing" });
+      return;
+    }
+
+    const lesson = await prisma.lesson.findFirst({
+      where: { id: lessonId, tenantId },
+      select: { id: true },
+    });
+    if (!lesson) {
+      res.status(404).json({ error: "Lesson not found" });
+      return;
+    }
+
+    await prisma.lesson.delete({ where: { id: lesson.id } });
+    audit("LESSON_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, { lessonId });
+
+    res.json({ message: "Lesson deleted successfully" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteModule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const moduleId = getParam(req, "moduleId");
+    const tenantId = getTenantId(req);
+    if (!moduleId || !tenantId) {
+      res.status(400).json({ error: "Context missing" });
+      return;
+    }
+
+    const moduleRecord = await prisma.module.findFirst({
+      where: { id: moduleId, tenantId },
+      select: { id: true },
+    });
+    if (!moduleRecord) {
+      res.status(404).json({ error: "Module not found" });
+      return;
+    }
+
+    await prisma.module.delete({ where: { id: moduleRecord.id } });
+    audit("MODULE_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, { moduleId });
+
+    res.json({ message: "Module deleted successfully" });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const checkEnrollmentStatus = async (req: Request, res: Response): Promise<void> => {
   try {
     const courseId = getParam(req, "courseId");

@@ -10,7 +10,7 @@ router.use(resolveTenant);
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);
 
-router.get("/stats", strictApiRateLimiter, requireRoles("TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), getTenantStats);
+router.get("/stats", requireRoles("TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), getTenantStats);
 router.get("/analytics", requireRoles("TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), getTenantAnalytics);
 router.get("/settings", requireRoles("TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), getTenantSettings);
 router.put("/settings", requireRoles("TENANT_ADMIN", "SUPER_ADMIN"), updateTenantSettings);

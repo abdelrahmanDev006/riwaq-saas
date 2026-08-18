@@ -44,6 +44,30 @@ const ATTACHMENT_EXTENSIONS: Record<AttachmentMimeType, string[]> = {
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ["xlsx"],
 };
 
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+export const normalizeMimeType = (fileName: string, fileType: string): string => {
+  const ext = getExtension(fileName);
+  if (!fileType || fileType === "application/octet-stream" || fileType === "binary/octet-stream" || fileType === "application/x-pdf") {
+    if (ext && MIME_BY_EXT[ext]) {
+      return MIME_BY_EXT[ext];
+    }
+  }
+  return fileType;
+};
+
 const getExtension = (fileName: string): string | null => {
   const parts = fileName.split(".");
   if (parts.length < 2) return null;
@@ -153,6 +177,20 @@ export const validateReceiptImageKey = (
   return { valid: true };
 };
 
+export const extractYouTubeVideoId = (url: string | undefined | null): string | null => {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  // Handles standard watch?v=, embed/, youtu.be/, shorts/, and raw 11-char video IDs
+  const match = trimmed.match(
+    /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)?([\w-]{11})(?:\S+)?$/i
+  );
+  return match && match[1] ? match[1] : null;
+};
+
+export const isYouTubeUrl = (url: string | undefined | null): boolean => {
+  return !!extractYouTubeVideoId(url);
+};
+
 export const validateVideoUrl = (
   videoUrl: string | undefined,
   tenantId: string,
@@ -160,8 +198,11 @@ export const validateVideoUrl = (
   if (!videoUrl) {
     return { valid: true }; // empty/null is allowed
   }
+  if (isYouTubeUrl(videoUrl)) {
+    return { valid: true };
+  }
   if (!isTenantObjectKey(videoUrl, tenantId, "courses")) {
-    return { valid: false, error: "Video URL must belong to the current tenant." };
+    return { valid: false, error: "Video URL must be a valid YouTube link or belong to the current tenant." };
   }
   return { valid: true };
 };

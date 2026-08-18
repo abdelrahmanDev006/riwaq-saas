@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 
 interface SecureVideoPlayerProps {
   src: string;
@@ -11,16 +11,33 @@ interface SecureVideoPlayerProps {
   studentEmail?: string;
 }
 
+export function extractYouTubeVideoId(url: string | undefined | null): string | null {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  const match = trimmed.match(
+    /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)?([\w-]{11})(?:\S+)?$/i
+  );
+  return match && match[1] ? match[1] : null;
+}
+
+declare global {
+  interface Window {
+    YT: any;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
 export default function SecureVideoPlayer({
   src,
   onEnded,
   onProgress,
   studentName = "طالب رِواق",
   studentPhone = "",
-  studentEmail = "",
 }: SecureVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const ytContainerRef = useRef<HTMLDivElement>(null);
+  const ytPlayerRef = useRef<any>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const [watermarkPos, setWatermarkPos] = useState({ top: "35%", left: "40%" });
   const [isScreenProtected, setIsScreenProtected] = useState(false);
@@ -34,25 +51,31 @@ export default function SecureVideoPlayer({
   const [muted, setMuted] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const hideTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Tracks the last watch-time reported via onProgress (throttled to 15s)
   const lastProgressReported = useRef(0);
+  const ytIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const handleTimeUpdate = (t: number) => {
+  const youTubeId = extractYouTubeVideoId(src);
+  const isYouTube = !!youTubeId;
+  const uniquePlayerId = useRef(`yt_player_${Math.random().toString(36).substring(2, 9)}`);
+
+  const handleTimeUpdate = useCallback((t: number) => {
     setCurrentTime(t);
     if (onProgress && t - lastProgressReported.current >= 15) {
       lastProgressReported.current = t;
       onProgress(Math.floor(t));
     }
-  };
+  }, [onProgress]);
 
-  // Dynamic Moving Watermark Engine (position changes every 3.5 seconds)
+  // Dynamic Moving Watermark Engine (Smooth Slow-Motion Float every 8 seconds)
   useEffect(() => {
-    const interval = setInterval(() => {
-      const randomTop = Math.floor(Math.random() * 65 + 15) + "%";
-      const randomLeft = Math.floor(Math.random() * 55 + 15) + "%";
+    const updatePosition = () => {
+      const randomTop = Math.floor(Math.random() * 75 + 10) + "%";
+      const randomLeft = Math.floor(Math.random() * 65 + 5) + "%";
       setWatermarkPos({ top: randomTop, left: randomLeft });
-    }, 3500);
+    };
 
+    updatePosition();
+    const interval = setInterval(updatePosition, 8000);
     return () => clearInterval(interval);
   }, []);
 
@@ -102,8 +125,129 @@ export default function SecureVideoPlayer({
     };
   }, []);
 
+  // YouTube IFrame API Initialization with Total Controls Containment
+  useEffect(() => {
+    if (!isYouTube || !youTubeId) return;
+
+    let isSubscribed = true;
+
+    const initYT = () => {
+      if (!window.YT || !window.YT.Player) return;
+      if (!ytContainerRef.current) return;
+
+      try {
+        if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === "function") {
+          ytPlayerRef.current.destroy();
+        }
+
+        ytPlayerRef.current = new window.YT.Player(uniquePlayerId.current, {
+          videoId: youTubeId,
+          playerVars: {
+            autoplay: 1,
+            controls: 0, // Completely disable YouTube native controls
+            disablekb: 1, // Disable YouTube keyboard shortcuts
+            enablejsapi: 1,
+            fs: 0, // Disable native YouTube fullscreen button
+            iv_load_policy: 3, // Disable annotations/cards
+            modestbranding: 1,
+            rel: 0, // Disable related videos
+            showinfo: 0,
+            playsinline: 1,
+            origin: typeof window !== "undefined" ? window.location.origin : "",
+          },
+          events: {
+            onReady: (event: any) => {
+              if (!isSubscribed) return;
+              try {
+                const dur = event.target.getDuration();
+                if (dur) setDuration(dur);
+                event.target.playVideo();
+                setIsPlaying(true);
+              } catch (err) {
+                console.warn("[YT Player Ready]", err);
+              }
+            },
+            onStateChange: (event: any) => {
+              if (!isSubscribed) return;
+              // 1: PLAYING, 2: PAUSED, 0: ENDED, 3: BUFFERING
+              if (event.data === 1) {
+                setIsPlaying(true);
+                const dur = event.target.getDuration();
+                if (dur) setDuration(dur);
+              } else if (event.data === 2) {
+                setIsPlaying(false);
+              } else if (event.data === 0) {
+                setIsPlaying(false);
+                if (onEnded) onEnded();
+              }
+            },
+            onError: () => {
+              if (!isSubscribed) return;
+              setPlaybackError(true);
+              setIsPlaying(false);
+            },
+          },
+        });
+      } catch (err) {
+        console.error("[YT Init Error]", err);
+      }
+    };
+
+    // Load YouTube IFrame API script if not loaded
+    if (!window.YT) {
+      const existingScript = document.getElementById("yt-iframe-api-script");
+      if (!existingScript) {
+        const tag = document.createElement("script");
+        tag.id = "yt-iframe-api-script";
+        tag.src = "https://www.youtube.com/iframe_api";
+        const firstScriptTag = document.getElementsByTagName("script")[0];
+        firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
+      }
+
+      const prevCallback = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (prevCallback) prevCallback();
+        if (isSubscribed) initYT();
+      };
+    } else {
+      initYT();
+    }
+
+    // Sync current time every 500ms
+    ytIntervalRef.current = setInterval(() => {
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.getCurrentTime === "function") {
+        try {
+          const t = ytPlayerRef.current.getCurrentTime();
+          const d = ytPlayerRef.current.getDuration();
+          if (typeof t === "number" && !isNaN(t)) {
+            handleTimeUpdate(t);
+          }
+          if (typeof d === "number" && !isNaN(d) && d > 0) {
+            setDuration(d);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }, 500);
+
+    return () => {
+      isSubscribed = false;
+      if (ytIntervalRef.current) clearInterval(ytIntervalRef.current);
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === "function") {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [isYouTube, youTubeId, handleTimeUpdate, onEnded]);
+
   const triggerSecurityShield = (reason: string) => {
-    if (videoRef.current) {
+    if (isYouTube && ytPlayerRef.current?.pauseVideo) {
+      try { ytPlayerRef.current.pauseVideo(); } catch { /* ignore */ }
+    } else if (videoRef.current) {
       videoRef.current.pause();
     }
     setProtectionReason(reason);
@@ -128,6 +272,21 @@ export default function SecureVideoPlayer({
   };
 
   const togglePlay = () => {
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        if (isPlaying) {
+          ytPlayerRef.current.pauseVideo();
+          setIsPlaying(false);
+        } else {
+          ytPlayerRef.current.playVideo();
+          setIsPlaying(true);
+        }
+      } catch (err) {
+        console.warn("[YT togglePlay]", err);
+      }
+      return;
+    }
+
     if (!videoRef.current) return;
     if (videoRef.current.paused) {
       videoRef.current.play();
@@ -137,11 +296,38 @@ export default function SecureVideoPlayer({
   };
 
   const skipTime = (seconds: number) => {
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        const cur = ytPlayerRef.current.getCurrentTime() || currentTime;
+        const target = Math.max(0, Math.min(duration, cur + seconds));
+        ytPlayerRef.current.seekTo(target, true);
+        setCurrentTime(target);
+      } catch (err) {
+        console.warn("[YT skipTime]", err);
+      }
+      return;
+    }
+
     if (!videoRef.current) return;
     videoRef.current.currentTime = Math.max(0, Math.min(duration, videoRef.current.currentTime + seconds));
   };
 
   const toggleMute = () => {
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        if (muted) {
+          ytPlayerRef.current.unMute();
+          setMuted(false);
+        } else {
+          ytPlayerRef.current.mute();
+          setMuted(true);
+        }
+      } catch (err) {
+        console.warn("[YT toggleMute]", err);
+      }
+      return;
+    }
+
     if (!videoRef.current) return;
     videoRef.current.muted = !videoRef.current.muted;
     setMuted(videoRef.current.muted);
@@ -149,18 +335,44 @@ export default function SecureVideoPlayer({
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = parseFloat(e.target.value);
+    setVolume(v);
+    setMuted(v === 0);
+
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.setVolume(v * 100);
+        if (v === 0) ytPlayerRef.current.mute();
+        else ytPlayerRef.current.unMute();
+      } catch (err) {
+        console.warn("[YT volumeChange]", err);
+      }
+      return;
+    }
+
     if (!videoRef.current) return;
     videoRef.current.volume = v;
     videoRef.current.muted = v === 0;
-    setVolume(v);
-    setMuted(v === 0);
   };
 
   const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!videoRef.current || !progressRef.current) return;
+    if (!progressRef.current || duration <= 0) return;
     const rect = progressRef.current.getBoundingClientRect();
     const pct = (e.clientX - rect.left) / rect.width;
-    videoRef.current.currentTime = pct * duration;
+    const target = Math.max(0, Math.min(duration, pct * duration));
+
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.seekTo(target, true);
+        setCurrentTime(target);
+      } catch (err) {
+        console.warn("[YT seekTo]", err);
+      }
+      return;
+    }
+
+    if (videoRef.current) {
+      videoRef.current.currentTime = target;
+    }
   };
 
   const formatTime = (s: number) => {
@@ -180,7 +392,7 @@ export default function SecureVideoPlayer({
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
-  // Keyboard Shortcuts
+  // Keyboard Shortcuts (Unified for HTML5 & YouTube)
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -226,7 +438,7 @@ export default function SecureVideoPlayer({
 
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [isPlaying, muted, volume, isFullscreen]);
+  }, [isPlaying, muted, volume, isFullscreen, isYouTube, duration, currentTime]);
 
   return (
     <div
@@ -238,21 +450,36 @@ export default function SecureVideoPlayer({
       onDoubleClick={toggleContainerFullscreen}
       onMouseMove={showControlsTemporarily}
     >
-      {/* HTML5 Secure Video Element */}
-      <video
-        ref={videoRef}
-        src={src}
-        onContextMenu={(e) => e.preventDefault()}
-        onEnded={onEnded}
-        onPlay={() => { setIsPlaying(true); showControlsTemporarily(); }}
-        onPause={() => { setIsPlaying(false); setShowControls(true); }}
-        onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-        onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
-        onError={() => { setPlaybackError(true); setIsPlaying(false); }}
-        className="w-full h-full object-contain bg-black select-none pointer-events-none"
-        autoPlay
-      />
+      {/* 1. YouTube Shield Engine */}
+      {isYouTube ? (
+        <div ref={ytContainerRef} className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
+          {/* The YouTube iframe element rendered by YT.Player */}
+          <div id={uniquePlayerId.current} className="w-full h-full pointer-events-none scale-105" />
+
+          {/* Full Interactive Overlay Click Shield (Blocks ANY direct touch to iframe & handles Play/Pause) */}
+          <div
+            className="absolute inset-0 z-10 bg-transparent cursor-pointer select-none"
+            onClick={togglePlay}
+            onContextMenu={(e) => e.preventDefault()}
+          />
+        </div>
+      ) : (
+        /* 2. Direct HTML5 Secure Video Element */
+        <video
+          ref={videoRef}
+          src={src}
+          onContextMenu={(e) => e.preventDefault()}
+          onEnded={onEnded}
+          onPlay={() => { setIsPlaying(true); showControlsTemporarily(); }}
+          onPause={() => { setIsPlaying(false); setShowControls(true); }}
+          onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+          onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
+          onError={() => { setPlaybackError(true); setIsPlaying(false); }}
+          className="w-full h-full object-contain bg-black select-none pointer-events-none"
+          autoPlay
+        />
+      )}
 
       {/* Playback Error Overlay */}
       {playbackError && (
@@ -260,14 +487,18 @@ export default function SecureVideoPlayer({
           <div className="w-16 h-16 rounded-full bg-danger-500/20 text-danger-400 flex items-center justify-center text-3xl font-black border border-danger-500/30 animate-pulse">
             !
           </div>
-          <h3 className="text-xl font-black text-white">تعذر تحميل الفيديو</h3>
+          <h3 className="text-xl font-black text-white">تعذر تشغيل الفيديو</h3>
           <p className="text-xs font-bold text-slate-300 max-w-md leading-relaxed">
-            ربما تم حذف ملف الفيديو أو أن رابط البث غير صالح. يرجى التواصل مع المعلم أو المحاولة لاحقاً.
+            ربما تم حذف الفيديو أو أن صاحب الفيديو قام بتعطيل ميزة التضمين (Embed). يرجى مراجعة إعدادات الفيديو.
           </p>
           <button
             onClick={() => {
               setPlaybackError(false);
-              if (videoRef.current) videoRef.current.load();
+              if (isYouTube && ytPlayerRef.current?.playVideo) {
+                ytPlayerRef.current.playVideo();
+              } else if (videoRef.current) {
+                videoRef.current.load();
+              }
             }}
             className="px-6 py-2.5 bg-primary-600 hover:bg-primary-500 text-white font-black text-xs rounded-xl shadow-lg transition-transform hover:scale-105 cursor-pointer"
           >
@@ -276,7 +507,7 @@ export default function SecureVideoPlayer({
         </div>
       )}
 
-      {/* Compact Fullscreen Toggle Button */}
+      {/* Compact Fullscreen Toggle Button (Top-Left) */}
       <button
         type="button"
         onClick={toggleContainerFullscreen}
@@ -290,9 +521,11 @@ export default function SecureVideoPlayer({
         )}
       </button>
 
-      {/* Custom Premium Control Bar */}
+      {/* Unified Custom Luxury Control Bar (For BOTH Direct Videos & YouTube) */}
       <div
-        className={`absolute bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-16 pb-4 px-5 transition-all duration-300 ${showControls || !isPlaying ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
+        className={`absolute bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-16 pb-4 px-5 transition-all duration-300 ${
+          showControls || !isPlaying ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"
+        }`}
       >
         {/* Sleek Progress Bar */}
         <div
@@ -315,8 +548,9 @@ export default function SecureVideoPlayer({
           <div className="flex items-center gap-1.5">
             {/* Back 5s */}
             <button
+              type="button"
               onClick={() => skipTime(-5)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95"
+              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
               title="رجوع 5 ثوان"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7"/></svg>
@@ -325,18 +559,20 @@ export default function SecureVideoPlayer({
 
             {/* Back 10s badge */}
             <button
+              type="button"
               onClick={() => skipTime(-10)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95"
+              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
               title="رجوع 10 ثوان"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7"/></svg>
               <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-black text-white pointer-events-none border border-white/60 rounded-md px-0.5 leading-none">10</span>
             </button>
 
-            {/* Play / Pause (hero button) */}
+            {/* Play / Pause */}
             <button
+              type="button"
               onClick={togglePlay}
-              className="p-3.5 mx-1 bg-gradient-to-br from-primary-500 to-primary-600 hover:from-primary-400 hover:to-primary-500 text-white rounded-full transition-all hover:scale-110 active:scale-95 shadow-lg shadow-primary-500/40"
+              className="p-3.5 mx-1 bg-gradient-to-br from-primary-500 to-primary-600 hover:from-primary-400 hover:to-primary-500 text-white rounded-full transition-all hover:scale-110 active:scale-95 shadow-lg shadow-primary-500/40 cursor-pointer"
               title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
             >
               {isPlaying ? (
@@ -348,8 +584,9 @@ export default function SecureVideoPlayer({
 
             {/* Forward 10s badge */}
             <button
+              type="button"
               onClick={() => skipTime(10)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95"
+              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
               title="تقديم 10 ثوان"
             >
               <svg className="w-6 h-6 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7"/></svg>
@@ -358,8 +595,9 @@ export default function SecureVideoPlayer({
 
             {/* Forward 5s */}
             <button
+              type="button"
               onClick={() => skipTime(5)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95"
+              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
               title="تقديم 5 ثوان"
             >
               <svg className="w-5 h-5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7"/></svg>
@@ -368,7 +606,12 @@ export default function SecureVideoPlayer({
 
             {/* Volume */}
             <div className="flex items-center gap-1.5 ms-2 group/vol">
-              <button onClick={toggleMute} className="p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all" title={muted ? "تشغيل الصوت" : "كتم الصوت"}>
+              <button
+                type="button"
+                onClick={toggleMute}
+                className="p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all cursor-pointer"
+                title={muted ? "تشغيل الصوت" : "كتم الصوت"}
+              >
                 {muted || volume === 0 ? (
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5L6 9H2v6h4l5 4V5z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M23 9l-6 6m0-6l6 6"/></svg>
                 ) : volume < 0.5 ? (
@@ -396,8 +639,9 @@ export default function SecureVideoPlayer({
 
           {/* Fullscreen */}
           <button
+            type="button"
             onClick={toggleContainerFullscreen}
-            className="p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95"
+            className="p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
             title={isFullscreen ? "إصغار الشاشة" : "ملء الشاشة"}
           >
             {isFullscreen ? (
@@ -409,30 +653,27 @@ export default function SecureVideoPlayer({
         </div>
       </div>
 
-      {/* Primary Floating Dynamic Watermark (Contains All Student Data - Always Visible in Fullscreen) */}
+      {/* Primary Floating Dynamic Watermark (Clean, Semi-Transparent, Inline Name & Phone, Slow-Motion Float) */}
       <div
-        className="absolute z-20 pointer-events-none transition-all duration-1000 ease-in-out px-4 py-2.5 bg-black/70 backdrop-blur-md rounded-2xl border border-white/20 text-white shadow-2xl text-xs md:text-sm font-black dir-ltr flex flex-col items-center gap-0.5 select-none"
-        style={{ top: watermarkPos.top, left: watermarkPos.left }}
+        className="absolute z-20 pointer-events-none select-none whitespace-nowrap text-white/40 text-[11px] sm:text-xs font-bold font-mono tracking-wide flex items-center gap-2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
+        style={{
+          top: watermarkPos.top,
+          left: watermarkPos.left,
+          transition: "top 8s ease-in-out, left 8s ease-in-out",
+        }}
       >
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-          <span className="text-white font-black">{studentName}</span>
-        </div>
+        <span>{studentName}</span>
         {studentPhone && (
-          <span className="text-[11px] md:text-xs font-mono text-emerald-300 font-bold" dir="ltr">
-            📞 {studentPhone}
-          </span>
-        )}
-        {studentEmail && (
-          <span className="text-[10px] md:text-xs text-slate-300 font-medium">
-            ✉️ {studentEmail}
-          </span>
+          <>
+            <span className="opacity-60">•</span>
+            <span dir="ltr">{studentPhone}</span>
+          </>
         )}
       </div>
 
       {/* Security Anti-Recording Shield */}
       {isScreenProtected && (
-        <div className="absolute inset-0 z-30 bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-center p-8 text-center space-y-4 animate-in fade-in duration-200">
+        <div className="absolute inset-0 z-40 bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-center p-8 text-center space-y-4 animate-in fade-in duration-200">
           <div className="w-16 h-16 rounded-full bg-rose-500/20 text-rose-500 flex items-center justify-center text-3xl font-black border border-rose-500/30 animate-bounce">
             🛡️
           </div>
@@ -443,7 +684,11 @@ export default function SecureVideoPlayer({
           <button
             onClick={() => {
               setIsScreenProtected(false);
-              if (videoRef.current) videoRef.current.play();
+              if (isYouTube && ytPlayerRef.current?.playVideo) {
+                ytPlayerRef.current.playVideo();
+              } else if (videoRef.current) {
+                videoRef.current.play();
+              }
             }}
             className="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl shadow-lg transition-transform hover:scale-105 cursor-pointer"
           >

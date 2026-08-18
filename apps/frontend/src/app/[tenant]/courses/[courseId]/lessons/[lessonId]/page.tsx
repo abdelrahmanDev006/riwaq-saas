@@ -204,8 +204,10 @@ export default function LessonViewerPage() {
     }
   };
 
+  const [showMobileCurriculum, setShowMobileCurriculum] = useState<boolean>(false);
+
   return (
-    <div className="flex flex-col lg:flex-row-reverse h-screen w-full max-w-full bg-background overflow-hidden text-foreground font-sans relative selection:bg-primary-500/30">
+    <div className="flex flex-col lg:flex-row-reverse min-h-screen lg:h-screen w-full max-w-full bg-background lg:overflow-hidden text-foreground font-sans relative selection:bg-primary-500/30">
       {/* Background Mesh */}
       <div className="absolute inset-0 bg-mesh opacity-20 dark:opacity-5 pointer-events-none z-0"></div>
 
@@ -213,31 +215,32 @@ export default function LessonViewerPage() {
       <main className="flex-1 min-w-0 flex flex-col relative z-10 overflow-y-auto">
 
         {/* Top Header */}
-        <header className="h-20 bg-surface/95 backdrop-blur-xl border-b border-border-ui flex items-center justify-between px-6 md:px-10 shrink-0 shadow-sm sticky top-0 z-30">
-           <Link href={`/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-2 font-black text-sm bg-surface-hover px-4 py-2 rounded-full border border-border-ui shadow-sm">
-             <svg className="w-5 h-5 transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
-             العودة للمنصة
+        <header className="h-16 sm:h-20 bg-surface/95 backdrop-blur-xl border-b border-border-ui flex items-center justify-between px-3 sm:px-6 md:px-10 shrink-0 shadow-sm sticky top-0 z-30 gap-2">
+           <Link href={`/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1.5 font-black text-xs sm:text-sm bg-surface-hover px-3 sm:px-4 py-2 rounded-full border border-border-ui shadow-sm shrink-0">
+             <svg className="w-4 h-4 transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
+             <span className="hidden sm:inline">العودة للمنصة</span>
+             <span className="sm:hidden">العودة</span>
            </Link>
 
-           <h1 className="text-lg md:text-xl font-black tracking-tight text-foreground truncate max-w-md mx-4">
+           <h1 className="text-xs sm:text-base md:text-lg font-black tracking-tight text-foreground truncate max-w-[140px] sm:max-w-xs md:max-w-md text-center">
              {course?.title || "جاري التحميل..."}
            </h1>
 
-           <div className="flex items-center gap-3">
+           <div className="flex items-center gap-2 shrink-0">
              <ThemeToggle />
              {/* Rating Trigger Button */}
              <button
                onClick={() => setShowRatingModal(true)}
-               className="px-5 py-2.5 bg-warning-500/10 text-warning-600 dark:text-warning-400 border border-warning-500/20 rounded-full font-black hover:bg-warning-500/20 transition-all flex items-center gap-2 text-xs shadow-sm hover:scale-105"
+               className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-warning-500/10 text-warning-600 dark:text-warning-400 border border-warning-500/20 rounded-full font-black hover:bg-warning-500/20 transition-all flex items-center gap-1 text-[11px] sm:text-xs shadow-sm"
              >
-               <svg className="w-4 h-4 fill-warning-500 text-warning-500 drop-shadow-sm" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
-               {ratingSubmitted ? `تقييمي: ${userRating}/5` : "تقييم الدورة"}
+               <svg className="w-3.5 h-3.5 fill-warning-500 text-warning-500" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+               <span className="hidden sm:inline">{ratingSubmitted ? `تقييمي: ${userRating}/5` : "تقييم"}</span>
              </button>
            </div>
         </header>
 
         {/* Video Player Container */}
-        <div className="p-4 md:p-8 relative">
+        <div className="p-3 sm:p-6 md:p-8 relative">
 
           {streamState === "LOADING" && (
              <div className="flex flex-col items-center justify-center animate-pulse glass-card p-12 rounded-[3rem] max-w-xl mx-auto my-8">

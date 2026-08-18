@@ -1,4 +1,19 @@
 import crypto from "crypto";
+import { env } from "../config/env";
+
+export const getPlatformRootDomain = (): string => {
+  const custom = env.ROOT_DOMAIN;
+  if (custom) return custom.split(":")[0];
+  const fe = env.FRONTEND_URL || "http://localhost:3000";
+  try {
+    const host = new URL(fe).hostname;
+    const parts = host.split(".");
+    if (parts.length > 2) return parts.slice(-2).join(".");
+    return host;
+  } catch {
+    return "riwaq-academy.org";
+  }
+};
 
 /**
  * Ephemeral in-memory store for cross-subdomain handoff codes.
@@ -16,6 +31,7 @@ interface HandoffEntry {
   refreshToken: string;
   role: string;
   firstName: string;
+  subdomain?: string;
   expiresAt: number;
 }
 
@@ -40,6 +56,7 @@ export const createHandoffCode = (
   refreshToken: string,
   role: string,
   firstName: string,
+  subdomain?: string,
 ): string => {
   const code = crypto.randomBytes(32).toString("hex");
   store.set(code, {
@@ -47,6 +64,7 @@ export const createHandoffCode = (
     refreshToken,
     role,
     firstName,
+    subdomain,
     expiresAt: Date.now() + CODE_TTL_MS,
   });
   return code;

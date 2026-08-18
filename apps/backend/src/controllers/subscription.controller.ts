@@ -4,6 +4,8 @@ import { getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, getPag
 import { audit } from "../utils/audit";
 import { getPlanLimits, PLAN_PRICES, TRIAL_DAYS, planHierarchy } from "../config/plans";
 import { validateReceiptImageKey } from "../utils/storage";
+import { env } from "../config/env";
+import { notifyAdminNewSubscription } from "../utils/email";
 
 const VALID_PAYMENT_METHODS = ["VODAFONE_CASH", "INSTAPAY", "BANK_TRANSFER"];
 
@@ -205,6 +207,31 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
     });
 
     res.status(201).json({ message: "تم إرسال الإيصال بنجاح", payment: result });
+
+    // Fire-and-forget: notify platform Super Admin of new subscription payment request
+    Promise.all([
+      prisma.user.findMany({ where: { role: "SUPER_ADMIN" }, select: { email: true } }),
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
+      prisma.user.findUnique({ where: { id: req.user?.id }, select: { firstName: true, lastName: true } }),
+    ]).then(([superAdmins, tenant, teacher]) => {
+      const adminEmails = new Set<string>();
+      if (env.SUPER_ADMIN_EMAIL) adminEmails.add(env.SUPER_ADMIN_EMAIL);
+      superAdmins.forEach(sa => { if (sa.email) adminEmails.add(sa.email); });
+      
+      const teacherName = teacher ? `${teacher.firstName} ${teacher.lastName}`.trim() : "معلم";
+      const academyName = tenant?.name || "الأكاديمية";
+
+      for (const adminEmail of adminEmails) {
+        notifyAdminNewSubscription(
+          adminEmail,
+          teacherName,
+          academyName,
+          requestedPlan,
+          billingCycle,
+          parsedAmount
+        );
+      }
+    }).catch(() => {});
   } catch (error: any) {
     if (error.code === "P2034") {
       res.status(409).json({ error: "حدث تعارض أثناء معالجة الدفع. يرجى المحاولة مرة أخرى." });

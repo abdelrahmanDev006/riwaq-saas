@@ -20,9 +20,9 @@ import {
   Lock,
   ChevronLeft,
   Menu,
+  X,
 } from "lucide-react";
-
-const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000/uploads";
+import { resolveStorageUrl } from "@/lib/storage";
 
 interface PlanInfo {
   plan: string;
@@ -40,7 +40,16 @@ export default function Sidebar() {
   const pathname = usePathname() || "";
   const tenant = (params?.tenant as string) || "";
 
-  const [planInfo, setPlanInfo] = useState<PlanInfo | null>(null);
+  const [planInfo, setPlanInfo] = useState<PlanInfo>({
+    plan: "FREE",
+    coursesUsed: 0,
+    coursesLimit: 1,
+    studentsUsed: 0,
+    studentsLimit: 50,
+    allowQuizzes: false,
+    allowCoupons: false,
+    allowAdvancedAnalytics: false,
+  });
   const [profile, setProfile] = useState<{ firstName: string; lastName: string; avatarUrl: string | null } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
@@ -63,7 +72,7 @@ export default function Sidebar() {
         setProfile({ firstName: u.firstName || "", lastName: u.lastName || "", avatarUrl: u.avatarUrl || null });
       }
     }).catch(() => {});
-    const interval = setInterval(fetchTenantPlan, 30000);
+    const interval = setInterval(fetchTenantPlan, 60000);
     const onPlanUpdated = () => fetchTenantPlan();
     const onVisible = () => {
       if (document.visibilityState === "visible") fetchTenantPlan();
@@ -79,16 +88,10 @@ export default function Sidebar() {
 
   useEffect(() => {
     setMobileOpen(false);
-    fetchTenantPlan();
   }, [pathname]);
 
   const fetchTenantPlan = async () => {
     try {
-      const meRes = await api.get("/auth/me");
-      const role = meRes.data?.user?.role;
-      if (role !== "TENANT_ADMIN" && role !== "INSTRUCTOR" && role !== "SUPER_ADMIN") {
-        return;
-      }
       const res = await api.get("/tenant/stats");
       if (res.data?.tenant && res.data?.usage) {
         setPlanInfo({
@@ -96,7 +99,7 @@ export default function Sidebar() {
           coursesUsed: res.data.usage.coursesUsed || 0,
           coursesLimit: res.data.usage.coursesLimit || 1,
           studentsUsed: res.data.usage.studentsUsed || 0,
-          studentsLimit: res.data.usage.studentsLimit || 20,
+          studentsLimit: res.data.usage.studentsLimit || 50,
           allowQuizzes: res.data.planLimits?.allowQuizzes ?? false,
           allowCoupons: res.data.planLimits?.allowCoupons ?? false,
           allowAdvancedAnalytics: res.data.planLimits?.allowAdvancedAnalytics ?? false,
@@ -168,7 +171,16 @@ export default function Sidebar() {
               <p className="text-[10px] font-bold text-muted truncate">بوابة إدارة المعلم</p>
             </div>
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle />
+            <button
+              onClick={() => setMobileOpen(false)}
+              className="lg:hidden w-8 h-8 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover flex items-center justify-center transition-all"
+              aria-label="إغلاق القائمة"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Navigation Menu */}
@@ -241,7 +253,7 @@ export default function Sidebar() {
           >
             {profile.avatarUrl ? (
               <img
-                src={profile.avatarUrl.startsWith("http") ? profile.avatarUrl : `${storageBaseUrl}/${profile.avatarUrl}`}
+                src={resolveStorageUrl(profile.avatarUrl)!}
                 alt={`${profile.firstName} ${profile.lastName}`}
                 className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
               />

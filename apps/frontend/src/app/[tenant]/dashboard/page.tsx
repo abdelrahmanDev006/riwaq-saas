@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import api from "@/lib/api";
+import { resolveStorageUrl } from "@/lib/storage";
 
 interface DashboardStats {
   totalStudents: number;
@@ -51,16 +52,16 @@ export default function TeacherDashboardPage() {
       setTeacherName(`${me.firstName || ""} ${me.lastName || ""}`.trim());
 
       const [enrollRes, statsRes, coursesRes, studentsRes, reviewsRes] = await Promise.all([
-        api.get("/payments/pending"),
-        api.get("/tenant/stats"),
-        api.get("/courses?page=1&limit=4"),
-        api.get("/students?page=1&limit=5"),
+        api.get("/payments/pending").catch(() => ({ data: { receipts: [] } })),
+        api.get("/tenant/stats").catch(() => ({ data: {} })),
+        api.get("/courses?page=1&limit=4").catch(() => ({ data: { courses: [] } })),
+        api.get("/students?page=1&limit=5").catch(() => ({ data: { students: [] } })),
         api.get("/courses/reviews").catch(() => ({ data: { reviews: [] } })),
       ]);
 
-      setEnrollments(enrollRes.data.receipts || enrollRes.data.enrollments || []);
-      if (statsRes.data.stats) setStats(statsRes.data.stats);
-      if (statsRes.data?.usage) {
+      setEnrollments(enrollRes?.data?.receipts || enrollRes?.data?.enrollments || []);
+      if (statsRes?.data?.stats) setStats(statsRes.data.stats);
+      if (statsRes?.data?.usage) {
         setUsage({
           coursesUsed: statsRes.data.usage.coursesUsed || 0,
           coursesLimit: statsRes.data.usage.coursesLimit || 1,
@@ -68,9 +69,9 @@ export default function TeacherDashboardPage() {
           studentsLimit: statsRes.data.usage.studentsLimit || 999999,
         });
       }
-      setCourses(coursesRes.data?.courses || coursesRes.data?.items || []);
-      setRecentStudents(studentsRes.data?.students || []);
-      setRecentReviews(reviewsRes.data?.reviews || []);
+      setCourses(coursesRes?.data?.courses || coursesRes?.data?.items || []);
+      setRecentStudents(studentsRes?.data?.students || []);
+      setRecentReviews(reviewsRes?.data?.reviews || []);
     } catch (error: any) {
       console.error("Failed to fetch dashboard data", error);
       if (error.response?.status === 401 || error.response?.status === 403) {
@@ -154,16 +155,8 @@ export default function TeacherDashboardPage() {
     }
   };
 
-  const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000/uploads";
   const getStorageUrl = (key?: string) => {
-    if (!key) return "";
-    if (key.startsWith("http://") || key.startsWith("https://")) return key;
-    const cleanKey = key.replace(/^\//, "");
-    if (cleanKey.startsWith("uploads/")) {
-      return `http://localhost:4000/${cleanKey}`;
-    }
-    const base = storageBaseUrl.replace(/\/$/, "");
-    return `${base}/${cleanKey}`;
+    return resolveStorageUrl(key) || "";
   };
 
   const greeting = (() => {

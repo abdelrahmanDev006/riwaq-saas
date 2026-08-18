@@ -4,6 +4,21 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import {
+  Award,
+  Check,
+  CheckCircle2,
+  Clock,
+  FileQuestion,
+  HelpCircle,
+  Plus,
+  PlusCircle,
+  Sparkles,
+  Target,
+  Trash2,
+  X,
+  XCircle,
+} from "lucide-react";
 
 type QuestionType = "MCQ" | "TRUE_FALSE" | "ESSAY";
 
@@ -30,8 +45,9 @@ interface QuizBuilderModalProps {
 }
 
 export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClose }: QuizBuilderModalProps) {
-  const [title, setTitle] = useState("اختبار قصير على الدرس");
+  const [title, setTitle] = useState("اختبار تقييم استيعاب الدرس");
   const [passingScore, setPassingScore] = useState(70);
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState(0);
   const [questions, setQuestions] = useState<Question[]>([
     {
       questionText: "",
@@ -68,8 +84,9 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     try {
       const res = await api.get(`/lessons/${lessonId}/quiz`);
       if (res.data.quiz) {
-        setTitle(res.data.quiz.title || "اختبار قصير على الدرس");
+        setTitle(res.data.quiz.title || "اختبار تقييم استيعاب الدرس");
         setPassingScore(res.data.quiz.passingScore || 70);
+        setTimeLimitMinutes(res.data.quiz.timeLimitMinutes || 0);
         if (res.data.quiz.questions && res.data.quiz.questions.length > 0) {
           setQuestions(
             res.data.quiz.questions.map((q: any) => ({
@@ -216,6 +233,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       await api.post(`/lessons/${lessonId}/quiz`, {
         title,
         passingScore,
+        timeLimitMinutes: Math.max(0, Number(timeLimitMinutes) || 0),
         questions,
       });
       setSuccess("تم حفظ الاختبار بنجاح!");
@@ -234,11 +252,11 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     setSaving(true);
     try {
       await api.delete(`/lessons/${lessonId}/quiz`);
-      setSuccess("تم حذف الاختبار");
+      setSuccess("تم حذف الاختبار بنجاح");
       setTimeout(() => {
         onClose();
       }, 1000);
-    } catch (err) {
+    } catch {
       setError("فشل حذف الاختبار");
     } finally {
       setSaving(false);
@@ -247,199 +265,330 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
 
   if (!isOpen || !mounted) return null;
 
+  const totalPoints = questions.reduce((acc, q) => acc + (Number(q.points) || 1), 0);
+
   return createPortal(
-    <div className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto font-sans animate-in fade-in duration-200">
-      <div className="bg-surface border border-border-ui rounded-[2.5rem] p-6 md:p-8 max-w-3xl w-full shadow-2xl space-y-6 relative max-h-[90vh] flex flex-col">
-        {/* Header */}
+    <div className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto font-sans animate-in fade-in duration-200" dir="rtl">
+      <div className="bg-surface border border-border-ui rounded-3xl p-5 sm:p-8 max-w-4xl w-full shadow-2xl space-y-6 relative max-h-[92vh] flex flex-col overflow-hidden">
+        {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-border-ui pb-4 shrink-0">
-          <div>
-            <h2 className="text-2xl font-black text-foreground">بناء وتعديل اختبار الدرس</h2>
-            <p className="text-xs font-bold text-muted mt-1">
-              الدرس: <span className="text-primary-600 dark:text-primary-400">{lessonTitle}</span>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+                <FileQuestion className="w-4 h-4" />
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-foreground">بناء وتعديل اختبار الدرس</h2>
+            </div>
+            <p className="text-xs font-bold text-muted">
+              الدرس: <span className="text-primary-600 dark:text-primary-400 font-bold">{lessonTitle}</span>
             </p>
           </div>
+
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-surface-hover hover:bg-border-ui text-foreground flex items-center justify-center transition-colors"
+            className="w-9 h-9 rounded-xl bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground flex items-center justify-center transition-colors"
+            aria-label="إغلاق"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {error && (
-          <div className="p-4 bg-danger-500/10 border border-danger-500/20 text-danger-600 rounded-2xl text-xs font-bold shrink-0">
+          <div className="p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-400 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 rounded-2xl text-xs font-bold shrink-0">
+          <div className="p-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
             {success}
           </div>
         )}
 
         {loading ? (
-          <div className="p-12 text-center text-muted font-bold animate-pulse">جاري تحميل بيانات الاختبار...</div>
+          <div className="p-16 text-center space-y-3 font-bold text-muted animate-pulse">
+            <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin mx-auto"></div>
+            <p className="text-sm font-black text-foreground">جاري تحميل بيانات الاختبار...</p>
+          </div>
         ) : (
-          <div className="flex-1 overflow-y-auto space-y-6 pe-2 custom-scrollbar">
-            {/* Quiz General Settings */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-surface-hover/40 p-4 rounded-2xl border border-border-ui/50">
-              <div className="md:col-span-2 space-y-1.5">
-                <label className="text-xs font-black text-muted ms-1">عنوان الاختبار *</label>
+          <div className="flex-1 overflow-y-auto space-y-6 pe-1 custom-scrollbar">
+            {/* General Settings Panel */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-surface-hover/50 p-5 rounded-2xl border border-border-ui">
+              {/* Quiz Title */}
+              <div className="md:col-span-6 space-y-1.5">
+                <label className="text-xs font-black text-foreground block ms-1">عنوان الاختبار *</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500"
+                  placeholder="مثال: اختبار شامل على الوحدة الأولى"
+                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 shadow-xs"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-black text-muted ms-1">نسبة النجاح المطلوبة (%)</label>
-                <input
-                  type="number"
-                  min="10"
-                  max="100"
-                  value={passingScore}
-                  onChange={(e) => setPassingScore(Number(e.target.value))}
-                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500"
-                />
+              {/* Passing Score */}
+              <div className="md:col-span-3 space-y-1.5">
+                <label className="text-xs font-black text-foreground block ms-1">نسبة النجاح المطلوبة (%)</label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="10"
+                    max="100"
+                    value={passingScore}
+                    onChange={(e) => setPassingScore(Number(e.target.value))}
+                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 shadow-xs font-mono"
+                  />
+                  <span className="absolute end-3 top-2.5 text-xs text-muted font-bold">%</span>
+                </div>
+              </div>
+
+              {/* Timer Limit Minutes */}
+              <div className="md:col-span-3 space-y-1.5">
+                <label className="text-xs font-black text-foreground flex items-center justify-between ms-1">
+                  <span className="flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-primary-600" />
+                    <span>مدة الاختبار (بالدقائق)</span>
+                  </span>
+                  <span className="text-[10px] text-muted font-normal">{timeLimitMinutes === 0 ? "مفتوح" : `${timeLimitMinutes} دقيقة`}</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    max="300"
+                    value={timeLimitMinutes}
+                    onChange={(e) => setTimeLimitMinutes(Math.max(0, Number(e.target.value) || 0))}
+                    placeholder="0 = بدون توقيت"
+                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 shadow-xs font-mono"
+                  />
+                  <span className="absolute end-3 top-2.5 text-xs text-muted font-bold">د</span>
+                </div>
+              </div>
+
+              {/* Quick Time Presets */}
+              <div className="md:col-span-12 flex items-center gap-2 flex-wrap pt-1">
+                <span className="text-[11px] font-bold text-muted">تحديد سريع للمدة:</span>
+                {[0, 5, 10, 15, 20, 30, 45, 60].map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setTimeLimitMinutes(mins)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition-all ${
+                      timeLimitMinutes === mins
+                        ? "bg-primary-600 text-white border-primary-600 shadow-xs"
+                        : "bg-surface text-muted border-border-ui hover:bg-surface-hover hover:text-foreground"
+                    }`}
+                  >
+                    {mins === 0 ? "بدون وقت (مفتوح)" : `${mins} دقيقة`}
+                  </button>
+                ))}
               </div>
             </div>
 
             {/* Questions List */}
-            <div className="space-y-6">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between px-1">
+                <h4 className="text-sm font-black text-foreground flex items-center gap-2">
+                  <span>قائمة الأسئلة ({questions.length})</span>
+                  <span className="text-[11px] font-bold text-muted font-mono bg-surface-hover px-2 py-0.5 rounded-md border border-border-ui">
+                    إجمالي النقاط: {totalPoints}
+                  </span>
+                </h4>
+              </div>
+
               {questions.map((q, qIndex) => (
-                <div key={qIndex} className="bg-surface-hover/60 border border-border-ui p-5 rounded-2xl space-y-4 relative group">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-black bg-primary-500/10 text-primary-600 dark:text-primary-400 px-3 py-1 rounded-lg border border-primary-500/20">
-                        السؤال {qIndex + 1}
+                <div
+                  key={qIndex}
+                  className="bg-surface border border-border-ui p-5 sm:p-6 rounded-2xl space-y-4 shadow-sm hover:border-primary-300 dark:hover:border-primary-500/30 transition-all relative group"
+                >
+                  {/* Question Top Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-ui/60">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="w-7 h-7 rounded-xl bg-primary-600 text-white flex items-center justify-center text-xs font-black shadow-xs">
+                        {qIndex + 1}
                       </span>
-                      {/* Question Type Selector */}
+
+                      {/* Type Switcher */}
                       <select
                         value={q.type}
                         onChange={(e) => handleTypeChange(qIndex, e.target.value as QuestionType)}
-                        className="bg-surface border border-border-ui rounded-xl px-3 py-1 text-xs font-black text-foreground focus:outline-none focus:border-primary-500"
+                        className="bg-surface-hover border border-border-ui rounded-xl px-3 py-1.5 text-xs font-black text-foreground focus:outline-none focus:border-primary-500"
                       >
                         <option value="MCQ">اختيار من متعدد (MCQ)</option>
                         <option value="TRUE_FALSE">صح أو خطأ</option>
-                        <option value="ESSAY">سؤال مقالي</option>
+                        <option value="ESSAY">سؤال مقالي (تحليلي)</option>
                       </select>
+
+                      {/* Points input */}
+                      <div className="flex items-center gap-1.5 bg-surface-hover border border-border-ui rounded-xl px-2.5 py-1">
+                        <span className="text-[10px] font-bold text-muted">النقاط:</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="50"
+                          value={q.points || 1}
+                          onChange={(e) => {
+                            const val = Math.max(1, Number(e.target.value) || 1);
+                            setQuestions((prev) =>
+                              prev.map((item, i) => (i === qIndex ? { ...item, points: val } : item))
+                            );
+                          }}
+                          className="w-10 text-center font-bold text-xs bg-transparent text-foreground focus:outline-none font-mono"
+                        />
+                      </div>
                     </div>
 
                     {questions.length > 1 && (
                       <button
+                        type="button"
                         onClick={() => handleRemoveQuestion(qIndex)}
-                        className="text-xs font-bold text-danger-500 hover:underline"
+                        className="text-xs font-bold text-danger-600 hover:text-danger-700 hover:bg-danger-50 dark:hover:bg-danger-500/10 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1"
                       >
-                        حذف السؤال
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>حذف</span>
                       </button>
                     )}
                   </div>
 
-                  <input
-                    type="text"
-                    value={q.questionText}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setQuestions((prev) =>
-                        prev.map((item, i) => (i === qIndex ? { ...item, questionText: val } : item))
-                      );
-                    }}
-                    placeholder={
-                      q.type === "TRUE_FALSE"
-                        ? "اكتب العبارة للطلب منه تحديد صحتها من عدمها..."
-                        : q.type === "ESSAY"
-                        ? "اكتب السؤال المقالي هنا..."
-                        : "اكتب نص السؤال هنا..."
-                    }
-                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500"
-                  />
+                  {/* Question Text Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-muted block ms-1">نص السؤال *</label>
+                    <textarea
+                      rows={2}
+                      value={q.questionText}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setQuestions((prev) =>
+                          prev.map((item, i) => (i === qIndex ? { ...item, questionText: val } : item))
+                        );
+                      }}
+                      placeholder={
+                        q.type === "TRUE_FALSE"
+                          ? "اكتب العبارة للطلب من الطالب تحديد صحتها من عدمها..."
+                          : q.type === "ESSAY"
+                          ? "اكتب نص السؤال المقالي بالتفصيل..."
+                          : "اكتب نص السؤال هنا..."
+                      }
+                      className="w-full bg-surface-hover/50 border border-border-ui rounded-xl px-4 py-2.5 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                    />
+                  </div>
 
-                  {/* MCQ Options */}
+                  {/* MCQ Options Management */}
                   {q.type === "MCQ" && (
-                    <div className="space-y-2.5 pt-2">
-                      <label className="text-[11px] font-black text-muted block ms-1">الخيارات (حدد الاختيار الصحيح):</label>
-                      {q.options.map((opt, optIndex) => (
-                        <div key={optIndex} className="flex items-center gap-3">
-                          <input
-                            type="radio"
-                            name={`correct-${qIndex}`}
-                            checked={opt.isCorrect}
-                            onChange={() => handleSelectCorrect(qIndex, optIndex)}
-                            className="w-4 h-4 text-primary-600 focus:ring-primary-500 cursor-pointer"
-                            title="تحديد كإجابة صحيحة"
-                          />
-                          <input
-                            type="text"
-                            value={opt.optionText}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setQuestions((prev) =>
-                                prev.map((item, i) => {
-                                  if (i !== qIndex) return item;
-                                  return {
-                                    ...item,
-                                    options: item.options.map((o, oi) => (oi === optIndex ? { ...o, optionText: val } : o)),
-                                  };
-                                })
-                              );
-                            }}
-                            placeholder={`الخيار ${optIndex + 1}`}
-                            className={`flex-1 bg-surface border rounded-xl px-4 py-2.5 text-xs font-bold text-foreground focus:outline-none ${opt.isCorrect ? 'border-emerald-500 bg-emerald-500/5' : 'border-border-ui'}`}
-                          />
-                          {q.options.length > 2 && (
+                    <div className="space-y-2.5 pt-1">
+                      <div className="flex items-center justify-between text-[11px] font-black text-muted ms-1">
+                        <span>الخيارات (انقر لتحديد الإجابة الصحيحة):</span>
+                      </div>
+
+                      <div className="space-y-2">
+                        {q.options.map((opt, optIndex) => (
+                          <div
+                            key={optIndex}
+                            className={`flex items-center gap-2.5 p-2 rounded-xl border transition-all ${
+                              opt.isCorrect
+                                ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-500/40 text-emerald-950 dark:text-emerald-200"
+                                : "bg-surface border-border-ui text-foreground"
+                            }`}
+                          >
                             <button
                               type="button"
-                              onClick={() => handleRemoveOption(qIndex, optIndex)}
-                              className="text-muted hover:text-danger-500 p-2 transition-colors"
+                              onClick={() => handleSelectCorrect(qIndex, optIndex)}
+                              className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                                opt.isCorrect
+                                  ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
+                                  : "border-border-ui hover:border-primary-500 text-transparent"
+                              }`}
+                              title={opt.isCorrect ? "الإجابة الصحيحة" : "تحديد كإجابة صحيحة"}
                             >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
                             </button>
-                          )}
-                        </div>
-                      ))}
+
+                            <input
+                              type="text"
+                              value={opt.optionText}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setQuestions((prev) =>
+                                  prev.map((item, i) => {
+                                    if (i !== qIndex) return item;
+                                    return {
+                                      ...item,
+                                      options: item.options.map((o, oi) => (oi === optIndex ? { ...o, optionText: val } : o)),
+                                    };
+                                  })
+                                );
+                              }}
+                              placeholder={`نص الخيار ${optIndex + 1}`}
+                              className="flex-1 bg-transparent border-none text-xs font-bold text-foreground focus:outline-none px-2"
+                            />
+
+                            {opt.isCorrect && (
+                              <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-500/20 px-2 py-0.5 rounded-md shrink-0">
+                                صحيحة ✓
+                              </span>
+                            )}
+
+                            {q.options.length > 2 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveOption(qIndex, optIndex)}
+                                className="text-muted hover:text-danger-600 p-1.5 transition-colors rounded-lg hover:bg-surface-hover"
+                                title="حذف الخيار"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
 
                       <button
                         type="button"
                         onClick={() => handleAddOption(qIndex)}
-                        className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline pt-1 block"
+                        className="text-xs font-black text-primary-600 dark:text-primary-400 hover:underline pt-1 inline-flex items-center gap-1"
                       >
-                        + إضافة خيار آخر
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>إضافة خيار بديل</span>
                       </button>
                     </div>
                   )}
 
                   {/* True / False Options */}
                   {q.type === "TRUE_FALSE" && (
-                    <div className="space-y-2.5 pt-2">
+                    <div className="space-y-2 pt-1">
                       <label className="text-[11px] font-black text-muted block ms-1">حدد الإجابة الصحيحة للعبارة:</label>
-                      <div className="flex gap-4">
+                      <div className="grid grid-cols-2 gap-3">
                         {q.options.map((opt, optIndex) => (
-                          <label
+                          <button
                             key={optIndex}
+                            type="button"
                             onClick={() => handleSelectCorrect(qIndex, optIndex)}
-                            className={`flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border text-xs font-black cursor-pointer transition-all ${opt.isCorrect ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 shadow-sm' : 'bg-surface hover:bg-surface-hover border-border-ui text-muted'}`}
+                            className={`p-3 rounded-xl border font-black text-xs flex items-center justify-center gap-2 transition-all ${
+                              opt.isCorrect
+                                ? "bg-emerald-500/10 border-emerald-500 text-emerald-700 dark:text-emerald-300 shadow-xs"
+                                : "bg-surface hover:bg-surface-hover border-border-ui text-muted"
+                            }`}
                           >
-                            <input
-                              type="radio"
-                              name={`correct-tf-${qIndex}`}
-                              checked={opt.isCorrect}
-                              onChange={() => handleSelectCorrect(qIndex, optIndex)}
-                              className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
-                            />
+                            <span
+                              className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs ${
+                                opt.isCorrect ? "bg-emerald-600 text-white border-emerald-600" : "border-border-ui"
+                              }`}
+                            >
+                              {opt.isCorrect && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
                             <span>{opt.optionText}</span>
-                          </label>
+                          </button>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  {/* Essay Sample Answer */}
+                  {/* Essay Model Answer */}
                   {q.type === "ESSAY" && (
-                    <div className="space-y-1.5 pt-2">
-                      <label className="text-[11px] font-black text-muted block ms-1">الإجابة النموذجية / ملاحطات التقييم (اختياري)</label>
+                    <div className="space-y-1.5 pt-1">
+                      <label className="text-[11px] font-black text-muted block ms-1">
+                        الإجابة النموذجية وملاحظات التقييم (اختياري - تظهر للطالب بعد الحل):
+                      </label>
                       <textarea
                         rows={2}
                         value={q.sampleAnswer || ""}
@@ -449,8 +598,8 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
                             prev.map((item, i) => (i === qIndex ? { ...item, sampleAnswer: val } : item))
                           );
                         }}
-                        placeholder="اكتب الإجابة النموذجية التي تظهر للطالب للاسترشاد بها بعد الحل..."
-                        className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-primary-500"
+                        placeholder="اكتب الإجابة النموذجية التي يستعين بها الطالب لفهم الحل..."
+                        className="w-full bg-surface-hover/40 border border-border-ui rounded-xl px-4 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-primary-500"
                       />
                     </div>
                   )}
@@ -458,65 +607,73 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               ))}
             </div>
 
-            {/* Add Question Actions */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* Quick Add Question Toolbar */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => handleAddQuestion("MCQ")}
-                className="py-3 border border-dashed border-primary-500/40 text-primary-600 dark:text-primary-400 rounded-2xl font-black text-xs hover:bg-primary-500/5 transition-all"
+                className="p-3.5 border border-dashed border-primary-500/40 text-primary-600 dark:text-primary-400 bg-primary-50/50 dark:bg-primary-500/5 hover:bg-primary-50 dark:hover:bg-primary-500/10 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-2"
               >
-                + إضافة سؤال اختيار من متعدد
+                <PlusCircle className="w-4 h-4" />
+                <span>+ سؤال اختيار من متعدد</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => handleAddQuestion("TRUE_FALSE")}
-                className="py-3 border border-dashed border-emerald-500/40 text-emerald-600 dark:text-emerald-400 rounded-2xl font-black text-xs hover:bg-emerald-500/5 transition-all"
+                className="p-3.5 border border-dashed border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-500/5 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-2"
               >
-                + إضافة سؤال صح أو خطأ
+                <CheckCircle2 className="w-4 h-4" />
+                <span>+ سؤال صح أو خطأ</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => handleAddQuestion("ESSAY")}
-                className="py-3 border border-dashed border-primary-500/40 text-primary-600 dark:text-primary-400 rounded-2xl font-black text-xs hover:bg-primary-500/5 transition-all"
+                className="p-3.5 border border-dashed border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-500/5 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-2"
               >
-                + إضافة سؤال مقالي
+                <FileQuestion className="w-4 h-4" />
+                <span>+ سؤال مقالي</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* Action Buttons */}
-        <div className="flex items-center justify-between border-t border-border-ui pt-4 shrink-0">
+        {/* Modal Action Buttons Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-ui pt-4 shrink-0">
           <button
             type="button"
             onClick={() => setShowDeleteConfirm(true)}
             disabled={saving}
-            className="px-5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 rounded-xl font-bold text-sm transition-all cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+            className="px-4 py-2.5 text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 rounded-xl font-bold text-xs transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-            حذف الاختبار
+            <Trash2 className="w-4 h-4" />
+            <span>حذف الاختبار</span>
           </button>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 ms-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 bg-surface-hover text-foreground font-bold text-xs rounded-xl"
+              className="px-5 py-2.5 bg-surface-hover hover:bg-border-ui text-foreground font-bold text-xs rounded-xl transition-colors"
             >
               إلغاء
             </button>
+
             <button
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-6 py-2.5 gradient-primary text-white font-black text-xs rounded-xl shadow-lg shadow-primary-500/20 hover:scale-105 transition-all disabled:opacity-50"
+              className="px-7 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-xl shadow-md shadow-primary-600/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
             >
-              {saving ? "جاري الحفظ..." : "حفظ الاختبار"}
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{saving ? "جاري الحفظ..." : "حفظ الاختبار ونشره"}</span>
             </button>
           </div>
         </div>
       </div>
-      {/* Custom Confirm Modal */}
+
+      {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={showDeleteConfirm}
         title="حذف الاختبار بالكامل"

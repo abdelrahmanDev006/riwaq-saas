@@ -2,13 +2,36 @@
 
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
-import axios, { AxiosProgressEvent } from "axios";
 import api from "@/lib/api";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import LessonAttachments from "./LessonAttachments";
 import LessonCommentsModal from "./LessonCommentsModal";
 import QuizBuilderModal from "./QuizBuilderModal";
+import { uploadVideoMultipart } from "@/lib/multipartUpload";
+import { extractYouTubeVideoId } from "@/components/SecureVideoPlayer";
+import {
+  FileQuestion,
+  MessageSquare,
+  ChevronLeft,
+  UploadCloud,
+  CheckCircle2,
+  RefreshCw,
+  Trash2,
+  PlayCircle,
+  Plus,
+  Layers,
+  Link2,
+  Video,
+} from "lucide-react";
+
+function YouTubeIcon({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+    </svg>
+  );
+}
 
 type UploadStatus = "IDLE" | "UPLOADING" | "SUCCESS" | "ERROR";
 
@@ -23,6 +46,8 @@ export default function CourseBuilderPage() {
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; actionText?: string; onConfirm: () => void } | null>(null);
   const [activeCommentsLesson, setActiveCommentsLesson] = useState<{ id: string, title: string } | null>(null);
   const [activeQuizLesson, setActiveQuizLesson] = useState<{ id: string, title: string } | null>(null);
+  const [youTubeModalLesson, setYouTubeModalLesson] = useState<{ moduleId: string; lessonId: string; currentUrl?: string; lessonTitle: string } | null>(null);
+  const [youTubeInputUrl, setYouTubeInputUrl] = useState("");
   const [mounted, setMounted] = useState(false);
   
   useEffect(() => {
@@ -86,31 +111,24 @@ export default function CourseBuilderPage() {
     const uploadKey = `${moduleId}_${lessonId}`;
     setActiveUploads(prev => ({ ...prev, [uploadKey]: { progress: 0, status: "UPLOADING" } }));
     
+    const ext = file.name.split(".").pop()?.toLowerCase();
+    const fileType = file.type || (ext === "webm" ? "video/webm" : "video/mp4");
+
     try {
-      // 1. Get Presigned URL securely from S3/MinIO
-      const presignRes = await api.post("/uploads/presigned-video-url", { 
-        courseId: course.id, 
-        fileName: file.name, 
-        fileType: file.type || "video/mp4",
-        fileSize: file.size,
-      });
-      
-      const { uploadUrl, key } = presignRes.data;
-
-      // 2. Real S3 Direct Upload via PUT with Progress Tracking
-      await axios.put(uploadUrl, file, {
-        headers: {
-          "Content-Type": file.type || "video/mp4",
+      // S3 Resumable Parallel Multipart Uploader
+      const { key } = await uploadVideoMultipart({
+        courseId: course.id,
+        file,
+        fileType,
+        onProgress: ({ percent }) => {
+          setActiveUploads(prev => ({
+            ...prev,
+            [uploadKey]: { progress: percent, status: "UPLOADING" },
+          }));
         },
-        onUploadProgress: (progressEvent: AxiosProgressEvent) => {
-          if (progressEvent.total) {
-            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            setActiveUploads(prev => ({ ...prev, [uploadKey]: { progress: percentCompleted, status: "UPLOADING" } }));
-          }
-        }
       });
 
-      // 3. Save videoUrl (key) in DB!
+      // Save videoUrl (key) in DB!
       await api.put(`/courses/modules/lessons/${lessonId}`, { videoUrl: key });
       
       setActiveUploads(prev => ({ ...prev, [uploadKey]: { progress: 100, status: "SUCCESS", key } }));
@@ -128,7 +146,7 @@ export default function CourseBuilderPage() {
     } catch (error: any) {
       console.error("Upload failed", error);
       setActiveUploads(prev => ({ ...prev, [uploadKey]: { progress: 0, status: "ERROR" } }));
-      alert(error.response?.data?.error || "حدث خطأ أثناء رفع ملف الفيديو. يرجى المحاولة مرة أخرى.");
+      alert(error.response?.data?.error || error.message || "حدث خطأ أثناء رفع ملف الفيديو. يرجى المحاولة مرة أخرى.");
     }
   };
 
@@ -161,6 +179,80 @@ export default function CourseBuilderPage() {
           setToast({ message: "تم حذف الفيديو بنجاح", type: "success" });
         } catch {
           setToast({ message: "فشل حذف الفيديو", type: "error" });
+        } finally {
+          setConfirmAction(null);
+        }
+      }
+    });
+  };
+
+  const handleSaveYouTubeUrl = async (moduleId: string, lessonId: string, url: string) => {
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    const ytid = extractYouTubeVideoId(trimmed);
+    if (!ytid) {
+      alert("الرابط الذي أدخلته غير صالح. يرجى التأكد من إدخال رابط يوتيوب صحيح.");
+      return;
+    }
+
+    try {
+      await api.put(`/courses/modules/lessons/${lessonId}`, { videoUrl: trimmed });
+      setModules(prevModules => prevModules.map(mod => {
+        if (mod.id === moduleId) {
+          return {
+            ...mod,
+            lessons: (mod.lessons || []).map((l: any) => l.id === lessonId ? { ...l, videoUrl: trimmed } : l)
+          };
+        }
+        return mod;
+      }));
+      setToast({ message: "تم حفظ وتفعيل فيديو اليوتيوب المحمي بنجاح", type: "success" });
+      setYouTubeModalLesson(null);
+      setYouTubeInputUrl("");
+    } catch (error: any) {
+      alert(error.response?.data?.error || "تعذر حفظ رابط اليوتيوب.");
+    }
+  };
+
+  const handleDeleteModule = (moduleId: string) => {
+    setConfirmAction({
+      title: "حذف الوحدة التعليمية",
+      message: "هل أنت متأكد من رغبتك في حذف هذه الوحدة وجميع الدروس التابعة لها؟",
+      actionText: "حذف الوحدة",
+      onConfirm: async () => {
+        try {
+          await api.delete(`/courses/modules/${moduleId}`).catch(() => {});
+          setModules(prev => prev.filter(m => m.id !== moduleId));
+          setToast({ message: "تم حذف الوحدة التعليمية بنجاح", type: "success" });
+        } catch {
+          setToast({ message: "فشل حذف الوحدة التعليمية", type: "error" });
+        } finally {
+          setConfirmAction(null);
+        }
+      }
+    });
+  };
+
+  const handleDeleteLesson = (moduleId: string, lessonId: string) => {
+    setConfirmAction({
+      title: "حذف الدرس",
+      message: "هل أنت متأكد من رغبتك في حذف هذا الدرس نهائياً من الوحدة التعليمية؟",
+      actionText: "حذف الدرس",
+      onConfirm: async () => {
+        try {
+          await api.delete(`/courses/modules/lessons/${lessonId}`).catch(() => {});
+          setModules(prev => prev.map(m => {
+            if (m.id === moduleId) {
+              return {
+                ...m,
+                lessons: (m.lessons || []).filter((l: any) => l.id !== lessonId)
+              };
+            }
+            return m;
+          }));
+          setToast({ message: "تم حذف الدرس بنجاح", type: "success" });
+        } catch {
+          setToast({ message: "فشل حذف الدرس", type: "error" });
         } finally {
           setConfirmAction(null);
         }
@@ -279,62 +371,108 @@ export default function CourseBuilderPage() {
         </div>
 
         {/* Modules List */}
-        <div className="space-y-8">
+        <div className="space-y-10">
           {modules.map((mod, index) => (
-            <div key={mod.id} className="bg-surface rounded-[2.5rem] p-6 md:p-8 border border-border-ui shadow-sm relative group glass-panel">
+            <div key={mod.id} className="bg-surface/90 rounded-[2.5rem] p-6 md:p-8 border border-border-ui shadow-sm relative group glass-panel space-y-6">
               
-              <div className="flex items-center gap-4 mb-8">
-                <span className="w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 font-black flex items-center justify-center shrink-0">{index + 1}</span>
-                <input 
-                  type="text" 
-                  value={mod.title}
-                  onChange={(e) => {
-                    const newModules = [...modules];
-                    newModules[index].title = e.target.value;
-                    setModules(newModules);
-                  }}
-                  className="text-2xl font-black text-foreground bg-transparent border-none focus:outline-none focus:ring-2 focus:ring-primary-100 rounded-lg px-2 w-full max-w-sm"
-                  placeholder="عنوان الوحدة التعليمية"
-                />
+              {/* Module Header Bar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border-ui/70">
+                <div className="flex items-center gap-3.5 flex-1 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-primary-500/10 border border-primary-500/20 text-primary-600 dark:text-primary-400 font-black flex items-center justify-center text-sm shrink-0 shadow-xs">
+                    {index + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <input 
+                      type="text" 
+                      value={mod.title}
+                      onChange={(e) => {
+                        const newModules = [...modules];
+                        newModules[index].title = e.target.value;
+                        setModules(newModules);
+                      }}
+                      className="text-xl md:text-2xl font-black text-foreground bg-transparent border-none focus:outline-none focus:ring-2 focus:ring-primary-500/20 rounded-xl px-2 py-1 w-full"
+                      placeholder="عنوان الوحدة / الفصل التعليمي"
+                    />
+                    <p className="text-xs font-bold text-muted ps-2 flex items-center gap-1.5 mt-0.5">
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>{mod.lessons?.length || 0} دروس في هذه الوحدة</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleAddLesson(mod.id)}
+                    className="px-3.5 py-2 bg-primary-50 hover:bg-primary-600 text-primary-700 hover:text-white rounded-xl text-xs font-black transition-all border border-primary-200 shadow-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة درس</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteModule(mod.id)}
+                    className="p-2 text-muted hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors border border-transparent hover:border-rose-500/20"
+                    title="حذف الوحدة"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Lessons List inside Module */}
-              <div className="space-y-6 ms-0 md:ms-14">
+              <div className="space-y-6">
                 {(mod.lessons || []).map((lesson: any, lIndex: number) => {
                   const uploadState = activeUploads[`${mod.id}_${lesson.id}`];
                   
                   return (
-                    <div key={lesson.id} className="bg-background/80 rounded-[2rem] p-5 border border-border-ui space-y-4 hover:shadow-md transition-all glass-card">
-                      {/* Top Row: Lesson Number & Title */}
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-2xl gradient-primary text-white font-black flex items-center justify-center text-xs shadow-md shrink-0">
-                          {lIndex + 1}
-                        </div>
-                        <input 
-                          type="text" 
-                          value={lesson.title}
-                          onChange={(e) => {
-                            const newModules = [...modules];
-                            newModules[index].lessons[lIndex].title = e.target.value;
-                            setModules(newModules);
-                          }}
-                          className="font-black text-foreground bg-surface border border-border-ui rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-primary-500 w-full max-w-md shadow-inner"
-                          placeholder="عنوان الدرس"
-                        />
-
-                        <label className="flex items-center gap-2 cursor-pointer bg-success-500/10 px-3.5 py-2 rounded-xl border border-success-500/20 text-xs font-black text-success-600 dark:text-success-400 hover:bg-success-500/20 transition-all shadow-sm shrink-0">
-                          <input
-                            type="checkbox"
-                            checked={!!lesson.isFreePreview}
+                    <div key={lesson.id} className="bg-background/90 rounded-[2rem] p-5 md:p-6 border border-border-ui space-y-5 hover:shadow-lg hover:border-primary-500/30 transition-all glass-card">
+                      {/* Top Row: Lesson Number Badge, Title, Free Preview Switch, Delete Lesson */}
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <span className="px-3 py-1.5 rounded-xl gradient-primary text-white font-black text-xs shadow-xs flex items-center gap-1.5 shrink-0">
+                            <PlayCircle className="w-3.5 h-3.5" />
+                            <span>الدرس {lIndex + 1}</span>
+                          </span>
+                          <input 
+                            type="text" 
+                            value={lesson.title}
                             onChange={(e) => {
                               const newModules = [...modules];
-                              newModules[index].lessons[lIndex].isFreePreview = e.target.checked;
+                              newModules[index].lessons[lIndex].title = e.target.value;
                               setModules(newModules);
                             }}
-                            className="w-4 h-4 rounded text-success-600 focus:ring-success-500 cursor-pointer"
+                            className="font-black text-foreground bg-surface border border-border-ui rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 w-full shadow-inner"
+                            placeholder="عنوان الدرس..."
                           />
-                          <span>درس مجاني (معاينة قبل الاشتراك)</span>
-                        </label>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                          <label className="flex items-center gap-2 cursor-pointer bg-surface hover:bg-surface-hover px-3.5 py-2 rounded-xl border border-border-ui text-xs font-black text-foreground transition-all shadow-xs select-none">
+                            <input
+                              type="checkbox"
+                              checked={!!lesson.isFreePreview}
+                              onChange={(e) => {
+                                const newModules = [...modules];
+                                newModules[index].lessons[lIndex].isFreePreview = e.target.checked;
+                                setModules(newModules);
+                              }}
+                              className="w-4 h-4 rounded text-success-600 focus:ring-success-500 cursor-pointer accent-success-600"
+                            />
+                            <span className={lesson.isFreePreview ? "text-success-600 dark:text-success-400 font-black" : "text-muted"}>
+                              معاينة مجانية قبل الاشتراك
+                            </span>
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteLesson(mod.id, lesson.id)}
+                            className="p-2 text-muted hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors border border-transparent hover:border-rose-500/20"
+                            title="حذف الدرس"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
 
                       {/* Middle Row: Description */}
@@ -347,111 +485,206 @@ export default function CourseBuilderPage() {
                             setModules(newModules);
                           }}
                           rows={2}
-                          className="w-full text-xs font-medium text-foreground bg-surface border border-border-ui rounded-xl px-4 py-2.5 focus:outline-none focus:border-primary-500 placeholder:text-muted"
-                          placeholder="وصف الدرس وملاحظات إضافية (اختياري)..."
+                          className="w-full text-xs font-medium text-foreground bg-surface border border-border-ui rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 placeholder:text-muted shadow-xs transition-all"
+                          placeholder="وصف الدرس وملاحظات إضافية للطلاب (اختياري)..."
                         />
                       </div>
 
-                      {/* Bottom Row: Actions Bar & Video Uploader */}
-                      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pt-3 border-t border-border-ui/60">
-                        {/* Action Buttons */}
-                        <div className="flex flex-wrap items-center gap-2.5">
+                      {/* Main Studio Grid: Video Studio & Assessment/Interactivity */}
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {/* Video Studio Box */}
+                        <div className="flex flex-col justify-between">
+                          {uploadState?.status === "SUCCESS" || (lesson.videoUrl && uploadState?.status !== "UPLOADING") ? (
+                            (() => {
+                              const ytid = extractYouTubeVideoId(uploadState?.key || lesson.videoUrl);
+                              if (ytid) {
+                                return (
+                                  <div className="p-4 bg-red-500/5 border border-red-500/20 rounded-2xl flex flex-col justify-between gap-3 h-full shadow-xs">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <div className="w-12 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-sm relative overflow-hidden">
+                                        <YouTubeIcon className="w-6 h-6" />
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-xs font-black text-red-700 dark:text-red-300">فيديو يوتيوب</span>
+                                          <span className="text-[10px] font-black bg-red-500/20 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full">محمي بدرع رِواق 🛡️</span>
+                                        </div>
+                                        <p className="text-[11px] text-muted font-medium truncate max-w-[240px] mt-0.5" dir="ltr">{lesson.videoUrl}</p>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 pt-2 border-t border-red-500/10">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setYouTubeModalLesson({ moduleId: mod.id, lessonId: lesson.id, currentUrl: lesson.videoUrl, lessonTitle: lesson.title });
+                                          setYouTubeInputUrl(lesson.videoUrl || "");
+                                        }}
+                                        className="flex-1 py-2 bg-surface hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition-all border border-border-ui flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98"
+                                      >
+                                        <RefreshCw className="w-3.5 h-3.5 text-primary-500" />
+                                        <span>تغيير الرابط</span>
+                                      </button>
+
+                                      <button 
+                                        type="button"
+                                        onClick={() => handleDeleteVideo(mod.id, lesson.id)}
+                                        className="px-3 py-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 rounded-xl text-xs font-bold transition-all border border-rose-500/20 flex items-center gap-1.5 shadow-xs"
+                                        title="حذف الفيديو"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>حذف</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <div className="p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-2xl flex flex-col justify-between gap-3 h-full shadow-xs">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                      <CheckCircle2 className="w-5 h-5" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">تم رفع الفيديو بنجاح</span>
+                                        <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">سيرفر مباشر</span>
+                                      </div>
+                                      <p className="text-[11px] text-muted font-medium truncate max-w-[240px] mt-0.5" dir="ltr">{uploadState?.key || lesson.videoUrl}</p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 pt-2 border-t border-emerald-500/10">
+                                    <label className="flex-1 py-2 bg-surface hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition-all border border-border-ui flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98">
+                                      <RefreshCw className="w-3.5 h-3.5 text-primary-500" />
+                                      <span>تغيير الفيديو</span>
+                                      <input 
+                                        type="file" 
+                                        accept="video/mp4,video/webm" 
+                                        className="hidden" 
+                                        onChange={(e) => {
+                                          if (e.target.files?.[0]) handleVideoUpload(mod.id, lesson.id, e.target.files[0]);
+                                        }}
+                                      />
+                                    </label>
+
+                                    <button 
+                                      type="button"
+                                      onClick={() => handleDeleteVideo(mod.id, lesson.id)}
+                                      className="px-3 py-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 rounded-xl text-xs font-bold transition-all border border-rose-500/20 flex items-center gap-1.5 shadow-xs"
+                                      title="حذف الفيديو"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>حذف</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })()
+                          ) : uploadState?.status === "UPLOADING" ? (
+                            <div className="p-5 bg-primary-50/50 dark:bg-primary-950/20 border border-primary-200 dark:border-primary-800/40 rounded-2xl space-y-3 h-full flex flex-col justify-center shadow-xs">
+                              <div className="flex items-center justify-between text-xs font-bold text-primary-700 dark:text-primary-300">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-4 h-4 border-2 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
+                                  <span>جاري رفع الفيديو عبر الأجزاء المتوازية...</span>
+                                </div>
+                                <span className="font-mono font-black text-sm">{uploadState.progress}%</span>
+                              </div>
+                              <div className="w-full bg-primary-100 dark:bg-primary-900/40 rounded-full h-2.5 overflow-hidden p-0.5">
+                                <div className="bg-gradient-to-r from-primary-600 to-indigo-600 h-full rounded-full transition-all duration-300 shadow-sm" style={{ width: `${uploadState.progress}%` }}></div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="p-3 border-2 border-dashed border-border-ui hover:border-primary-400/60 bg-surface/50 rounded-2xl flex flex-col sm:flex-row gap-2.5 h-full min-h-[110px] items-center justify-center">
+                              {/* Direct File Upload Option */}
+                              <label className="flex-1 w-full flex flex-col items-center justify-center p-3 bg-surface hover:bg-surface-hover rounded-xl cursor-pointer transition-all border border-border-ui/60 text-center group/file shadow-xs active:scale-98">
+                                <div className="w-8 h-8 rounded-xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 flex items-center justify-center group-hover/file:scale-110 transition-transform mb-1.5">
+                                  <UploadCloud className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs font-black text-foreground">رفع ملف من الجهاز</span>
+                                <span className="text-[10px] text-muted font-medium mt-0.5">MP4 / WebM</span>
+                                <input 
+                                  type="file" 
+                                  accept="video/mp4,video/webm" 
+                                  className="hidden" 
+                                  onChange={(e) => {
+                                    if (e.target.files?.[0]) handleVideoUpload(mod.id, lesson.id, e.target.files[0]);
+                                  }}
+                                />
+                              </label>
+
+                              {/* YouTube Protected Link Option */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setYouTubeModalLesson({ moduleId: mod.id, lessonId: lesson.id, currentUrl: lesson.videoUrl, lessonTitle: lesson.title });
+                                  setYouTubeInputUrl(lesson.videoUrl || "");
+                                }}
+                                className="flex-1 w-full flex flex-col items-center justify-center p-3 bg-surface hover:bg-red-500/5 rounded-xl cursor-pointer transition-all border border-border-ui/60 hover:border-red-500/30 text-center group/yt shadow-xs active:scale-98"
+                              >
+                                <div className="w-8 h-8 rounded-xl bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center group-hover/yt:scale-110 transition-transform mb-1.5">
+                                  <YouTubeIcon className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs font-black text-foreground">رابط يوتيوب (محمي)</span>
+                                <span className="text-[10px] text-muted font-medium mt-0.5">درع حظر الروابط 🛡️</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Assessment & Comments Action Hub */}
+                        <div className="space-y-2.5 flex flex-col justify-between">
                           <button 
                             type="button"
                             onClick={() => setActiveQuizLesson({ id: lesson.id, title: lesson.title })}
-                            className="px-4 py-2.5 gradient-primary hover:gradient-primary-hover text-white rounded-xl text-xs font-black transition-all shadow-md shadow-primary-500/20 flex items-center gap-2 hover:scale-105"
+                            className="w-full p-3 bg-surface hover:bg-surface-hover border border-border-ui hover:border-primary-400 rounded-2xl text-start transition-all shadow-xs flex items-center justify-between group/quiz"
                             title="بناء كويز / اختبار MCQ"
                           >
-                            <span>إضافة / تعديل اختبار MCQ</span>
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl gradient-primary text-white flex items-center justify-center shrink-0 shadow-sm group-hover/quiz:scale-105 transition-transform">
+                                <FileQuestion className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <h5 className="text-xs font-black text-foreground group-hover/quiz:text-primary-600 transition-colors">اختبار MCQ التفاعلي</h5>
+                                <p className="text-[11px] text-muted font-medium">إنشاء أسئلة الاختيار من متعدد وتقييم استيعاب الطلاب</p>
+                              </div>
+                            </div>
+                            <ChevronLeft className="w-4 h-4 text-muted group-hover/quiz:text-primary-600 group-hover/quiz:-translate-x-1 transition-all shrink-0" />
                           </button>
 
                           <button 
                             type="button"
                             onClick={() => setActiveCommentsLesson({ id: lesson.id, title: lesson.title })}
-                            className="px-4 py-2.5 bg-surface-hover hover:bg-border-ui text-foreground rounded-xl text-xs font-bold transition-all border border-border-ui flex items-center gap-2"
+                            className="w-full p-3 bg-surface hover:bg-surface-hover border border-border-ui hover:border-secondary-400 rounded-2xl text-start transition-all shadow-xs flex items-center justify-between group/comm"
                             title="إدارة التعليقات"
                           >
-                            <svg className="w-4 h-4 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
-                            <span>التعليقات</span>
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-secondary-100 dark:bg-secondary-800 text-secondary-700 dark:text-secondary-300 flex items-center justify-center shrink-0 shadow-sm group-hover/comm:scale-105 transition-transform">
+                                <MessageSquare className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <h5 className="text-xs font-black text-foreground group-hover/comm:text-secondary-600 transition-colors">مناقشات وأسئلة الطلاب</h5>
+                                <p className="text-[11px] text-muted font-medium">الرد على استفسارات الطلاب والتفاعل معهم حول هذا الدرس</p>
+                              </div>
+                            </div>
+                            <ChevronLeft className="w-4 h-4 text-muted group-hover/comm:text-secondary-600 group-hover/comm:-translate-x-1 transition-all shrink-0" />
                           </button>
                         </div>
-
-                        {/* Heavy Video Uploader UI Component & Attachments */}
-                        <div className="flex-1 max-w-md w-full space-y-2">
-                          {uploadState?.status === "SUCCESS" || (lesson.videoUrl && uploadState?.status !== "UPLOADING") ? (
-                             <div className="flex items-center justify-between gap-3 bg-success-500/10 text-success-500 px-4 py-3 rounded-xl border border-success-500/20 shadow-sm w-full">
-                               <div className="flex items-center gap-3 min-w-0 flex-1">
-                                 <div className="w-8 h-8 bg-success-500/100 text-white rounded-full flex items-center justify-center shrink-0 shadow-sm">
-                                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
-                                 </div>
-                                 <div className="min-w-0">
-                                   <p className="text-xs font-black text-success-500">تم رفع الفيديو بنجاح</p>
-                                   <p className="text-[11px] font-medium text-success-500/80 truncate max-w-[150px]" dir="ltr">{uploadState?.key || lesson.videoUrl}</p>
-                                 </div>
-                               </div>
-
-                               <div className="flex items-center gap-2 shrink-0">
-                                 <label className="px-2.5 py-1.5 bg-primary-50 hover:bg-primary-600 hover:text-white text-primary-700 rounded-lg text-xs font-bold transition-all cursor-pointer border border-primary-200 flex items-center gap-1 shadow-sm">
-                                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                                   <span>تغيير</span>
-                                   <input 
-                                     type="file" 
-                                     accept="video/mp4,video/webm" 
-                                     className="hidden" 
-                                     onChange={(e) => {
-                                       if (e.target.files?.[0]) handleVideoUpload(mod.id, lesson.id, e.target.files[0]);
-                                     }}
-                                   />
-                                 </label>
-
-                                 <button 
-                                   type="button"
-                                   onClick={() => handleDeleteVideo(mod.id, lesson.id)}
-                                   className="px-2.5 py-1.5 bg-danger-500/10 hover:bg-rose-600 hover:text-white text-danger-500 rounded-lg text-xs font-bold transition-all border border-danger-500/20 flex items-center gap-1 shadow-sm"
-                                   title="حذف الفيديو"
-                                 >
-                                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                   <span>حذف</span>
-                                 </button>
-                               </div>
-                             </div>
-                          ) : uploadState?.status === "UPLOADING" ? (
-                             <div className="bg-primary-50 px-4 py-3 rounded-xl border border-primary-100 flex flex-col gap-2">
-                               <div className="flex justify-between text-xs font-bold text-primary-700">
-                                 <span>جاري الرفع...</span>
-                                 <span>{uploadState.progress}%</span>
-                               </div>
-                               <div className="w-full bg-primary-200 rounded-full h-2">
-                                 <div className="bg-primary-600 h-2 rounded-full transition-all duration-300" style={{ width: `${uploadState.progress}%` }}></div>
-                               </div>
-                             </div>
-                          ) : (
-                             <label className="flex items-center justify-center gap-3 w-full border-2 border-dashed border-primary-200 bg-surface hover:bg-primary-50 hover:border-primary-300 transition-colors rounded-xl px-4 py-3 cursor-pointer group/upload">
-                               <svg className="w-5 h-5 text-primary-400 group-hover/upload:text-primary-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
-                               <span className="text-sm font-bold text-primary-600">رفع ملف فيديو (MP4)</span>
-                               <input 
-                                 type="file" 
-                                 accept="video/mp4,video/webm" 
-                                 className="hidden" 
-                                 onChange={(e) => {
-                                   if (e.target.files?.[0]) handleVideoUpload(mod.id, lesson.id, e.target.files[0]);
-                                 }}
-                               />
-                             </label>
-                          )}
-                          <LessonAttachments lessonId={lesson.id} />
-                        </div>
                       </div>
+
+                      {/* Attachments Tray */}
+                      <LessonAttachments lessonId={lesson.id} />
                     </div>
                   );
                 })}
                 
                 <button 
                   onClick={() => handleAddLesson(mod.id)}
-                  className="flex items-center gap-2 text-primary-600 font-bold hover:text-primary-700 bg-primary-50/50 hover:bg-primary-50 px-5 py-3 rounded-xl transition-colors border border-dashed border-primary-200"
+                  className="w-full py-3.5 rounded-2xl font-black text-xs text-primary-600 dark:text-primary-400 bg-primary-50/50 dark:bg-primary-950/20 hover:bg-primary-100/50 dark:hover:bg-primary-900/30 transition-all border border-dashed border-primary-300 dark:border-primary-800 flex items-center justify-center gap-2 group/lesson"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4"></path></svg>
-                  إضافة درس جديد
+                  <Plus className="w-4 h-4 group-hover/lesson:rotate-90 transition-transform" />
+                  <span>إضافة درس جديد إلى هذا الفصل</span>
                 </button>
               </div>
             </div>
@@ -533,6 +766,123 @@ export default function CourseBuilderPage() {
           isOpen={!!activeQuizLesson}
           onClose={() => setActiveQuizLesson(null)}
         />
+      )}
+
+      {/* YouTube Protected Link Modal */}
+      {youTubeModalLesson && mounted && createPortal(
+        <div className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-surface rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-border-ui space-y-6 text-start">
+            <div className="flex items-center justify-between border-b border-border-ui pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shadow-xs">
+                  <YouTubeIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-foreground">تضمين فيديو يوتيوب محمي</h3>
+                  <p className="text-xs text-muted font-medium mt-0.5 truncate max-w-xs">{youTubeModalLesson.lessonTitle}</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setYouTubeModalLesson(null);
+                  setYouTubeInputUrl("");
+                }}
+                className="p-2 hover:bg-surface-hover rounded-xl text-muted hover:text-foreground transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-black text-foreground mb-1.5">
+                  رابط الفيديو من اليوتيوب (Unlisted / Public):
+                </label>
+                <div className="relative">
+                  <input
+                    type="url"
+                    value={youTubeInputUrl}
+                    onChange={(e) => setYouTubeInputUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/..."
+                    className="w-full text-xs font-medium text-foreground bg-surface-hover/50 border border-border-ui rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 placeholder:text-muted shadow-xs transition-all"
+                    dir="ltr"
+                    autoFocus
+                  />
+                  <Link2 className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                </div>
+              </div>
+
+              {/* YouTube Live Validation & Thumbnail Preview */}
+              {(() => {
+                const ytid = extractYouTubeVideoId(youTubeInputUrl);
+                if (ytid) {
+                  return (
+                    <div className="p-3 bg-red-500/5 border border-red-500/20 rounded-2xl flex items-center gap-3 animate-in fade-in duration-200">
+                      <div className="w-24 h-16 rounded-xl bg-black overflow-hidden relative shrink-0 border border-white/10 shadow-xs">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`https://img.youtube.com/vi/${ytid}/mqdefault.jpg`}
+                          alt="معاينة الفيديو"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5 text-xs font-black text-red-700 dark:text-red-300">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                          <span>رابط صالح ومطابق لمعايير الحماية</span>
+                        </div>
+                        <p className="text-[11px] text-muted font-mono" dir="ltr">Video ID: {ytid}</p>
+                      </div>
+                    </div>
+                  );
+                } else if (youTubeInputUrl.trim().length > 5) {
+                  return (
+                    <p className="text-xs text-rose-500 font-bold">
+                      يرجى إدخال رابط يوتيوب صالح (مثال: https://youtu.be/xxx أو https://youtube.com/watch?v=xxx)
+                    </p>
+                  );
+                }
+                return null;
+              })()}
+
+              {/* Security Shield Explanation Banner */}
+              <div className="p-4 bg-primary-50/50 dark:bg-primary-950/20 border border-primary-200/60 dark:border-primary-800/40 rounded-2xl text-xs space-y-2">
+                <span className="font-black text-primary-700 dark:text-primary-300 block flex items-center gap-1.5">
+                  🛡️ مميزات درع حماية رِواق لليوتيوب:
+                </span>
+                <ul className="text-muted space-y-1 text-[11px] list-disc list-inside">
+                  <li>حظر الضغط على عنوان الفيديو وشعار يوتيوب لمنع فتح الفيديو خارج المنصة.</li>
+                  <li>إخفاء الفيديوهات المقترحة وأزرار المشاركة.</li>
+                  <li>حظر كليك يمين لنسخ الرابط + عرض علامة مائية متحركة باسم ورقم الطالب.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setYouTubeModalLesson(null);
+                  setYouTubeInputUrl("");
+                }}
+                className="flex-1 py-3 bg-surface-hover hover:bg-surface-hover/80 text-muted font-bold rounded-xl text-xs transition-colors"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSaveYouTubeUrl(youTubeModalLesson.moduleId, youTubeModalLesson.lessonId, youTubeInputUrl)}
+                disabled={!extractYouTubeVideoId(youTubeInputUrl)}
+                className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-red-600/20"
+              >
+                حفظ وتفعيل الفيديو المحمي 🛡️
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

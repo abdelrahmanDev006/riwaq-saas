@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
+import { resolveStorageUrl } from "@/lib/storage";
 
 const PLANS = {
   FREE: { name: "تجربة مجانية 🎁" },
@@ -19,17 +20,7 @@ export default function AdminSubscriptionsPage() {
   const [rejectModalId, setRejectModalId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
 
-  const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000/uploads";
-  const getStorageUrl = (key?: string) => {
-    if (!key) return "";
-    if (key.startsWith("http://") || key.startsWith("https://")) return key;
-    const cleanKey = key.replace(/^\//, "");
-    if (cleanKey.startsWith("uploads/")) {
-      return `http://localhost:4000/${cleanKey}`;
-    }
-    const base = storageBaseUrl.replace(/\/$/, "");
-    return `${base}/${cleanKey}`;
-  };
+  const getStorageUrl = (key?: string) => resolveStorageUrl(key) || "";
 
 
 

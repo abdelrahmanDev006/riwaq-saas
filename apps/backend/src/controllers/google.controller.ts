@@ -9,6 +9,7 @@ import { createSession } from "../utils/authTokens";
 import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
 import { createHandoffCode } from "../utils/handoff";
+import { notifyTeacherNewStudent } from "../utils/email";
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -96,6 +97,7 @@ export const resolveGoogleUser = async (
 
     let user = await prisma.user.findFirst({
       where: { email: profile.email, tenantId: tenant.id },
+      include: { tenant: true },
     });
 
     if (user) {
@@ -103,6 +105,7 @@ export const resolveGoogleUser = async (
         user = await prisma.user.update({
           where: { id: user.id },
           data: { googleId: profile.googleId, avatarUrl: profile.picture || user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+          include: { tenant: true },
         });
       }
       if (user.isSuspended) {
@@ -130,6 +133,7 @@ export const resolveGoogleUser = async (
               tenantId: tenant.id,
               emailVerifiedAt: new Date(),
             },
+            include: { tenant: true },
           });
         }, { isolationLevel: "Serializable" });
       } catch (error: any) {
@@ -142,6 +146,20 @@ export const resolveGoogleUser = async (
         }
         throw error;
       }
+
+      // Asynchronously notify tenant admin of new student registration
+      prisma.user.findFirst({
+        where: { tenantId: tenant.id, role: "TENANT_ADMIN" },
+        select: { email: true },
+      }).then((admin) => {
+        if (admin?.email && user) {
+          notifyTeacherNewStudent(admin.email, tenant.name, `${user.firstName} ${user.lastName}`.trim());
+        }
+      }).catch(() => {});
+    }
+
+    if (!user) {
+      return { ok: false, status: 500, error: "فشل إنشاء الحساب." };
     }
 
     return { ok: true, user };

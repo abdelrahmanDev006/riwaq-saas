@@ -19,11 +19,13 @@ set -e
 
 # ---------------------------- CONFIGURATION ---------------------------------
 if [ -f .env ]; then
-  export $(grep -v "^#" .env | xargs)
+  set -a
+  source <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env | sed 's/\r$//') 2>/dev/null || true
+  set +a
 fi
 SERVER_IP="167.86.121.94"
-DOMAIN=""                       # e.g. "riwaq.com" — leave empty to use IP/nip.io
-LETSENCRYPT_EMAIL="admin@example.com"
+DOMAIN="riwaq-academy.org"       # Production domain
+LETSENCRYPT_EMAIL="admin@riwaq-academy.org"
 APP_DIR="/opt/riwaq"
 # ----------------------------------------------------------------------------
 
@@ -60,9 +62,20 @@ echo " APP_DIR:     $APP_DIR"
 echo "=============================================="
 
 # ---------------------------- SECRET GENERATION -----------------------------
+if [ -f "$APP_DIR/.deployment-credentials" ]; then
+  echo "Loading existing credentials from .deployment-credentials..."
+  POSTGRES_USER="${POSTGRES_USER:-$(grep 'PostgreSQL User:' "$APP_DIR/.deployment-credentials" | awk '{print $3}')}"
+  POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(grep 'PostgreSQL Password:' "$APP_DIR/.deployment-credentials" | awk '{print $3}')}"
+  MINIO_ROOT_USER="${MINIO_ROOT_USER:-$(grep 'MinIO Root User:' "$APP_DIR/.deployment-credentials" | awk '{print $4}')}"
+  MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-$(grep 'MinIO Root Password:' "$APP_DIR/.deployment-credentials" | awk '{print $4}')}"
+  JWT_SECRET="${JWT_SECRET:-$(grep 'JWT Secret:' "$APP_DIR/.deployment-credentials" | awk '{print $3}')}"
+fi
+
 if [ -f "$APP_DIR/.env" ]; then
   echo "Loading existing secrets from .env..."
-  export $(grep -v '^#' "$APP_DIR/.env" | xargs)
+  set -a
+  source <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$APP_DIR/.env" | sed 's/\r$//') 2>/dev/null || true
+  set +a
 fi
 
 JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 48)}"
@@ -79,9 +92,9 @@ AWS_FORCE_PATH_STYLE="true"
 # Database URL used inside Docker network
 DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-db:5432/riwaq?schema=public"
 
-# Public S3 endpoint — adjust if you put MinIO behind Nginx
-AWS_ENDPOINT="https://${API_DOMAIN}/s3"
-NEXT_PUBLIC_STORAGE_BASE_URL="https://${API_DOMAIN}/s3/${AWS_S3_BUCKET}"
+# Public S3 endpoint — points to API domain so AWS SigV4 canonical URI matches Nginx route
+AWS_ENDPOINT="https://${API_DOMAIN}"
+NEXT_PUBLIC_STORAGE_BASE_URL="https://${API_DOMAIN}/${AWS_S3_BUCKET}"
 
 # Backend/frontend public URLs
 NEXT_PUBLIC_API_URL="https://${API_DOMAIN}/api/v1"
@@ -114,6 +127,15 @@ fi
 
 # ---------------------------- WRITE .env --------------------------------------
 echo "[2/8] Writing production .env..."
+
+# Bootstrap creates the platform super admin on first deploy. Leave it off by
+# default; enable explicitly with ALLOW_SUPER_ADMIN_BOOTSTRAP=true for the
+# initial provisioning run, then redeploy with it off.
+if [ "${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}" = "true" ]; then
+  echo "WARNING: ALLOW_SUPER_ADMIN_BOOTSTRAP=true — super admin bootstrap is OPEN. Disable it after first login."
+fi
+ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}
+
 cat > "$APP_DIR/.env" <<EOF
 NODE_ENV=production
 PORT=4000
@@ -134,26 +156,25 @@ COOKIE_SAME_SITE=lax
 # tenant's sessions isolated (secure default). The API host receives cookies
 # from every tenant subdomain automatically.
 
-# Email delivery — fill these in your server .env BEFORE running (see .env.production)
-RESEND_API_KEY=${RESEND_API_KEY:-}
-RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
+# Email delivery
+RESEND_API_KEY="${RESEND_API_KEY:-}"
+RESEND_FROM_EMAIL="${RESEND_FROM_EMAIL:-}"
 # ...or SMTP:
-SMTP_HOST=${SMTP_HOST:-}
-SMTP_PORT=${SMTP_PORT:-587}
-SMTP_SECURE=${SMTP_SECURE:-false}
-SMTP_USER=${SMTP_USER:-}
-SMTP_PASS=${SMTP_PASS:-}
-SMTP_FROM=${SMTP_FROM:-}
+SMTP_HOST="${SMTP_HOST:-}"
+SMTP_PORT="${SMTP_PORT:-587}"
+SMTP_SECURE="${SMTP_SECURE:-false}"
+SMTP_USER="${SMTP_USER:-}"
+SMTP_PASS="${SMTP_PASS:-}"
+SMTP_FROM="${SMTP_FROM:-}"
 
-GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-}"
+GOOGLE_CLIENT_SECRET="${GOOGLE_CLIENT_SECRET:-}"
+NEXT_PUBLIC_GOOGLE_CLIENT_ID="${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID:-}}"
+GOOGLE_REDIRECT_URI="https://${API_DOMAIN}/api/v1/auth/google/callback"
+ALLOW_EXTERNAL_VIDEO_URLS="${ALLOW_EXTERNAL_VIDEO_URLS:-true}"
+REQUIRE_EMAIL_VERIFICATION="${REQUIRE_EMAIL_VERIFICATION:-false}"
 
-# Bootstrap creates the platform super admin on first deploy. Leave it off by
-# default; enable explicitly with ALLOW_SUPER_ADMIN_BOOTSTRAP=true for the
-# initial provisioning run, then redeploy with it off.
-if [ "${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}" = "true" ]; then
-  echo "WARNING: ALLOW_SUPER_ADMIN_BOOTSTRAP=true — super admin bootstrap is OPEN. Disable it after first login."
-fi
-ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}
+ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP}
 SUPER_ADMIN_EMAIL=$SUPER_ADMIN_EMAIL
 SUPER_ADMIN_PASSWORD=$SUPER_ADMIN_PASSWORD
 SUPER_ADMIN_FIRST_NAME=Platform
@@ -172,6 +193,7 @@ MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASSWORD
 NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 NEXT_PUBLIC_ROOT_DOMAIN=$NEXT_PUBLIC_ROOT_DOMAIN
 NEXT_PUBLIC_STORAGE_BASE_URL=$NEXT_PUBLIC_STORAGE_BASE_URL
+NEXT_PUBLIC_GOOGLE_CLIENT_ID="${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID:-}}"
 EOF
 
 chmod 600 "$APP_DIR/.env"
@@ -184,7 +206,7 @@ if [ "$USE_LETSENCRYPT" = true ]; then
   # For a real domain we request certificates for the root and api subdomains.
   # Wildcard DNS would require DNS-01 challenge; this script uses HTTP-01 for
   # the two main hostnames. Tenant subdomains will only work with a wildcard cert.
-  certbot certonly --nginx -d "$ROOT_DOMAIN" -d "$API_DOMAIN" --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
+  certbot certonly --nginx -d "$ROOT_DOMAIN" -d "www.$ROOT_DOMAIN" -d "$API_DOMAIN" --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
     echo "Let's Encrypt certificate request failed. Falling back to self-signed."
     USE_LETSENCRYPT=false
   }
@@ -254,6 +276,22 @@ server {
         proxy_cache_bypass \$http_upgrade;
     }
 
+    # S3 bucket endpoint (MinIO natively handles all CORS headers and OPTIONS preflights cleanly)
+    location /${AWS_S3_BUCKET}/ {
+        proxy_pass http://127.0.0.1:9000;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        client_max_body_size 2G;
+        proxy_connect_timeout 600s;
+        proxy_send_timeout 600s;
+        proxy_read_timeout 600s;
+    }
+
     location /s3/ {
         proxy_pass http://127.0.0.1:9000/;
         proxy_http_version 1.1;
@@ -266,8 +304,8 @@ server {
         client_max_body_size 2G;
     }
 
-    location /api/v1/auth/ {
-        limit_req zone=auth_limit burst=5 nodelay;
+    location ~ ^/api/v1/auth/(login|register|forgot-password|reset-password) {
+        limit_req zone=auth_limit burst=10 nodelay;
         proxy_pass http://riwaq_backend;
         proxy_http_version 1.1;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
@@ -279,13 +317,13 @@ server {
 # --- Frontend + tenant subdomains ---
 server {
     listen 80;
-    server_name $ROOT_DOMAIN *.$ROOT_DOMAIN;
+    server_name $ROOT_DOMAIN www.$ROOT_DOMAIN *.$ROOT_DOMAIN;
     return 301 https://\$host\$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name $ROOT_DOMAIN *.$ROOT_DOMAIN;
+    server_name $ROOT_DOMAIN www.$ROOT_DOMAIN *.$ROOT_DOMAIN;
 
     ssl_certificate $SSL_CERT;
     ssl_certificate_key $SSL_KEY;

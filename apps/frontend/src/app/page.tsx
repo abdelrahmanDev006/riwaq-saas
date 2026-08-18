@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import api, { clearLocalSession } from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import Reveal from "@/components/Reveal";
 import RiwaqLogo from "@/components/RiwaqLogo";
@@ -14,13 +15,17 @@ import {
   Globe,
   GraduationCap,
   Layers,
+  LayoutDashboard,
   Lock,
+  LogOut,
   Menu,
+  PlusCircle,
   Rocket,
   ShieldCheck,
   Sparkles,
   Star,
   TrendingUp,
+  User,
   Users,
   Wallet,
   X,
@@ -146,20 +151,21 @@ const plans = [
     featured: true,
   },
   {
-    name: "المؤسسات والسناتر",
-    priceMonthly: "2,499",
-    priceYearly: "24,990",
-    desc: "للمراكز التعليمية والمدارس الكبرى.",
+    name: "منصة خاصة ومستقلة",
+    isCustomService: true,
+    desc: "خدمة تطوير وتجهيز منصة ويب تعليمية متكاملة بسيرفرات خاصة خارج النظام المشترك.",
     features: [
-      "كورسات وطلاب بلا حدود",
-      "كافة مميزات باقة PRO",
-      "ربط نطاق مخصص (Custom Domain)",
-      "تخصيص كامل للهوية البصرية",
-      "مدير حساب ودعم VIP 24/7",
+      "سيرفرات وبنية تحتية سحابية مستقلة 100%",
+      "لوحة تحكم إدارية خاصة ومتكاملة بالكامل",
+      "نطاق خاص (Custom Domain) وهوية حصرية",
+      "ربط بوابات دفع إلكترونية وبنكية مباشرة",
+      "كورسات وطلاب ومساحات تخزين غير محدودة",
+      "فريق دعم فني وتطوير مخصص لمشروعك",
     ],
-    cta: "تواصل مع مستشار رِواق",
-    href: "/register?plan=ENTERPRISE",
+    cta: "تواصل لطلب منصتك الخاصة 💬",
+    href: "https://wa.me/201026449249?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A8%D9%86%D8%A7%D8%A1%20%D9%85%D9%86%D8%B5%D8%A9%20%D8%AA%D8%B9%D9%84%D9%8A%D9%85%D9%8A%D8%A9%20%D8%AE%D8%A7%D8%B5%D8%A9%20%D9%88%D9%85%D8%B3%D8%AA%D9%82%D9%84%D8%A9",
     featured: false,
+    badge: "خدمة مخصصة 👑",
   },
 ];
 
@@ -220,19 +226,125 @@ function SectionHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: 
   );
 }
 
+const resolveAvatarSrc = (avatarUrl?: string | null): string | null => {
+  if (!avatarUrl) return null;
+  if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://") || avatarUrl.startsWith("data:")) {
+    return avatarUrl;
+  }
+  const apiBase = typeof window !== "undefined" && window.location.hostname.includes("riwaq-academy.org")
+    ? "https://api.riwaq-academy.org"
+    : process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000";
+
+  const cleanBase = apiBase.replace(/\/$/, "");
+  if (avatarUrl.startsWith("tenants/")) {
+    return `${cleanBase}/riwaq-storage-bucket/${avatarUrl}`;
+  }
+  if (avatarUrl.startsWith("/")) {
+    return `${cleanBase}${avatarUrl}`;
+  }
+  return `${cleanBase}/${avatarUrl}`;
+};
+
 export default function SaaSLandingPage() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
+  // User session state
+  const [currentUser, setCurrentUser] = useState<{
+    firstName: string;
+    role: string;
+    subdomain?: string | null;
+    avatarUrl?: string | null;
+    email?: string;
+  } | null>(null);
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    // Check if user is logged in (Teachers/Students only on public landing page)
+    api.get("/auth/me")
+      .then((res) => {
+        if (res.data?.user) {
+          // If SUPER_ADMIN, do not show in public navbar (Admin panel is completely isolated)
+          if (res.data.user.role === "SUPER_ADMIN") {
+            setCurrentUser(null);
+            return;
+          }
+          setCurrentUser(res.data.user);
+          if (res.data.user.subdomain) {
+            localStorage.setItem("riwaq_subdomain", res.data.user.subdomain);
+          }
+          if (res.data.user.role) {
+            localStorage.setItem("riwaq_role", res.data.user.role);
+          }
+          if (res.data.user.firstName) {
+            localStorage.setItem("riwaq_name", res.data.user.firstName);
+          }
+        }
+      })
+      .catch(() => {
+        setCurrentUser(null);
+      });
+  }, []);
+
+  const getAcademyUrl = () => {
+    if (!currentUser?.subdomain) return "/";
+    if (typeof window !== "undefined") {
+      const protocol = window.location.protocol;
+      const port = window.location.port ? `:${window.location.port}` : "";
+      const host = window.location.hostname;
+      const parts = host.split(".");
+      const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : host;
+      if (host === "localhost" || host === "127.0.0.1") {
+        return `/${currentUser.subdomain}`;
+      }
+      return `${protocol}//${currentUser.subdomain}.${rootDomain}${port}/`;
+    }
+    return `/${currentUser.subdomain}`;
+  };
+
+  const getDashboardUrl = () => {
+    if (!currentUser?.subdomain) return "/dashboard";
+    if (typeof window !== "undefined") {
+      const protocol = window.location.protocol;
+      const port = window.location.port ? `:${window.location.port}` : "";
+      const host = window.location.hostname;
+      const parts = host.split(".");
+      const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : host;
+      if (host === "localhost" || host === "127.0.0.1") {
+        return `/${currentUser.subdomain}/dashboard`;
+      }
+      return `${protocol}//${currentUser.subdomain}.${rootDomain}${port}/dashboard`;
+    }
+    return "/dashboard";
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {}
+    clearLocalSession();
+    setCurrentUser(null);
+    setUserDropdownOpen(false);
+    window.location.href = "/login";
+  };
+
   // ROI Calculator State
   const [studentCount, setStudentCount] = useState<number>(200);
   const [coursePrice, setCoursePrice] = useState<number>(350);
+  const [commissionRate, setCommissionRate] = useState<number>(20);
 
+  // Accurate Calculations
   const monthlyGross = studentCount * coursePrice;
-  const traditionalCommission = Math.round(monthlyGross * 0.22);
-  const riwaqCost = 999;
-  const teacherSavings = Math.max(0, traditionalCommission - riwaqCost);
+  const traditionalCommission = Math.round(monthlyGross * (commissionRate / 100));
+  const traditionalNetProfit = monthlyGross - traditionalCommission;
+
+  // Plan pricing
+  const riwaqCost = studentCount <= 500 ? 499 : 999;
+  const riwaqPlanName = studentCount <= 500 ? "الباقة الأساسية" : "الباقة الاحترافية (PRO)";
+  const riwaqNetProfit = Math.max(0, monthlyGross - riwaqCost);
+  const monthlySavings = Math.max(0, traditionalCommission - riwaqCost);
+  const yearlySavings = monthlySavings * 12;
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary-500/20 overflow-x-hidden" dir="rtl">
@@ -253,19 +365,119 @@ export default function SaaSLandingPage() {
 
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <Link
-              href="/login"
-              className="hidden sm:block text-sm font-bold px-3 py-2 text-foreground hover:text-primary-600 transition-colors"
-            >
-              تسجيل الدخول
-            </Link>
-            <Link
-              href="/register"
-              className="text-sm font-black text-white bg-primary-600 hover:bg-primary-700 rounded-xl px-5 py-2.5 shadow-sm hover:shadow-md transition-all flex items-center gap-2"
-            >
-              <span>أنشئ أكاديميتك</span>
-              <ArrowLeft className="w-4 h-4 rtl:rotate-0" />
-            </Link>
+
+            {currentUser ? (
+              <div className="relative">
+                {/* User Avatar Button (Opens Dropdown) */}
+                <button
+                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  className="flex items-center gap-2 p-1 pl-2.5 sm:px-2.5 sm:py-1.5 rounded-full border border-border-ui bg-surface hover:border-primary-400 hover:bg-surface-hover transition-all text-foreground shadow-sm group focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+                  aria-label="قائمة الحساب"
+                  title="قائمة الحساب"
+                >
+                  <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 border border-primary-500/30 shadow-xs">
+                    {resolveAvatarSrc(currentUser.avatarUrl) ? (
+                      <img
+                        src={resolveAvatarSrc(currentUser.avatarUrl)!}
+                        alt={currentUser.firstName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-tr from-primary-600 to-indigo-600 text-white font-black text-xs flex items-center justify-center">
+                        {currentUser.firstName ? currentUser.firstName.charAt(0) : "م"}
+                      </div>
+                    )}
+                    <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emerald-500 ring-1.5 ring-surface"></span>
+                  </div>
+                  <span className="hidden sm:inline text-xs font-bold truncate max-w-[100px]">
+                    {currentUser.firstName}
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-muted group-hover:text-foreground transition-transform duration-200 ${userDropdownOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {/* Dropdown Menu */}
+                {userDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setUserDropdownOpen(false)}
+                    ></div>
+                    <div className="absolute left-0 mt-2 w-60 rounded-2xl bg-surface border border-border-ui shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2">
+                      {/* User Header */}
+                      <div className="px-3 py-2.5 border-b border-border-ui/60 mb-1.5 bg-surface-hover/50 rounded-xl">
+                        <p className="text-[11px] text-muted font-medium">مرحباً بك،</p>
+                        <p className="text-sm font-black text-foreground truncate">{currentUser.firstName}</p>
+                        {currentUser.subdomain && (
+                          <p className="text-[11px] font-mono text-primary-600 dark:text-primary-400 mt-0.5 truncate dir-ltr text-right">
+                            {currentUser.subdomain}.riwaq-academy.org
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Option 1: Academy Storefront */}
+                      <a
+                        href={getAcademyUrl()}
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover hover:text-primary-600 transition-colors group"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center shrink-0">
+                          <Globe className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-xs font-bold">الأكاديمية</p>
+                          <p className="text-[10px] text-muted group-hover:text-primary-500">صفحة الدروس للطلاب</p>
+                        </div>
+                      </a>
+
+                      {/* Option 2: Dashboard */}
+                      <a
+                        href={getDashboardUrl()}
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover hover:text-primary-600 transition-colors group"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+                          <LayoutDashboard className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-xs font-bold">لوحة التحكم</p>
+                          <p className="text-[10px] text-muted group-hover:text-primary-500">إدارة الدورات والطلاب</p>
+                        </div>
+                      </a>
+
+                      <div className="my-1 border-t border-border-ui/60"></div>
+
+                      {/* Option 3: Logout */}
+                      <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors text-right"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+                          <LogOut className="w-4 h-4" />
+                        </div>
+                        <span>تسجيل الخروج</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="hidden sm:block text-sm font-bold px-3 py-2 text-foreground hover:text-primary-600 transition-colors"
+                >
+                  تسجيل الدخول
+                </Link>
+                <Link
+                  href="/register"
+                  className="text-sm font-black text-white bg-primary-600 hover:bg-primary-700 rounded-xl px-5 py-2.5 shadow-sm hover:shadow-md transition-all flex items-center gap-2"
+                >
+                  <span>أنشئ أكاديميتك</span>
+                  <ArrowLeft className="w-4 h-4 rtl:rotate-0" />
+                </Link>
+              </>
+            )}
+
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               className="lg:hidden p-2 rounded-xl border border-border-ui bg-surface text-foreground"
@@ -279,6 +491,60 @@ export default function SaaSLandingPage() {
         {/* Mobile Navigation Drawer */}
         {mobileOpen && (
           <div className="lg:hidden border-t border-border-ui px-6 py-5 bg-surface space-y-3 animate-in fade-in slide-in-from-top-2">
+            {currentUser && (
+              <div className="p-3.5 rounded-2xl bg-surface border border-border-ui mb-2 space-y-2">
+                <div className="flex items-center gap-3 pb-2.5 border-b border-border-ui/60">
+                  <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border border-primary-500/30">
+                    {resolveAvatarSrc(currentUser.avatarUrl) ? (
+                      <img
+                        src={resolveAvatarSrc(currentUser.avatarUrl)!}
+                        alt={currentUser.firstName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-tr from-primary-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center">
+                        {currentUser.firstName ? currentUser.firstName.charAt(0) : "م"}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-black text-foreground truncate">{currentUser.firstName}</p>
+                    {currentUser.subdomain && (
+                      <p className="text-[10px] text-primary-600 dark:text-primary-400 font-mono truncate">
+                        {currentUser.subdomain}.riwaq-academy.org
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <a
+                  href={getAcademyUrl()}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2.5 py-2 px-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+                >
+                  <Globe className="w-4 h-4 text-primary-600" />
+                  <span>زيارة الأكاديمية</span>
+                </a>
+
+                <a
+                  href={getDashboardUrl()}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2.5 py-2 px-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-indigo-600" />
+                  <span>لوحة التحكم</span>
+                </a>
+
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-2.5 py-2 px-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>تسجيل الخروج</span>
+                </button>
+              </div>
+            )}
+
             {navLinks.map((l) => (
               <a
                 key={l.href}
@@ -289,22 +555,25 @@ export default function SaaSLandingPage() {
                 {l.label}
               </a>
             ))}
-            <div className="pt-3 border-t border-border-ui flex flex-col gap-2">
-              <Link
-                href="/login"
-                onClick={() => setMobileOpen(false)}
-                className="block text-center py-2.5 text-sm font-bold text-foreground border border-border-ui rounded-xl"
-              >
-                تسجيل الدخول
-              </Link>
-              <Link
-                href="/register"
-                onClick={() => setMobileOpen(false)}
-                className="block text-center py-2.5 text-sm font-black text-white bg-primary-600 rounded-xl shadow-sm"
-              >
-                ابدأ تجربتك المجانية
-              </Link>
-            </div>
+
+            {!currentUser && (
+              <div className="pt-3 border-t border-border-ui flex flex-col gap-2">
+                <Link
+                  href="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="block text-center py-2.5 text-sm font-bold text-foreground border border-border-ui rounded-xl"
+                >
+                  تسجيل الدخول
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="block text-center py-2.5 text-sm font-black text-white bg-primary-600 rounded-xl shadow-sm"
+                >
+                  ابدأ تجربتك المجانية
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </header>
@@ -396,17 +665,29 @@ export default function SaaSLandingPage() {
             <Reveal delay={250}>
               <div className="relative rounded-2xl border border-border-ui bg-surface shadow-xl overflow-hidden">
                 {/* Browser Bar */}
-                <div className="flex items-center justify-between px-5 py-3 border-b border-border-ui bg-surface-hover">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-border-ui bg-surface-hover/80 backdrop-blur-sm">
+                  {/* Traffic lights */}
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-border-ui"></span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-border-ui"></span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-border-ui"></span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 border border-rose-600/30"></span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 border border-amber-600/30"></span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 border border-emerald-600/30"></span>
                   </div>
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-background border border-border-ui text-[11px] font-bold text-muted">
-                    <Lock className="w-3 h-3 text-primary-600" />
-                    <span className="font-mono">academy.riwaq.com</span>
+
+                  {/* Real Academy Domain Address Bar */}
+                  <div className="flex items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-background border border-border-ui shadow-xs text-xs font-semibold text-foreground max-w-[290px] w-full">
+                    <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                      <Lock className="w-3.5 h-3.5" />
+                      <span className="text-[11px] font-bold">https://</span>
+                    </div>
+                    <span className="font-mono font-bold tracking-tight text-foreground text-xs dir-ltr">
+                      elmaaly.riwaq-academy.org
+                    </span>
+                    <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 rounded-md">
+                      SSL
+                    </span>
                   </div>
-                  <div className="w-6"></div>
+
+                  <div className="w-8"></div>
                 </div>
 
                 {/* Mock Dashboard Body */}
@@ -473,7 +754,7 @@ export default function SaaSLandingPage() {
                 </div>
 
                 {/* Floating Notification Badge */}
-                <div className="absolute -bottom-3 -start-3 rounded-xl border border-border-ui bg-surface px-3.5 py-2.5 flex items-center gap-2.5 shadow-lg animate-float-slow">
+                <div className="hidden sm:flex absolute -bottom-3 -start-3 rounded-xl border border-border-ui bg-surface px-3.5 py-2.5 items-center gap-2.5 shadow-lg animate-float-slow">
                   <span className="w-8 h-8 rounded-lg bg-success-50 dark:bg-success-500/10 text-success-600 flex items-center justify-center">
                     <BadgeCheck className="w-5 h-5" />
                   </span>
@@ -490,11 +771,11 @@ export default function SaaSLandingPage() {
 
       {/* ===== STATS BAR ===== */}
       <section className="border-y border-border-ui bg-surface">
-        <div className="max-w-7xl mx-auto px-5 py-8">
-          <dl className="grid grid-cols-2 md:grid-cols-4 gap-6 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-border-ui">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 py-8">
+          <dl className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-border-ui">
             {stats.map((s, idx) => (
               <div key={s.label} className={`text-center ${idx > 0 ? "pt-4 md:pt-0" : ""}`}>
-                <dd className="text-3xl font-black text-primary-600 dark:text-primary-400 tracking-tight">{s.value}</dd>
+                <dd className="text-2xl sm:text-3xl font-black text-primary-600 dark:text-primary-400 tracking-tight">{s.value}</dd>
                 <dt className="mt-1 text-xs md:text-sm font-bold text-muted">{s.label}</dt>
               </div>
             ))}
@@ -503,43 +784,43 @@ export default function SaaSLandingPage() {
       </section>
 
       {/* ===== INTERACTIVE ROI SIMULATOR ===== */}
-      <section id="simulator" className="py-20 md:py-28 scroll-mt-20">
-        <div className="max-w-5xl mx-auto px-5">
+      <section id="simulator" className="py-16 md:py-28 scroll-mt-20">
+        <div className="max-w-5xl mx-auto px-4 sm:px-5">
           <Reveal>
             <SectionHeading
               eyebrow="حاسبة النمو والأرباح"
               title="كم ستوفر وتربح مع رِواق شهرياً؟"
-              subtitle="قارن بين رِواق والمنصات التقليدية التي تقتطع نسبة مئوية من كل كورس تبيعه."
+              subtitle="قارن بين رِواق (0% عمولة) والمنصات والسناتر التقليدية التي تقتطع نسبة من كل طالب."
             />
           </Reveal>
 
           <Reveal delay={100}>
-            <div className="bg-surface p-8 md:p-12 rounded-3xl border border-border-ui shadow-xl">
+            <div className="bg-surface p-5 sm:p-8 md:p-12 rounded-2xl sm:rounded-3xl border border-border-ui shadow-xl">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                 {/* Sliders Area */}
-                <div className="lg:col-span-7 space-y-8">
+                <div className="lg:col-span-7 space-y-7">
                   {/* Slider 1: Students */}
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <label className="text-sm font-bold text-foreground flex items-center gap-2">
                         <Users className="w-4 h-4 text-primary-600" />
-                        عدد الطلاب المتوقع شهرياً:
+                        عدد الطلاب المشتركين شهرياً:
                       </label>
-                      <span className="text-lg font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-500/10 px-3 py-1 rounded-xl border border-primary-200 dark:border-primary-500/20">
-                        {studentCount.toLocaleString("ar-EG")} طالب
+                      <span className="text-base font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-500/10 px-3.5 py-1 rounded-xl border border-primary-200 dark:border-primary-500/20 font-mono">
+                        {studentCount.toLocaleString("en-US")} طالب
                       </span>
                     </div>
                     <input
                       type="range"
-                      min="20"
+                      min="10"
                       max="1500"
                       step="10"
                       value={studentCount}
                       onChange={(e) => setStudentCount(Number(e.target.value))}
                       className="w-full h-2.5 bg-surface-hover rounded-lg appearance-none cursor-pointer accent-primary-600"
                     />
-                    <div className="flex justify-between text-[10px] font-bold text-muted mt-1.5">
-                      <span>20 طالب</span>
+                    <div className="flex justify-between text-[11px] font-bold text-muted mt-1.5 font-mono">
+                      <span>10 طلاب</span>
                       <span>500 طالب</span>
                       <span>1,500 طالب</span>
                     </div>
@@ -550,71 +831,128 @@ export default function SaaSLandingPage() {
                     <div className="flex items-center justify-between mb-3">
                       <label className="text-sm font-bold text-foreground flex items-center gap-2">
                         <Wallet className="w-4 h-4 text-primary-600" />
-                        متوسط سعر الكورس أو الاشتراك:
+                        متوسط سعر الكورس أو الاشتراك الشهري:
                       </label>
-                      <span className="text-lg font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-500/10 px-3 py-1 rounded-xl border border-primary-200 dark:border-primary-500/20">
-                        {coursePrice.toLocaleString("ar-EG")} ج.م
+                      <span className="text-base font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-500/10 px-3.5 py-1 rounded-xl border border-primary-200 dark:border-primary-500/20 font-mono">
+                        {coursePrice.toLocaleString("en-US")} ج.م
                       </span>
                     </div>
                     <input
                       type="range"
-                      min="100"
+                      min="50"
                       max="2000"
-                      step="50"
+                      step="25"
                       value={coursePrice}
                       onChange={(e) => setCoursePrice(Number(e.target.value))}
                       className="w-full h-2.5 bg-surface-hover rounded-lg appearance-none cursor-pointer accent-primary-600"
                     />
-                    <div className="flex justify-between text-[10px] font-bold text-muted mt-1.5">
-                      <span>100 ج.م</span>
+                    <div className="flex justify-between text-[11px] font-bold text-muted mt-1.5 font-mono">
+                      <span>50 ج.م</span>
                       <span>1,000 ج.م</span>
                       <span>2,000 ج.م</span>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-surface-hover border border-border-ui text-xs font-bold text-muted flex items-start gap-2.5">
-                    <Check className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
-                    <span>
-                      في رِواق تدفع اشتراكاً شهرياً ثابتاً فقط، وتستقبل 100% من مبالغ الطلاب مباشرة في محفظتك دون أي اقتطاع.
-                    </span>
+                  {/* Commission Selector */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-bold text-muted">
+                        نسبة عمولة المنصات التقليدية / السنتر للمقارنة:
+                      </label>
+                      <span className="text-xs font-black text-rose-600 dark:text-rose-400 font-mono">
+                        {commissionRate}%
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[15, 20, 25, 30].map((rate) => (
+                        <button
+                          key={rate}
+                          type="button"
+                          onClick={() => setCommissionRate(rate)}
+                          className={`py-1.5 rounded-xl text-xs font-bold transition-all ${
+                            commissionRate === rate
+                              ? "bg-rose-500 text-white shadow-sm"
+                              : "bg-surface-hover border border-border-ui text-muted hover:text-foreground"
+                          }`}
+                        >
+                          {rate}% عمولة
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-surface-hover/80 border border-border-ui text-xs font-medium text-foreground flex items-start gap-3">
+                    <Check className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">
+                      مع رِواق، تستقبل <strong className="font-bold text-emerald-600">100% من مبيعاتك مباشرة في محفظتك</strong> (إنستا باي، فودافون كاش) مقابل اشتراك شهري ثابت وبدون أي نسبة مقتطعة من أرباحك.
+                    </p>
                   </div>
                 </div>
 
                 {/* Results Card */}
-                <div className="lg:col-span-5 rounded-2xl bg-secondary-900 text-white p-7 shadow-lg space-y-6">
+                <div className="lg:col-span-5 rounded-3xl bg-secondary-900 text-white p-7 md:p-8 shadow-2xl space-y-6">
                   <div>
-                    <p className="text-xs font-bold text-white/70">إجمالي مبيعاتك المتوقعة شهرياً</p>
-                    <p className="text-3xl font-black mt-1 text-white">
-                      {monthlyGross.toLocaleString("ar-EG")} <span className="text-sm font-bold text-white/70">ج.م</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-primary-300">
+                      إجمالي مبيعاتك الشهرية الكلية
+                    </span>
+                    <p className="text-3xl md:text-4xl font-black mt-1 text-white font-mono">
+                      {monthlyGross.toLocaleString("en-US")}{" "}
+                      <span className="text-sm font-bold text-white/70">ج.م</span>
                     </p>
                   </div>
 
-                  <div className="space-y-2.5 pt-3 border-t border-white/15 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-white/70">عمولة المنصات التقليدية (~22%):</span>
-                      <span className="font-bold text-danger-300 line-through">
-                        {traditionalCommission.toLocaleString("ar-EG")} ج.م
-                      </span>
+                  {/* Side-by-side comparison */}
+                  <div className="space-y-3 pt-4 border-t border-white/15 text-xs">
+                    <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+                      <div className="flex justify-between text-white/70">
+                        <span>مع المنصات التقليدية ({commissionRate}% عمولة):</span>
+                        <span className="font-mono font-bold text-rose-400">
+                          -{traditionalCommission.toLocaleString("en-US")} ج.م
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-white/90 font-bold">
+                        <span>صافي دخلك المتبقي:</span>
+                        <span className="font-mono text-white">
+                          {traditionalNetProfit.toLocaleString("en-US")} ج.م
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-white/70">اشتراك رِواق (باقة PRO):</span>
-                      <span className="font-bold text-primary-300">999 ج.م فقط</span>
+
+                    <div className="p-3 rounded-xl bg-primary-950/40 border border-primary-500/30 space-y-1.5">
+                      <div className="flex justify-between text-primary-200">
+                        <span>مع رِواق ({riwaqPlanName}):</span>
+                        <span className="font-mono font-bold text-primary-300">
+                          {riwaqCost} ج.م فقط (0% عمولة)
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-white font-black">
+                        <span>صافي ما تستلمه في محفظتك:</span>
+                        <span className="font-mono text-emerald-400 text-sm">
+                          {riwaqNetProfit.toLocaleString("en-US")} ج.م
+                        </span>
+                      </div>
                     </div>
                   </div>
 
+                  {/* Highlights Summary */}
                   <div className="pt-3 border-t border-white/15">
-                    <p className="text-xs font-bold text-white/70">صافي ما توفره مع رِواق شهرياً:</p>
-                    <p className="text-3xl font-black text-white mt-1">
-                      +{teacherSavings.toLocaleString("ar-EG")}{" "}
-                      <span className="text-sm font-bold text-white/80">ج.م توفير شهري</span>
+                    <p className="text-xs font-bold text-primary-200">صافي ما توفره وتربحه إضافياً مع رِواق:</p>
+                    <div className="flex items-baseline gap-2 mt-1">
+                      <span className="text-3xl md:text-4xl font-black text-emerald-400 font-mono">
+                        +{monthlySavings.toLocaleString("en-US")}
+                      </span>
+                      <span className="text-xs font-bold text-white/80">ج.م شهرياً</span>
+                    </div>
+                    <p className="text-xs text-white/70 font-medium mt-1">
+                      (يعادل توفير <strong className="text-white font-mono">+{yearlySavings.toLocaleString("en-US")} ج.م</strong> سنوياً في جيبك)
                     </p>
                   </div>
 
                   <Link
-                    href="/register?plan=PRO"
+                    href={`/register?plan=${studentCount <= 500 ? "BASIC" : "PRO"}`}
                     className="block w-full text-center py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all"
                   >
-                    ابدأ وجرّب رِواق مجاناً الآن
+                    ابدأ تجربتك المجانية واحتفظ بكامل أرباحك
                   </Link>
                 </div>
               </div>
@@ -724,9 +1062,12 @@ export default function SaaSLandingPage() {
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-            {plans.map((plan, i) => {
+            {plans.map((plan: any, i) => {
+              const isCustom = !!plan.isCustomService;
               const price =
-                "price" in plan
+                isCustom
+                  ? "سعر مخصص"
+                  : "price" in plan
                   ? plan.price
                   : billingCycle === "monthly"
                   ? plan.priceMonthly
@@ -738,6 +1079,8 @@ export default function SaaSLandingPage() {
                     className={`relative flex flex-col rounded-2xl p-7 h-full transition-all duration-200 ${
                       plan.featured
                         ? "bg-secondary-900 text-white shadow-xl border-2 border-primary-500 lg:-translate-y-3"
+                        : isCustom
+                        ? "border-2 border-amber-500/40 bg-amber-500/5 dark:bg-amber-500/10 hover:border-amber-500 shadow-md"
                         : "border border-border-ui bg-background hover:border-primary-400"
                     }`}
                   >
@@ -747,11 +1090,17 @@ export default function SaaSLandingPage() {
                       </span>
                     )}
 
+                    {isCustom && (
+                      <span className="absolute -top-3.5 right-6 bg-amber-500 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-md">
+                        {plan.badge || "خدمة مخصصة 👑"}
+                      </span>
+                    )}
+
                     <h3 className="font-black text-lg">{plan.name}</h3>
                     <div className="mt-3.5 mb-1.5 flex items-baseline gap-1.5">
-                      <span className="text-4xl font-black tracking-tight">{price}</span>
-                      <span className={`text-xs font-bold ${plan.featured ? "text-white/70" : "text-muted"}`}>
-                        {"price" in plan ? "مجاناً" : "ج.م / " + (billingCycle === "monthly" ? "شهرياً" : "سنوياً")}
+                      <span className={`${isCustom ? "text-2xl" : "text-4xl"} font-black tracking-tight`}>{price}</span>
+                      <span className={`text-xs font-bold ${plan.featured ? "text-white/70" : isCustom ? "text-amber-700 dark:text-amber-300" : "text-muted"}`}>
+                        {isCustom ? "حسب المتطلبات" : "price" in plan ? "مجاناً" : "ج.م / " + (billingCycle === "monthly" ? "شهرياً" : "سنوياً")}
                       </span>
                     </div>
                     <p className={`text-xs font-medium mb-6 ${plan.featured ? "text-white/60" : "text-muted"}`}>{plan.desc}</p>
@@ -759,12 +1108,14 @@ export default function SaaSLandingPage() {
                     <div className={`h-px mb-6 ${plan.featured ? "bg-white/10" : "bg-border-ui"}`}></div>
 
                     <ul className="space-y-3 text-xs font-bold mb-8 flex-1">
-                      {plan.features.map((f) => (
+                      {plan.features.map((f: string) => (
                         <li key={f} className="flex items-start gap-2.5 leading-relaxed">
                           <span
                             className={`mt-0.5 w-4 h-4 shrink-0 rounded-full flex items-center justify-center ${
                               plan.featured
                                 ? "bg-primary-600 text-white"
+                                : isCustom
+                                ? "bg-amber-500 text-white"
                                 : "bg-primary-50 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
                             }`}
                           >
@@ -775,16 +1126,31 @@ export default function SaaSLandingPage() {
                       ))}
                     </ul>
 
-                    <Link
-                      href={plan.href}
-                      className={`block text-center py-3 rounded-xl font-bold text-sm transition-all ${
-                        plan.featured
-                          ? "bg-primary-600 hover:bg-primary-500 text-white shadow-md"
-                          : "border border-border-ui bg-surface hover:bg-surface-hover hover:border-primary-400 text-foreground"
-                      }`}
-                    >
-                      {plan.cta}
-                    </Link>
+                    {plan.href.startsWith("http") ? (
+                      <a
+                        href={plan.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`block text-center py-3 rounded-xl font-bold text-sm transition-all shadow-sm ${
+                          isCustom
+                            ? "bg-amber-500 hover:bg-amber-600 text-white"
+                            : "bg-surface hover:bg-surface-hover text-foreground"
+                        }`}
+                      >
+                        {plan.cta}
+                      </a>
+                    ) : (
+                      <Link
+                        href={plan.href}
+                        className={`block text-center py-3 rounded-xl font-bold text-sm transition-all ${
+                          plan.featured
+                            ? "bg-primary-600 hover:bg-primary-500 text-white shadow-md"
+                            : "border border-border-ui bg-surface hover:bg-surface-hover hover:border-primary-400 text-foreground"
+                        }`}
+                      >
+                        {plan.cta}
+                      </Link>
+                    )}
                   </div>
                 </Reveal>
               );

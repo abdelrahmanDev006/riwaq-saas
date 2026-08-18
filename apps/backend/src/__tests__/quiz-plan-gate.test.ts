@@ -187,7 +187,7 @@ describe("Quiz feature plan gates", () => {
                 { optionText: "5", isCorrect: false },
               ],
             },
-            { questionText: "Explain your answer", type: "ESSAY", points: 1, sampleAnswer: "Math" },
+            { questionText: "Explain your answer", type: "ESSAY", points: 1, sampleAnswer: "Detailed geometric proof" },
           ],
         });
       assert.equal(save.status, 200);

@@ -1,5 +1,6 @@
 import { Request, Response, CookieOptions } from "express";
 import { env } from "../config/env";
+import { getPlatformRootDomain } from "./handoff";
 
 export const AUTH_COOKIE_NAME = "riwaq_token";
 export const ADMIN_AUTH_COOKIE_NAME = "riwaq_admin_token";
@@ -77,11 +78,28 @@ export const setAdminRefreshCookie = (res: Response, token: string): void => {
 export const clearAuthCookie = (res: Response): void => {
   res.clearCookie(AUTH_COOKIE_NAME, cookieOptions());
   res.clearCookie(REFRESH_COOKIE_NAME, cookieOptions());
+  res.clearCookie(IMPERSONATION_REFRESH_JTI_COOKIE_NAME, cookieOptions());
+
+  const rootDomain = getPlatformRootDomain();
+  if (rootDomain && !rootDomain.includes("localhost") && !rootDomain.includes("127.0.0.1")) {
+    res.clearCookie(AUTH_COOKIE_NAME, { ...cookieOptions(), domain: `.${rootDomain}` });
+    res.clearCookie(REFRESH_COOKIE_NAME, { ...cookieOptions(), domain: `.${rootDomain}` });
+    res.clearCookie(AUTH_COOKIE_NAME, { ...cookieOptions(), domain: rootDomain });
+    res.clearCookie(REFRESH_COOKIE_NAME, { ...cookieOptions(), domain: rootDomain });
+  }
 };
 
 export const clearAdminAuthCookie = (res: Response): void => {
   res.clearCookie(ADMIN_AUTH_COOKIE_NAME, cookieOptions());
   res.clearCookie(ADMIN_REFRESH_COOKIE_NAME, cookieOptions());
+
+  const rootDomain = getPlatformRootDomain();
+  if (rootDomain && !rootDomain.includes("localhost") && !rootDomain.includes("127.0.0.1")) {
+    res.clearCookie(ADMIN_AUTH_COOKIE_NAME, { ...cookieOptions(), domain: `.${rootDomain}` });
+    res.clearCookie(ADMIN_REFRESH_COOKIE_NAME, { ...cookieOptions(), domain: `.${rootDomain}` });
+    res.clearCookie(ADMIN_AUTH_COOKIE_NAME, { ...cookieOptions(), domain: rootDomain });
+    res.clearCookie(ADMIN_REFRESH_COOKIE_NAME, { ...cookieOptions(), domain: rootDomain });
+  }
 };
 
 export const setImpersonationRefreshJtiCookie = (res: Response, jti: string): void => {

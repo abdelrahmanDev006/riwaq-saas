@@ -50,6 +50,20 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
         id: true,
         name: true,
         subdomain: true,
+        users: {
+          where: {
+            role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] },
+            isSuspended: false,
+          },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            avatarUrl: true,
+          },
+          orderBy: { createdAt: "asc" },
+          take: 1,
+        },
         courses: {
           where,
           orderBy,
@@ -84,14 +98,34 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
       where: { tenantId: tenant.id, ...where },
     });
 
+    const teacher = tenant.users?.[0] || null;
+
     res.json({
       tenant: {
         name: tenant.name,
         subdomain: tenant.subdomain,
+        teacher: teacher
+          ? {
+              firstName: teacher.firstName,
+              lastName: teacher.lastName,
+              avatarUrl: teacher.avatarUrl,
+            }
+          : null,
         courses,
       },
       meta: {
-        courses: paginationMeta(page, limit, totalCourses),
+        courses: {
+          total: totalCourses,
+          page,
+          limit,
+          totalPages: Math.ceil(totalCourses / limit),
+        },
+      },
+      pagination: {
+        page,
+        limit,
+        total: totalCourses,
+        totalPages: Math.ceil(totalCourses / limit),
       },
     });
   } catch (error) {
@@ -223,6 +257,36 @@ export const getPublicCourseReviews = async (req: Request, res: Response, next: 
       totalReviews: course.ratingCount,
       avgRating: course.ratingCount > 0 ? Number(course.ratingAvg) : 0,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getPublicSitemapData = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenants = await prisma.tenant.findMany({
+      where: {
+        status: "ACTIVE",
+        subdomain: { notIn: ["admin", "api", "www"] },
+      },
+      select: {
+        name: true,
+        subdomain: true,
+        updatedAt: true,
+        courses: {
+          where: { isPublished: true },
+          select: {
+            id: true,
+            title: true,
+            updatedAt: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    });
+
+    res.json({ tenants });
   } catch (error) {
     next(error);
   }

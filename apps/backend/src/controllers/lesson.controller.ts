@@ -5,7 +5,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
 import { env } from "../config/env";
 import { s3Client, S3_BUCKET } from "../config/s3";
-import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey } from "../utils/storage";
+import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
 
@@ -92,6 +92,12 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
         return;
       }
+    }
+
+    // YouTube URLs: return streamUrl directly for the secure player wrapper
+    if (isYouTubeUrl(lesson.videoUrl)) {
+      res.json({ streamUrl: lesson.videoUrl, isYouTube: true });
+      return;
     }
 
     // External URLs must be explicitly enabled and pass basic URL validation.

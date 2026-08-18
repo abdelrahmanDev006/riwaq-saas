@@ -17,7 +17,7 @@ export default function ProfileCompletionBanner({ href }: { href: string }) {
   const [dismissed, setDismissed] = useState(false);
   const pathname = usePathname();
 
-  useEffect(() => {
+  const loadUser = () => {
     api
       .get("/auth/me")
       .then((res) => {
@@ -27,13 +27,19 @@ export default function ProfileCompletionBanner({ href }: { href: string }) {
         setDismissed(localStorage.getItem(`riwaq_profile_hint_${u.id}`) === "1");
       })
       .catch(() => {});
-  }, []);
+  };
+
+  useEffect(() => {
+    loadUser();
+    const handler = () => loadUser();
+    window.addEventListener("riwaq_profile_updated", handler);
+    return () => window.removeEventListener("riwaq_profile_updated", handler);
+  }, [pathname]);
 
   if (!user || dismissed || pathname === href) return null;
 
   const missing: string[] = [];
-  if (!user.phone) missing.push("رقم الهاتف");
-  if (!user.avatarUrl) missing.push("صورة الملف الشخصي");
+  if (!user.phone || !user.phone.trim()) missing.push("رقم الهاتف");
   if (missing.length === 0) return null;
 
   return (

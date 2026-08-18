@@ -9,33 +9,36 @@ export const config = {
 
 export default function middleware(req: NextRequest) {
   const url = req.nextUrl;
-  const host = (req.headers.get("host") || "").toLowerCase();
+  const host = (req.headers.get("host") || req.headers.get("x-forwarded-host") || "").toLowerCase();
   const hostname = host.split(":")[0];
-  const envDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq.com").toLowerCase();
+  const envDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").toLowerCase();
   const rootHostname = envDomain.split(":")[0];
 
-  const isLocal = hostname === "localhost" || hostname.endsWith(".localhost");
-  const rootDomain = isLocal ? "localhost" : rootHostname;
+  const isLocal = hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1";
 
-  // Only rewrite if the hostname is a REAL subdomain of our root domain.
-  // For localhost: academy.localhost → rewrite to /academy/...
-  // For production: academy.riwaq.com → rewrite to /academy/...
-  // Railway/Vercel/other deployment URLs are NOT rewritten.
   let subdomain = "";
 
   if (isLocal && hostname.endsWith(".localhost")) {
     subdomain = hostname.slice(0, hostname.indexOf(".localhost"));
-  } else if (
-    !isLocal &&
-    hostname.endsWith(`.${rootDomain}`) &&
-    hostname !== rootDomain &&
-    hostname !== `www.${rootDomain}`
-  ) {
-    subdomain = hostname.slice(0, hostname.indexOf(`.${rootDomain}`));
+  } else if (!isLocal) {
+    const parts = hostname.split(".");
+    // e.g. abdelrahman.riwaq-academy.org (3 parts or more)
+    if (parts.length >= 3) {
+      const candidate = parts[0];
+      if (candidate !== "www" && candidate !== "api" && candidate !== "admin") {
+        subdomain = candidate;
+      }
+    } else if (
+      hostname.endsWith(`.${rootHostname}`) &&
+      hostname !== rootHostname &&
+      hostname !== `www.${rootHostname}`
+    ) {
+      subdomain = hostname.slice(0, hostname.indexOf(`.${rootHostname}`));
+    }
   }
 
-  if (subdomain && subdomain !== "www" && subdomain !== "admin") {
-    return NextResponse.rewrite(new URL(`/${subdomain}${url.pathname}`, req.url));
+  if (subdomain && subdomain !== "www" && subdomain !== "admin" && subdomain !== "api") {
+    return NextResponse.rewrite(new URL(`/${subdomain}${url.pathname}${url.search}`, req.url));
   }
 
   return NextResponse.next();

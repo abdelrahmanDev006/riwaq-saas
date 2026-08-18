@@ -3,14 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
-
-const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000/uploads";
-
-const resolveAvatar = (url: string | null | undefined) => {
-  if (!url) return null;
-  if (url.startsWith("http")) return url;
-  return `${storageBaseUrl}/${url}`;
-};
+import { resolveStorageUrl } from "@/lib/storage";
 
 export default function TeacherSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -21,6 +14,7 @@ export default function TeacherSettingsPage() {
   // Academy Form State
   const [academyName, setAcademyName] = useState("");
   const [subdomain, setSubdomain] = useState("");
+  const [initialSubdomain, setInitialSubdomain] = useState("");
   const [vodafoneCashNumber, setVodafoneCashNumber] = useState("");
   const [instaPayId, setInstaPayId] = useState("");
   const [paymentInstructions, setPaymentInstructions] = useState("");
@@ -52,6 +46,7 @@ export default function TeacherSettingsPage() {
       if (res.data.tenant) {
         setAcademyName(res.data.tenant.name || "");
         setSubdomain(res.data.tenant.subdomain || "");
+        setInitialSubdomain(res.data.tenant.subdomain || "");
         setVodafoneCashNumber(res.data.tenant.vodafoneCashNumber || "");
         setInstaPayId(res.data.tenant.instaPayId || "");
         setPaymentInstructions(res.data.tenant.paymentInstructions || "");
@@ -130,6 +125,12 @@ export default function TeacherSettingsPage() {
       return;
     }
 
+    const cleanSubdomain = subdomain.trim().toLowerCase();
+    if (!cleanSubdomain || cleanSubdomain.length < 3) {
+      setError("الرابط الفرعي للأكاديمية مطلوب ويجب ألا يقل عن 3 أحرف.");
+      return;
+    }
+
     if (newPassword && newPassword.length < 12) {
       setError("كلمة المرور الجديدة يجب ألا تقل عن 12 حرفاً.");
       return;
@@ -139,6 +140,7 @@ export default function TeacherSettingsPage() {
     try {
       const res = await api.put("/tenant/settings", {
         academyName,
+        subdomain: cleanSubdomain,
         vodafoneCashNumber,
         instaPayId,
         paymentInstructions,
@@ -156,6 +158,25 @@ export default function TeacherSettingsPage() {
 
       // Update localStorage name if changed
       localStorage.setItem("riwaq_name", firstName.trim());
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("riwaq_profile_updated"));
+      }
+
+      // If subdomain changed, redirect to new subdomain
+      if (res.data.subdomainChanged && res.data.newSubdomain) {
+        const newSub = res.data.newSubdomain;
+        setInitialSubdomain(newSub);
+        setTimeout(() => {
+          if (typeof window !== "undefined") {
+            const hostParts = window.location.hostname.split(".");
+            if (hostParts.length >= 2 && !window.location.hostname.includes("localhost")) {
+              window.location.href = `https://${newSub}.riwaq-academy.org/dashboard/settings`;
+            } else {
+              window.location.href = `/${newSub}/dashboard/settings`;
+            }
+          }
+        }, 1800);
+      }
     } catch (err: any) {
       setError(err.response?.data?.error || "حدث خطأ أثناء حفظ الإعدادات.");
     } finally {
@@ -163,7 +184,7 @@ export default function TeacherSettingsPage() {
     }
   };
 
-  const displayAvatar = avatarPreview || (avatarKey ? `${storageBaseUrl}/${avatarKey}` : resolveAvatar(avatarUrl));
+  const displayAvatar = avatarPreview || resolveStorageUrl(avatarKey || avatarUrl);
   const displayName = `${firstName || ""} ${lastName || ""}`.trim() || "المعلم";
 
   if (loading) {
@@ -231,16 +252,41 @@ export default function TeacherSettingsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-black text-muted ms-1">رابط الأكاديمية (Subdomain)</label>
-                <input
-                  type="text"
-                  disabled
-                  value={`${subdomain}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost"}`}
-                  className="w-full bg-surface-hover/50 border border-border-ui rounded-xl px-4 py-3 text-sm font-mono font-bold text-muted cursor-not-allowed"
-                  dir="ltr"
-                />
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black text-muted ms-1">رابط الأكاديمية الفرعي (Subdomain) *</label>
+                  <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400">قابل للتعديل ⚡</span>
+                </div>
+                <div className="relative flex items-center" dir="ltr">
+                  <input
+                    type="text"
+                    required
+                    value={subdomain}
+                    onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                    placeholder="my-academy"
+                    className="w-full bg-surface border border-border-ui rounded-xl ps-4 pe-44 py-3 text-sm font-mono font-black text-foreground focus:outline-none focus:border-primary-500 transition-colors"
+                  />
+                  <span className="absolute right-3.5 text-xs font-mono font-bold text-muted pointer-events-none select-none">
+                    .riwaq-academy.org
+                  </span>
+                </div>
               </div>
+            </div>
 
+            {/* Subdomain Change Warning Alert */}
+            {initialSubdomain && subdomain.trim().toLowerCase() !== initialSubdomain.toLowerCase() && (
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 space-y-1.5 text-xs font-bold animate-in fade-in duration-200">
+                <div className="flex items-center gap-2 font-black text-amber-700 dark:text-amber-300">
+                  <span className="text-base">⚠️</span>
+                  <span>تنبيه هام بشأن تغيير رابط الأكاديمية:</span>
+                </div>
+                <p className="text-[11px] font-medium leading-relaxed">
+                  سيتم تغيير رابط أكاديميتك إلى (<span className="font-mono font-bold" dir="ltr">https://{subdomain.trim().toLowerCase() || "..."}.riwaq-academy.org</span>).
+                  يرجى ملاحظة أن أي روابط قديمة شاركتها أو طبعتها للطلاب ستتوقف عن العمل وسيحتاج الطلاب للدخول عبر الرابط الجديد.
+                </p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5">
                 <label className="text-[11px] font-black text-muted ms-1">رقم فودافون كاش / محفظة إلكترونية</label>
                 <input
@@ -457,6 +503,94 @@ export default function TeacherSettingsPage() {
             </div>
           </div>
         )}
+
+        {/* Section 4: Google SEO & Search Readiness Studio */}
+        <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
+          <span className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-blue-500 via-emerald-500 to-indigo-500"></span>
+          <div className="p-6 md:p-7 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-ui pb-4">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </span>
+                <div>
+                  <h2 className="text-base font-black text-foreground flex items-center gap-2">
+                    <span>دليل وظهور الأكاديمية في بحث جوجل</span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                      SEO مفعّل تلقائياً ✓
+                    </span>
+                  </h2>
+                  <p className="text-[11px] font-bold text-muted mt-0.5">
+                    كيف تظهر أكاديميتك وكورساتك للطلاب عند البحث عن اسمك في Google
+                  </p>
+                </div>
+              </div>
+
+              {subdomain && (
+                <a
+                  href={`https://www.google.com/search?q=site:${subdomain}.riwaq-academy.org`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-surface-hover hover:bg-primary-500/10 border border-border-ui text-xs font-black text-foreground rounded-xl transition-all hover:scale-105"
+                >
+                  <span>فحص الأرشفة على Google</span>
+                  <svg className="w-3.5 h-3.5 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                </a>
+              )}
+            </div>
+
+            {/* Live Simulated Google Search Preview */}
+            <div className="space-y-2">
+              <label className="text-[11px] font-black text-muted ms-1">معاينة حية لشكل ظهورك في نتائج بحث Google:</label>
+              <div className="p-4 rounded-xl bg-slate-900 text-slate-100 border border-slate-800 space-y-1 font-sans text-right" dir="rtl">
+                <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                  <span className="w-4 h-4 rounded-full bg-primary-600 text-white flex items-center justify-center text-[8px] font-bold">R</span>
+                  <span className="font-mono text-emerald-400" dir="ltr">https://{subdomain || "your-subdomain"}.riwaq-academy.org</span>
+                </div>
+                <h4 className="text-base font-bold text-blue-400 hover:underline cursor-pointer">
+                  {academyName || "اسم الأكاديمية"} | أكاديمية {firstName} {lastName} التعليمية - منصة رِواق
+                </h4>
+                <div className="flex items-center gap-1.5 text-xs text-amber-400 font-bold">
+                  <span>⭐⭐⭐⭐⭐</span>
+                  <span className="text-slate-400 text-[11px]">(4.9 تقييم • 24 طالب)</span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
+                  انضم إلى أكاديمية {academyName || "الأكاديمية"} للمعلّم {firstName} {lastName} على منصة رِواق التعليمية. تصفح الكورسات والمحاضرات واختبارات MCQ ومتابعة الدروس أونلاين.
+                </p>
+              </div>
+            </div>
+
+            {/* Google Ranking Pro-Tips */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+              <div className="p-4 rounded-xl bg-surface-hover/60 border border-border-ui space-y-1.5">
+                <div className="text-xs font-black text-foreground flex items-center gap-2">
+                  <span>🎯 1. وضوح اسم المعلم</span>
+                </div>
+                <p className="text-[11px] text-muted leading-relaxed">
+                  احرص على كتابة اسمك الكامل والشائع بين طلابك في الاسم الأول والأخير أعلاه.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-surface-hover/60 border border-border-ui space-y-1.5">
+                <div className="text-xs font-black text-foreground flex items-center gap-2">
+                  <span>📚 2. تسمية الكورسات</span>
+                </div>
+                <p className="text-[11px] text-muted leading-relaxed">
+                  اكتب اسم المادة والصف الدراسي في عنوان الكورس (مثال: فيزياء 3 ثانوي - الباب الأول).
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-surface-hover/60 border border-border-ui space-y-1.5">
+                <div className="text-xs font-black text-foreground flex items-center gap-2">
+                  <span>⚡ 3. مشاركة الرابط</span>
+                </div>
+                <p className="text-[11px] text-muted leading-relaxed">
+                  مشاركة رابط أكاديميتك مع الطلاب يعطي Google إشارة نشاط ترفع ترتيبك للمركز الأول.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* Save Submit Button */}
         <div className="flex justify-end">

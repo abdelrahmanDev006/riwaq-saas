@@ -90,7 +90,7 @@ export default function AuthShell({ title, subtitle, children }: AuthShellProps)
         {/* Form Container Side */}
         <div className="lg:col-span-6 relative">
           <Reveal delay={150} direction="left">
-            <div className="glass-panel border border-border-ui rounded-3xl p-7 sm:p-10 md:p-11 shadow-xl relative overflow-hidden">
+            <div className="glass-panel border border-border-ui rounded-2xl sm:rounded-3xl p-4 sm:p-8 md:p-10 shadow-xl relative overflow-hidden">
               <div className="mb-8 text-center">
                 <div className="lg:hidden flex items-center justify-center mb-6">
                   <RiwaqLogo showText size="md" />

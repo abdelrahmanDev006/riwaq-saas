@@ -5,6 +5,7 @@ import CourseCatalogue from "../../components/CourseCatalogue";
 import TenantHeader from "../../components/TenantHeader";
 import Reveal from "../../components/Reveal";
 import { serverApiGet } from "../../lib/serverApi";
+import { resolveStorageUrl } from "../../lib/storage";
 
 type PublicCourse = {
   id: string;
@@ -20,6 +21,11 @@ type PublicTenantResponse = {
   tenant: {
     name: string;
     subdomain: string;
+    teacher?: {
+      firstName: string;
+      lastName: string;
+      avatarUrl: string | null;
+    } | null;
     courses: PublicCourse[];
   };
 };
@@ -35,18 +41,61 @@ export async function generateMetadata({
   if (!data) return { title: "الأكاديمية غير موجودة" };
 
   const { tenant } = data;
-  const title = `${tenant.name} | صرح رِواق التعليمي`;
-  const description = `اكتشف محاضرات ${tenant.name} على منصة رِواق. ${tenant.courses.length} محاضرة متاحة. انضم الآن وابدأ التعلم!`;
+  const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : tenant.name;
+  const title = `${tenant.name} | أكاديمية ${teacherName} التعليمية - منصة رِواق`;
+  const description = `انضم إلى أكاديمية ${tenant.name} للمعلّم ${teacherName} على منصة رِواق التعليمية. تصفح الكورسات والمحاضرات التعليمية، واختبارات MCQ ومتابعة الدروس أونلاين.`;
+  const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
+  const canonicalUrl = `https://${subdomain}.riwaq-academy.org`;
+
+  const dynamicKeywords = Array.from(
+    new Set([
+      teacherName,
+      `مستر ${teacherName}`,
+      `الأستاذ ${teacherName}`,
+      `الاستاذ ${teacherName}`,
+      `معلم ${teacherName}`,
+      tenant.name,
+      `أكاديمية ${tenant.name}`,
+      `اكاديمية ${tenant.name}`,
+      `منصة ${tenant.name}`,
+      `موقع ${tenant.name}`,
+      subdomain,
+      "شرح اونلاين",
+      "منصة تعليمية",
+      "ثانوية عامة",
+      "كورسات اونلاين",
+      "محاضرات تعليمية",
+      "امتحانات اونلاين",
+      "مذكرات وملخصات",
+      "منصة رِواق",
+      "riwaq",
+      ...tenant.courses.map((c) => c.title),
+      ...tenant.courses.map((c) => `كورس ${c.title}`),
+      ...tenant.courses.map((c) => `شرح ${c.title}`),
+    ])
+  );
 
   return {
     title,
     description,
+    keywords: dynamicKeywords,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title,
       description,
+      url: canonicalUrl,
       siteName: "منصة رِواق التعليمية",
       locale: "ar_EG",
       type: "website",
+      images: avatar ? [{ url: avatar, width: 800, height: 800, alt: teacherName }] : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: avatar ? [avatar] : [],
     },
   };
 }
@@ -71,25 +120,128 @@ export default async function TenantLandingPage({
   }
 
   const { tenant } = data;
+  const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : tenant.name;
+  const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
+  const tenantUrl = `https://${tenant.subdomain}.riwaq-academy.org`;
+
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: `${tenant.name} - ${teacherName}`,
+      url: tenantUrl,
+      description: `الأكاديمية التعليمية للمعلّم ${teacherName} على منصة رِواق`,
+      inLanguage: "ar",
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "EducationalOrganization",
+      name: tenant.name,
+      alternateName: `أكاديمية ${teacherName}`,
+      description: `الأكاديمية التعليمية للمعلّم ${teacherName} على منصة رِواق`,
+      url: tenantUrl,
+      logo: avatar || undefined,
+      founder: tenant.teacher
+        ? {
+            "@type": "Person",
+            name: teacherName,
+            image: avatar || undefined,
+            jobTitle: "معلم ومحاضر",
+          }
+        : undefined,
+      hasOfferCatalog: {
+        "@type": "OfferCatalog",
+        name: `كورسات ومحاضرات ${tenant.name}`,
+        itemListElement: tenant.courses.map((course, idx) => ({
+          "@type": "Course",
+          position: idx + 1,
+          name: course.title,
+          description: course.description || `شرح ومحاضرات ${course.title}`,
+          url: `${tenantUrl}/courses/${course.id}`,
+          provider: {
+            "@type": "EducationalOrganization",
+            name: tenant.name,
+            url: tenantUrl,
+          },
+          offers: {
+            "@type": "Offer",
+            price: Number(course.price) || 0,
+            priceCurrency: "EGP",
+            availability: "https://schema.org/InStock",
+          },
+        })),
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "منصة رِواق",
+          item: "https://riwaq-academy.org",
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: tenant.name,
+          item: tenantUrl,
+        },
+      ],
+    },
+  ];
 
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden selection:bg-primary-500/30">
+      {/* Schema.org Structured Data for Google Search Indexing */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_70%)] pointer-events-none z-0"></div>
 
       <div className="relative z-20">
-        <TenantHeader tenantName={tenant.name} />
+        <TenantHeader tenantName={tenant.name} teacherAvatar={tenant.teacher?.avatarUrl} />
       </div>
 
       {/* Hero Section */}
-      <section className="w-full pt-16 pb-16 text-center relative z-10 px-6">
-        <div className="max-w-4xl mx-auto space-y-7">
+      <section className="w-full pt-12 pb-16 text-center relative z-10 px-6">
+        <div className="max-w-4xl mx-auto space-y-6">
+          {/* Teacher Avatar & Identity Badge */}
           <Reveal>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-primary-500/30 bg-primary-50/80 dark:bg-primary-500/10 shadow-sm">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-500"></span>
-              </span>
-              <span className="text-xs font-black text-primary-800 dark:text-primary-300">أهلاً بك في {tenant.name}</span>
+            <div className="flex flex-col items-center justify-center space-y-3">
+              {tenant.teacher?.avatarUrl ? (
+                <div className="relative group">
+                  <div className="w-24 h-24 md:w-28 md:h-28 rounded-full p-1 bg-gradient-to-tr from-primary-600 via-indigo-500 to-amber-400 shadow-xl shadow-primary-600/20">
+                    <img
+                      src={resolveStorageUrl(tenant.teacher.avatarUrl)!}
+                      alt={`${tenant.teacher.firstName} ${tenant.teacher.lastName}`}
+                      className="w-full h-full rounded-full object-cover border-2 border-surface bg-surface"
+                    />
+                  </div>
+                  <span
+                    className="absolute bottom-1 right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-surface flex items-center justify-center text-white text-[10px] shadow-sm font-bold"
+                    title="معلم موثق"
+                  >
+                    ✓
+                  </span>
+                </div>
+              ) : (
+                <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-tr from-primary-600 to-indigo-600 text-white font-black text-2xl md:text-3xl flex items-center justify-center shadow-lg border-2 border-surface">
+                  {tenant.teacher?.firstName ? tenant.teacher.firstName.charAt(0) : tenant.name.charAt(0)}
+                </div>
+              )}
+
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary-500/30 bg-primary-50/80 dark:bg-primary-500/10 shadow-sm">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span className="text-xs font-black text-primary-800 dark:text-primary-300">
+                  {tenant.teacher ? `المعلم: ${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : `أهلاً بك في ${tenant.name}`}
+                </span>
+              </div>
             </div>
           </Reveal>
 

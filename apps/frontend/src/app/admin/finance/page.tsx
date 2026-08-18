@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { resolveStorageUrl } from "@/lib/storage";
 
 export default function AdminFinancePage() {
   const [metrics, setMetrics] = useState({
@@ -14,17 +15,7 @@ export default function AdminFinancePage() {
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const storageBaseUrl = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000/uploads";
-  const getStorageUrl = (key?: string) => {
-    if (!key) return "";
-    if (key.startsWith("http://") || key.startsWith("https://")) return key;
-    const cleanKey = key.replace(/^\//, "");
-    if (cleanKey.startsWith("uploads/")) {
-      return `http://localhost:4000/${cleanKey}`;
-    }
-    const base = storageBaseUrl.replace(/\/$/, "");
-    return `${base}/${cleanKey}`;
-  };
+  const getStorageUrl = (key?: string) => resolveStorageUrl(key) || "";
 
   const tenantHost = (subdomainStr?: string) => {
     if (!subdomainStr) return "-";

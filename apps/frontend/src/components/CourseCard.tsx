@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { BookOpen, Star, Play, ShieldCheck, ArrowLeft } from "lucide-react";
+import { resolveStorageUrl } from "@/lib/storage";
 
 interface Course {
   id: string;
@@ -42,9 +43,9 @@ export default function CourseCard({ course, isSuspended = false }: CourseCardPr
     >
       {/* Thumbnail Container */}
       <div className="relative h-52 w-full bg-surface-hover overflow-hidden border-b border-border-ui">
-        {course.thumbnailUrl ? (
+        {course.thumbnailUrl && resolveStorageUrl(course.thumbnailUrl) ? (
           <Image
-            src={course.thumbnailUrl}
+            src={resolveStorageUrl(course.thumbnailUrl)!}
             alt={course.title}
             fill
             className={`object-cover transition-transform duration-500 ${isSuspended ? "grayscale" : "group-hover:scale-105"}`}
