@@ -10,6 +10,7 @@ import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
 import { createHandoffCode } from "../utils/handoff";
 import { notifyTeacherNewStudent } from "../utils/email";
+import { generateStudentCode } from "../utils/studentCode";
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -122,6 +123,7 @@ export const resolveGoogleUser = async (
           if (currentStudentsCount >= limits.maxStudents) {
             throw new Error("PLAN_LIMIT_REACHED");
           }
+          const studentCode = await generateStudentCode(tx);
           return tx.user.create({
             data: {
               email: profile.email,
@@ -131,6 +133,7 @@ export const resolveGoogleUser = async (
               avatarUrl: profile.picture,
               role: "STUDENT",
               tenantId: tenant.id,
+              studentCode,
               emailVerifiedAt: new Date(),
             },
             include: { tenant: true },

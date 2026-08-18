@@ -105,6 +105,7 @@ model Tenant {
 
 model User {
   id           String         @id @default(uuid())
+  studentCode  String?        @unique
   email        String
   passwordHash String?
   firstName    String

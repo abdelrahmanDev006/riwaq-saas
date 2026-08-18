@@ -22,6 +22,7 @@ import {
 import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
+import { generateStudentCode } from "../utils/studentCode";
 
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO"]);
 const MIN_PASSWORD_LENGTH = 12;
@@ -93,6 +94,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
             throw new Error("PLAN_LIMIT_REACHED");
           }
 
+          const studentCode = await generateStudentCode(tx);
           return tx.user.create({
             data: {
               email,
@@ -102,6 +104,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
               phone: isNonEmptyString(phone) ? phone.trim() : null,
               role: "STUDENT",
               tenantId: tenant.id,
+              studentCode,
               ...(!env.REQUIRE_EMAIL_VERIFICATION ? { emailVerifiedAt: new Date() } : {}),
             },
           });
@@ -609,10 +612,11 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
+        studentCode: true,
         email: true,
         firstName: true,
         lastName: true,
@@ -629,6 +633,15 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
     if (!user) {
       res.status(404).json({ error: "User not found" });
       return;
+    }
+
+    if (user.role === "STUDENT" && !user.studentCode) {
+      const newCode = await generateStudentCode();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { studentCode: newCode },
+      });
+      user.studentCode = newCode;
     }
 
     const { passwordHash, ...safeUser } = user;

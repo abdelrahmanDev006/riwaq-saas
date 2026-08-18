@@ -19,6 +19,7 @@ export default function TenantHeader({
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [role, setRole] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
+  const [studentCode, setStudentCode] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isSuspended, setIsSuspended] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -31,6 +32,7 @@ export default function TenantHeader({
         setIsLoggedIn(true);
         setRole(user.role);
         setName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.firstName || null);
+        setStudentCode(user.studentCode || null);
         setAvatarUrl(user.avatarUrl || null);
         setIsSuspended(!!user.isSuspended);
         localStorage.setItem("riwaq_role", user.role);
@@ -40,6 +42,7 @@ export default function TenantHeader({
         setIsLoggedIn(false);
         setRole(null);
         setName(null);
+        setStudentCode(null);
         setAvatarUrl(null);
         setIsSuspended(false);
       });
@@ -130,7 +133,12 @@ export default function TenantHeader({
                         {name.charAt(0)}
                       </div>
                     )}
-                    <span className="font-bold text-xs text-foreground truncate max-w-[100px]">{name}</span>
+                    <div className="flex flex-col text-right leading-tight">
+                      <span className="font-bold text-xs text-foreground truncate max-w-[100px]">{name}</span>
+                      {studentCode && role === "STUDENT" && (
+                        <span className="text-[10px] font-black text-primary-600 dark:text-primary-400 dir-ltr">{studentCode}</span>
+                      )}
+                    </div>
                   </Link>
                 )}
                 
@@ -207,7 +215,7 @@ export default function TenantHeader({
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-black text-foreground truncate">{name}</p>
                   <p className="text-[10px] font-bold text-primary-600 dark:text-primary-400">
-                    {role === "TENANT_ADMIN" ? "مدير الأكاديمية (معلم)" : "طالب مسجل"}
+                    {role === "TENANT_ADMIN" ? "مدير الأكاديمية (معلم)" : (studentCode ? `كود الطالب: ${studentCode}` : "طالب مسجل")}
                   </p>
                 </div>
               </div>

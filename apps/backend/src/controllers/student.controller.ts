@@ -5,6 +5,7 @@ import { audit } from "../utils/audit";
 
 const safeStudentSelect = {
   id: true,
+  studentCode: true,
   email: true,
   firstName: true,
   lastName: true,
@@ -24,6 +25,7 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
     }
 
     const { page, limit, offset } = getPagination(req, 50, 100);
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : undefined;
     const where = {
       tenantId,
       role: "STUDENT" as const,
@@ -31,6 +33,15 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
         { email: { startsWith: "deleted_" } },
         { lastName: { contains: "(حساب محذوف)" } },
       ],
+      ...(q ? {
+        OR: [
+          { firstName: { contains: q, mode: "insensitive" as const } },
+          { lastName: { contains: q, mode: "insensitive" as const } },
+          { email: { contains: q, mode: "insensitive" as const } },
+          { phone: { contains: q } },
+          { studentCode: { contains: q, mode: "insensitive" as const } },
+        ],
+      } : {}),
     };
 
     const [students, total] = await Promise.all([

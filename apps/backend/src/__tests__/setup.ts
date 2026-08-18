@@ -48,6 +48,8 @@ export const resetDatabase = async (): Promise<void> => {
   ]);
 };
 
+import { generateStudentCode } from "../utils/studentCode";
+
 export interface SeedResult {
   tenantA: { id: string; subdomain: string };
   tenantB: { id: string; subdomain: string };
@@ -65,6 +67,7 @@ export interface SeedResult {
 const DEFAULT_PASSWORD = "SecurePassword123!";
 
 export const seedTestData = async (): Promise<SeedResult> => {
+  await resetDatabase();
   const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
 
   const tenantA = await prisma.tenant.create({
@@ -116,6 +119,7 @@ export const seedTestData = async (): Promise<SeedResult> => {
       lastName: "A",
       role: "STUDENT",
       tenantId: tenantA.id,
+      studentCode: await generateStudentCode(),
     },
   });
 
@@ -127,6 +131,7 @@ export const seedTestData = async (): Promise<SeedResult> => {
       lastName: "B",
       role: "STUDENT",
       tenantId: tenantB.id,
+      studentCode: await generateStudentCode(),
     },
   });
 

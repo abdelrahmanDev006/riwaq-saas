@@ -21,12 +21,14 @@ export default function StudentsPage() {
   const [modalState, setModalState] = useState<{ title: string, message: string, type: "success" | "error" | "info" } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ title: string, message: string, actionText?: string, onConfirm: () => void } | null>(null);
 
-useEffect(() => {
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
     setMounted(true);
-    fetchStudents(1);
+    fetchStudents(1, "");
   }, []);
 
-  const fetchStudents = async (p = 1) => {
+  const fetchStudents = async (p = 1, query = searchQuery) => {
     try {
       const meRes = await api.get("/auth/me");
       const role = meRes.data?.user?.role;
@@ -36,7 +38,8 @@ useEffect(() => {
         return;
       }
 
-      const res = await api.get(`/students?page=${p}&limit=50`);
+      const qParam = query.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
+      const res = await api.get(`/students?page=${p}&limit=50${qParam}`);
       setStudents(res.data.students || []);
       if (res.data.meta) setMeta(res.data.meta);
     } catch (error: any) {
@@ -163,20 +166,44 @@ useEffect(() => {
       </header>
 
       <div className="bg-surface rounded-[2.5rem] p-8 md:p-10 border border-border-ui shadow-sm overflow-hidden glass-panel">
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
             قائمة الطلاب المسجلين
             <span className="text-xs font-bold bg-success-500/10 text-success-500 px-4 py-1.5 rounded-full border border-success-500/20">
               {students.length} طالب
             </span>
           </h2>
+
+          <div className="relative max-w-md w-full">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                fetchStudents(1, e.target.value);
+              }}
+              placeholder="ابحث بالاسم، البريد، رقم الهاتف، أو كود الطالب (مثال: STU-12345)..."
+              className="w-full bg-background border border-border-ui rounded-xl px-4 py-2.5 text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => {
+                  setSearchQuery("");
+                  fetchStudents(1, "");
+                }}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground text-xs font-black"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse">
             <thead>
               <tr className="border-b border-border-ui text-muted text-sm">
-                <th className="py-4 px-6 font-bold text-start whitespace-nowrap">الطالب</th>
+                <th className="py-4 px-6 font-bold text-start whitespace-nowrap">الطالب وكوده</th>
                 <th className="py-4 px-6 font-bold text-start whitespace-nowrap">الدورة</th>
                 <th className="py-4 px-6 font-bold text-center whitespace-nowrap">تاريخ الانضمام</th>
                 <th className="py-4 px-6 font-bold text-center whitespace-nowrap">الحالة</th>
@@ -190,11 +217,16 @@ useEffect(() => {
                 return (
                   <tr key={student.id} className="hover:bg-background transition-colors">
                     <td className="py-5 px-6 whitespace-nowrap">
-                      <div className="flex flex-col items-start">
+                      <div className="flex flex-col items-start gap-1">
                         <span className="text-foreground font-black text-base">{student.firstName} {student.lastName}</span>
-                        <span className="text-muted font-bold text-xs mt-0.5">{student.email}</span>
+                        {student.studentCode && (
+                          <span className="text-[11px] font-black text-primary-600 dark:text-primary-400 dir-ltr bg-primary-500/10 px-2.5 py-0.5 rounded-lg border border-primary-500/20 font-mono">
+                            {student.studentCode}
+                          </span>
+                        )}
+                        <span className="text-muted font-bold text-xs">{student.email}</span>
                         {student.phone && (
-                          <span className="text-primary-600/90 font-bold text-[11px] mt-0.5" dir="ltr">{student.phone}</span>
+                          <span className="text-muted/80 font-bold text-[11px]" dir="ltr">{student.phone}</span>
                         )}
                       </div>
                     </td>

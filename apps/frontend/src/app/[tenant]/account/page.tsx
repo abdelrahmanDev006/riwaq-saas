@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { User, Lock, ShieldCheck, BookOpen } from "lucide-react";
+import { User, Lock, ShieldCheck, BookOpen, Copy, Check } from "lucide-react";
 import api from "@/lib/api";
 import TenantHeader from "../../../components/TenantHeader";
 
 type MeUser = {
   id: string;
+  studentCode?: string | null;
   email: string;
   firstName: string;
   lastName: string;
@@ -28,6 +29,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export default function AccountPage() {
   const [me, setMe] = useState<MeUser | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [tenantName, setTenantName] = useState("");
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
@@ -197,6 +199,47 @@ export default function AccountPage() {
             </div>
           </div>
         </div>
+
+        {/* Student Code Box */}
+        {me.studentCode && (
+          <div className="glass-panel rounded-2xl p-6 bg-gradient-to-r from-primary-500/10 via-surface to-surface border border-primary-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center shadow-md shadow-primary-500/30 shrink-0 font-black text-xl">
+                #
+              </div>
+              <div>
+                <h2 className="text-xs font-black text-muted uppercase tracking-wider">كود الطالب الخاص بك (Student ID Code)</h2>
+                <p className="text-2xl font-black text-primary-600 dark:text-primary-400 dir-ltr text-right tracking-widest mt-0.5 font-mono">
+                  {me.studentCode}
+                </p>
+                <p className="text-[11px] font-bold text-muted mt-0.5">استخدم هذا الكود عند الاشتراك في الكورسات أو التواصل مع المعلم</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (me.studentCode) {
+                  navigator.clipboard.writeText(me.studentCode);
+                  setCopiedCode(true);
+                  setTimeout(() => setCopiedCode(false), 2000);
+                }
+              }}
+              className="px-4 py-2.5 rounded-xl border border-primary-500/40 bg-surface hover:bg-primary-50 dark:hover:bg-primary-500/10 text-primary-600 dark:text-primary-400 font-bold text-xs flex items-center gap-2 transition-all shrink-0 self-stretch sm:self-auto justify-center"
+            >
+              {copiedCode ? (
+                <>
+                  <Check className="w-4 h-4 text-success-500" />
+                  <span className="text-success-500 font-black">تم نسخ الكود!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>نسخ كود الطالب</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
         {me.role === "STUDENT" && (
           <Link
