@@ -162,6 +162,13 @@ export default function AdminTenantsPage() {
         </button>
       </header>
 
+      {errorMessage && (
+        <div className="p-4 rounded-xl bg-danger-500/10 border border-danger-500/30 text-danger-600 text-xs font-bold flex items-center justify-between">
+          <span>⚠️ {errorMessage}</span>
+          <button onClick={() => setErrorMessage("")} className="text-danger-600 hover:underline">✕</button>
+        </div>
+      )}
+
       {/* Tenants Panel */}
       <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-border-ui/60 flex flex-wrap items-center justify-between gap-3">

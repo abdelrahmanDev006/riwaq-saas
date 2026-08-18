@@ -22,7 +22,6 @@ import {
   Plus,
   Layers,
   Link2,
-  Video,
 } from "lucide-react";
 
 function YouTubeIcon({ className = "w-5 h-5" }: { className?: string }) {
@@ -821,7 +820,6 @@ export default function CourseBuilderPage() {
                   return (
                     <div className="p-3 bg-red-500/5 border border-red-500/20 rounded-2xl flex items-center gap-3 animate-in fade-in duration-200">
                       <div className="w-24 h-16 rounded-xl bg-black overflow-hidden relative shrink-0 border border-white/10 shadow-xs">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={`https://img.youtube.com/vi/${ytid}/mqdefault.jpg`}
                           alt="معاينة الفيديو"

@@ -34,7 +34,7 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
       setReplyContent("");
       setReplyingTo(null);
       fetchComments(); // refresh
-    } catch (error) {
+    } catch (_error) {
       alert("فشل إضافة الرد");
     }
   };

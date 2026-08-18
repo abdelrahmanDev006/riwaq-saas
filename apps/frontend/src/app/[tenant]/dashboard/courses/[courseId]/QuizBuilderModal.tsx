@@ -5,19 +5,15 @@ import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import {
-  Award,
   Check,
   CheckCircle2,
   Clock,
   FileQuestion,
-  HelpCircle,
   Plus,
   PlusCircle,
   Sparkles,
-  Target,
   Trash2,
   X,
-  XCircle,
 } from "lucide-react";
 
 type QuestionType = "MCQ" | "TRUE_FALSE" | "ESSAY";

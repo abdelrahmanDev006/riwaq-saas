@@ -26,8 +26,6 @@ const api = axios.create({
   },
 });
 
-const isIpLikeHost = (hostname: string) => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
-
 // Access tokens live in httpOnly cookies set by the backend; JS can never read
 // them, which neutralizes XSS token theft. Only non-sensitive UI state (role,
 // name) is mirrored to localStorage for rendering.
@@ -119,7 +117,9 @@ api.interceptors.request.use(async (config) => {
     if (handoffPromise && !config.url?.includes('/auth/handoff')) {
       try {
         await handoffPromise;
-      } catch {}
+      } catch (_err) {
+        // Handoff error handled by redemption logic
+      }
     }
 
     const dynamicBase = getApiBaseUrl();

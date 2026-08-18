@@ -10,7 +10,6 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
-  const [page, setPage] = useState(1);
   const [meta, setMeta] = useState({ page: 1, limit: 50, total: 0 });
 
   // Edit Modal State
@@ -37,7 +36,6 @@ useEffect(() => {
         return;
       }
 
-      setPage(p);
       const res = await api.get(`/students?page=${p}&limit=50`);
       setStudents(res.data.students || []);
       if (res.data.meta) setMeta(res.data.meta);

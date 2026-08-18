@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import api from "@/lib/api";
@@ -27,15 +27,19 @@ export default function StudentRequestsPage({
 }: {
   params: Promise<{ tenant: string }>;
 }) {
+  const resolvedParams = use(params);
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [tenantName, setTenantName] = useState("");
 
   useEffect(() => {
     // Get tenant name first
-    api.get(`/public/tenants/${window.location.hostname.split('.')[0]}`)
-      .then(res => setTenantName(res.data.tenant.name))
-      .catch(() => undefined);
+    const tenantSubdomain = resolvedParams.tenant || (typeof window !== "undefined" ? window.location.hostname.split('.')[0] : "");
+    if (tenantSubdomain) {
+      api.get(`/public/tenants/${tenantSubdomain}`)
+        .then(res => setTenantName(res.data.tenant.name))
+        .catch(() => undefined);
+    }
 
     // Fetch requests
     api.get("/students/my-requests")

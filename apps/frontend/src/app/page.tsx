@@ -19,13 +19,11 @@ import {
   Lock,
   LogOut,
   Menu,
-  PlusCircle,
   Rocket,
   ShieldCheck,
   Sparkles,
   Star,
   TrendingUp,
-  User,
   Users,
   Wallet,
   X,
@@ -360,7 +358,9 @@ export default function SaaSLandingPage() {
   const handleLogout = async () => {
     try {
       await api.post("/auth/logout");
-    } catch {}
+    } catch (_err) {
+      // Ignore logout errors and proceed to clear session
+    }
     clearLocalSession();
     setCurrentUser(null);
     setUserDropdownOpen(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 
 interface SecureVideoPlayerProps {
   src: string;
@@ -33,6 +33,7 @@ export default function SecureVideoPlayer({
   onProgress,
   studentName = "طالب رِواق",
   studentPhone = "",
+  studentEmail = "",
 }: SecureVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -56,7 +57,8 @@ export default function SecureVideoPlayer({
 
   const youTubeId = extractYouTubeVideoId(src);
   const isYouTube = !!youTubeId;
-  const uniquePlayerId = useRef(`yt_player_${Math.random().toString(36).substring(2, 9)}`);
+  const rawId = useId();
+  const uniquePlayerId = `yt_player_${rawId.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
   const handleTimeUpdate = useCallback((t: number) => {
     setCurrentTime(t);
@@ -140,7 +142,7 @@ export default function SecureVideoPlayer({
           ytPlayerRef.current.destroy();
         }
 
-        ytPlayerRef.current = new window.YT.Player(uniquePlayerId.current, {
+        ytPlayerRef.current = new window.YT.Player(uniquePlayerId, {
           videoId: youTubeId,
           playerVars: {
             autoplay: 1,
@@ -454,7 +456,7 @@ export default function SecureVideoPlayer({
       {isYouTube ? (
         <div ref={ytContainerRef} className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
           {/* The YouTube iframe element rendered by YT.Player */}
-          <div id={uniquePlayerId.current} className="w-full h-full pointer-events-none scale-105" />
+          <div id={uniquePlayerId} className="w-full h-full pointer-events-none scale-105" />
 
           {/* Full Interactive Overlay Click Shield (Blocks ANY direct touch to iframe & handles Play/Pause) */}
           <div

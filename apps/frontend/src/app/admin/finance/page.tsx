@@ -14,7 +14,6 @@ export default function AdminFinancePage() {
   const [academiesPayments, setAcademiesPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [processingId, setProcessingId] = useState<string | null>(null);
   const getStorageUrl = (key?: string) => resolveStorageUrl(key) || "";
 
   const tenantHost = (subdomainStr?: string) => {
@@ -47,21 +46,6 @@ export default function AdminFinancePage() {
       console.error("Failed to fetch finance data", error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleUpdateStatus = async (id: string, newStatus: "APPROVED" | "REJECTED") => {
-    setProcessingId(id);
-    try {
-      await api.post(`/admin/payments/${id}/status`, { status: newStatus });
-      setReceipts(prev => prev.map(r => r.id === id ? { ...r, status: newStatus } : r));
-      // Refresh metrics after approval
-      const res = await api.get("/admin/metrics");
-      setMetrics(res.data.metrics);
-    } catch (error: any) {
-      alert(error.response?.data?.error || "فشل تحديث حالة التحويل");
-    } finally {
-      setProcessingId(null);
     }
   };
 
