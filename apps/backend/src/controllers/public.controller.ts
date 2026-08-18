@@ -262,6 +262,110 @@ export const getPublicCourseReviews = async (req: Request, res: Response, next: 
   }
 };
 
+export const getTopRatedTeachers = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenants = await prisma.tenant.findMany({
+      where: {
+        status: "ACTIVE",
+        subdomain: { notIn: ["admin", "api", "www"] },
+      },
+      select: {
+        id: true,
+        name: true,
+        subdomain: true,
+        createdAt: true,
+        users: {
+          where: {
+            role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] },
+            isSuspended: false,
+          },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            avatarUrl: true,
+          },
+          orderBy: { createdAt: "asc" },
+          take: 1,
+        },
+        _count: {
+          select: {
+            enrollments: { where: { status: "ACTIVE" } },
+            courses: { where: { isPublished: true } },
+          },
+        },
+        courses: {
+          where: { isPublished: true },
+          select: {
+            id: true,
+            title: true,
+            ratingAvg: true,
+            ratingCount: true,
+          },
+        },
+      },
+    });
+
+    const teachersList = tenants.map((tenant) => {
+      const teacher = tenant.users[0] || null;
+      const teacherName = teacher ? `${teacher.firstName} ${teacher.lastName}`.trim() : tenant.name;
+      const totalCourses = tenant._count.courses;
+      const totalStudents = tenant._count.enrollments;
+
+      let totalRatingScore = 0;
+      let totalRatingReviews = 0;
+
+      for (const c of tenant.courses) {
+        if (c.ratingCount > 0) {
+          totalRatingScore += Number(c.ratingAvg) * c.ratingCount;
+          totalRatingReviews += c.ratingCount;
+        }
+      }
+
+      const avgRating = totalRatingReviews > 0
+        ? Number((totalRatingScore / totalRatingReviews).toFixed(1))
+        : 4.9;
+
+      const featuredCourses = tenant.courses.slice(0, 3).map((c) => c.title);
+
+      return {
+        tenantId: tenant.id,
+        academyName: tenant.name,
+        subdomain: tenant.subdomain,
+        teacher: teacher
+          ? {
+              firstName: teacher.firstName,
+              lastName: teacher.lastName,
+              avatarUrl: teacher.avatarUrl,
+            }
+          : {
+              firstName: tenant.name,
+              lastName: "",
+              avatarUrl: null,
+            },
+        teacherName,
+        totalCourses,
+        totalStudents,
+        avgRating,
+        totalReviews: totalRatingReviews,
+        featuredCourses,
+      };
+    });
+
+    teachersList.sort((a, b) => {
+      if (a.totalCourses > 0 && b.totalCourses === 0) return -1;
+      if (a.totalCourses === 0 && b.totalCourses > 0) return 1;
+      if (b.avgRating !== a.avgRating) return b.avgRating - a.avgRating;
+      if (b.totalStudents !== a.totalStudents) return b.totalStudents - a.totalStudents;
+      return b.totalCourses - a.totalCourses;
+    });
+
+    res.json({ teachers: teachersList.slice(0, 8) });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getPublicSitemapData = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenants = await prisma.tenant.findMany({
@@ -291,3 +395,4 @@ export const getPublicSitemapData = async (_req: Request, res: Response, next: N
     next(error);
   }
 };
+

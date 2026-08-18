@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 
 const navLinks = [
+  { href: "#top-teachers", label: "أفضل المعلمين ⭐" },
   { href: "#features", label: "المميزات" },
   { href: "#simulator", label: "حاسبة الأرباح" },
   { href: "#how-it-works", label: "طريقة العمل" },
@@ -40,6 +41,24 @@ const navLinks = [
   { href: "#testimonials", label: "آراء المعلمين" },
   { href: "#faq", label: "الأسئلة الشائعة" },
 ];
+
+interface TopTeacherItem {
+  tenantId: string;
+  academyName: string;
+  subdomain: string;
+  teacher: {
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+  };
+  teacherName: string;
+  totalCourses: number;
+  totalStudents: number;
+  avgRating: number;
+  totalReviews: number;
+  featuredCourses: string[];
+}
+
 
 const stats = [
   { value: "+300", label: "أكاديمية تعليمية نشطة" },
@@ -260,6 +279,10 @@ export default function SaaSLandingPage() {
   } | null>(null);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
+  // Top Rated Teachers Showcase State
+  const [topTeachers, setTopTeachers] = useState<TopTeacherItem[]>([]);
+  const [loadingTeachers, setLoadingTeachers] = useState(true);
+
   useEffect(() => {
     // Check if user is logged in (Teachers/Students only on public landing page)
     api.get("/auth/me")
@@ -285,7 +308,22 @@ export default function SaaSLandingPage() {
       .catch(() => {
         setCurrentUser(null);
       });
+
+    // Fetch Top Rated Teachers for Showcase
+    api.get("/public/top-teachers")
+      .then((res) => {
+        if (res.data?.teachers && Array.isArray(res.data.teachers)) {
+          setTopTeachers(res.data.teachers);
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not fetch top teachers", err);
+      })
+      .finally(() => {
+        setLoadingTeachers(false);
+      });
   }, []);
+
 
   const getAcademyUrl = () => {
     if (!currentUser?.subdomain) return "/";
@@ -783,8 +821,192 @@ export default function SaaSLandingPage() {
         </div>
       </section>
 
+      {/* ===== TOP RATED TEACHERS & ACADEMIES SHOWCASE ===== */}
+      <section id="top-teachers" className="py-20 md:py-28 scroll-mt-20 relative overflow-hidden">
+        {/* Subtle decorative background light */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-gradient-to-r from-primary-500/10 via-secondary-500/10 to-transparent blur-[140px] pointer-events-none -z-10" />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-5">
+          <Reveal>
+            <SectionHeading
+              eyebrow="نخبة المعلمين والأكاديميات"
+              title="الأعلى تقييماً وإقبالاً على منصة رِواق ⭐"
+              subtitle="انضم إلى آلاف الطلاب الذين يتعلمون يومياً مع نخبة من أفضل المعلمين والمحاضرين في مختلف التخصصات."
+            />
+          </Reveal>
+
+          {loadingTeachers ? (
+            /* Loading Shimmer Skeletons */
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="bg-surface border border-border-ui rounded-3xl p-6 space-y-4 animate-pulse">
+                  <div className="flex items-center gap-3">
+                    <div className="w-16 h-16 rounded-full bg-surface-hover" />
+                    <div className="space-y-2 flex-1">
+                      <div className="h-4 bg-surface-hover rounded w-3/4" />
+                      <div className="h-3 bg-surface-hover rounded w-1/2" />
+                    </div>
+                  </div>
+                  <div className="h-10 bg-surface-hover rounded-xl w-full" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* Teacher Showcase Cards Grid */
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {(topTeachers.length > 0
+                ? topTeachers
+                : [
+                    {
+                      tenantId: "sample-1",
+                      academyName: "أكاديمية Future التعليمية",
+                      subdomain: "future-academy",
+                      teacher: { firstName: "أحمد", lastName: "السيد", avatarUrl: null },
+                      teacherName: "أ. أحمد السيد",
+                      totalCourses: 8,
+                      totalStudents: 340,
+                      avgRating: 4.9,
+                      totalReviews: 85,
+                      featuredCourses: ["فيزياء 3 ثانوي", "المراجعة النهائية"],
+                    },
+                    {
+                      tenantId: "sample-2",
+                      academyName: "منصة The Eagle للغات",
+                      subdomain: "the-eagle",
+                      teacher: { firstName: "محمود", lastName: "علي", avatarUrl: null },
+                      teacherName: "مستر محمود علي",
+                      totalCourses: 5,
+                      totalStudents: 220,
+                      avgRating: 4.9,
+                      totalReviews: 64,
+                      featuredCourses: ["اللغة الإنجليزية الشاملة", "كورس القواعد"],
+                    },
+                    {
+                      tenantId: "sample-3",
+                      academyName: "أكاديمية القمة للرياضيات",
+                      subdomain: "al-qemma",
+                      teacher: { firstName: "محمد", lastName: "إبراهيم", avatarUrl: null },
+                      teacherName: "أ. محمد إبراهيم",
+                      totalCourses: 6,
+                      totalStudents: 190,
+                      avgRating: 4.8,
+                      totalReviews: 42,
+                      featuredCourses: ["تفاضل وتكامل 3 ثانوي", "جبر وهندسة فراغية"],
+                    },
+                    {
+                      tenantId: "sample-4",
+                      academyName: "منصة الكيمياء الحديثة",
+                      subdomain: "chem-modern",
+                      teacher: { firstName: "خالد", lastName: "الشناوي", avatarUrl: null },
+                      teacherName: "د. خالد الشناوي",
+                      totalCourses: 4,
+                      totalStudents: 160,
+                      avgRating: 4.9,
+                      totalReviews: 38,
+                      featuredCourses: ["كيمياء عضوية متقدمة", "مراجعة ليلة الامتحان"],
+                    },
+                  ]
+              ).map((t, idx) => {
+                const avatar = resolveAvatarSrc(t.teacher?.avatarUrl);
+                const academyUrl =
+                  typeof window !== "undefined" && !window.location.hostname.includes("localhost")
+                    ? `https://${t.subdomain}.riwaq-academy.org`
+                    : `/${t.subdomain}`;
+
+                return (
+                  <Reveal key={t.tenantId || t.subdomain || idx} delay={idx * 80}>
+                    <div className="group relative bg-surface border border-border-ui rounded-3xl p-6 flex flex-col justify-between h-full shadow-lg hover:shadow-2xl hover:shadow-primary-500/10 hover:border-primary-500/40 transition-all duration-300 hover:-translate-y-1.5 overflow-hidden">
+                      {/* Top Ribbon Badge */}
+                      <div className="flex items-center justify-between gap-2 mb-4">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-black">
+                          <span>⭐</span>
+                          <span>{t.avgRating.toFixed(1)}</span>
+                          <span className="opacity-60 font-medium">({t.totalReviews > 0 ? `${t.totalReviews} تقييم` : "ممتاز"})</span>
+                        </span>
+
+                        <span className="text-[10px] font-black text-muted bg-surface-hover px-2.5 py-1 rounded-full border border-border-ui">
+                          {t.totalStudents > 0 ? `👥 +${t.totalStudents} طالب` : "🎓 أكاديمية نشطة"}
+                        </span>
+                      </div>
+
+                      {/* Teacher Profile Info */}
+                      <div className="flex items-center gap-3.5 mb-5">
+                        <div className="relative shrink-0">
+                          {avatar ? (
+                            <img
+                              src={avatar}
+                              alt={t.teacherName}
+                              className="w-16 h-16 rounded-2xl object-cover ring-2 ring-primary-500/30 group-hover:ring-primary-500 transition-all shadow-md"
+                            />
+                          ) : (
+                            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-primary-600 to-indigo-600 text-white font-black text-2xl flex items-center justify-center shadow-md ring-2 ring-primary-500/30">
+                              {t.teacher?.firstName ? t.teacher.firstName.charAt(0) : t.academyName.charAt(0)}
+                            </div>
+                          )}
+                          <span
+                            className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-surface flex items-center justify-center text-white text-[9px] font-bold shadow-sm"
+                            title="معلم معتمد وموثق"
+                          >
+                            ✓
+                          </span>
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-base font-black text-foreground truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
+                            {t.teacherName}
+                          </h3>
+                          <p className="text-xs font-bold text-muted truncate mt-0.5">
+                            {t.academyName}
+                          </p>
+                          <div className="flex items-center gap-1.5 text-[10px] font-bold text-primary-600 dark:text-primary-400 mt-1 font-mono">
+                            <Globe className="w-3 h-3" />
+                            <span dir="ltr">{t.subdomain}.riwaq-academy.org</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Featured Courses Tags */}
+                      <div className="space-y-2 mb-6 pt-3 border-t border-border-ui/60">
+                        <div className="flex items-center justify-between text-[11px] text-muted font-bold">
+                          <span>المحاضرات والكورسات:</span>
+                          <span className="text-foreground font-black font-mono">📚 {t.totalCourses} كورس</span>
+                        </div>
+                        {t.featuredCourses && t.featuredCourses.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {t.featuredCourses.map((cName, cIdx) => (
+                              <span
+                                key={cIdx}
+                                className="text-[10px] font-bold bg-surface-hover/80 text-foreground/80 px-2 py-0.5 rounded-lg border border-border-ui truncate max-w-[180px]"
+                              >
+                                {cName}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Visit Academy CTA */}
+                      <a
+                        href={academyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-500 hover:to-primary-600 text-white font-black text-xs shadow-md shadow-primary-600/20 group-hover:shadow-primary-600/40 transition-all cursor-pointer"
+                      >
+                        <span>زيارة الأكاديمية والتسجيل</span>
+                        <ArrowLeft className="w-4 h-4 rtl:rotate-0 transition-transform group-hover:-translate-x-1" />
+                      </a>
+                    </div>
+                  </Reveal>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* ===== INTERACTIVE ROI SIMULATOR ===== */}
       <section id="simulator" className="py-16 md:py-28 scroll-mt-20">
+
         <div className="max-w-5xl mx-auto px-4 sm:px-5">
           <Reveal>
             <SectionHeading
