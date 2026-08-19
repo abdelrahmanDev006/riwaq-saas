@@ -16,7 +16,7 @@ import {
   getTenantReviews,
   getCourseReviews,
 } from "../controllers/course.controller";
-import { enforceTenantAccess, requireRoles, resolveTenant } from "../middlewares/tenant.middleware";
+import { enforceTenantAccess, requireRoles, resolveTenant, enforceActiveSubscription } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 import { courseMutationRateLimiter } from "../middlewares/rateLimit.middleware";
 
@@ -33,18 +33,18 @@ router.use(authenticateJWT);
 router.use(enforceTenantAccess);
 
 router.get("/", getCourses);
-router.post("/", courseMutationRateLimiter, canManageCourses, createCourse);
+router.post("/", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, createCourse);
 router.post("/:courseId/reviews", requireRoles("STUDENT"), submitCourseReview);
 router.get("/:courseId", getCourseById);
-router.put("/:courseId", courseMutationRateLimiter, canManageCourses, updateCourse);
-router.delete("/:courseId", courseMutationRateLimiter, canManageCourses, deleteCourse);
+router.put("/:courseId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, updateCourse);
+router.delete("/:courseId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, deleteCourse);
 
 // Nested routes for Hierarchy
-router.post("/:courseId/modules", courseMutationRateLimiter, canManageCourses, createModule);
-router.put("/modules/:moduleId", courseMutationRateLimiter, canManageCourses, updateModule);
-router.delete("/modules/:moduleId", courseMutationRateLimiter, canManageCourses, deleteModule);
-router.post("/modules/:moduleId/lessons", courseMutationRateLimiter, canManageCourses, createLesson);
-router.put("/modules/lessons/:lessonId", courseMutationRateLimiter, canManageCourses, updateLesson);
-router.delete("/modules/lessons/:lessonId", courseMutationRateLimiter, canManageCourses, deleteLesson);
+router.post("/:courseId/modules", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, createModule);
+router.put("/modules/:moduleId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, updateModule);
+router.delete("/modules/:moduleId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, deleteModule);
+router.post("/modules/:moduleId/lessons", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, createLesson);
+router.put("/modules/lessons/:lessonId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, updateLesson);
+router.delete("/modules/lessons/:lessonId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, deleteLesson);
 
 export default router;

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getCoupons, createCoupon, deleteCoupon, validateCoupon, toggleCouponStatus } from "../controllers/coupon.controller";
-import { enforceTenantAccess, resolveTenant, requireRoles } from "../middlewares/tenant.middleware";
+import { enforceTenantAccess, resolveTenant, requireRoles, enforceActiveSubscription } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 import { couponValidateRateLimiter } from "../middlewares/rateLimit.middleware";
 
@@ -16,8 +16,8 @@ router.use(enforceTenantAccess);
 router.use(requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"));
 
 router.get("/", getCoupons);
-router.post("/", createCoupon);
-router.patch("/:couponId/toggle", toggleCouponStatus);
-router.delete("/:couponId", deleteCoupon);
+router.post("/", enforceActiveSubscription, createCoupon);
+router.patch("/:couponId/toggle", enforceActiveSubscription, toggleCouponStatus);
+router.delete("/:couponId", enforceActiveSubscription, deleteCoupon);
 
 export default router;

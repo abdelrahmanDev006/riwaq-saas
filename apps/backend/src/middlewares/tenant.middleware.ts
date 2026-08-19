@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma, UserRole } from "@riwaq/database";
 import { cacheGet, cacheSet } from "../utils/cache";
+import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -84,9 +85,30 @@ export const enforceTenantAccess = (req: Request, res: Response, next: NextFunct
     return;
   }
 
-  // Subscriptions logic should be checked here if needed, but not using TenantStatus
-
   next();
+};
+
+export const enforceActiveSubscription = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.tenant?.id || req.user?.role === "SUPER_ADMIN") {
+      next();
+      return;
+    }
+
+    const health = await getTenantSubscriptionHealth(req.tenant.id);
+    if (health.isFrozen) {
+      res.status(403).json({
+        error: "أكاديميتك مجمدة لانتهاء الاشتراك وانقضاء مهلة السماح. تم قفل التعديل والتحكم حتى يتم تجديد الاشتراك.",
+        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
+        isFrozen: true,
+      });
+      return;
+    }
+
+    next();
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const requireRoles = (...roles: UserRole[]) => {

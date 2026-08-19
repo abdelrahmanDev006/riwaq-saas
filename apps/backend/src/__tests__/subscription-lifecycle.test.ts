@@ -142,5 +142,28 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
 
     assert.equal(res.status, 403);
     assert.equal(res.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
+
+    // Also verify coupon creation is blocked
+    const couponRes = await agent
+      .post("/api/v1/coupons")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({
+        code: "TESTFROZEN",
+        discountPercent: 20,
+      });
+
+    assert.equal(couponRes.status, 403);
+    assert.equal(couponRes.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
+
+    // Also verify settings update is blocked
+    const settingsRes = await agent
+      .put("/api/v1/tenant/settings")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({
+        name: "تعديل الاسم بعد التجميد",
+      });
+
+    assert.equal(settingsRes.status, 403);
+    assert.equal(settingsRes.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
   });
 });
