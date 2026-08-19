@@ -117,7 +117,7 @@ api.interceptors.request.use(async (config) => {
     if (handoffPromise && !config.url?.includes('/auth/handoff')) {
       try {
         await handoffPromise;
-      } catch (_err) {
+      } catch {
         // Handoff error handled by redemption logic
       }
     }

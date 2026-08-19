@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import api, { isAuthenticated } from "@/lib/api";
+import api from "@/lib/api";
 import StudentLessonInteractions from "./StudentLessonInteractions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import SecureVideoPlayer from "@/components/SecureVideoPlayer";
@@ -205,8 +205,6 @@ export default function LessonViewerPage() {
       alert(err.response?.data?.error || "حدث خطأ أثناء إرسال التقييم.");
     }
   };
-
-  const [showMobileCurriculum, setShowMobileCurriculum] = useState<boolean>(false);
 
   return (
     <div className="flex flex-col lg:flex-row-reverse min-h-screen lg:h-screen w-full max-w-full bg-background lg:overflow-hidden text-foreground font-sans relative selection:bg-primary-500/30">

@@ -115,7 +115,7 @@ export default function CouponsPage() {
       setCoupons((prev) =>
         prev.map((c) => (c.id === couponId ? { ...c, isActive: res.data.coupon.isActive } : c))
       );
-    } catch (err) {
+    } catch {
       alert("فشل تغيير حالة كود الخصم");
     }
   };
@@ -191,6 +191,16 @@ export default function CouponsPage() {
           إنشاء كود خصم جديد
         </button>
       </div>
+
+      {success && (
+        <div className="flex items-center justify-between bg-success-50 dark:bg-success-500/10 border border-success-500/20 text-success-600 dark:text-success-400 px-4 py-3 rounded-xl text-xs font-bold animate-in fade-in">
+          <div className="flex items-center gap-2.5">
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
+            <span>{success}</span>
+          </div>
+          <button onClick={() => setSuccess("")} className="text-muted hover:text-foreground text-xs font-black">✕</button>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
