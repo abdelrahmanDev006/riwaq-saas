@@ -82,20 +82,28 @@ export async function generateMetadata({
     alternates: {
       canonical: canonicalUrl,
     },
+    icons: avatar
+      ? {
+          icon: avatar,
+          apple: avatar,
+        }
+      : undefined,
     openGraph: {
       title,
       description,
       url: canonicalUrl,
-      siteName: "منصة رِواق التعليمية",
+      siteName: `أكاديمية ${tenant.name}`,
       locale: "ar_EG",
       type: "website",
-      images: avatar ? [{ url: avatar, width: 800, height: 800, alt: teacherName }] : [],
+      images: avatar
+        ? [{ url: avatar, width: 800, height: 800, alt: teacherName }]
+        : [{ url: "https://riwaq-academy.org/og-image.png", width: 1200, height: 630, alt: tenant.name }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: avatar ? [avatar] : [],
+      images: avatar ? [avatar] : ["https://riwaq-academy.org/og-image.png"],
     },
   };
 }
