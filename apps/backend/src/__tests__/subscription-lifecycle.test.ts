@@ -1,7 +1,8 @@
 import "./env";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { resetDatabase, seedTestData, createAgent, login, prisma } from "./setup";
+import bcrypt from "bcrypt";
+import { resetDatabase, seedTestData, createAgent, login, loginSuperAdmin, createSuperAdmin, prisma } from "./setup";
 import { SubscriptionPlan, SubscriptionStatus } from "@riwaq/database";
 import { calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
@@ -165,5 +166,70 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
 
     assert.equal(settingsRes.status, 403);
     assert.equal(settingsRes.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
+  });
+
+  it("allows frozen academy to submit renewal payment and unfreezes upon super admin approval", async () => {
+    const seed = await seedTestData();
+    const teacherAgent = createAgent();
+    const adminAgent = createAgent();
+
+    // Login as teacher
+    await login(teacherAgent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+
+    // Freeze the tenant
+    const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+    await prisma.tenantSubscription.upsert({
+      where: { tenantId: seed.tenantA.id },
+      create: {
+        tenantId: seed.tenantA.id,
+        plan: SubscriptionPlan.BASIC,
+        status: SubscriptionStatus.ACTIVE,
+        currentPeriodEnd: fiveDaysAgo,
+      },
+      update: {
+        plan: SubscriptionPlan.BASIC,
+        status: SubscriptionStatus.ACTIVE,
+        currentPeriodEnd: fiveDaysAgo,
+      },
+    });
+
+    // 1. Teacher submits renewal payment for BASIC plan (same plan renewal)
+    const payRes = await teacherAgent
+      .post("/api/v1/subscription/payment")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({
+        requestedPlan: "BASIC",
+        billingCycle: "MONTHLY",
+        amount: 499,
+        paymentMethod: "VODAFONE_CASH",
+        senderPhone: "01012345678",
+        receiptImageUrl: `tenants/${seed.tenantA.id}/receipts/receipt.jpg`,
+        idempotencyKey: "test-renewal-" + Date.now(),
+      });
+
+    assert.equal(payRes.status, 201);
+    const paymentId = payRes.body.payment.id;
+
+    // 2. Create Super Admin and approve the renewal payment
+    await createSuperAdmin("superadmin@riwaq.test", "SuperAdmin123!");
+    await loginSuperAdmin(adminAgent, "superadmin@riwaq.test", "SuperAdmin123!");
+
+    const approveRes = await adminAgent
+      .post(`/api/v1/admin/subscriptions/${paymentId}/approve`)
+      .send({});
+
+    assert.equal(approveRes.status, 200);
+
+    // 3. Verify the tenant is now unfrozen and teacher can create courses again!
+    const createCourseRes = await teacherAgent
+      .post("/api/v1/courses")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({
+        title: "كورس جديد بعد التجديد وفك التجميد",
+        price: 200,
+      });
+
+    assert.equal(createCourseRes.status, 201);
+    assert.equal(createCourseRes.body.course.title, "كورس جديد بعد التجديد وفك التجميد");
   });
 });

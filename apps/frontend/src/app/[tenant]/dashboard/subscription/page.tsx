@@ -405,12 +405,12 @@ export default function SubscriptionPage() {
             return (
               <div
                 key={planKey}
-                onClick={() => !isCurrent && setSelectedPlan(planKey)}
+                onClick={() => setSelectedPlan(planKey)}
                 className={`relative flex flex-col bg-surface border rounded-2xl overflow-hidden transition-all cursor-pointer ${
-                  isCurrent
-                    ? "border-success-500/40 opacity-60"
-                    : isSelected
+                  isSelected
                     ? "border-primary-600 shadow-lg shadow-primary-500/10 scale-[1.02]"
+                    : isCurrent
+                    ? "border-primary-500/40 hover:border-primary-500"
                     : "border-border-ui hover:border-primary-400/60"
                 }`}
               >
@@ -426,7 +426,14 @@ export default function SubscriptionPage() {
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
                     </span>
                     <div className="min-w-0">
-                      <h3 className="text-base font-black text-foreground leading-tight">{plan.name}</h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-black text-foreground leading-tight">{plan.name}</h3>
+                        {isCurrent && (
+                          <span className="px-2 py-0.5 rounded-md bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400 text-[10px] font-black border border-success-500/20">
+                            باقتك الحالية
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[10px] font-bold text-muted mt-0.5 truncate">{plan.tagline}</p>
                     </div>
                   </div>
@@ -451,19 +458,15 @@ export default function SubscriptionPage() {
                   </ul>
 
                   <div className="mt-5 pt-4 border-t border-border-ui/60">
-                    {isCurrent ? (
-                      <div className="w-full py-2.5 rounded-xl bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400 font-black text-xs text-center border border-success-500/20">
-                        باقتك الحالية
-                      </div>
-                    ) : (
-                      <div className={`w-full py-2.5 rounded-xl font-black text-xs text-center transition-all ${
-                        isSelected
-                          ? "bg-primary-600 text-white shadow-md shadow-primary-600/20"
-                          : "bg-surface-hover text-muted hover:text-foreground"
-                      }`}>
-                        {isSelected ? "تم الاختيار" : "اختيار هذه الباقة"}
-                      </div>
-                    )}
+                    <div className={`w-full py-2.5 rounded-xl font-black text-xs text-center transition-all ${
+                      isSelected
+                        ? "bg-primary-600 text-white shadow-md shadow-primary-600/20"
+                        : isCurrent
+                        ? "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/30 hover:bg-primary-100"
+                        : "bg-surface-hover text-muted hover:text-foreground"
+                    }`}>
+                      {isSelected ? "تم الاختيار للتأكيد" : isCurrent ? "تجديد / تمديد باقتك الحالية" : "ترقية لهذه الباقة"}
+                    </div>
                   </div>
                 </div>
               </div>

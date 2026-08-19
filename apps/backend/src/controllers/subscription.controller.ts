@@ -154,13 +154,17 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
         });
       }
 
-      if (planHierarchy[requestedPlan as SubscriptionPlan] <= planHierarchy[subscription.plan] && subscription.status === "ACTIVE") {
-         // if it's renewal, it might be same plan, but let's just check it's not downgrading. For now, checking if lower plan requested while active.
-         // Actually requested plan higher than current rule is specified in instructions: "Check the requested plan is higher than current"
-         // Let's implement strict higher plan requirement.
-         if (planHierarchy[requestedPlan as SubscriptionPlan] <= planHierarchy[subscription.plan]) {
-             throw new Error("لا يمكن الاشتراك في خطة أقل أو مساوية لخطتك الحالية");
-         }
+      const lifecycle = calculateSubscriptionLifecycle(subscription);
+
+      // Only disallow downgrade if the subscription is actively running with more than 7 days remaining
+      if (
+        subscription.status === "ACTIVE" &&
+        !lifecycle.isExpiringSoon &&
+        !lifecycle.isGracePeriod &&
+        !lifecycle.isExpired &&
+        planHierarchy[requestedPlan as SubscriptionPlan] < planHierarchy[subscription.plan]
+      ) {
+        throw new Error("لا يمكن تخفيض الباقة أثناء سريان الاشتراك الحالي. يمكنك تجديد باقتك الحالية أو الترقية لباقة أعلى.");
       }
 
       const pendingPayment = await tx.subscriptionPayment.findFirst({
