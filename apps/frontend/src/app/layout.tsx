@@ -88,6 +88,7 @@ export const metadata: Metadata = {
       "أنشئ أكاديميتك التعليمية المستقلة في دقائق مع حماية كاملة للفيديوهات ودفع مباشر دون أي عمولات.",
     images: ["/og-image.png"],
   },
+  manifest: "/manifest.webmanifest",
   robots: {
     index: true,
     follow: true,
@@ -133,6 +134,41 @@ const jsonLd = {
         "@id": `${siteUrl}/#organization`,
       },
       inLanguage: "ar",
+    },
+    {
+      "@type": "ItemList",
+      "@id": `${siteUrl}/#sitelinks`,
+      name: "أقسام منصة رِواق الرئيسية",
+      itemListElement: [
+        {
+          "@type": "SiteNavigationElement",
+          position: 1,
+          name: "باقات الأسعار والاشتراك",
+          description: "تعرف على باقات منصة رِواق والخدمات المشمولة لإنشاء أكاديميتك",
+          url: `${siteUrl}/pricing`,
+        },
+        {
+          "@type": "SiteNavigationElement",
+          position: 2,
+          name: "إنشاء حساب جديد",
+          description: "ابدأ رحلتك كصانع محتوى وأنشئ أكاديميتك التعليمية الخاصة",
+          url: `${siteUrl}/register`,
+        },
+        {
+          "@type": "SiteNavigationElement",
+          position: 3,
+          name: "تسجيل الدخول",
+          description: "سجل الدخول إلى حسابك في منصة رِواق",
+          url: `${siteUrl}/login`,
+        },
+        {
+          "@type": "SiteNavigationElement",
+          position: 4,
+          name: "استعادة كلمة المرور",
+          description: "استعادة كلمة المرور لحسابك في منصة رِواق",
+          url: `${siteUrl}/forgot-password`,
+        },
+      ],
     },
   ],
 };
