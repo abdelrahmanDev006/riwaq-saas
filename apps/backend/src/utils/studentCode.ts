@@ -1,20 +1,26 @@
 import { prisma, Prisma } from "@riwaq/database";
+import crypto from "crypto";
+
+// High-readability charset (excluding ambiguous chars 0, O, I, 1)
+const CODE_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 /**
- * Generates a unique student code in format STU-XXXXX (Alphanumeric prefix + 5 random digits).
- * Ensures collision-free uniqueness in the database.
+ * Generates a unique, high-entropy student code in format STU-XXXXXXXX (e.g., STU-K7X9P2RW).
+ * With 32^8 (over 1.09 trillion) possibilities, collisions are practically impossible,
+ * ensuring seamless scalability for millions of students without database lock contention.
  */
 export const generateStudentCode = async (
   tx?: Prisma.TransactionClient | typeof prisma
 ): Promise<string> => {
   const db = tx || prisma;
-  const digits = "0123456789";
-  for (let attempt = 0; attempt < 15; attempt++) {
-    let randomNum = "";
-    for (let i = 0; i < 5; i++) {
-      randomNum += digits.charAt(Math.floor(Math.random() * digits.length));
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const randomBytes = crypto.randomBytes(8);
+    let code = "";
+    for (let i = 0; i < 8; i++) {
+      code += CODE_CHARS.charAt(randomBytes[i] % CODE_CHARS.length);
     }
-    const candidate = `STU-${randomNum}`;
+    const candidate = `STU-${code}`;
     const existing = await db.user.findFirst({
       where: { studentCode: candidate },
       select: { id: true },
@@ -23,5 +29,7 @@ export const generateStudentCode = async (
       return candidate;
     }
   }
-  return `STU-${Math.floor(10000 + Math.random() * 90000)}`;
+
+  // Cryptographically unique fallback
+  return `STU-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
 };

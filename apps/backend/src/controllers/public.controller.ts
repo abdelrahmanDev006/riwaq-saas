@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { getPagination, getParam, paginationMeta } from "../utils/request";
+import { cacheGet, cacheSet } from "../utils/cache";
 
 type CourseSort = "newest" | "price_asc" | "price_desc" | "rating";
 
@@ -264,11 +265,19 @@ export const getPublicCourseReviews = async (req: Request, res: Response, next: 
 
 export const getTopRatedTeachers = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    const cacheKey = "public:top-rated-teachers";
+    const cached = cacheGet<{ teachers: unknown[] }>(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const tenants = await prisma.tenant.findMany({
       where: {
         status: "ACTIVE",
         subdomain: { notIn: ["admin", "api", "www"] },
       },
+      take: 50,
       select: {
         id: true,
         name: true,
@@ -360,7 +369,9 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
       return b.totalCourses - a.totalCourses;
     });
 
-    res.json({ teachers: teachersList.slice(0, 8) });
+    const result = { teachers: teachersList.slice(0, 8) };
+    cacheSet(cacheKey, result, 120_000);
+    res.json(result);
   } catch (error) {
     next(error);
   }

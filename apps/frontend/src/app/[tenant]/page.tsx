@@ -6,6 +6,7 @@ import TenantHeader from "../../components/TenantHeader";
 import Reveal from "../../components/Reveal";
 import { serverApiGet } from "../../lib/serverApi";
 import { resolveStorageUrl } from "../../lib/storage";
+import { safeJsonLd } from "@/lib/jsonLd";
 
 type PublicCourse = {
   id: string;
@@ -205,7 +206,7 @@ export default async function TenantLandingPage({
       {/* Schema.org Structured Data for Google Search Indexing */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
       />
       <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_70%)] pointer-events-none z-0"></div>
 

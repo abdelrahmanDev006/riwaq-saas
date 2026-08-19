@@ -117,7 +117,10 @@ services:
       /bin/sh -c "
       until (/usr/bin/mc alias set myminio http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD); do echo 'Waiting for minio...'; sleep 1; done;
       /usr/bin/mc mb myminio/$$AWS_S3_BUCKET || true;
-      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET || true;
+      /usr/bin/mc anonymous set none myminio/$$AWS_S3_BUCKET || true;
+      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/public || true;
+      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/avatars || true;
+      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/thumbnails || true;
       exit 0;
       "
 

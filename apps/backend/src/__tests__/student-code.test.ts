@@ -31,7 +31,7 @@ describe("Student Code Feature", () => {
 
     assert.ok(user);
     assert.ok(user.studentCode);
-    assert.match(user.studentCode, /^STU-\d{5}$/);
+    assert.match(user.studentCode, /^STU-[A-Z0-9]{8,10}$/);
   });
 
   it("returns studentCode in /auth/me for students", async () => {
@@ -43,7 +43,7 @@ describe("Student Code Feature", () => {
     const meRes = await agent.get("/api/v1/auth/me");
     assert.equal(meRes.status, 200);
     assert.ok(meRes.body.user.studentCode);
-    assert.match(meRes.body.user.studentCode, /^STU-\d{5}$/);
+    assert.match(meRes.body.user.studentCode, /^STU-[A-Z0-9]{8,10}$/);
   });
 
   it("allows searching students by studentCode in getTenantStudents", async () => {

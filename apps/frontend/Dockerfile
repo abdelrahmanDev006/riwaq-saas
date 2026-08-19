@@ -22,6 +22,5 @@ RUN cp -R .next/static .next/standalone/apps/frontend/.next/static
 RUN cp -R public .next/standalone/apps/frontend/public
 
 EXPOSE 3000
-ENV NODE_TLS_REJECT_UNAUTHORIZED=0
 ENV HOSTNAME=0.0.0.0
 CMD ["node", ".next/standalone/apps/frontend/server.js"]

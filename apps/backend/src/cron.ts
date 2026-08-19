@@ -56,5 +56,23 @@ export const initCronJobs = () => {
     }
   });
 
+  // Run daily at 03:30 AM to prune old completed/failed email jobs (30-day retention)
+  cron.schedule("30 3 * * *", async () => {
+    try {
+      const retentionCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const deleted = await prisma.emailJob.deleteMany({
+        where: {
+          status: { in: ["SENT", "FAILED"] },
+          createdAt: { lt: retentionCutoff },
+        },
+      });
+      if (deleted.count > 0) {
+        logger.info(`Pruned ${deleted.count} old email jobs older than 30 days.`);
+      }
+    } catch (error) {
+      logger.error("Error pruning old email jobs:", { error: error instanceof Error ? error.message : String(error) });
+    }
+  });
+
   logger.info("Cron jobs initialized.");
 };

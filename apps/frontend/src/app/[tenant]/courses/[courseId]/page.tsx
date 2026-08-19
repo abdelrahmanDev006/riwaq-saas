@@ -7,6 +7,7 @@ import TenantHeader from "../../../../components/TenantHeader";
 import Link from "next/link";
 import { serverApiGet } from "../../../../lib/serverApi";
 import { resolveStorageUrl } from "../../../../lib/storage";
+import { safeJsonLd } from "@/lib/jsonLd";
 
 type PublicCourseResponse = {
   tenant: {
@@ -193,7 +194,7 @@ export default async function CourseDetailsPage({
       {/* Schema.org Course & Breadcrumb Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
       />
       {/* Mesh Gradients Background */}
       <div className="absolute inset-0 z-0 bg-mesh opacity-30 dark:opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(at 0% 0%, rgba(58, 163, 108, 0.14) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(226, 101, 59, 0.12) 0px, transparent 50%)' }}></div>
