@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
 
+import { getTenantUrl, getTenantHost } from "@/lib/tenantUrl";
+
 export default function AdminTenantsPage() {
   const [tenants, setTenants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,31 +23,13 @@ export default function AdminTenantsPage() {
   const [teacherPassword, setTeacherPassword] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
+
   const hostSuffix = typeof window !== "undefined" 
     ? (window.location.hostname === "localhost" ? ".localhost:3000" : `.${window.location.host}`) 
     : ".localhost:3000";
-  const getTenantUrl = (subdomainStr: string, path = "") => {
-    if (typeof window === "undefined") return "#";
-    const proto = window.location.protocol;
-    const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
-    const baseDomain = root.split(":")[0];
-    const port = window.location.port ? `:${window.location.port}` : (root.includes(":") ? `:${root.split(":")[1]}` : "");
-    if (baseDomain === "localhost") {
-      return `${proto}//${subdomainStr}.localhost${port}${path}`;
-    }
-    return `${proto}//${subdomainStr}.${baseDomain}${port}${path}`;
-  };
 
-  const tenantHost = (subdomainStr: string) => {
-    if (typeof window === "undefined") return `${subdomainStr}.localhost:3000`;
-    const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
-    const baseDomain = root.split(":")[0];
-    const port = window.location.port ? `:${window.location.port}` : (root.includes(":") ? `:${root.split(":")[1]}` : "");
-    if (baseDomain === "localhost") {
-      return `${subdomainStr}.localhost${port}`;
-    }
-    return `${subdomainStr}.${baseDomain}${port}`;
-  };
+  const tenantHost = (subdomainStr: string) => getTenantHost(subdomainStr);
+  const tenantUrl = (tenantSubdomain: string, path = "") => getTenantUrl(tenantSubdomain, path);
 
   useEffect(() => {
     fetchData();

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
+import { getTenantHost } from "@/lib/tenantUrl";
 
 const PLANS = {
   FREE: { name: "تجربة مجانية 🎁" },
@@ -22,18 +23,9 @@ export default function AdminSubscriptionsPage() {
 
   const getStorageUrl = (key?: string) => resolveStorageUrl(key) || "";
 
-
-
   const tenantHost = (subdomainStr?: string) => {
     if (!subdomainStr) return "-";
-    if (typeof window === "undefined") return `${subdomainStr}.localhost:3000`;
-    const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
-    const baseDomain = root.split(":")[0];
-    const port = window.location.port ? `:${window.location.port}` : (root.includes(":") ? `:${root.split(":")[1]}` : "");
-    if (baseDomain === "localhost") {
-      return `${subdomainStr}.localhost${port}`;
-    }
-    return `${subdomainStr}.${baseDomain}${port}`;
+    return getTenantHost(subdomainStr);
   };
 
   useEffect(() => {

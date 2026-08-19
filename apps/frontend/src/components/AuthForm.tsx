@@ -5,6 +5,7 @@ import Link from "next/link";
 import api, { isAuthenticated, clearLocalSession, getApiBaseUrl } from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { validateRegisterForm, validateLoginForm } from "@/lib/validation";
+import { getTenantUrl } from "@/lib/tenantUrl";
 
 type AuthMode = "LOGIN" | "REGISTER";
 
@@ -106,15 +107,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     }
   };
 
-  const tenantUrl = (subdomain: string, path: string) => {
-    if (typeof window === "undefined") return path;
-    const protocol = window.location.protocol;
-    const port = window.location.port ? `:${window.location.port}` : "";
-    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
-    const isLocalHost = rootDomain.includes("localhost");
-    const baseDomain = isLocalHost ? "localhost" : rootDomain;
-    return `${protocol}//${subdomain}.${baseDomain}${port}${path}`;
-  };
+  const tenantUrl = (subdomain: string, path: string) => getTenantUrl(subdomain, path);
 
   const handoffPath = (handoffCode?: string) => {
     if (!handoffCode) return `/dashboard`;
