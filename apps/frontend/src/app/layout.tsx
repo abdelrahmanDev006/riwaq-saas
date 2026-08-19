@@ -1,33 +1,140 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 const cairo = Cairo({
   subsets: ["arabic"],
-  variable: "--font-cairo"
+  variable: "--font-cairo",
+  display: "swap",
 });
+
+const siteUrl = "https://riwaq-academy.org";
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0b0f19" },
   ],
 };
 
 export const metadata: Metadata = {
-  title: "منصة رِواق التعليمية | Riwaq",
-  description: "منصة تعليمية متكاملة للمعلمين والطلاب",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "منصة رِواق التعليمية | صرح الأكاديميات الذكية للمحاضرين والمعلمين",
+    template: "%s | منصة رِواق التعليمية",
+  },
+  description:
+    "أنشئ أكاديميتك التعليمية المستقلة في دقائق. احمِ فيديوهاتك بأقوى درع أمان ضد التسريب وعلامة مائية ذكية، واستقبل 100% من أرباحك مباشرة عبر فودافون كاش وإنستاباي دون أي عمولات.",
+  applicationName: "منصة رِواق التعليمية",
+  keywords: [
+    "منصة رِواق",
+    "رِواق",
+    "منصة تعليمية",
+    "إنشاء منصة تعليمية",
+    "منصة كورسات",
+    "تدريس أونلاين",
+    "فودافون كاش",
+    "إنستا باي",
+    "حماية الفيديوهات التعليمية",
+    "منصة للمدرسين",
+    "Riwaq",
+    "Riwaq Academy",
+  ],
+  authors: [{ name: "منصة رِواق", url: siteUrl }],
+  creator: "منصة رِواق التعليمية",
+  publisher: "منصة رِواق التعليمية",
+  alternates: {
+    canonical: siteUrl,
+  },
   icons: {
-    icon: "/logo.jpg",
-    shortcut: "/logo.jpg",
-    apple: "/logo.jpg",
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/icon.png", type: "image/png", sizes: "48x48" },
+      { url: "/icon-96.png", type: "image/png", sizes: "96x96" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+  openGraph: {
+    type: "website",
+    locale: "ar_EG",
+    url: siteUrl,
+    siteName: "منصة رِواق التعليمية",
+    title: "منصة رِواق التعليمية | صرح الأكاديميات الذكية للمحاضرين والمعلمين",
+    description:
+      "أنشئ أكاديميتك التعليمية المستقلة في دقائق مع حماية كاملة للفيديوهات، واستقبل أرباحك مباشرة عبر فودافون كاش وإنستاباي دون عمولات.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "منصة رِواق التعليمية - صرح الأكاديميات الذكية",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "منصة رِواق التعليمية | صرح الأكاديميات الذكية",
+    description:
+      "أنشئ أكاديميتك التعليمية المستقلة في دقائق مع حماية كاملة للفيديوهات ودفع مباشر دون أي عمولات.",
+    images: ["/og-image.png"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
 };
 
-import { ThemeProvider } from "@/components/ThemeProvider";
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${siteUrl}/#organization`,
+      name: "منصة رِواق التعليمية",
+      alternateName: ["رِواق", "Riwaq", "Riwaq Academy"],
+      url: siteUrl,
+      logo: {
+        "@type": "ImageObject",
+        "@id": `${siteUrl}/#logo`,
+        url: `${siteUrl}/logo.png`,
+        caption: "منصة رِواق التعليمية",
+        width: 512,
+        height: 512,
+      },
+      image: `${siteUrl}/og-image.png`,
+      description:
+        "المنصة الرائدة في تمكين المعلمين وصناع المحتوى من بناء وإدارة أكاديمياتهم التعليمية المستقلة وحماية دوراتهم من التسريب واستقبال 100% من أرباحهم.",
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
+      url: siteUrl,
+      name: "منصة رِواق التعليمية",
+      alternateName: ["رِواق", "Riwaq", "Riwaq Academy"],
+      description: "صرح الأكاديميات الذكية للمحاضرين والمعلمين",
+      publisher: {
+        "@id": `${siteUrl}/#organization`,
+      },
+      inLanguage: "ar",
+    },
+  ],
+};
 
 export default function RootLayout({
   children,
@@ -36,6 +143,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head>
+        <link rel="icon" href="/favicon.ico" sizes="32x32" />
+        <link rel="icon" type="image/png" sizes="48x48" href="/icon.png" />
+        <link rel="icon" type="image/png" sizes="96x96" href="/icon-96.png" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+        <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      </head>
       <body className={`${cairo.variable} antialiased min-h-screen flex flex-col`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
