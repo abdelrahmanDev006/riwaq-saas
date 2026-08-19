@@ -14,6 +14,18 @@ export default function middleware(req: NextRequest) {
   const envDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").toLowerCase();
   const rootHostname = envDomain.split(":")[0];
 
+  // Pass through root SEO endpoints directly so Googlebot can crawl them on all subdomains
+  if (
+    url.pathname === "/robots.txt" ||
+    url.pathname === "/sitemap.xml" ||
+    url.pathname === "/manifest.webmanifest" ||
+    url.pathname === "/favicon.ico" ||
+    url.pathname.startsWith("/icon") ||
+    url.pathname.startsWith("/apple-")
+  ) {
+    return NextResponse.next();
+  }
+
   const isLocal = hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1";
 
   let subdomain = "";
