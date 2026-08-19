@@ -6,6 +6,7 @@ import { getPlanLimits } from "../config/plans";
 import { isNonEmptyString } from "../utils/request";
 import { isTenantObjectKey } from "../utils/storage";
 import { audit } from "../utils/audit";
+import { cacheGet, cacheSet } from "../utils/cache";
 
 export const getTenantStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -252,6 +253,13 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       return;
     }
 
+    const cacheKey = `tenant:analytics:${tenantId}`;
+    const cached = cacheGet<any>(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
@@ -483,7 +491,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       amount: Number(g._sum.amount || 0),
     }));
 
-    res.json({
+    const result = {
       overview: {
         totalStudents, newStudentsThisMonth, totalCourses, activeEnrollments,
         totalRevenue: Number(totalRevenue._sum.amount || 0),
@@ -504,7 +512,10 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       ratingDistribution,
       topCourses,
       courses,
-    });
+    };
+
+    cacheSet(cacheKey, result, 60_000); // 60 seconds TTL
+    res.json(result);
   } catch (error) {
     next(error);
   }

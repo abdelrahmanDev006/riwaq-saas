@@ -305,6 +305,7 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
         },
         courses: {
           where: { isPublished: true },
+          take: 3,
           select: {
             id: true,
             title: true,
@@ -335,7 +336,7 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
         ? Number((totalRatingScore / totalRatingReviews).toFixed(1))
         : 4.9;
 
-      const featuredCourses = tenant.courses.slice(0, 3).map((c) => c.title);
+      const featuredCourses = tenant.courses.map((c) => c.title);
 
       return {
         tenantId: tenant.id,
@@ -379,6 +380,13 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
 
 export const getPublicSitemapData = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    const cacheKey = "public:sitemap-data";
+    const cached = cacheGet<{ tenants: unknown[] }>(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const tenants = await prisma.tenant.findMany({
       where: {
         status: "ACTIVE",
@@ -401,7 +409,9 @@ export const getPublicSitemapData = async (_req: Request, res: Response, next: N
       take: 200,
     });
 
-    res.json({ tenants });
+    const result = { tenants };
+    cacheSet(cacheKey, result, 300_000); // 5 minutes
+    res.json(result);
   } catch (error) {
     next(error);
   }

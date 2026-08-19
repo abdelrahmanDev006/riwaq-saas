@@ -142,6 +142,7 @@ model User {
   @@index([tenantId])
   @@index([email])
   @@index([googleId])
+  @@index([tenantId, role, createdAt])
 }
 
 model RefreshToken {
@@ -208,6 +209,7 @@ model Course {
   @@index([tenantId, isPublished])
   @@index([tenantId, createdAt])
   @@index([tenantId, isPublished, ratingAvg])
+  @@index([tenantId, isPublished, price])
 }
 
 model Module {
@@ -493,6 +495,7 @@ model SubscriptionPayment {
   @@index([tenantId])
   @@index([status])
   @@index([tenantId, status])
+  @@index([subscriptionId, createdAt])
   @@unique([tenantId, idempotencyKey])
 }
 

@@ -1,6 +1,9 @@
 #!/bin/bash
-# Riwaq PostgreSQL Backup Script
+# Riwaq Backup Script (Docker-aware)
 # ============================================================================
+# Dumps PostgreSQL via the running `riwaq-postgres` container and mirrors the
+# MinIO bucket to disk. Safe on the production host where the DB is not
+# reachable directly from the host.
 # Usage:
 #   bash backup.sh                           # manual backup
 #   Daily cron (recommended, add to crontab):
@@ -13,53 +16,24 @@ RETENTION_DAYS=30
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILE="${BACKUP_DIR}/riwaq_${TIMESTAMP}.sql.gz"
 
-# Load database URL from .env if present, otherwise use default
-if [ -f /opt/riwaq/.env ]; then
-  source /opt/riwaq/.env
-fi
-
-DB_HOST=${DB_HOST:-localhost}
-DB_PORT=${DB_PORT:-5432}
-DB_NAME=${DB_NAME:-riwaq}
-
-# Extract credentials from DATABASE_URL if available
-if [ -n "$DATABASE_URL" ]; then
-  # Parse postgres://user:pass@host:port/dbname
-  DB_USER=$(echo "$DATABASE_URL" | sed -n 's|.*://\([^:]*\):.*|\1|p')
-  DB_PASS=$(echo "$DATABASE_URL" | sed -n 's|.*://[^:]*:\([^@]*\)@.*|\1|p')
-  DB_HOST=$(echo "$DATABASE_URL" | sed -n 's|.*@\([^:/]*\).*|\1|p')
-  DB_PORT=$(echo "$DATABASE_URL" | sed -n 's|.*:\([0-9]*\)/.*|\1|p')
-  DB_PORT=${DB_PORT:-5432}
-  DB_NAME=$(echo "$DATABASE_URL" | sed -n 's|.*/\([^?]*\).*|\1|p')
-fi
-
 mkdir -p "$BACKUP_DIR"
 
-export PGPASSWORD="$DB_PASS"
-
-echo "[$(date)] Starting backup of $DB_NAME..."
-
-pg_dump \
-  -h "$DB_HOST" \
-  -p "$DB_PORT" \
-  -U "$DB_USER" \
-  -d "$DB_NAME" \
-  --no-owner \
-  --no-acl \
-  --format=custom \
-  --compress=9 \
-  -f "$BACKUP_FILE" \
-  2>&1
-
-unset PGPASSWORD
-
-echo "[$(date)] Backup created: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+echo "[$(date)] Starting backup of Postgres (riwaq-postgres container)..."
+if docker exec riwaq-postgres pg_dump -U "${POSTGRES_USER:-riwaq_admin}" -d "${POSTGRES_DB:-riwaq}" \
+  --no-owner --no-acl --format=custom --compress=9 -f /tmp/riwaq_backup.dump 2>/dev/null; then
+  docker cp riwaq-postgres:/tmp/riwaq_backup.dump "$BACKUP_FILE"
+  docker exec riwaq-postgres rm -f /tmp/riwaq_backup.dump
+  echo "[$(date)] Backup created: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+else
+  echo "[$(date)] WARNING: pg_dump inside container failed. Trying host pg_dump path..."
+  export PGPASSWORD="${POSTGRES_PASSWORD:-}"
+  pg_dump -h 127.0.0.1 -p 5432 -U "${POSTGRES_USER:-riwaq_admin}" -d "${POSTGRES_DB:-riwaq}" \
+    --no-owner --no-acl --format=custom --compress=9 -f "$BACKUP_FILE" 2>&1
+fi
 
 # ----------------------------------------------------------------------------
 # Object storage (uploaded videos, receipts, attachments) backup.
-# Requires `mc` (MinIO client) configured as alias `riwaq` and S3_BUCKET set.
-# The bucket is mirrored to /opt/riwaq/backups/storage/ (S3 also keeps a
-# separate retention lifecycle you can enable on the bucket itself).
+# Requires `mc` (MinIO client) configured as alias `riwaq`.
 # ----------------------------------------------------------------------------
 S3_BUCKET=${S3_BUCKET:-riwaq-storage-bucket}
 STORAGE_BACKUP_DIR="${BACKUP_DIR}/storage"
@@ -74,7 +48,6 @@ if command -v mc >/dev/null 2>&1 && mc alias list riwaq >/dev/null 2>&1; then
   fi
 else
   echo "[$(date)] INFO: 'mc' client or 'riwaq' alias not found — skipping object storage backup."
-  echo "       Install MinIO client and run: mc alias set riwaq https://MINIO_HOST ACCESS SECRET"
 fi
 
 # Clean up backups older than RETENTION_DAYS

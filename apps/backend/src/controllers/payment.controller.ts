@@ -179,58 +179,78 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
+    const existingEnrollment = await prisma.enrollment.findFirst({
+      where: { studentId, courseId, tenantId, status: "ACTIVE" },
+      select: { id: true },
+    });
+    if (existingEnrollment) {
+      res.status(409).json({ error: "You are already enrolled in this course." });
+      return;
+    }
+
     if (finalAmount === 0) {
-       // Auto approve if 100% discount
-       try {
-         const result = await prisma.$transaction(async (tx) => {
-           if (appliedCouponId) {
-             const updated = await tx.coupon.updateMany({
-               where: { id: appliedCouponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
-               data: { usedCount: { increment: 1 } },
-             });
-             if (updated.count === 0) {
-               throw new Error("COUPON_EXHAUSTED");
-             }
-           }
-         const receipt = await tx.paymentReceipt.create({
-           data: {
-             studentId,
-             courseId,
-             amount: 0,
-             receiptImageUrl: "AUTO_APPROVED_COUPON",
-             tenantId,
-             status: "APPROVED",
-             couponId: appliedCouponId,
-             idempotencyKey: idempotencyKey.trim(),
-             priceAtPurchase: course.price,
-           }
-         });
-         
-         await tx.enrollment.upsert({
-           where: {
-             studentId_courseId: { studentId, courseId },
-           },
-           create: {
-             studentId,
-             courseId,
-             tenantId,
-             status: "ACTIVE",
-           },
-           update: { status: "ACTIVE" },
-         });
+      // Auto approve if 100% discount
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          if (appliedCouponId) {
+            const updated = await tx.coupon.updateMany({
+              where: { id: appliedCouponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
+              data: { usedCount: { increment: 1 } },
+            });
+            if (updated.count === 0) {
+              throw new Error("COUPON_EXHAUSTED");
+            }
+          }
+          const receipt = await tx.paymentReceipt.create({
+            data: {
+              studentId,
+              courseId,
+              amount: 0,
+              receiptImageUrl: "AUTO_APPROVED_COUPON",
+              tenantId,
+              status: "APPROVED",
+              couponId: appliedCouponId,
+              idempotencyKey: idempotencyKey.trim(),
+              priceAtPurchase: course.price,
+            }
+          });
+          
+          await tx.enrollment.upsert({
+            where: {
+              studentId_courseId: { studentId, courseId },
+            },
+            create: {
+              studentId,
+              courseId,
+              tenantId,
+              status: "ACTIVE",
+            },
+            update: { status: "ACTIVE" },
+          });
 
-         return receipt;
-       }, { isolationLevel: "Serializable" });
+          return receipt;
+        }, { isolationLevel: "Serializable" });
 
-       res.status(201).json({ message: "Auto-approved successfully", receipt: result });
-       return;
-     } catch (error: any) {
-       if (error?.message === "COUPON_EXHAUSTED" || error?.code === "P2034") {
-         res.status(400).json({ error: "Coupon usage limit reached." });
-         return;
-       }
-       throw error;
-     }
+        audit("PAYMENT_RECEIPT_AUTO_APPROVE", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
+          receiptId: result.id,
+          courseId,
+          amount: 0,
+          couponId: appliedCouponId,
+        });
+
+        res.status(201).json({ message: "Auto-approved successfully", receipt: result });
+        return;
+      } catch (error: any) {
+        if (error?.message === "COUPON_EXHAUSTED" || error?.code === "P2034") {
+          res.status(400).json({ error: "Coupon usage limit reached." });
+          return;
+        }
+        if (error?.code === "P2002") {
+          res.status(409).json({ error: "This payment request was already submitted." });
+          return;
+        }
+        throw error;
+      }
     }
 
     // Prevent duplicate pending receipts with a serializable transaction.
@@ -271,15 +291,6 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         });
       }, { isolationLevel: "Serializable" });
     };
-
-    const existingEnrollment = await prisma.enrollment.findFirst({
-      where: { studentId, courseId, tenantId, status: "ACTIVE" },
-      select: { id: true },
-    });
-    if (existingEnrollment) {
-      res.status(409).json({ error: "You are already enrolled in this course." });
-      return;
-    }
 
     let receipt: Awaited<ReturnType<typeof createReceipt>>;
     try {

@@ -98,10 +98,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     }
   }, []);
 
-  const persistSession = (role: string, firstName?: string, token?: string, subdomain?: string) => {
-    if (token) {
-      localStorage.setItem("riwaq_token", token);
-    }
+  const persistSession = (role: string, firstName?: string, _token?: string, subdomain?: string) => {
     localStorage.setItem("riwaq_role", role);
     localStorage.setItem("riwaq_name", firstName || "");
     if (subdomain) {

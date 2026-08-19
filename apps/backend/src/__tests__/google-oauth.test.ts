@@ -36,6 +36,7 @@ describe("Google OAuth redirect flow", () => {
 
     it("rejects foreign hosts (open redirect)", () => {
       assert.equal(sanitizeRedirectTo("https://evil.com/phish", "http://localhost:3000"), "http://localhost:3000");
+      assert.equal(sanitizeRedirectTo("https://evil.nip.io/phish", "http://localhost:3000"), "http://localhost:3000");
       assert.equal(sanitizeRedirectTo("https://riwaq.com.evil.com/phish", "http://localhost:3000"), "http://localhost:3000");
       assert.equal(sanitizeRedirectTo("//evil.com/phish", "http://localhost:3000"), "http://localhost:3000");
       assert.equal(sanitizeRedirectTo("javascript:alert(1)", "http://localhost:3000"), "http://localhost:3000");

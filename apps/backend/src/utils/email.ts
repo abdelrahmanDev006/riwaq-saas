@@ -135,6 +135,19 @@ export const processEmailQueue = async (): Promise<number> => {
   }
 };
 
+/**
+ * Escapes special HTML characters to prevent HTML injection in emails.
+ */
+export const escapeHtml = (str: unknown): string => {
+  if (str === null || str === undefined) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+};
+
 const wrap = (
   title: string,
   tenantName: string,
@@ -143,13 +156,18 @@ const wrap = (
   badgeText?: string
 ): string => {
   const currentYear = new Date().getFullYear();
+  const safeTitle = escapeHtml(title);
+  const safeTenantName = escapeHtml(tenantName);
+  const safeFooterNote = footerNote ? escapeHtml(footerNote) : undefined;
+  const safeBadgeText = badgeText ? escapeHtml(badgeText) : undefined;
+
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>${title}</title>
+  <title>${safeTitle}</title>
   <!--[if mso]>
   <style type="text/css">
     body, table, td, p, a, span { font-family: Tahoma, Arial, sans-serif !important; }
@@ -222,11 +240,11 @@ const wrap = (
                 <tr>
                   <td align="right">
                     <span style="display:inline-block;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:800;padding:5px 14px;border-radius:9999px;border:1px solid #bfdbfe;">
-                      ${badgeText || "إشعار من الأكاديمية"}
+                      ${safeBadgeText || "إشعار من الأكاديمية"}
                     </span>
                   </td>
                   <td align="left" style="color:#64748b;font-size:13px;font-weight:700;">
-                    🏫 ${tenantName}
+                    🏫 ${safeTenantName}
                   </td>
                 </tr>
               </table>
@@ -236,7 +254,7 @@ const wrap = (
           <!-- Email Content Body -->
           <tr>
             <td style="padding:36px 32px 32px;">
-              <h2 style="color:#0f172a;font-size:21px;font-weight:800;margin:0 0 18px;line-height:1.4;">${title}</h2>
+              <h2 style="color:#0f172a;font-size:21px;font-weight:800;margin:0 0 18px;line-height:1.4;">${safeTitle}</h2>
               ${body}
             </td>
           </tr>
@@ -245,7 +263,7 @@ const wrap = (
           <tr>
             <td style="background:#f8fafc;padding:24px 32px;border-top:1px solid #e2e8f0;text-align:center;">
               <p style="color:#64748b;font-size:12px;line-height:1.7;margin:0 0 10px;">
-                ${footerNote || "تم إرسال هذا البريد الإلكتروني تلقائياً عبر نظام رِواق للأكاديميات الذكية."}
+                ${safeFooterNote || "تم إرسال هذا البريد الإلكتروني تلقائياً عبر نظام رِواق للأكاديميات الذكية."}
               </p>
               <table align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 12px;">
                 <tr>
@@ -279,6 +297,7 @@ export const sendEmailVerificationCode = (to: string, code: string): void => {
   if (process.env.NODE_ENV !== "production") {
     console.log(`[EMAIL] Email verification code for ${to}: ${code}`);
   }
+  const safeCode = escapeHtml(code);
   notify(
     to,
     "🔑 كود تأكيد البريد الإلكتروني - رِواق",
@@ -295,7 +314,7 @@ export const sendEmailVerificationCode = (to: string, code: string): void => {
         <tr>
           <td align="center">
             <div style="display:inline-block;background:linear-gradient(145deg,#eff6ff 0%,#dbeafe 100%);border:2px dashed #3b82f6;border-radius:18px;padding:18px 36px;text-align:center;box-shadow:inset 0 2px 4px rgba(0,0,0,0.02);">
-              <span style="display:block;color:#1e40af;font-size:36px;font-weight:900;letter-spacing:10px;font-family:'Courier New', monospace;direction:ltr;">${code}</span>
+              <span style="display:block;color:#1e40af;font-size:36px;font-weight:900;letter-spacing:10px;font-family:'Courier New', monospace;direction:ltr;">${safeCode}</span>
             </div>
           </td>
         </tr>
@@ -322,15 +341,17 @@ export const sendResetPasswordEmail = (to: string, resetLink: string, academy: s
   if (process.env.NODE_ENV !== "production") {
     console.log(`[EMAIL] Reset password link: ${resetLink}`);
   }
+  const safeAcademy = escapeHtml(academy);
+  const safeResetLink = escapeHtml(resetLink);
   notify(
     to,
-    `🔐 إعادة تعيين كلمة المرور - ${academy}`,
+    `🔐 إعادة تعيين كلمة المرور - ${safeAcademy}`,
     wrap(
       "طلب إعادة تعيين كلمة المرور",
-      academy,
+      safeAcademy,
       `
       <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
-        تلقينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في أكاديمية <strong style="color:#2563eb;">${academy}</strong>.
+        تلقينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في أكاديمية <strong style="color:#2563eb;">${safeAcademy}</strong>.
       </p>
 
       <p style="color:#475569;font-size:14px;line-height:1.8;margin:0 0 26px;">
@@ -341,7 +362,7 @@ export const sendResetPasswordEmail = (to: string, resetLink: string, academy: s
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
         <tr>
           <td align="center">
-            <a href="${resetLink}" target="_blank" style="display:inline-block;background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;padding:16px 40px;border-radius:14px;text-decoration:none;font-size:15px;font-weight:800;box-shadow:0 6px 20px -2px rgba(37,99,235,0.4);letter-spacing:0.3px;">
+            <a href="${safeResetLink}" target="_blank" style="display:inline-block;background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;padding:16px 40px;border-radius:14px;text-decoration:none;font-size:15px;font-weight:800;box-shadow:0 6px 20px -2px rgba(37,99,235,0.4);letter-spacing:0.3px;">
               🔑 تعيين كلمة المرور الجديدة
             </a>
           </td>
@@ -366,12 +387,15 @@ export const sendResetPasswordEmail = (to: string, resetLink: string, academy: s
 };
 
 export const notifyTeacherNewStudent = (teacherEmail: string, academy: string, studentName: string, courseTitle?: string): void => {
+  const safeAcademy = escapeHtml(academy);
+  const safeStudentName = escapeHtml(studentName);
+  const safeCourseTitle = courseTitle ? escapeHtml(courseTitle) : undefined;
   notify(
     teacherEmail,
-    `🎉 طالب جديد انضم إلى ${academy}`,
+    `🎉 طالب جديد انضم إلى ${safeAcademy}`,
     wrap(
       "انضمام طالب جديد إلى أكاديميتك",
-      academy,
+      safeAcademy,
       `
       <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
         يسعدنا إبلاغك بانضمام طالب جديد إلى مجتمع أكاديميتك:
@@ -384,10 +408,10 @@ export const notifyTeacherNewStudent = (teacherEmail: string, academy: string, s
             <table width="100%" cellpadding="0" cellspacing="0" border="0">
               <tr>
                 <td>
-                  <p style="color:#166534;font-size:18px;font-weight:900;margin:0 0 6px;">👤 ${studentName}</p>
+                  <p style="color:#166534;font-size:18px;font-weight:900;margin:0 0 6px;">👤 ${safeStudentName}</p>
                   ${
-                    courseTitle
-                      ? `<p style="color:#15803d;font-size:14px;font-weight:700;margin:4px 0 0;">📚 ${courseTitle}</p>`
+                    safeCourseTitle
+                      ? `<p style="color:#15803d;font-size:14px;font-weight:700;margin:4px 0 0;">📚 ${safeCourseTitle}</p>`
                       : `<p style="color:#15803d;font-size:13px;margin:4px 0 0;">✨ عضو جديد مسجل في المنصة</p>`
                   }
                 </td>
@@ -408,12 +432,15 @@ export const notifyTeacherNewStudent = (teacherEmail: string, academy: string, s
 };
 
 export const notifyTeacherNewReceipt = (teacherEmail: string, academy: string, studentName: string, courseTitle: string, amount: number): void => {
+  const safeAcademy = escapeHtml(academy);
+  const safeStudentName = escapeHtml(studentName);
+  const safeCourseTitle = escapeHtml(courseTitle);
   notify(
     teacherEmail,
-    `💰 إيصال دفع جديد بانتظار المراجعة - ${academy}`,
+    `💰 إيصال دفع جديد بانتظار المراجعة - ${safeAcademy}`,
     wrap(
       "إيصال دفع جديد بانتظار مراجعتك",
-      academy,
+      safeAcademy,
       `
       <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
         قام طالب برفع إيصال تحويل جديد لشراء دورة تدريبية، وبانتظار اعتمادك لتفعيل الاشتراك:
@@ -427,13 +454,13 @@ export const notifyTeacherNewReceipt = (teacherEmail: string, academy: string, s
               <tr>
                 <td style="padding-bottom:12px;border-bottom:1px dashed #fcd34d;">
                   <span style="color:#78350f;font-size:13px;font-weight:600;">الطالب:</span>
-                  <span style="color:#92400e;font-size:16px;font-weight:800;float:left;">👤 ${studentName}</span>
+                  <span style="color:#92400e;font-size:16px;font-weight:800;float:left;">👤 ${safeStudentName}</span>
                 </td>
               </tr>
               <tr>
                 <td style="padding:12px 0;border-bottom:1px dashed #fcd34d;">
                   <span style="color:#78350f;font-size:13px;font-weight:600;">الدورة المطلوبة:</span>
-                  <span style="color:#92400e;font-size:15px;font-weight:800;float:left;">📚 ${courseTitle}</span>
+                  <span style="color:#92400e;font-size:15px;font-weight:800;float:left;">📚 ${safeCourseTitle}</span>
                 </td>
               </tr>
               <tr>
@@ -458,12 +485,14 @@ export const notifyTeacherNewReceipt = (teacherEmail: string, academy: string, s
 };
 
 export const notifyStudentEnrollmentApproved = (studentEmail: string, academy: string, courseTitle: string): void => {
+  const safeAcademy = escapeHtml(academy);
+  const safeCourseTitle = escapeHtml(courseTitle);
   notify(
     studentEmail,
-    `✅ تم تفعيل اشتراكك بنجاح - ${academy}`,
+    `✅ تم تفعيل اشتراكك بنجاح - ${safeAcademy}`,
     wrap(
       "تهانينا! تم تفعيل اشتراكك",
-      academy,
+      safeAcademy,
       `
       <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
         تمت مراجعة عملية الدفع بنجاح وتفعيل وصولك بالكامل إلى الدورة التدريبية:
@@ -473,7 +502,7 @@ export const notifyStudentEnrollmentApproved = (studentEmail: string, academy: s
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:linear-gradient(145deg,#f0fdf4 0%,#dcfce7 100%);border:1px solid #bbf7d0;border-radius:16px;margin:20px 0;">
         <tr>
           <td style="padding:22px 24px;">
-            <p style="color:#166534;font-size:18px;font-weight:900;margin:0;">📚 ${courseTitle}</p>
+            <p style="color:#166534;font-size:18px;font-weight:900;margin:0;">📚 ${safeCourseTitle}</p>
             <p style="color:#15803d;font-size:13px;font-weight:600;margin:6px 0 0;">✨ يمكنك الآن مشاهدة جميع الدروس والملحقات</p>
           </td>
         </tr>
@@ -490,12 +519,14 @@ export const notifyStudentEnrollmentApproved = (studentEmail: string, academy: s
 };
 
 export const notifyStudentEnrollmentRejected = (studentEmail: string, academy: string, courseTitle: string): void => {
+  const safeAcademy = escapeHtml(academy);
+  const safeCourseTitle = escapeHtml(courseTitle);
   notify(
     studentEmail,
-    `❌ تحديث حالة طلب الاشتراك - ${academy}`,
+    `❌ تحديث حالة طلب الاشتراك - ${safeAcademy}`,
     wrap(
       "تحديث حالة طلب الاشتراك",
-      academy,
+      safeAcademy,
       `
       <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
         نأسف لإبلاغك بأنه تعذر قبول إيصال الدفع المقدم للدورة التالية:
@@ -505,7 +536,7 @@ export const notifyStudentEnrollmentRejected = (studentEmail: string, academy: s
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:linear-gradient(145deg,#fff1f2 0%,#ffe4e6 100%);border:1px solid #fecdd3;border-radius:16px;margin:20px 0;">
         <tr>
           <td style="padding:22px 24px;">
-            <p style="color:#be123c;font-size:17px;font-weight:900;margin:0;">📚 ${courseTitle}</p>
+            <p style="color:#be123c;font-size:17px;font-weight:900;margin:0;">📚 ${safeCourseTitle}</p>
           </td>
         </tr>
       </table>
@@ -528,10 +559,13 @@ export const notifyAdminNewSubscription = (
   billingCycle: string,
   amount: number
 ): void => {
+  const safeTeacherName = escapeHtml(teacherName);
+  const safeAcademyName = escapeHtml(academyName);
+  const safePlan = escapeHtml(plan);
   const cycleText = billingCycle === "YEARLY" ? "سنوي" : "شهري";
   notify(
     adminEmail,
-    `💎 طلب اشتراك جديد في باقة - ${academyName}`,
+    `💎 طلب اشتراك جديد في باقة - ${safeAcademyName}`,
     wrap(
       "طلب ترقية / تجديد باقة معلم",
       "إدارة منصة رِواق",
@@ -548,19 +582,19 @@ export const notifyAdminNewSubscription = (
               <tr>
                 <td style="padding-bottom:10px;border-bottom:1px dashed #86efac;">
                   <span style="color:#166534;font-size:13px;font-weight:600;">المعلم:</span>
-                  <span style="color:#14532d;font-size:16px;font-weight:900;float:left;">👤 ${teacherName}</span>
+                  <span style="color:#14532d;font-size:16px;font-weight:900;float:left;">👤 ${safeTeacherName}</span>
                 </td>
               </tr>
               <tr>
                 <td style="padding:10px 0;border-bottom:1px dashed #86efac;">
                   <span style="color:#166534;font-size:13px;font-weight:600;">الأكاديمية:</span>
-                  <span style="color:#14532d;font-size:15px;font-weight:800;float:left;">🏫 ${academyName}</span>
+                  <span style="color:#14532d;font-size:15px;font-weight:800;float:left;">🏫 ${safeAcademyName}</span>
                 </td>
               </tr>
               <tr>
                 <td style="padding:10px 0;border-bottom:1px dashed #86efac;">
                   <span style="color:#166534;font-size:13px;font-weight:600;">الباقة المطلوبة:</span>
-                  <span style="color:#2563eb;font-size:15px;font-weight:900;float:left;">📦 ${plan} (${cycleText})</span>
+                  <span style="color:#2563eb;font-size:15px;font-weight:900;float:left;">📦 ${safePlan} (${cycleText})</span>
                 </td>
               </tr>
               <tr>
@@ -590,23 +624,25 @@ export const notifyTeacherSubscriptionApproved = (
   plan: string,
   billingCycle: string
 ): void => {
+  const safeAcademyName = escapeHtml(academyName);
+  const safePlan = escapeHtml(plan);
   const cycleText = billingCycle === "YEARLY" ? "سنوياً" : "شهرياً";
   notify(
     teacherEmail,
-    `🎉 تم تفعيل باقة ${plan} بنجاح - رِواق`,
+    `🎉 تم تفعيل باقة ${safePlan} بنجاح - رِواق`,
     wrap(
-      `تهانينا! تم تفعيل باقة ${plan}`,
-      academyName,
+      `تهانينا! تم تفعيل باقة ${safePlan}`,
+      safeAcademyName,
       `
       <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
-        تمت الموافقة على التحويل واعتماد باقة <strong style="color:#2563eb;">${plan}</strong> (${cycleText}) لأكاديميتك بنجاح!
+        تمت الموافقة على التحويل واعتماد باقة <strong style="color:#2563eb;">${safePlan}</strong> (${cycleText}) لأكاديميتك بنجاح!
       </p>
 
       <!-- Plan Activated Card -->
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:linear-gradient(145deg,#eff6ff 0%,#dbeafe 100%);border:1px solid #bfdbfe;border-radius:16px;margin:20px 0;">
         <tr>
           <td style="padding:22px 24px;">
-            <p style="color:#1e40af;font-size:18px;font-weight:900;margin:0 0 6px;">🚀 باقة ${plan} نشطة الآن</p>
+            <p style="color:#1e40af;font-size:18px;font-weight:900;margin:0 0 6px;">🚀 باقة ${safePlan} نشطة الآن</p>
             <p style="color:#1d4ed8;font-size:13px;font-weight:600;margin:0;">✨ أصبحت جميع مميزات وسعات باقتك الجديدة متاحة الآن في لوحة التحكم الخاصة بك.</p>
           </td>
         </tr>
@@ -628,26 +664,29 @@ export const notifyTeacherSubscriptionRejected = (
   plan: string,
   reason?: string
 ): void => {
+  const safeAcademyName = escapeHtml(academyName);
+  const safePlan = escapeHtml(plan);
+  const safeReason = reason ? escapeHtml(reason) : undefined;
   notify(
     teacherEmail,
-    `❌ تعذر اعتماد باقة ${plan} - رِواق`,
+    `❌ تعذر اعتماد باقة ${safePlan} - رِواق`,
     wrap(
       "تحديث حالة طلب باقة الاشتراك",
-      academyName,
+      safeAcademyName,
       `
       <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
-        نأسف لإبلاغك بأنه لم يتم قبول إيصال التحويل لطلب باقة <strong style="color:#e11d48;">${plan}</strong>.
+        نأسف لإبلاغك بأنه لم يتم قبول إيصال التحويل لطلب باقة <strong style="color:#e11d48;">${safePlan}</strong>.
       </p>
 
       ${
-        reason
+        safeReason
           ? `
       <!-- Reason Box -->
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:linear-gradient(145deg,#fff1f2 0%,#ffe4e6 100%);border:1px solid #fecdd3;border-radius:14px;margin:20px 0;">
         <tr>
           <td style="padding:16px 20px;">
             <p style="color:#9f1239;font-size:13px;line-height:1.7;margin:0;">
-              <strong>سبب الرفض:</strong> ${reason}
+              <strong>سبب الرفض:</strong> ${safeReason}
             </p>
           </td>
         </tr>

@@ -36,7 +36,12 @@ export const sanitizeRedirectTo = (raw: string | null | undefined, fallback: str
     if (isLocal) return raw;
 
     const rootDomain = getPlatformRootDomain();
-    if (host === rootDomain || host.endsWith(`.${rootDomain}`) || host.endsWith("nip.io")) return raw;
+    if (host === rootDomain || host.endsWith(`.${rootDomain}`)) return raw;
+
+    // Only allow nip.io if the configured root domain itself is explicitly a nip.io domain
+    if (rootDomain.endsWith("nip.io") && (host === "nip.io" || host.endsWith(".nip.io"))) {
+      return raw;
+    }
 
     if (fallback) {
       const fe = new URL(fallback);

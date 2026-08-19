@@ -6,6 +6,7 @@ import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { TRIAL_DAYS } from "../config/plans";
 import { getPagination, getParam, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail, paginationMeta } from "../utils/request";
+import { cacheGet, cacheSet } from "../utils/cache";
 import {
   clearAdminAuthCookie,
   clearImpersonationCookies,
@@ -323,6 +324,13 @@ const buildMonthRanges = (count: number): { label: string; start: Date; end: Dat
 
 export const getPlatformReports = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    const cacheKey = "admin:platform-reports";
+    const cached = cacheGet<any>(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const months = buildMonthRanges(6);
 
     const [
@@ -388,7 +396,7 @@ export const getPlatformReports = async (_req: Request, res: Response, next: Nex
     ) =>
       Object.fromEntries(rows.map((r) => [r.status, { count: r._count._all, amount: Number(r._sum?.amount || 0) }]));
 
-    res.json({
+    const result = {
       reports: {
         months: months.map((m, i) => ({
           label: m.label,
@@ -415,7 +423,10 @@ export const getPlatformReports = async (_req: Request, res: Response, next: Nex
           revenue: tenantRevenue.get(t.id) || 0,
         })),
       },
-    });
+    };
+
+    cacheSet(cacheKey, result, 180_000); // 3 minutes
+    res.json(result);
   } catch (error) {
     next(error);
   }

@@ -71,7 +71,6 @@ if (typeof window !== 'undefined') {
     // Redeem the code for real tokens via API — tokens are set as httpOnly cookies
     handoffPromise = api.post('/auth/handoff', { code: handoffCode })
       .then((res) => {
-        if (res.data?.token) localStorage.setItem('riwaq_token', res.data.token);
         if (res.data?.role) localStorage.setItem('riwaq_role', res.data.role);
         if (res.data?.firstName) localStorage.setItem('riwaq_name', res.data.firstName);
         if (res.data?.subdomain) localStorage.setItem('riwaq_subdomain', res.data.subdomain);
