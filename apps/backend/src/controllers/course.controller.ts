@@ -5,6 +5,7 @@ import { getPlanLimits } from "../config/plans";
 import { isValidThumbnailUrl, validateVideoUrl, isYouTubeUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { logger } from "../utils/logger";
+import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 type ModuleWithPublicLessons = Omit<Prisma.ModuleGetPayload<{}>, "lessons"> & {
   lessons: Omit<Prisma.LessonGetPayload<{}>, "videoUrl" | "tenantId">[];
@@ -77,6 +78,15 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
     const thumbnailCheck = isValidThumbnailUrl(thumbnail, tenantId);
     if (!thumbnailCheck.valid) {
       res.status(400).json({ error: thumbnailCheck.error });
+      return;
+    }
+
+    const health = await getTenantSubscriptionHealth(tenantId);
+    if (health.isFrozen) {
+      res.status(403).json({
+        error: "انتهى اشتراك باقتك وانقضت مهلة السماح. يرجى تجديد الاشتراك لتتمكن من إنشاء كورسات جديدة.",
+        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
+      });
       return;
     }
 
@@ -211,6 +221,15 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
 
     if (!isWithinMaxLength(title, LENGTH_LIMITS.title) || (description !== undefined && isNonEmptyString(description) && !isWithinMaxLength(description, LENGTH_LIMITS.description))) {
       res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
+    const health = await getTenantSubscriptionHealth(tenantId);
+    if (health.isFrozen) {
+      res.status(403).json({
+        error: "انتهى اشتراك باقتك وانقضت مهلة السماح. يرجى تجديد الاشتراك لتتمكن من إضافة دروس جديدة.",
+        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
+      });
       return;
     }
 

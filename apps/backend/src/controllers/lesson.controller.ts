@@ -8,6 +8,7 @@ import { s3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
+import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -18,6 +19,16 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
 
     if (!lessonId || !tenantId) {
       res.status(400).json({ error: "Missing lesson or tenant context." });
+      return;
+    }
+
+    const health = await getTenantSubscriptionHealth(tenantId);
+    if (health.isFrozen) {
+      res.status(403).json({
+        error: "خدمة مشاهدة الفيديو متوقفة مؤقتاً للتحديث. يرجى مراجعة إدارة الأكاديمية.",
+        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
+        isExpired: true,
+      });
       return;
     }
 

@@ -8,7 +8,7 @@ import StudentLessonInteractions from "./StudentLessonInteractions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import SecureVideoPlayer from "@/components/SecureVideoPlayer";
 
-type StreamState = "LOADING" | "AUTHORIZED" | "DENIED" | "NO_VIDEO" | "SUSPENDED" | "ERROR";
+type StreamState = "LOADING" | "AUTHORIZED" | "DENIED" | "NO_VIDEO" | "SUSPENDED" | "ACADEMY_EXPIRED" | "ERROR";
 
 export default function LessonViewerPage() {
   const params = useParams();
@@ -105,7 +105,9 @@ export default function LessonViewerPage() {
           setStreamState("AUTHORIZED");
         } else {
           const err: any = streamRes.reason;
-          if (err?.response?.data?.isSuspended) {
+          if (err?.response?.data?.code === "ACADEMY_SUBSCRIPTION_EXPIRED" || err?.response?.data?.isExpired) {
+            setStreamState("ACADEMY_EXPIRED");
+          } else if (err?.response?.data?.isSuspended) {
             setStreamState("SUSPENDED");
           } else if (err?.response?.status === 403) {
             setStreamState("DENIED");
@@ -274,6 +276,24 @@ export default function LessonViewerPage() {
                 </p>
                 <div className="mt-8 p-4 bg-danger-500/10 rounded-2xl border border-danger-500/20 text-danger-700 dark:text-danger-400 text-sm font-black relative z-10 shadow-inner">
                   يرجى التواصل مع إدارة الأكاديمية أو الدعم الفني لإعادة تفعيل الحساب.
+                </div>
+             </div>
+          )}
+
+          {streamState === "ACADEMY_EXPIRED" && (
+             <div className="w-full max-w-2xl glass-card rounded-[3rem] p-10 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden mx-auto my-8 border border-amber-500/30">
+                <div className="absolute inset-0 bg-amber-500/5 mix-blend-overlay pointer-events-none"></div>
+                <div className="w-20 h-20 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-full flex items-center justify-center mb-6 border border-amber-500/20 shadow-inner">
+                  <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight relative z-10">خدمة المشاهدة متوقفة مؤقتاً</h2>
+                <p className="text-muted font-medium mt-3 max-w-md leading-relaxed text-sm relative z-10">
+                  خدمة بث وتشغيل الفيديوهات في هذه الأكاديمية متوقفة مؤقتاً للتحديث والصيانة الدورية.
+                </p>
+                <div className="mt-6 p-3.5 bg-amber-500/10 rounded-xl border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-black relative z-10">
+                  يرجى التواصل مع إدارة الأكاديمية أو المعلم لإعادة التفعيل في أقرب وقت.
                 </div>
              </div>
           )}

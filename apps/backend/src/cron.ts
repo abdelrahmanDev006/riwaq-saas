@@ -4,27 +4,43 @@ import { logger } from "./utils/logger";
 import { processEmailQueue } from "./utils/email";
 
 export const initCronJobs = () => {
-  // Run every hour to check for expired trials
+  // Run every hour to check for expired subscriptions (respecting 3-day grace period)
   cron.schedule("0 * * * *", async () => {
-    logger.info("Running Trial Expiration Job...");
+    logger.info("Running Subscription Expiration Job...");
     try {
-      const result = await prisma.tenantSubscription.updateMany({
-        where: {
-          status: "TRIAL",
-          trialEndsAt: {
-            lt: new Date(),
-          },
-        },
-        data: {
-          status: "EXPIRED",
-        },
-      });
+      const graceCutoff = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
 
-      if (result.count > 0) {
-        logger.info(`Expired ${result.count} trial subscriptions.`);
+      const [expiredTrials, expiredActive] = await Promise.all([
+        prisma.tenantSubscription.updateMany({
+          where: {
+            status: "TRIAL",
+            trialEndsAt: {
+              lt: graceCutoff,
+            },
+          },
+          data: {
+            status: "EXPIRED",
+          },
+        }),
+        prisma.tenantSubscription.updateMany({
+          where: {
+            status: "ACTIVE",
+            currentPeriodEnd: {
+              lt: graceCutoff,
+            },
+          },
+          data: {
+            status: "EXPIRED",
+          },
+        }),
+      ]);
+
+      const totalExpired = expiredTrials.count + expiredActive.count;
+      if (totalExpired > 0) {
+        logger.info(`Expired ${totalExpired} subscriptions past grace period.`);
       }
     } catch (error) {
-      logger.error("Error running trial expiration job:", { error: error instanceof Error ? error.message : String(error) });
+      logger.error("Error running subscription expiration job:", { error: error instanceof Error ? error.message : String(error) });
     }
   });
 

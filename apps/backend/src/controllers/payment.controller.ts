@@ -6,6 +6,7 @@ import { audit } from "../utils/audit";
 import { notifyTeacherNewReceipt, notifyStudentEnrollmentApproved, notifyStudentEnrollmentRejected } from "../utils/email";
 import { validateAndCalculateCoupon } from "../utils/coupon";
 import { getPlanLimits } from "../config/plans";
+import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const PAYMENT_METHODS = ["VODAFONE_CASH", "INSTAPAY", "BANK_TRANSFER"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -91,6 +92,15 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
     }
     if (!isNonEmptyString(idempotencyKey)) {
       res.status(400).json({ error: "Idempotency key is required" });
+      return;
+    }
+
+    const health = await getTenantSubscriptionHealth(tenantId);
+    if (health.isFrozen) {
+      res.status(403).json({
+        error: "الأكاديمية متوقفة مؤقتاً ولا تستقبل طلبات اشتراك أو دفع حالياً. يرجى التواصل مع إدارة الأكاديمية.",
+        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
+      });
       return;
     }
 

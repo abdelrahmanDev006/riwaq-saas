@@ -6,6 +6,7 @@ import { getPlanLimits, PLAN_PRICES, TRIAL_DAYS, planHierarchy } from "../config
 import { validateReceiptImageKey } from "../utils/storage";
 import { env } from "../config/env";
 import { notifyAdminNewSubscription } from "../utils/email";
+import { calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
 const VALID_PAYMENT_METHODS = ["VODAFONE_CASH", "INSTAPAY", "BANK_TRANSFER"];
 
@@ -41,23 +42,14 @@ export const getSubscription = async (req: Request, res: Response, next: NextFun
           payments: true
         }
       });
-    } else if (subscription.status === "TRIAL" && subscription.trialEndsAt && new Date() > new Date(subscription.trialEndsAt)) {
-      subscription = await prisma.tenantSubscription.update({
-        where: { tenantId },
-        data: { status: "EXPIRED" },
-        include: {
-          payments: {
-            orderBy: { createdAt: "desc" },
-            take: 5
-          }
-        }
-      });
     }
 
+    const lifecycle = calculateSubscriptionLifecycle(subscription);
     const planLimits = getPlanLimits(subscription!.plan);
 
     res.json({
       subscription,
+      lifecycle,
       planLimits,
       planPrices: PLAN_PRICES
     });
