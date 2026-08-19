@@ -216,7 +216,18 @@ export default function CourseBuilderPage() {
       setYouTubeModalLesson(null);
       setYouTubeInputUrl("");
     } catch (error: any) {
-      alert(error.response?.data?.error || "تعذر حفظ رابط اليوتيوب.");
+      if (error.response?.data?.code === "PLAN_UPGRADE_REQUIRED") {
+        setConfirmAction({
+          title: "ترقية الباقة مطلوبة 👑",
+          message: error.response?.data?.error || "ميزة تضمين ورفع فيديوهات اليوتيوب متاحة حصرياً لمشتركي الباقة الاحترافية (PRO). هل ترغب في ترقية باقتك الآن؟",
+          actionText: "ترقية إلى باقة PRO الآن",
+          onConfirm: () => {
+            window.location.href = "/dashboard/subscription";
+          }
+        });
+      } else {
+        alert(error.response?.data?.error || "تعذر حفظ رابط اليوتيوب.");
+      }
     }
   };
 
@@ -776,15 +787,18 @@ export default function CourseBuilderPage() {
                                 />
                               </label>
 
-                              {/* YouTube Protected Link Option */}
+                              {/* YouTube Protected Link Option (PRO Plan) */}
                               <button
                                 type="button"
                                 onClick={() => {
                                   setYouTubeModalLesson({ moduleId: mod.id, lessonId: lesson.id, currentUrl: lesson.videoUrl, lessonTitle: lesson.title });
                                   setYouTubeInputUrl(lesson.videoUrl || "");
                                 }}
-                                className="flex-1 w-full flex flex-col items-center justify-center p-3 bg-surface hover:bg-red-500/5 rounded-xl cursor-pointer transition-all border border-border-ui/60 hover:border-red-500/30 text-center group/yt shadow-xs active:scale-98"
+                                className="relative flex-1 w-full flex flex-col items-center justify-center p-3 bg-surface hover:bg-red-500/5 rounded-xl cursor-pointer transition-all border border-border-ui/60 hover:border-red-500/30 text-center group/yt shadow-xs active:scale-98"
                               >
+                                <span className="absolute top-2 left-2 text-[9px] font-black bg-gradient-to-r from-red-600 to-amber-600 text-white px-1.5 py-0.5 rounded-md shadow-xs">
+                                  PRO
+                                </span>
                                 <div className="w-8 h-8 rounded-xl bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center group-hover/yt:scale-110 transition-transform mb-1.5">
                                   <YouTubeIcon className="w-4 h-4" />
                                 </div>
@@ -940,7 +954,12 @@ export default function CourseBuilderPage() {
                   <YouTubeIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-foreground">تضمين فيديو يوتيوب محمي</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-black text-foreground">تضمين فيديو يوتيوب محمي</h3>
+                    <span className="text-[10px] font-black bg-gradient-to-r from-red-600 to-amber-600 text-white px-2 py-0.5 rounded-full shadow-xs">
+                      باقة PRO 👑
+                    </span>
+                  </div>
                   <p className="text-xs text-muted font-medium mt-0.5 truncate max-w-xs">{youTubeModalLesson.lessonTitle}</p>
                 </div>
               </div>

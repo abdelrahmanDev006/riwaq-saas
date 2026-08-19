@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
 import { getParam, getPagination, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
 import { getPlanLimits } from "../config/plans";
-import { isValidThumbnailUrl, validateVideoUrl } from "../utils/storage";
+import { isValidThumbnailUrl, validateVideoUrl, isYouTubeUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { logger } from "../utils/logger";
 
@@ -224,6 +224,20 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
     if (!videoValidation.valid) {
       res.status(400).json({ error: videoValidation.error });
       return;
+    }
+
+    if (isNonEmptyString(videoUrl) && isYouTubeUrl(videoUrl.trim())) {
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plan: true },
+      });
+      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
+        res.status(403).json({
+          error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في الباقة الاحترافية (PRO). يرجى ترقية باقتك للاستفادة منها.",
+          code: "PLAN_UPGRADE_REQUIRED",
+        });
+        return;
+      }
     }
 
     const lesson = await prisma.lesson.create({
@@ -471,6 +485,20 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
       if (!videoValidation.valid) {
         res.status(400).json({ error: videoValidation.error });
         return;
+      }
+
+      if (isNonEmptyString(videoUrl) && isYouTubeUrl(videoUrl.trim())) {
+        const tenant = await prisma.tenant.findUnique({
+          where: { id: tenantId },
+          select: { plan: true },
+        });
+        if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
+          res.status(403).json({
+            error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في الباقة الاحترافية (PRO). يرجى ترقية باقتك للاستفادة منها.",
+            code: "PLAN_UPGRADE_REQUIRED",
+          });
+          return;
+        }
       }
     }
 
