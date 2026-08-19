@@ -29,16 +29,15 @@ export default function SuperAdminLayout({
     try {
       const storedUser = localStorage.getItem("riwaq_user");
       if (storedUser) {
-        setUser(JSON.parse(storedUser));
+        const parsed = JSON.parse(storedUser);
+        setUser(parsed);
         try {
           await api.get("/admin/metrics");
         } catch (e: any) {
-          if (e?.response?.status === 401) {
+          if (e?.response?.status === 401 || e?.response?.status === 403) {
             localStorage.removeItem("riwaq_user");
+            localStorage.removeItem("riwaq_admin_token");
             setUser(null);
-          } else {
-            localStorage.removeItem("riwaq_user");
-            window.location.href = "/admin";
           }
         }
       }
@@ -66,6 +65,10 @@ export default function SuperAdminLayout({
     try {
       const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
       localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
+      if (res.data.token) {
+        localStorage.setItem("riwaq_admin_token", res.data.token);
+      }
+      setUser(res.data.user);
       window.location.reload();
     } catch (err: any) {
       setLoginError(err.response?.data?.error || "فشل تسجيل الدخول. تأكد من صحة البيانات.");
@@ -76,6 +79,7 @@ export default function SuperAdminLayout({
 
   const handleLogout = () => {
     localStorage.removeItem("riwaq_user");
+    localStorage.removeItem("riwaq_admin_token");
     api.post("/admin/logout").finally(() => {
       setUser(null);
       window.location.reload();
