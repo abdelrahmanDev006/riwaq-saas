@@ -120,7 +120,7 @@ export default function TenantHeader({
                 {name && (
                   <Link
                     href="/account"
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-ui bg-background shadow-sm hover:border-primary-400 hover:text-primary-600 transition-all"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-ui bg-surface shadow-xs hover:border-primary-400 hover:text-primary-600 transition-all"
                   >
                     {avatarUrl && resolveStorageUrl(avatarUrl) ? (
                       <img
@@ -155,7 +155,7 @@ export default function TenantHeader({
                 {role === "STUDENT" && (
                   <Link
                     href={`/requests`}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-background text-foreground font-bold text-xs transition-all shadow-sm hover:border-primary-400 hover:text-primary-600"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-all shadow-xs hover:border-primary-400 hover:text-primary-600"
                   >
                     <span>طلباتي</span>
                   </Link>
@@ -163,7 +163,7 @@ export default function TenantHeader({
 
                 <button 
                   onClick={handleLogout} 
-                  className="font-bold text-xs text-muted hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 px-3 py-2 rounded-xl transition-all"
+                  className="font-bold text-xs text-secondary-600 dark:text-muted hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 px-3 py-2 rounded-xl transition-all"
                 >
                   خروج
                 </button>

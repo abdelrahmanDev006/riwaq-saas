@@ -72,7 +72,7 @@ export default function CourseCard({ course, isSuspended = false }: CourseCardPr
               الحساب موقوف
             </span>
           ) : (
-            <span className="bg-surface/90 backdrop-blur-md border border-border-ui px-3 py-0.5 rounded-full text-[11px] font-bold text-foreground shadow-sm">
+            <span className="bg-surface/95 dark:bg-surface/90 backdrop-blur-md border border-border-ui px-3 py-0.5 rounded-full text-[11px] font-black text-foreground shadow-md">
               محاضرة مسجلة
             </span>
           )}
@@ -106,7 +106,7 @@ export default function CourseCard({ course, isSuspended = false }: CourseCardPr
                   className={`w-3.5 h-3.5 ${
                     star <= Math.round(course.avgRating!)
                       ? "fill-amber-400 text-amber-400"
-                      : "fill-border-ui text-border-ui"
+                      : "fill-secondary-200 dark:fill-secondary-800 text-secondary-300 dark:text-secondary-700"
                   }`}
                 />
               ))}

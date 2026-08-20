@@ -279,8 +279,8 @@ export default async function TenantLandingPage({
                 </div>
               </div>
               <div className="glass-panel rounded-2xl flex items-center gap-4 px-6 py-4 shadow-md">
-                <div className="w-12 h-12 rounded-xl gradient-gold text-white flex items-center justify-center shadow-md shadow-accent-600/30 icon-bounce">
-                  <Sparkles className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-xl gradient-gold text-white flex items-center justify-center shadow-md shadow-amber-500/25 icon-bounce">
+                  <Sparkles className="w-6 h-6 text-white" />
                 </div>
                 <div className="text-start">
                   <p className="text-[10px] text-muted font-bold">وصول مستمر</p>
