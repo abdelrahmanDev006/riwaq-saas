@@ -139,20 +139,21 @@ api.interceptors.request.use(async (config) => {
     if (!isAdminPath) {
       const hostname = window.location.hostname;
       let subdomain = '';
-      const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'riwaq.com').split(':')[0];
+      const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".localhost");
 
-      // Localhost subdomains: academy.localhost
-      if (hostname.endsWith('.localhost')) {
-        subdomain = hostname.slice(0, hostname.indexOf('.localhost'));
+      if (isLocal && hostname.endsWith(".localhost")) {
+        subdomain = hostname.slice(0, hostname.indexOf(".localhost"));
+      } else if (!isLocal) {
+        const parts = hostname.split(".");
+        if (parts.length >= 3) {
+          const candidate = parts[0];
+          if (candidate !== "www" && candidate !== "api" && candidate !== "admin") {
+            subdomain = candidate;
+          }
+        }
       }
-      // Production subdomains: academy.riwaq.com (hostname must end with .rootDomain)
-      else if (rootDomain !== 'localhost' && hostname.endsWith(`.${rootDomain}`) && hostname !== `www.${rootDomain}`) {
-        subdomain = hostname.slice(0, hostname.indexOf(`.${rootDomain}`));
-      }
-      // All other hostnames (Railway, Vercel, raw IPs, etc.) are treated as the
-      // root domain — no tenant subdomain header is attached.
 
-      if (subdomain && subdomain !== 'www' && subdomain !== 'admin' && !subdomain.match(/^\d+$/)) {
+      if (subdomain && !subdomain.match(/^\d+$/)) {
         config.headers['x-tenant-subdomain'] = subdomain;
       }
     }

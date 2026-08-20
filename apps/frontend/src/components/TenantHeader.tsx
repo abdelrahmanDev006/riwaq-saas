@@ -25,10 +25,35 @@ export default function TenantHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
+    let currentSubdomain = "";
+    if (typeof window !== "undefined") {
+      const hostname = window.location.hostname;
+      if (hostname.endsWith(".localhost")) {
+        currentSubdomain = hostname.slice(0, hostname.indexOf(".localhost"));
+      } else {
+        const parts = hostname.split(".");
+        if (parts.length >= 3 && parts[0] !== "www" && parts[0] !== "api" && parts[0] !== "admin") {
+          currentSubdomain = parts[0];
+        }
+      }
+    }
+
     api.get("/auth/me")
       .then((res) => {
         const user = res.data?.user;
         if (!user || user.role === "SUPER_ADMIN") return;
+
+        // Multi-tenant isolation: If user belongs to another academy, treat as guest here
+        if (user.subdomain && currentSubdomain && user.subdomain !== currentSubdomain) {
+          setIsLoggedIn(false);
+          setRole(null);
+          setName(null);
+          setStudentCode(null);
+          setAvatarUrl(null);
+          setIsSuspended(false);
+          return;
+        }
+
         setIsLoggedIn(true);
         setRole(user.role);
         setName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.firstName || null);

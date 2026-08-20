@@ -65,14 +65,33 @@ export default function Sidebar() {
   };
 
   useEffect(() => {
-    fetchTenantPlan();
+    let currentSubdomain = "";
+    if (typeof window !== "undefined") {
+      const hostname = window.location.hostname;
+      if (hostname.endsWith(".localhost")) {
+        currentSubdomain = hostname.slice(0, hostname.indexOf(".localhost"));
+      } else {
+        const parts = hostname.split(".");
+        if (parts.length >= 3 && parts[0] !== "www" && parts[0] !== "api" && parts[0] !== "admin") {
+          currentSubdomain = parts[0];
+        }
+      }
+    }
+
     api.get("/auth/me").then((res) => {
       const u = res.data?.user;
       if (u && u.role !== "SUPER_ADMIN") {
+        if (u.subdomain && currentSubdomain && u.subdomain !== currentSubdomain) {
+          return;
+        }
         setProfile({ firstName: u.firstName || "", lastName: u.lastName || "", avatarUrl: u.avatarUrl || null });
+        fetchTenantPlan();
       }
     }).catch(() => {});
-    const interval = setInterval(fetchTenantPlan, 60000);
+
+    const interval = setInterval(() => {
+      fetchTenantPlan();
+    }, 60000);
     const onPlanUpdated = () => fetchTenantPlan();
     const onVisible = () => {
       if (document.visibilityState === "visible") fetchTenantPlan();
@@ -106,7 +125,7 @@ export default function Sidebar() {
         });
       }
     } catch (err: any) {
-      if (err?.response?.status !== 401) {
+      if (err?.response?.status !== 401 && err?.response?.status !== 403) {
         console.error("Failed to load tenant plan in sidebar");
       }
     }
