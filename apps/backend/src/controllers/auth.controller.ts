@@ -27,9 +27,11 @@ import { generateStudentCode } from "../utils/studentCode";
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO"]);
 const MIN_PASSWORD_LENGTH = 12;
 const EMAIL_VERIFY_TTL_MS = 15 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 const generateEmailVerifyCode = (): string =>
-  String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  String(crypto.randomInt(0, 100_000_000)).padStart(8, "0");
 
 const isTestEnv = (): boolean => process.env.NODE_ENV === "test";
 
@@ -371,8 +373,27 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
       return;
     }
 
+    // SEC-05: Check lockout before allowing OTP verification
+    if (user.emailVerifyLockedUntil && new Date() < user.emailVerifyLockedUntil) {
+      const remainingMs = user.emailVerifyLockedUntil.getTime() - Date.now();
+      const remainingMin = Math.ceil(remainingMs / 60_000);
+      res.status(429).json({ error: `تم تجاوز عدد المحاولات المسموح بها. حاول مرة أخرى بعد ${remainingMin} دقيقة.` });
+      return;
+    }
+
     if (!user.emailVerifyCode || !user.emailVerifyExpiry || user.emailVerifyCode !== code) {
-      res.status(400).json({ error: "الكود غير صحيح." });
+      // SEC-05: Increment failed attempts and lock if threshold reached
+      const newAttempts = (user.emailVerifyAttempts ?? 0) + 1;
+      const lockout = newAttempts >= OTP_MAX_ATTEMPTS
+        ? { emailVerifyLockedUntil: new Date(Date.now() + OTP_LOCKOUT_MS), emailVerifyAttempts: 0 }
+        : { emailVerifyAttempts: newAttempts };
+      await prisma.user.update({ where: { id: user.id }, data: lockout });
+
+      if (newAttempts >= OTP_MAX_ATTEMPTS) {
+        res.status(429).json({ error: "تم تجاوز عدد المحاولات المسموح بها. حاول مرة أخرى بعد 30 دقيقة." });
+      } else {
+        res.status(400).json({ error: `الكود غير صحيح. لديك ${OTP_MAX_ATTEMPTS - newAttempts} محاولات متبقية.` });
+      }
       return;
     }
 
@@ -383,7 +404,13 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { emailVerifiedAt: new Date(), emailVerifyCode: null, emailVerifyExpiry: null },
+      data: {
+        emailVerifiedAt: new Date(),
+        emailVerifyCode: null,
+        emailVerifyExpiry: null,
+        emailVerifyAttempts: 0,
+        emailVerifyLockedUntil: null,
+      },
     });
 
     const { accessToken, refreshToken } = await createSession(user);
@@ -439,6 +466,8 @@ export const resendEmailVerification = async (req: Request, res: Response, next:
       data: {
         emailVerifyCode: code,
         emailVerifyExpiry: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+        emailVerifyAttempts: 0,
+        emailVerifyLockedUntil: null,
       },
     });
     sendEmailVerificationCode(user.email, code);

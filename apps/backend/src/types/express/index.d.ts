@@ -13,6 +13,10 @@ declare global {
         subdomain: string;
         status: string;
       };
+      /** Set by requireTenant middleware — guaranteed non-null after that middleware. */
+      tenantId?: string;
+      /** Set by requestId middleware. */
+      requestId?: string;
     }
   }
 }

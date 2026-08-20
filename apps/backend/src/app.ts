@@ -10,6 +10,7 @@ import { requestId } from "./middlewares/requestId.middleware";
 import { authenticateJWT } from "./middlewares/auth.middleware";
 import { enforceTenantAccess, resolveTenant } from "./middlewares/tenant.middleware";
 import { apiRateLimiter, authRateLimiter } from "./middlewares/rateLimit.middleware";
+import { csrfProtection } from "./middlewares/csrf.middleware";
 import { startRefreshTokenCleanup } from "./utils/authTokens";
 import { initSentry } from "./utils/sentry";
 import { prisma } from "@riwaq/database";
@@ -99,6 +100,7 @@ app.use(
 app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(compression());
 app.use(cookieParser());
+app.use(csrfProtection);
 app.use(express.json({ limit: "1mb" }));
 app.use(requestId);
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));

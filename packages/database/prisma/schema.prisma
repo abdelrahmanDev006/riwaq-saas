@@ -117,9 +117,11 @@ model User {
   isSuspended  Boolean        @default(false)
   deletedAt    DateTime?
 
-  emailVerifiedAt  DateTime?
-  emailVerifyCode  String?
-  emailVerifyExpiry DateTime?
+  emailVerifiedAt       DateTime?
+  emailVerifyCode       String?
+  emailVerifyExpiry     DateTime?
+  emailVerifyAttempts   Int        @default(0)
+  emailVerifyLockedUntil DateTime?
 
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
@@ -400,6 +402,7 @@ model PaymentReceipt {
 couponId        String?
   coupon          Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
 
+  referenceNumber String?            // رقم مرجعي من الطالب للتحقق
   idempotencyKey  String?
   priceAtPurchase Decimal?           @db.Decimal(10, 2)
 

@@ -247,6 +247,25 @@ export const couponValidateRateLimiter = createRateLimiter(
   "couponValidateRateLimit",
 );
 
+// SEC-03: Strict limit for academy/tenant creation to prevent mass spam signups.
+export const tenantCreationRateLimiter = createRateLimiter(
+  60 * 60 * 1000, // 1 hour
+  3, // 3 academies per hour per IP
+  "Too many academy creation attempts. Please try again later.",
+  "tenantCreationRateLimit",
+  { failClosed: true },
+);
+
+// SEC-05: Strict limit for email verification OTP to prevent brute-force
+// guessing the 6-digit code (1M possibilities).
+export const otpVerificationRateLimiter = createRateLimiter(
+  15 * 60 * 1000, // 15 minutes
+  5, // 5 attempts per window
+  "Too many verification attempts. Please try again later.",
+  "otpVerificationRateLimit",
+  { failClosed: true },
+);
+
 if (isProduction && !process.env.REDIS_URL) {
   console.warn(
     "[RateLimit] REDIS_URL is not set. Rate limits fall back to a per-process in-memory store — " +

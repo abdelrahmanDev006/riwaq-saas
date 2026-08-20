@@ -109,6 +109,13 @@ if (typeof window !== 'undefined') {
   }
 }
 
+// SEC-04: Read CSRF token from cookie for Double Submit Cookie pattern
+const getCsrfToken = (): string | null => {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)riwaq_csrf=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+};
+
 // Interceptor to attach tenant subdomain context and Authorization header fallback
 api.interceptors.request.use(async (config) => {
   if (typeof window !== 'undefined') {
@@ -133,6 +140,15 @@ api.interceptors.request.use(async (config) => {
 
     if (token && !config.headers['Authorization']) {
       config.headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    // SEC-04: Attach CSRF token for state-changing requests
+    const method = (config.method || 'get').toUpperCase();
+    if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+      const csrfToken = getCsrfToken();
+      if (csrfToken) {
+        config.headers['x-csrf-token'] = csrfToken;
+      }
     }
 
     // Auto-detect subdomain (skip for admin routes)

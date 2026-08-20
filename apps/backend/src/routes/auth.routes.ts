@@ -3,16 +3,18 @@ import { login, register, verifyEmail, resendEmailVerification, getMe, logout, r
 import { googleAuth } from "../controllers/google.controller";
 import { googleOAuthStart, googleOAuthCallback } from "../controllers/google-oauth.controller";
 import { authenticateJWT, optionalAuthenticateJWT } from "../middlewares/auth.middleware";
-import { authRateLimiter, oauthRateLimiter, refreshRateLimiter } from "../middlewares/rateLimit.middleware";
+import { authRateLimiter, oauthRateLimiter, refreshRateLimiter, tenantCreationRateLimiter, otpVerificationRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
 
 // Brute-force protection applies only to credential-bearing endpoints.
 // Refresh and OAuth are governed by their own dedicated limiters.
-router.post("/register", authRateLimiter, register);
+// SEC-03: register has an extra tenantCreationRateLimiter (3/hr) to prevent spam.
+router.post("/register", authRateLimiter, tenantCreationRateLimiter, register);
 router.post("/login", authRateLimiter, login);
-router.post("/verify-email", authRateLimiter, verifyEmail);
-router.post("/resend-verification", authRateLimiter, resendEmailVerification);
+// SEC-05: OTP routes have an extra otpVerificationRateLimiter (5/15min, fail-closed).
+router.post("/verify-email", authRateLimiter, otpVerificationRateLimiter, verifyEmail);
+router.post("/resend-verification", authRateLimiter, otpVerificationRateLimiter, resendEmailVerification);
 router.post("/google", oauthRateLimiter, googleAuth);
 router.get("/google/start", oauthRateLimiter, googleOAuthStart);
 router.get("/google/callback", oauthRateLimiter, googleOAuthCallback);

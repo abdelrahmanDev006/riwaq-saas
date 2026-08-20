@@ -167,6 +167,19 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
         throw new Error("لا يمكن تخفيض الباقة أثناء سريان الاشتراك الحالي. يمكنك تجديد باقتك الحالية أو الترقية لباقة أعلى.");
       }
 
+      // SEC-02: Prevent receipt image reuse across subscription payments.
+      const duplicateImage = await tx.subscriptionPayment.findFirst({
+        where: {
+          tenantId,
+          receiptImageUrl: receiptImageUrl.trim(),
+          status: { in: ["PENDING", "APPROVED"] },
+        },
+        select: { id: true },
+      });
+      if (duplicateImage) {
+        throw new Error("DUPLICATE_RECEIPT_IMAGE");
+      }
+
       const pendingPayment = await tx.subscriptionPayment.findFirst({
         where: {
           subscriptionId: subscription.id,
@@ -231,6 +244,10 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
   } catch (error: any) {
     if (error.code === "P2034") {
       res.status(409).json({ error: "حدث تعارض أثناء معالجة الدفع. يرجى المحاولة مرة أخرى." });
+      return;
+    }
+    if (error.message === "DUPLICATE_RECEIPT_IMAGE") {
+      res.status(409).json({ error: "هذا الإيصال مُستخدم بالفعل في عملية دفع أخرى. يرجى رفع إيصال جديد." });
       return;
     }
     if (error.message === "يوجد طلب دفع قيد المراجعة بالفعل" || error.message === "لا يمكن الاشتراك في خطة أقل أو مساوية لخطتك الحالية") {

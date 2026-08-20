@@ -81,7 +81,7 @@ export const updateTenantPaymentSettings = async (req: Request, res: Response, n
 
 export const submitPaymentReceipt = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { courseId, amount, receiptImageUrl, senderPhone, paymentMethod, couponCode, idempotencyKey } = req.body;
+    const { courseId, amount, receiptImageUrl, senderPhone, paymentMethod, couponCode, idempotencyKey, referenceNumber } = req.body;
     const tenantId = getTenantId(req);
     const studentId = req.user?.id;
     const parsedAmount = Number(amount);
@@ -121,6 +121,11 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
 
     if (isNonEmptyString(senderPhone) && !isWithinMaxLength(senderPhone, LENGTH_LIMITS.senderPhone)) {
       res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
+    if (isNonEmptyString(referenceNumber) && !isWithinMaxLength(referenceNumber, 100)) {
+      res.status(400).json({ error: "Reference number exceeds the maximum allowed length." });
       return;
     }
 
@@ -263,6 +268,20 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         if (existingPendingReceipt) {
           throw new Error("PENDING_RECEIPT_EXISTS");
         }
+
+        // SEC-02: Prevent receipt image reuse — the same S3 key must not
+        // appear in any PENDING or APPROVED receipt within this tenant.
+        const duplicateImage = await tx.paymentReceipt.findFirst({
+          where: {
+            tenantId,
+            receiptImageUrl: receiptImageUrl.trim(),
+            status: { in: ["PENDING", "APPROVED"] },
+          },
+          select: { id: true },
+        });
+        if (duplicateImage) {
+          throw new Error("DUPLICATE_RECEIPT_IMAGE");
+        }
         
         if (appliedCouponId) {
            const updated = await tx.coupon.updateMany({
@@ -282,6 +301,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
             receiptImageUrl: receiptImageUrl.trim(),
             senderPhone: isNonEmptyString(senderPhone) ? senderPhone.trim() : null,
             paymentMethod: isNonEmptyString(paymentMethod) ? paymentMethod.trim() : "VODAFONE_CASH",
+            referenceNumber: isNonEmptyString(referenceNumber) ? referenceNumber.trim() : null,
             tenantId,
             status: "PENDING",
             couponId: appliedCouponId,
@@ -298,6 +318,10 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
     } catch (error: any) {
       if (error?.code === "P2034" || error?.message === "PENDING_RECEIPT_EXISTS") {
         res.status(409).json({ error: "You already have a pending receipt for this course. Please wait for it to be reviewed." });
+        return;
+      }
+      if (error?.message === "DUPLICATE_RECEIPT_IMAGE") {
+        res.status(409).json({ error: "هذا الإيصال مُستخدم بالفعل في عملية دفع أخرى. يرجى رفع إيصال جديد." });
         return;
       }
       if (error?.code === "P2002") {
