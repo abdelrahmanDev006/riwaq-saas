@@ -20,6 +20,8 @@ type PublicCourseResponse = {
     description: string | null;
     thumbnailUrl: string | null;
     price: number | string;
+    avgRating?: number | null;
+    ratingCount?: number;
     modules: CourseModule[];
   };
 };
@@ -128,6 +130,7 @@ export default async function CourseDetailsPage({
   const thumbnail = resolveStorageUrl(course.thumbnailUrl);
   const tenantUrl = `https://${tenant.subdomain}.riwaq-academy.org`;
   const courseUrl = `${tenantUrl}/courses/${course.id}`;
+  const hasRating = !!(course.ratingCount && Number(course.ratingCount) > 0 && course.avgRating);
 
   const structuredData = [
     {
@@ -150,13 +153,17 @@ export default async function CourseDetailsPage({
         availability: "https://schema.org/InStock",
         url: courseUrl,
       },
-      aggregateRating: {
-        "@type": "AggregateRating",
-        ratingValue: "4.9",
-        bestRating: "5",
-        worstRating: "1",
-        ratingCount: "24",
-      },
+      ...(hasRating
+        ? {
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: String(course.avgRating),
+              bestRating: "5",
+              worstRating: "1",
+              ratingCount: String(course.ratingCount),
+            },
+          }
+        : {}),
       hasCourseInstance: {
         "@type": "CourseInstance",
         courseMode: "online",

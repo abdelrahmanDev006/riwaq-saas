@@ -158,6 +158,8 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
             description: true,
             thumbnailUrl: true,
             price: true,
+            ratingAvg: true,
+            ratingCount: true,
             modules: {
               orderBy: { order: "asc" },
               select: {
@@ -186,7 +188,14 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    const [course] = tenant.courses;
+    const [rawCourse] = tenant.courses;
+    const { ratingAvg, ratingCount, ...courseRest } = rawCourse;
+    const course = {
+      ...courseRest,
+      avgRating: ratingCount > 0 ? Number(ratingAvg) : null,
+      ratingCount,
+    };
+
     res.json({
       tenant: {
         name: tenant.name,
