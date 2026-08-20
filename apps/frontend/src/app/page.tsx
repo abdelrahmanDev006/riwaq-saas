@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import api, { clearLocalSession } from "@/lib/api";
+import { getTenantUrl } from "@/lib/tenantUrl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import Reveal from "@/components/Reveal";
 import RiwaqLogo from "@/components/RiwaqLogo";
@@ -295,24 +296,25 @@ export default function SaaSLandingPage() {
   const [loadingTeachers, setLoadingTeachers] = useState(true);
 
   useEffect(() => {
-    // Check if user is logged in (Teachers/Students only on public landing page)
+    // Only Teachers / Tenant Admins have a dashboard on the public SaaS landing page.
     api.get("/auth/me")
       .then((res) => {
         if (res.data?.user) {
-          // If SUPER_ADMIN, do not show in public navbar (Admin panel is completely isolated)
-          if (res.data.user.role === "SUPER_ADMIN") {
+          const user = res.data.user;
+          // Students and Super Admins should not see a teacher dashboard on the public landing page
+          if (user.role !== "TENANT_ADMIN" && user.role !== "INSTRUCTOR") {
             setCurrentUser(null);
             return;
           }
-          setCurrentUser(res.data.user);
-          if (res.data.user.subdomain) {
-            localStorage.setItem("riwaq_subdomain", res.data.user.subdomain);
+          setCurrentUser(user);
+          if (user.subdomain) {
+            localStorage.setItem("riwaq_subdomain", user.subdomain);
           }
-          if (res.data.user.role) {
-            localStorage.setItem("riwaq_role", res.data.user.role);
+          if (user.role) {
+            localStorage.setItem("riwaq_role", user.role);
           }
-          if (res.data.user.firstName) {
-            localStorage.setItem("riwaq_name", res.data.user.firstName);
+          if (user.firstName) {
+            localStorage.setItem("riwaq_name", user.firstName);
           }
         }
       })
@@ -335,37 +337,14 @@ export default function SaaSLandingPage() {
       });
   }, []);
 
-
   const getAcademyUrl = () => {
     if (!currentUser?.subdomain) return "/";
-    if (typeof window !== "undefined") {
-      const protocol = window.location.protocol;
-      const port = window.location.port ? `:${window.location.port}` : "";
-      const host = window.location.hostname;
-      const parts = host.split(".");
-      const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : host;
-      if (host === "localhost" || host === "127.0.0.1") {
-        return `/${currentUser.subdomain}`;
-      }
-      return `${protocol}//${currentUser.subdomain}.${rootDomain}${port}/`;
-    }
-    return `/${currentUser.subdomain}`;
+    return getTenantUrl(currentUser.subdomain, "/");
   };
 
   const getDashboardUrl = () => {
     if (!currentUser?.subdomain) return "/dashboard";
-    if (typeof window !== "undefined") {
-      const protocol = window.location.protocol;
-      const port = window.location.port ? `:${window.location.port}` : "";
-      const host = window.location.hostname;
-      const parts = host.split(".");
-      const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : host;
-      if (host === "localhost" || host === "127.0.0.1") {
-        return `/${currentUser.subdomain}/dashboard`;
-      }
-      return `${protocol}//${currentUser.subdomain}.${rootDomain}${port}/dashboard`;
-    }
-    return "/dashboard";
+    return getTenantUrl(currentUser.subdomain, "/dashboard");
   };
 
   const handleLogout = async () => {
