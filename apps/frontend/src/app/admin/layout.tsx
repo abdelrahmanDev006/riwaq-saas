@@ -177,7 +177,6 @@ export default function SuperAdminLayout({
                     required
                     className="field-input font-sans"
                     dir="ltr"
-                    placeholder="admin@riwaq.com"
                   />
                 </div>
 
@@ -190,7 +189,6 @@ export default function SuperAdminLayout({
                     required
                     className="field-input font-sans"
                     dir="ltr"
-                    placeholder="••••••••"
                   />
                 </div>
 
@@ -201,12 +199,6 @@ export default function SuperAdminLayout({
                 >
                   {loggingIn ? "جاري التحقق والدخول..." : "تسجيل الدخول كـ Super Admin"}
                 </button>
-
-                <div className="text-center pt-2">
-                  <Link href="/forgot-password" className="text-xs font-bold text-muted hover:text-primary-600 transition-colors">
-                    نسيت كلمة المرور؟
-                  </Link>
-                </div>
               </form>
             </div>
           </div>
