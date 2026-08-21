@@ -176,7 +176,7 @@ export const resolveGoogleUser = async (
 
   if (!user) {
     user = await prisma.user.findFirst({
-      where: { email: profile.email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+      where: { email: profile.email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } },
       include: { tenant: true },
     });
   }
@@ -188,14 +188,14 @@ export const resolveGoogleUser = async (
     if (user.isSuspended) {
       return { ok: false, status: 403, error: "حسابك موقوف مؤقتاً." };
     }
-      if (!user.googleId) {
-        user = await prisma.user.update({
-          where: { id: user.id },
-          data: { googleId: profile.googleId, avatarUrl: profile.picture || user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
-          include: { tenant: true },
-        });
-      }
-      return { ok: true, user };
+    if (!user.googleId) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { googleId: profile.googleId, avatarUrl: profile.picture || user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+        include: { tenant: true },
+      });
+    }
+    return { ok: true, user };
   }
 
   // New teacher — require subdomain for academy creation
@@ -216,9 +216,11 @@ export const resolveGoogleUser = async (
     return { ok: false, status: 400, error: "رابط الأكاديمية مستخدم بالفعل. اختر رابطًا آخر." };
   }
 
-  const existingRootUser = await prisma.user.findFirst({ where: { email: profile.email } });
-  if (existingRootUser) {
-    return { ok: false, status: 400, error: "هذا البريد الإلكتروني مستخدم مسبقاً." };
+  const existingTeacher = await prisma.user.findFirst({
+    where: { email: profile.email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"] } },
+  });
+  if (existingTeacher) {
+    return { ok: false, status: 400, error: "هذا البريد الإلكتروني مسجل بالفعل كمعلم أو مسؤول. يرجى تسجيل الدخول بدلاً من إنشاء حساب جديد." };
   }
 
   const academyName = isNonEmptyString(opts.academyName)

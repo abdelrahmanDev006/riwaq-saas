@@ -200,16 +200,16 @@ describe("resolveGoogleUser", () => {
     assert.match(result.error, /مستخدم بالفعل/);
   });
 
-  it("rejects a root email already used by a non-teacher account", async () => {
+  it("allows a student from another academy to register as a new teacher with their own academy", async () => {
     const result = await resolveGoogleUser(
       { email: data.studentA.email, googleId: "google-999" },
       reqStub,
-      { subdomain: "unique-sub-1", academyName: "أك" },
+      { subdomain: "unique-sub-1", academyName: "أكاديمية جديدة" },
     );
-    assert.equal(result.ok, false);
-    if ("needsAcademy" in result) return;
-    assert.equal(result.status, 400);
-    assert.match(result.error, /مستخدم مسبقاً/);
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.user.role, "TENANT_ADMIN");
+    assert.equal(result.user.tenant?.subdomain, "unique-sub-1");
   });
 
   it("links googleId to an existing ACTIVE teacher", async () => {

@@ -137,9 +137,11 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
-      const existingRootUser = await prisma.user.findFirst({ where: { email } });
-      if (existingRootUser) {
-        res.status(400).json({ error: "هذا البريد الإلكتروني مستخدم مسبقاً. الرجاء استخدام بريد آخر." });
+      const existingTeacher = await prisma.user.findFirst({
+        where: { email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"] } },
+      });
+      if (existingTeacher) {
+        res.status(400).json({ error: "هذا البريد الإلكتروني مسجل بالفعل كمعلم أو مسؤول. الرجاء تسجيل الدخول أو استخدام بريد آخر." });
         return;
       }
 
