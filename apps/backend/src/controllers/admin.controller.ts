@@ -1150,7 +1150,7 @@ export const updateSuperAdminProfile = async (req: Request, res: Response, next:
       },
     });
 
-    audit("ADMIN_UPDATE_PROFILE", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, {});
+    audit("PROFILE_UPDATE", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, {});
 
     res.json({ message: "تم تحديث البيانات بنجاح", user: updated });
   } catch (error) {
@@ -1201,7 +1201,7 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
       data: { passwordHash: newHash },
     });
 
-    audit("ADMIN_CHANGE_PASSWORD", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, { success: true });
+    audit("PROFILE_PASSWORD_CHANGE", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, {});
 
     res.json({ message: "تم تغيير كلمة المرور بنجاح" });
   } catch (error) {
