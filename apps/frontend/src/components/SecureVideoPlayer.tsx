@@ -55,26 +55,23 @@ export default function SecureVideoPlayer({
   const lastProgressReported = useRef(0);
   const ytIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [quality, setQuality] = useState<string>("auto");
-  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
-  const [settingsTab, setSettingsTab] = useState<"menu" | "speed" | "quality">("menu");
-  const settingsRef = useRef<HTMLDivElement>(null);
+  const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState<boolean>(false);
+  const speedMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close settings popup when clicking outside
+  // Close speed popup when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
-        setIsSettingsOpen(false);
-        setSettingsTab("menu");
+      if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
+        setIsSpeedMenuOpen(false);
       }
     };
-    if (isSettingsOpen) {
+    if (isSpeedMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isSettingsOpen]);
+  }, [isSpeedMenuOpen]);
 
   const handleSpeedChange = (speed: number) => {
     setPlaybackRate(speed);
@@ -88,21 +85,7 @@ export default function SecureVideoPlayer({
         console.warn("[YT Speed Change]", err);
       }
     }
-    setIsSettingsOpen(false);
-    setSettingsTab("menu");
-  };
-
-  const handleQualityChange = (qValue: string) => {
-    setQuality(qValue);
-    if (isYouTube && ytPlayerRef.current && typeof ytPlayerRef.current.setPlaybackQuality === "function") {
-      try {
-        ytPlayerRef.current.setPlaybackQuality(qValue);
-      } catch (err) {
-        console.warn("[YT Quality Change]", err);
-      }
-    }
-    setIsSettingsOpen(false);
-    setSettingsTab("menu");
+    setIsSpeedMenuOpen(false);
   };
 
   const speedOptions = [
@@ -114,21 +97,6 @@ export default function SecureVideoPlayer({
     { label: "1.75x", value: 1.75 },
     { label: "2x", value: 2 },
   ];
-
-  const youtubeQualityOptions = [
-    { label: "تلقائي (Auto)", value: "auto" },
-    { label: "1080p (Full HD)", value: "hd1080" },
-    { label: "720p (HD)", value: "hd720" },
-    { label: "480p", value: "large" },
-    { label: "360p", value: "medium" },
-    { label: "240p", value: "small" },
-  ];
-
-  const getQualityLabel = (val: string) => {
-    if (!isYouTube) return "تلقائي (الأصلية)";
-    const found = youtubeQualityOptions.find((o) => o.value === val);
-    return found ? found.label.split(" ")[0] : "تلقائي";
-  };
 
   const youTubeId = extractYouTubeVideoId(src);
   const isYouTube = !!youTubeId;
@@ -712,170 +680,59 @@ export default function SecureVideoPlayer({
             </span>
           </div>
 
-          {/* Right Controls: Settings (Speed & Quality) + Fullscreen */}
-          <div className="flex items-center gap-1.5 relative" ref={settingsRef}>
-            {/* Settings Popover Menu */}
-            {isSettingsOpen && (
+          {/* Right Controls: Playback Speed + Fullscreen */}
+          <div className="flex items-center gap-1.5 relative" ref={speedMenuRef}>
+            {/* Speed Popover Menu */}
+            {isSpeedMenuOpen && (
               <div
-                className="absolute bottom-12 left-0 sm:left-auto sm:right-0 w-56 bg-slate-900/95 backdrop-blur-2xl text-white rounded-2xl border border-white/15 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200 select-none"
+                className="absolute bottom-12 left-0 sm:left-auto sm:right-0 w-48 bg-slate-900/95 backdrop-blur-2xl text-white rounded-2xl border border-white/15 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200 select-none"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Main Settings Menu */}
-                {settingsTab === "menu" && (
-                  <div className="space-y-1">
-                    <div className="px-3 py-2 text-[11px] font-bold text-white/50 border-b border-white/10 flex items-center justify-between">
-                      <span>إعدادات الفيديو</span>
-                      <span className="text-[10px] bg-primary-500/20 text-primary-300 px-1.5 py-0.5 rounded font-mono">HD</span>
-                    </div>
-
-                    {/* Speed Option */}
+                <div className="px-3 py-2 text-[11px] font-bold text-white/50 border-b border-white/10 flex items-center justify-between mb-1">
+                  <span>سرعة التشغيل</span>
+                  <svg className="w-3.5 h-3.5 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                </div>
+                <div className="max-h-52 overflow-y-auto space-y-0.5 custom-scrollbar">
+                  {speedOptions.map((opt) => (
                     <button
+                      key={opt.value}
                       type="button"
-                      onClick={() => setSettingsTab("speed")}
-                      className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-white/10 rounded-xl transition-colors text-xs font-bold text-white/90 hover:text-white cursor-pointer"
+                      onClick={() => handleSpeedChange(opt.value)}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        playbackRate === opt.value
+                          ? "bg-primary-600/30 text-primary-300 font-black border border-primary-500/30"
+                          : "text-white/80 hover:bg-white/10 hover:text-white"
+                      }`}
                     >
-                      <div className="flex items-center gap-2">
+                      <span>{opt.label}</span>
+                      {playbackRate === opt.value && (
                         <svg className="w-4 h-4 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
                         </svg>
-                        <span>سرعة التشغيل</span>
-                      </div>
-                      <div className="flex items-center gap-1 text-white/60 text-[11px]">
-                        <span>{playbackRate === 1 ? "عادي" : `${playbackRate}x`}</span>
-                        <svg className="w-3.5 h-3.5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                        </svg>
-                      </div>
-                    </button>
-
-                    {/* Quality Option */}
-                    <button
-                      type="button"
-                      onClick={() => setSettingsTab("quality")}
-                      className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-white/10 rounded-xl transition-colors text-xs font-bold text-white/90 hover:text-white cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <svg className="w-4 h-4 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span>الجودة</span>
-                      </div>
-                      <div className="flex items-center gap-1 text-white/60 text-[11px]">
-                        <span>{getQualityLabel(quality)}</span>
-                        <svg className="w-3.5 h-3.5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                        </svg>
-                      </div>
-                    </button>
-                  </div>
-                )}
-
-                {/* Speed Submenu */}
-                {settingsTab === "speed" && (
-                  <div className="space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => setSettingsTab("menu")}
-                      className="w-full flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-bold text-white/60 hover:text-white border-b border-white/10 mb-1 cursor-pointer transition-colors"
-                    >
-                      <svg className="w-3.5 h-3.5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-                      </svg>
-                      <span>سرعة التشغيل</span>
-                    </button>
-                    <div className="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar">
-                      {speedOptions.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => handleSpeedChange(opt.value)}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            playbackRate === opt.value
-                              ? "bg-primary-600/30 text-primary-300 font-black border border-primary-500/30"
-                              : "text-white/80 hover:bg-white/10 hover:text-white"
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {playbackRate === opt.value && (
-                            <svg className="w-4 h-4 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
-                            </svg>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Quality Submenu */}
-                {settingsTab === "quality" && (
-                  <div className="space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => setSettingsTab("menu")}
-                      className="w-full flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-bold text-white/60 hover:text-white border-b border-white/10 mb-1 cursor-pointer transition-colors"
-                    >
-                      <svg className="w-3.5 h-3.5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-                      </svg>
-                      <span>جودة الفيديو</span>
-                    </button>
-                    <div className="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar">
-                      {isYouTube ? (
-                        youtubeQualityOptions.map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => handleQualityChange(opt.value)}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                              quality === opt.value
-                                ? "bg-secondary-600/30 text-secondary-300 font-black border border-secondary-500/30"
-                                : "text-white/80 hover:bg-white/10 hover:text-white"
-                            }`}
-                          >
-                            <span>{opt.label}</span>
-                            {quality === opt.value && (
-                              <svg className="w-4 h-4 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </button>
-                        ))
-                      ) : (
-                        <div className="px-3 py-2.5 text-center text-xs font-bold text-white/80 bg-white/5 rounded-xl border border-white/10">
-                          <span>تلقائي (أعلى جودة أصلية)</span>
-                        </div>
                       )}
-                    </div>
-                  </div>
-                )}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* Settings Trigger Button (⚙️) */}
+            {/* Speed Trigger Button */}
             <button
               type="button"
-              onClick={() => {
-                setIsSettingsOpen((prev) => !prev);
-                setSettingsTab("menu");
-              }}
-              className={`relative p-2.5 rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer ${
-                isSettingsOpen || playbackRate !== 1
-                  ? "bg-white/20 text-white"
-                  : "hover:bg-white/15 text-white/90 hover:text-white"
+              onClick={() => setIsSpeedMenuOpen((prev) => !prev)}
+              className={`relative px-2.5 py-1.5 rounded-xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center gap-1 text-xs font-bold ${
+                isSpeedMenuOpen || playbackRate !== 1
+                  ? "bg-primary-600/30 text-primary-300 border border-primary-500/40 shadow-md shadow-primary-500/20"
+                  : "hover:bg-white/15 text-white/90 hover:text-white border border-transparent"
               }`}
-              title="الإعدادات والجودة والسرعة"
+              title="سرعة التشغيل"
             >
-              <svg className="w-5 h-5 transition-transform duration-300 hover:rotate-45" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <svg className="w-4 h-4 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
-              {playbackRate !== 1 && (
-                <span className="absolute -top-1 -right-1 bg-primary-500 text-white text-[9px] font-black px-1 rounded-full pointer-events-none">
-                  {playbackRate}x
-                </span>
-              )}
+              <span>{playbackRate === 1 ? "1x" : `${playbackRate}x`}</span>
             </button>
 
             {/* Fullscreen */}
