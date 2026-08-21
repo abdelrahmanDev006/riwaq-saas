@@ -109,11 +109,32 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// SEC-04: Read CSRF token from cookie for Double Submit Cookie pattern
-const getCsrfToken = (): string | null => {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(/(?:^|;\s*)riwaq_csrf=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : null;
+// SEC-04: Multi-tier CSRF Token management (Cookie -> In-Memory -> SessionStorage)
+let inMemoryCsrfToken: string | null = null;
+
+export const setCsrfToken = (token: string): void => {
+  if (!token) return;
+  inMemoryCsrfToken = token;
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      sessionStorage.setItem("riwaq_csrf_token", token);
+    } catch {}
+  }
+};
+
+export const getCsrfToken = (): string | null => {
+  if (typeof document !== "undefined") {
+    const match = document.cookie.match(/(?:^|;\s*)riwaq_csrf=([^;]*)/);
+    if (match && match[1]) return decodeURIComponent(match[1]);
+  }
+  if (inMemoryCsrfToken) return inMemoryCsrfToken;
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      const stored = sessionStorage.getItem("riwaq_csrf_token");
+      if (stored) return stored;
+    } catch {}
+  }
+  return null;
 };
 
 // Interceptor to attach tenant subdomain context and Authorization header fallback
@@ -144,8 +165,17 @@ api.interceptors.request.use(async (config) => {
 
     // SEC-04: Attach CSRF token for state-changing requests
     const method = (config.method || 'get').toUpperCase();
-    if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
-      const csrfToken = getCsrfToken();
+    if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method) && !config.url?.includes('/auth/csrf')) {
+      let csrfToken = getCsrfToken();
+      if (!csrfToken && typeof window !== 'undefined') {
+        try {
+          const csrfRes = await axios.get(`${dynamicBase}/auth/csrf`, { withCredentials: true });
+          if (csrfRes.data?.csrfToken) {
+            setCsrfToken(csrfRes.data.csrfToken);
+            csrfToken = csrfRes.data.csrfToken;
+          }
+        } catch {}
+      }
       if (csrfToken) {
         config.headers['x-csrf-token'] = csrfToken;
       }
@@ -193,7 +223,14 @@ const processQueue = (error: Error | null) => {
 };
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Capture CSRF token from response headers if provided
+    const csrfHeader = response.headers['x-csrf-token'];
+    if (csrfHeader && typeof csrfHeader === 'string') {
+      setCsrfToken(csrfHeader);
+    }
+    return response;
+  },
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 

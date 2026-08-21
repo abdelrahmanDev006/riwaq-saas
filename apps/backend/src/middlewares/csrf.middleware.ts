@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
+import { getPlatformRootDomain } from "../utils/handoff";
 
 const CSRF_COOKIE_NAME = "riwaq_csrf";
 const CSRF_HEADER_NAME = "x-csrf-token";
@@ -40,7 +41,11 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     return;
   }
 
-  // Always ensure a CSRF cookie is set so the frontend can read it
+  const rootDomain = getPlatformRootDomain();
+  const isLocal = !rootDomain || rootDomain.includes("localhost") || rootDomain.includes("127.0.0.1");
+  const cookieDomain = isLocal ? undefined : `.${rootDomain}`;
+
+  // Always ensure a CSRF cookie is set so the frontend can read it across subdomains
   let csrfCookie = req.cookies?.[CSRF_COOKIE_NAME];
   if (!csrfCookie) {
     csrfCookie = generateToken();
@@ -49,9 +54,13 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
     });
   }
+
+  // Also expose the CSRF token via response header
+  res.setHeader(CSRF_HEADER_NAME, csrfCookie);
 
   // Safe methods and exempt paths skip verification
   if (SAFE_METHODS.has(req.method) || EXEMPT_PATHS.has(req.path)) {

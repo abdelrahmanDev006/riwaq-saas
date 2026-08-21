@@ -25,6 +25,10 @@ router.put("/me", authenticateJWT, updateMe);
 router.post("/me/password", authenticateJWT, changeMyPassword);
 router.post("/forgot-password", authRateLimiter, forgotPassword);
 router.post("/reset-password", authRateLimiter, resetPassword);
+router.get("/csrf", (req, res) => {
+  const token = req.cookies?.riwaq_csrf || res.getHeader("x-csrf-token") || "";
+  res.json({ csrfToken: token });
+});
 router.post("/handoff", oauthRateLimiter, redeemHandoff);
 
 export default router;

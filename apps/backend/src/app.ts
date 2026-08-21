@@ -97,7 +97,7 @@ app.use(
     },
   })
 );
-app.use(cors({ origin: corsOrigin, credentials: true }));
+app.use(cors({ origin: corsOrigin, credentials: true, exposedHeaders: ["x-csrf-token"] }));
 app.use(compression());
 app.use(cookieParser());
 app.use(csrfProtection);
