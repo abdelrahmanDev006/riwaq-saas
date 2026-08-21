@@ -1112,3 +1112,100 @@ export const updatePlatformSettings = async (req: Request, res: Response, next: 
     next(error);
   }
 };
+
+export const updateSuperAdminProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const adminId = req.user?.id;
+    const { firstName, lastName, email } = req.body;
+
+    if (!adminId) {
+      res.status(401).json({ error: "غير مصرح" });
+      return;
+    }
+
+    const normalizedEmail = email ? normalizeEmail(email) : null;
+    if (normalizedEmail) {
+      const existing = await prisma.user.findFirst({
+        where: { email: normalizedEmail, id: { not: adminId } },
+      });
+      if (existing) {
+        res.status(400).json({ error: "البريد الإلكتروني مستخدم بالفعل لحساب آخر" });
+        return;
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: adminId },
+      data: {
+        ...(isNonEmptyString(firstName) ? { firstName: firstName.trim() } : {}),
+        ...(isNonEmptyString(lastName) ? { lastName: lastName.trim() } : {}),
+        ...(normalizedEmail ? { email: normalizedEmail } : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+      },
+    });
+
+    audit("ADMIN_UPDATE_PROFILE", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, {});
+
+    res.json({ message: "تم تحديث البيانات بنجاح", user: updated });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateSuperAdminPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const adminId = req.user?.id;
+    const { currentPassword, newPassword } = req.body;
+
+    if (!adminId) {
+      res.status(401).json({ error: "غير مصرح" });
+      return;
+    }
+
+    if (!isNonEmptyString(currentPassword) || !isNonEmptyString(newPassword)) {
+      res.status(400).json({ error: "كلمة المرور الحالية والجديدة مطلوبتان" });
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      res.status(400).json({ error: "يجب ألا تقل كلمة المرور الجديدة عن 8 أحرف" });
+      return;
+    }
+
+    const admin = await prisma.user.findUnique({
+      where: { id: adminId },
+      select: { id: true, passwordHash: true },
+    });
+
+    if (!admin || !admin.passwordHash) {
+      res.status(404).json({ error: "الحساب غير موجود" });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, admin.passwordHash);
+    if (!isMatch) {
+      res.status(400).json({ error: "كلمة المرور الحالية غير صحيحة" });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+    await prisma.user.update({
+      where: { id: adminId },
+      data: { passwordHash: newHash },
+    });
+
+    audit("ADMIN_CHANGE_PASSWORD", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, { success: true });
+
+    res.json({ message: "تم تغيير كلمة المرور بنجاح" });
+  } catch (error) {
+    next(error);
+  }
+};
+

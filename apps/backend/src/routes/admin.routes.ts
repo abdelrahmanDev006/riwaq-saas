@@ -18,7 +18,9 @@ import {
   approveSubscriptionPayment,
   rejectSubscriptionPayment,
   getPlatformSettings,
-  updatePlatformSettings
+  updatePlatformSettings,
+  updateSuperAdminProfile,
+  updateSuperAdminPassword,
 } from "../controllers/admin.controller";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 import { authRateLimiter, refreshRateLimiter, strictApiRateLimiter } from "../middlewares/rateLimit.middleware";
@@ -45,6 +47,8 @@ router.get("/payments", getAllPlatformPayments);
 router.get("/subscriptions", getPendingSubscriptions);
 router.get("/settings", getPlatformSettings);
 router.put("/settings", strictApiRateLimiter, updatePlatformSettings);
+router.put("/profile", strictApiRateLimiter, updateSuperAdminProfile);
+router.put("/password", strictApiRateLimiter, updateSuperAdminPassword);
 
 // Apply strict rate limiting to sensitive administrative mutations
 router.post("/tenants", strictApiRateLimiter, createTenantByAdmin);
