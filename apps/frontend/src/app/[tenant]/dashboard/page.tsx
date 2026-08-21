@@ -592,20 +592,48 @@ icon: (
       <Modal />
 
       {selectedImage && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-6" onClick={() => setSelectedImage(null)}>
-          <div className="relative max-w-3xl w-full bg-surface glass-panel border border-border-ui rounded-3xl p-4 overflow-hidden shadow-2xl flex flex-col max-h-screen text-foreground" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui pb-3 shrink-0">
-              <h3 className="text-lg font-black text-foreground">معاينة إيصال التحويل البنكي</h3>
-              <button onClick={() => setSelectedImage(null)} className="text-muted hover:text-foreground p-2 rounded-full hover:bg-surface-hover transition-colors">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
-              </button>
+        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6" onClick={() => setSelectedImage(null)}>
+          <div className="relative max-w-4xl w-full bg-surface glass-panel border border-border-ui rounded-3xl p-5 overflow-hidden shadow-2xl flex flex-col max-h-[90vh] text-foreground animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center px-2 pb-4 border-b border-border-ui shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-foreground">معاينة إيصال التحويل</h3>
+                  <p className="text-xs text-muted">تأكد من صحة بيانات التحويل والمبلغ قبل القبول</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={selectedImage}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-surface border border-border-ui hover:bg-surface-hover transition-colors text-foreground shadow-sm"
+                  title="فتح في نافذة جديدة"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                  <span className="hidden sm:inline">نافذة جديدة</span>
+                </a>
+                <button onClick={() => setSelectedImage(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-hover rounded-xl transition-colors border border-border-ui">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
             </div>
-            <div className="flex-1 overflow-y-auto flex items-center justify-center rounded-2xl bg-background border border-border-ui mt-4 p-2 min-h-[300px]">
-              <img
-                src={selectedImage}
-                alt="Receipt Preview"
-                className="max-w-full h-auto max-h-[70vh] object-contain rounded-xl"
-              />
+            <div className="flex-1 overflow-y-auto flex items-center justify-center rounded-2xl bg-background/50 border border-border-ui mt-4 p-4 min-h-[350px]">
+              {selectedImage.toLowerCase().endsWith(".pdf") ? (
+                <iframe
+                  src={selectedImage}
+                  className="w-full h-[65vh] rounded-xl border border-border-ui"
+                  title="Receipt PDF"
+                />
+              ) : (
+                <img
+                  src={selectedImage}
+                  alt="Receipt Preview"
+                  className="max-w-full h-auto max-h-[70vh] object-contain rounded-xl shadow-lg border border-border-ui"
+                />
+              )}
             </div>
           </div>
         </div>,
