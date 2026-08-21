@@ -5,7 +5,7 @@ import { audit } from "../utils/audit";
 import { logger } from "../utils/logger";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { s3Client, S3_BUCKET } from "../config/s3";
+import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isDevMockStorage } from "../utils/storage";
 
 export const getLessonInteractions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -99,7 +99,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
               Bucket: S3_BUCKET,
               Key: att.fileUrl,
             });
-            const url = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+            const url = await getSignedUrl(presignS3Client, command, { expiresIn: 3600 });
             return { ...att, fileUrl: url };
           } catch (err) {
             logger.error("Failed to presign attachment URL", { error: err instanceof Error ? err.message : String(err) });

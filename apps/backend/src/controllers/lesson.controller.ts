@@ -4,7 +4,7 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
 import { env } from "../config/env";
-import { s3Client, S3_BUCKET } from "../config/s3";
+import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
@@ -139,7 +139,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         Bucket: S3_BUCKET,
         Key: lesson.videoUrl,
       });
-      streamUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+      streamUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 3600 });
     }
 
     res.json({ streamUrl });
