@@ -19,6 +19,7 @@ import {
   rejectSubscriptionPayment,
   getPlatformSettings,
   updatePlatformSettings,
+  getSuperAdminProfile,
   updateSuperAdminProfile,
   updateSuperAdminPassword,
 } from "../controllers/admin.controller";
@@ -47,6 +48,7 @@ router.get("/payments", getAllPlatformPayments);
 router.get("/subscriptions", getPendingSubscriptions);
 router.get("/settings", getPlatformSettings);
 router.put("/settings", strictApiRateLimiter, updatePlatformSettings);
+router.get("/profile", getSuperAdminProfile);
 router.put("/profile", strictApiRateLimiter, updateSuperAdminProfile);
 router.put("/password", strictApiRateLimiter, updateSuperAdminPassword);
 

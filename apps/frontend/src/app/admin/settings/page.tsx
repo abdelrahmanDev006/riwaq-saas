@@ -43,17 +43,29 @@ export default function AdminSettingsPage() {
 
   const fetchInitialData = async () => {
     try {
-      // 1. Load user info from localStorage or session
-      const storedUser = localStorage.getItem("riwaq_user");
-      if (storedUser) {
-        try {
-          const u = JSON.parse(storedUser);
+      // 1. Load user info from backend or fallback to localStorage
+      try {
+        const profileRes = await api.get("/admin/profile");
+        if (profileRes.data?.user) {
+          const u = profileRes.data.user;
           setProfileData({
-            firstName: u.firstName || u.name?.split(" ")[0] || "Platform",
-            lastName: u.lastName || u.name?.split(" ").slice(1).join(" ") || "Admin",
-            email: u.email || "admin@riwaq.com",
+            firstName: u.firstName || "",
+            lastName: u.lastName || "",
+            email: u.email || "",
           });
-        } catch {}
+        }
+      } catch {
+        const storedUser = localStorage.getItem("riwaq_user");
+        if (storedUser) {
+          try {
+            const u = JSON.parse(storedUser);
+            setProfileData({
+              firstName: u.firstName || u.name?.split(" ")[0] || "Platform",
+              lastName: u.lastName || u.name?.split(" ").slice(1).join(" ") || "Admin",
+              email: u.email || "admin@riwaq.com",
+            });
+          } catch {}
+        }
       }
 
       // 2. Load payment settings
@@ -88,7 +100,7 @@ export default function AdminSettingsPage() {
       }
       setTimeout(() => setProfileSuccess(""), 4000);
     } catch (err: any) {
-      setProfileError(err.response?.data?.error || "فشل تحديث البيانات");
+      setProfileError(err.response?.data?.error || err.message || "فشل تحديث البيانات");
     } finally {
       setSavingProfile(false);
     }
@@ -121,7 +133,7 @@ export default function AdminSettingsPage() {
       setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
       setTimeout(() => setPasswordSuccess(""), 4000);
     } catch (err: any) {
-      setPasswordError(err.response?.data?.error || "فشل تغيير كلمة المرور. تأكد من صحة كلمة المرور الحالية.");
+      setPasswordError(err.response?.data?.error || err.message || "فشل تغيير كلمة المرور. تأكد من صحة كلمة المرور الحالية.");
     } finally {
       setSavingPassword(false);
     }

@@ -1113,6 +1113,36 @@ export const updatePlatformSettings = async (req: Request, res: Response, next: 
   }
 };
 
+export const getSuperAdminProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const adminId = req.user?.id;
+    if (!adminId) {
+      res.status(401).json({ error: "غير مصرح" });
+      return;
+    }
+
+    const admin = await prisma.user.findUnique({
+      where: { id: adminId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+      },
+    });
+
+    if (!admin) {
+      res.status(404).json({ error: "الحساب غير موجود" });
+      return;
+    }
+
+    res.json({ user: admin });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateSuperAdminProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const adminId = req.user?.id;

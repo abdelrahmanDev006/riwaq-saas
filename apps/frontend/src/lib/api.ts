@@ -135,8 +135,8 @@ api.interceptors.request.use(async (config) => {
 
     const isAdminPath = config.url?.includes('/admin');
     const token = isAdminPath
-      ? localStorage.getItem('riwaq_admin_token')
-      : localStorage.getItem('riwaq_token');
+      ? (localStorage.getItem('riwaq_admin_token') || localStorage.getItem('riwaq_token'))
+      : (localStorage.getItem('riwaq_token') || localStorage.getItem('riwaq_admin_token'));
 
     if (token && !config.headers['Authorization']) {
       config.headers['Authorization'] = `Bearer ${token}`;
