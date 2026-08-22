@@ -15,7 +15,7 @@ export const resolveStorageUrl = (url?: string | null): string | null => {
   }
 
   // Determine base API / storage endpoint
-  let base = process.env.NEXT_PUBLIC_STORAGE_BASE_URL || process.env.NEXT_PUBLIC_API_URL;
+  let base = process.env.NEXT_PUBLIC_STORAGE_BASE_URL;
 
   if (!base) {
     if (typeof window !== "undefined") {
@@ -23,17 +23,30 @@ export const resolveStorageUrl = (url?: string | null): string | null => {
       if (hostname.includes("riwaq-academy.org")) {
         base = "https://api.riwaq-academy.org";
       } else if (hostname.includes("nip.io")) {
-        base = `https://api.${hostname.replace(/^(?:[a-zA-Z0-9-]+\.)*(nip\.io)$/, "$1")}`;
+        const nipHost = hostname.replace(/^(?:[a-zA-Z0-9-]+\.)*(nip\.io)$/, "$1");
+        base = `https://api.${nipHost}`;
+      } else if (process.env.NEXT_PUBLIC_API_URL && !process.env.NEXT_PUBLIC_API_URL.includes("localhost")) {
+        base = process.env.NEXT_PUBLIC_API_URL;
       } else {
         base = "http://localhost:4000";
       }
     } else {
-      // Server-side rendering (SSR): default to production API endpoint
-      base = process.env.NODE_ENV === "production" ? "https://api.riwaq-academy.org" : "http://localhost:4000";
+      // Server-Side Rendering (SSR)
+      if (
+        process.env.NEXT_PUBLIC_ROOT_DOMAIN?.includes("riwaq-academy.org") ||
+        process.env.ROOT_DOMAIN?.includes("riwaq-academy.org") ||
+        process.env.NODE_ENV === "production"
+      ) {
+        base = "https://api.riwaq-academy.org";
+      } else {
+        base = "http://localhost:4000";
+      }
     }
   }
 
   let originBase = base.replace(/\/$/, "");
+  // Strip API path suffixes if accidentally included in base URL
+  originBase = originBase.replace(/\/api(?:\/v1)?$/i, "");
   if (originBase.endsWith("/riwaq-storage-bucket")) {
     originBase = originBase.slice(0, -"/riwaq-storage-bucket".length);
   }

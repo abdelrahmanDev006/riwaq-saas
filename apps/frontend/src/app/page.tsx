@@ -7,6 +7,7 @@ import { getTenantUrl } from "@/lib/tenantUrl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import Reveal from "@/components/Reveal";
 import RiwaqLogo from "@/components/RiwaqLogo";
+import { resolveStorageUrl } from "@/lib/storage";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -258,22 +259,7 @@ function SectionHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: 
 }
 
 const resolveAvatarSrc = (avatarUrl?: string | null): string | null => {
-  if (!avatarUrl) return null;
-  if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://") || avatarUrl.startsWith("data:")) {
-    return avatarUrl;
-  }
-  const apiBase = typeof window !== "undefined" && window.location.hostname.includes("riwaq-academy.org")
-    ? "https://api.riwaq-academy.org"
-    : process.env.NEXT_PUBLIC_STORAGE_BASE_URL || "http://localhost:4000";
-
-  const cleanBase = apiBase.replace(/\/$/, "");
-  if (avatarUrl.startsWith("tenants/")) {
-    return `${cleanBase}/riwaq-storage-bucket/${avatarUrl}`;
-  }
-  if (avatarUrl.startsWith("/")) {
-    return `${cleanBase}${avatarUrl}`;
-  }
-  return `${cleanBase}/${avatarUrl}`;
+  return resolveStorageUrl(avatarUrl);
 };
 
 export default function SaaSLandingPage() {
