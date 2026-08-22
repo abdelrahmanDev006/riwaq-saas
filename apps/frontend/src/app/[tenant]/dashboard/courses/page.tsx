@@ -7,13 +7,62 @@ import { resolveStorageUrl } from "@/lib/storage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PaginationBar from "@/components/PaginationBar";
-import { Image as ImageIcon, Camera, Trash2, Sparkles } from "lucide-react";
+import {
+  BookOpen,
+  Plus,
+  Search,
+  Eye,
+  EyeOff,
+  Edit3,
+  Trash2,
+  Layers,
+  Video,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle,
+  Camera,
+  Image as ImageIcon,
+  ChevronLeft,
+  X,
+  Check,
+  Zap,
+} from "lucide-react";
 
 export default function CoursesListPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [meta, setMeta] = useState({ page: 1, limit: 50, total: 0 });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+
   const router = useRouter();
+
+  // Plan info
+  const [planName, setPlanName] = useState("FREE");
+  const [planCoursesLimit, setPlanCoursesLimit] = useState(999);
+
+  // Modals
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [limitError, setLimitError] = useState<string | null>(null);
+
+  // New Course Form
+  const [newTitle, setNewTitle] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [newPrice, setNewPrice] = useState("");
+  const [newThumbnailUrl, setNewThumbnailUrl] = useState<string | null>(null);
+  const [newThumbnailPreview, setNewThumbnailPreview] = useState<string | null>(null);
+  const [uploadingNewThumbnail, setUploadingNewThumbnail] = useState(false);
+  const newThumbnailInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Confirmation modal
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    actionText?: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   useEffect(() => {
     fetchCourses();
@@ -26,7 +75,7 @@ export default function CoursesListPage() {
       setPlanName(res.data?.tenant?.plan || "FREE");
       setPlanCoursesLimit(res.data?.usage?.coursesLimit ?? 999);
     } catch {
-      // Non-critical: fall back to not blocking
+      // Non-critical
     }
   };
 
@@ -41,23 +90,6 @@ export default function CoursesListPage() {
       setLoading(false);
     }
   };
-
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newDescription, setNewDescription] = useState("");
-  const [newPrice, setNewPrice] = useState("");
-  const [newThumbnailUrl, setNewThumbnailUrl] = useState<string | null>(null);
-  const [newThumbnailPreview, setNewThumbnailPreview] = useState<string | null>(null);
-  const [uploadingNewThumbnail, setUploadingNewThumbnail] = useState(false);
-  const newThumbnailInputRef = useRef<HTMLInputElement | null>(null);
-
-  const [creating, setCreating] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; actionText?: string; onConfirm: () => void } | null>(null);
-  const [showLimitModal, setShowLimitModal] = useState(false);
-  const [planName, setPlanName] = useState("FREE");
-  const [planCoursesLimit, setPlanCoursesLimit] = useState(999);
-
-  const [limitError, setLimitError] = useState<string | null>(null);
 
   const planLabel = (plan: string) => {
     switch (plan) {
@@ -138,7 +170,7 @@ export default function CoursesListPage() {
         description: newDescription.trim(),
         price: Number(newPrice || 0),
         thumbnailUrl: newThumbnailUrl || null,
-        isPublished: false
+        isPublished: false,
       });
       if (res.data.course) {
         window.dispatchEvent(new Event("riwaq:planUpdated"));
@@ -161,264 +193,434 @@ export default function CoursesListPage() {
 
   const handleDelete = (id: string, title: string) => {
     setConfirmAction({
-      title: "حذف المحاضرة",
-      message: `هل أنت تأكد من رغبتك في حذف محاضرة "${title}" بجميع محتوياتها؟ لا يمكن التراجع عن هذا الإجراء.`,
+      title: "حذف المحاضرة نهائياً",
+      message: `هل أنت متأكد من رغبتك في حذف محاضرة "${title}" بجميع وحداتها ودروسها؟ لا يمكن التراجع عن هذا الإجراء.`,
       actionText: "حذف المحاضرة",
       onConfirm: async () => {
         try {
           await api.delete(`/courses/${id}`);
           window.dispatchEvent(new Event("riwaq:planUpdated"));
-          setCourses(prev => prev.filter(c => c.id !== id));
+          setCourses((prev) => prev.filter((c) => c.id !== id));
         } catch (error) {
           console.error("Failed to delete course", error);
         } finally {
           setConfirmAction(null);
         }
-      }
+      },
     });
   };
 
   const togglePublish = async (id: string, currentState: boolean) => {
     try {
       await api.put(`/courses/${id}`, { isPublished: !currentState });
-      setCourses(prev => prev.map(c => c.id === id ? { ...c, isPublished: !currentState } : c));
+      setCourses((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, isPublished: !currentState } : c))
+      );
     } catch (error) {
       console.error("Failed to toggle publish state", error);
     }
   };
 
-  if (loading) return (
-    <div className="flex h-96 items-center justify-center">
-      <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
-    </div>
+  // Filtered courses
+  const filteredCourses = courses.filter((course) => {
+    const matchesSearch =
+      !searchQuery.trim() ||
+      course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (course.description && course.description.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    if (!matchesSearch) return false;
+    if (statusFilter === "PUBLISHED") return course.isPublished;
+    if (statusFilter === "DRAFT") return !course.isPublished;
+    return true;
+  });
+
+  const publishedCount = courses.filter((c) => c.isPublished).length;
+  const draftCount = courses.filter((c) => !c.isPublished).length;
+  const totalLessonsCount = courses.reduce(
+    (acc, c) =>
+      acc +
+      (c.modules || []).reduce(
+        (mAcc: number, m: any) => mAcc + (m.lessons?.length || m._count?.lessons || 0),
+        0
+      ),
+    0
   );
 
-  return (
-    <div className="space-y-8 max-w-6xl mx-auto text-foreground relative">
-      <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay pointer-events-none rounded-[3rem]"></div>
-      <header className="flex justify-between items-center bg-surface p-8 rounded-[2.5rem] border border-border-ui shadow-sm glass-panel">
-        <div>
-          <h1 className="text-3xl font-black text-foreground tracking-tight">
-            إدارة المحاضرات
-          </h1>
-          <p className="text-muted mt-2 font-medium">قم بإنشاء، تعديل، وإدارة جميع المحاضرات الخاصة بك.</p>
+  if (loading) {
+    return (
+      <div className="w-full space-y-6 animate-pulse font-sans">
+        <div className="h-16 bg-surface-hover/70 rounded-2xl border border-border-ui"></div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-24 bg-surface-hover/70 rounded-2xl border border-border-ui"></div>
+          ))}
         </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-64 bg-surface-hover/70 rounded-2xl border border-border-ui"></div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full space-y-6 font-sans">
+      {/* ===== 1. HEADER BAR ===== */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-6 h-6 text-purple-600" />
+            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">المحاضرات والدورات</h1>
+            <span className="text-xs font-black bg-purple-500/10 text-purple-700 dark:text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/20">
+              {courses.length} دورة
+            </span>
+          </div>
+          <p className="text-xs text-muted font-medium">
+            إنشاء، تنظيم، ونشر المحاضرات، إدارة الفصول والدروس ورفع المواد العلمية.
+          </p>
+        </div>
+
         <button
           onClick={handleOpenCreate}
-          className="gradient-primary hover:gradient-primary-hover text-white px-6 py-3.5 rounded-[2rem] font-bold text-sm shadow-md shadow-primary-500/20 transition-all flex items-center gap-2"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 active:scale-95 text-white text-xs font-black shadow-xs transition-all shrink-0"
         >
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg>
-          محاضرة جديدة
+          <Plus className="w-4 h-4 stroke-[3]" />
+          <span>محاضرة جديدة</span>
         </button>
-      </header>
+      </div>
 
-      {courses.length === 0 ? (
-        <div className="text-center py-20 bg-surface rounded-[2.5rem] border border-border-ui shadow-sm glass-panel">
-          <h3 className="text-2xl font-black text-foreground">لا توجد محاضرات بعد!</h3>
-          <p className="text-muted mt-2 mb-6 font-medium">ابدأ بإنشاء أول محاضرة لك وانطلق في رحلتك التعليمية.</p>
-          <button onClick={handleOpenCreate} className="text-success-500 font-black text-base hover:underline">
-            إنشاء محاضرتك الأولى الآن &rarr;
+      {/* ===== 2. COURSES SUMMARY STATS ===== */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Total Courses */}
+        <div className="p-4 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">إجمالي الدورات</span>
+            <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center border border-purple-500/20">
+              <BookOpen className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-foreground">{courses.length}</p>
+          <p className="text-[11px] text-muted font-medium">كورس ومحاضرة في منصتك</p>
+        </div>
+
+        {/* Published */}
+        <div className="p-4 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">المنشور للطلاب</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">{publishedCount}</p>
+          <p className="text-[11px] text-muted font-medium">متاحة للشراء والتسجيل الآن</p>
+        </div>
+
+        {/* Drafts */}
+        <div className="p-4 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">المسودات غير المنشورة</span>
+            <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20">
+              <EyeOff className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">{draftCount}</p>
+          <p className="text-[11px] text-muted font-medium">قيد الإعداد ولم تُنشر للطلاب</p>
+        </div>
+
+        {/* Total Lessons */}
+        <div className="p-4 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">إجمالي الدروس</span>
+            <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20">
+              <Video className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-foreground">{totalLessonsCount}</p>
+          <p className="text-[11px] text-muted font-medium">درس وفيديو تعليمي مسجل</p>
+        </div>
+      </div>
+
+      {/* ===== 3. FILTER AND SEARCH BAR ===== */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-ui shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        {/* Status Tabs */}
+        <div className="inline-flex items-center p-1 rounded-xl bg-surface-hover border border-border-ui/80 self-start">
+          <button
+            onClick={() => setStatusFilter("ALL")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === "ALL"
+                ? "bg-surface text-foreground shadow-xs font-black"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            كافة الدورات ({courses.length})
+          </button>
+
+          <button
+            onClick={() => setStatusFilter("PUBLISHED")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === "PUBLISHED"
+                ? "bg-surface text-emerald-600 dark:text-emerald-400 shadow-xs font-black"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            المنشورة ({publishedCount})
+          </button>
+
+          <button
+            onClick={() => setStatusFilter("DRAFT")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              statusFilter === "DRAFT"
+                ? "bg-surface text-amber-600 dark:text-amber-400 shadow-xs font-black"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            المسودات ({draftCount})
           </button>
         </div>
+
+        {/* Search */}
+        <div className="relative max-w-sm w-full">
+          <Search className="w-4 h-4 text-muted absolute right-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="ابحث عن دورة أو محاضرة..."
+            className="w-full bg-background border border-border-ui rounded-xl pr-10 pl-8 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500 transition-colors shadow-2xs"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground text-xs"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ===== 4. COURSES GRID ===== */}
+      {filteredCourses.length === 0 ? (
+        <div className="p-12 rounded-2xl bg-surface border border-border-ui text-center space-y-3 shadow-xs">
+          <BookOpen className="w-12 h-12 text-muted mx-auto opacity-40" />
+          <h3 className="text-base font-black text-foreground">لا توجد محاضرات مطابقة</h3>
+          <p className="text-xs text-muted max-w-sm mx-auto">
+            {searchQuery
+              ? "لم يتم العثور على أي دورة تطابق بحثك. جرب كتابة كلمات مختلفة."
+              : "لم تقم بإنشاء أي محاضرات بعد. انقر على الزر بالأسفل لإنشاء محاضرتك الأولى."}
+          </p>
+          {!searchQuery && (
+            <button
+              onClick={handleOpenCreate}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-black shadow-xs transition-all mt-2"
+            >
+              <Plus className="w-4 h-4" />
+              <span>إنشاء أول محاضرة</span>
+            </button>
+          )}
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {courses.map(course => (
-            <div key={course.id} className="bg-surface border border-border-ui rounded-[2.5rem] p-6 md:p-8 shadow-sm hover:shadow-md transition-all group flex flex-col justify-between glass-panel overflow-hidden">
-              <div>
-                {/* Course Cover Image Banner */}
-                {course.thumbnailUrl && resolveStorageUrl(course.thumbnailUrl) ? (
-                  <div className="relative w-full h-44 rounded-2xl overflow-hidden mb-5 border border-border-ui/60 bg-black/5">
-                    <img 
-                      src={resolveStorageUrl(course.thumbnailUrl)!} 
-                      alt={course.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute top-3 right-3">
-                      <div className={`px-3 py-1 rounded-full text-xs font-black backdrop-blur-md border shadow-xs ${course.isPublished ? 'bg-success-500/90 text-white border-success-400' : 'bg-slate-900/80 text-white border-white/20'}`}>
-                        {course.isPublished ? 'منشور للطلاب ✓' : 'مسودة مخفية'}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredCourses.map((course) => {
+            const lessonsCount = (course.modules || []).reduce(
+              (acc: number, m: any) => acc + (m.lessons?.length || m._count?.lessons || 0),
+              0
+            );
+            const thumbUrl = course.thumbnailUrl ? resolveStorageUrl(course.thumbnailUrl) : null;
+
+            return (
+              <div
+                key={course.id}
+                className="rounded-2xl bg-surface border border-border-ui shadow-2xs hover:shadow-md hover:border-primary-500/30 transition-all flex flex-col justify-between overflow-hidden group"
+              >
+                <div>
+                  {/* Thumbnail / Header Preview */}
+                  <div className="relative w-full h-44 bg-surface-hover overflow-hidden border-b border-border-ui">
+                    {thumbUrl ? (
+                      <img
+                        src={thumbUrl}
+                        alt={course.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-tr from-primary-950/30 to-indigo-950/20 flex flex-col items-center justify-center text-muted gap-2">
+                        <BookOpen className="w-10 h-10 opacity-30 text-primary-500" />
+                        <span className="text-[11px] font-bold opacity-60">لا يوجد غلاف محدد</span>
+                      </div>
+                    )}
+
+                    {/* Publication Status Badge */}
+                    <div className="absolute top-3 right-3 z-10">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow-xs backdrop-blur-md border ${
+                          course.isPublished
+                            ? "bg-emerald-500/90 text-white border-emerald-400/50"
+                            : "bg-slate-900/85 text-slate-200 border-white/20"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            course.isPublished ? "bg-white animate-pulse" : "bg-slate-400"
+                          }`}
+                        ></span>
+                        {course.isPublished ? "منشور للطلاب" : "مسودة مؤقتة"}
+                      </span>
+                    </div>
+
+                    {/* Price Tag Badge */}
+                    <div className="absolute top-3 left-3 z-10">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-surface/90 text-foreground backdrop-blur-md border border-border-ui shadow-xs">
+                        {course.price ? `${course.price} ج.م` : "مجانية"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Course Body Info */}
+                  <div className="p-4 space-y-3">
+                    <div>
+                      <h3 className="font-black text-foreground text-base group-hover:text-primary-600 transition-colors line-clamp-1">
+                        {course.title}
+                      </h3>
+                      <p className="text-xs text-muted line-clamp-2 mt-1 leading-relaxed">
+                        {course.description || "لا يوجد وصف مدخل لهذه الدورة بعد..."}
+                      </p>
+                    </div>
+
+                    {/* Meta Info (Units & Lessons) */}
+                    <div className="flex items-center gap-3 text-xs text-muted font-medium pt-1">
+                      <div className="flex items-center gap-1">
+                        <Layers className="w-3.5 h-3.5 text-muted" />
+                        <span>{course.modules?.length || 0} وحدات</span>
+                      </div>
+                      <span>•</span>
+                      <div className="flex items-center gap-1">
+                        <Video className="w-3.5 h-3.5 text-muted" />
+                        <span>{lessonsCount} دروس</span>
                       </div>
                     </div>
                   </div>
-                ) : (
-                  <div className="flex justify-between items-start mb-4">
-                    <div className={`px-3 py-1 rounded-full text-xs font-black border ${course.isPublished ? 'bg-success-500/10 text-success-500 border-success-500/20' : 'bg-background text-muted border-border-ui'}`}>
-                      {course.isPublished ? 'منشور للطلاب ✓' : 'مسودة مخفية'}
-                    </div>
-                    <button onClick={() => handleDelete(course.id, course.title)} className="text-rose-400 hover:text-danger-500 hover:bg-danger-500/10 p-2 rounded-xl transition-colors" title="مسح الكورس">
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                </div>
+
+                {/* Card Footer Actions */}
+                <div className="p-4 pt-0 space-y-2 border-t border-border-ui/60 mt-3 pt-3">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/dashboard/courses/${course.id}`}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-primary-600 hover:bg-primary-700 active:scale-95 text-white text-xs font-black shadow-xs transition-all"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>تعديل وبناء المحتوى</span>
+                    </Link>
+
+                    <button
+                      onClick={() => togglePublish(course.id, course.isPublished)}
+                      className={`p-2 rounded-xl border text-xs font-bold transition-all ${
+                        course.isPublished
+                          ? "bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/20"
+                          : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                      }`}
+                      title={course.isPublished ? "إخفاء الدورة عن الطلاب" : "نشر الدورة للطلاب"}
+                    >
+                      {course.isPublished ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+
+                    <button
+                      onClick={() => handleDelete(course.id, course.title)}
+                      className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-all"
+                      title="حذف الدورة نهائياً"
+                    >
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                )}
-
-                {course.thumbnailUrl && resolveStorageUrl(course.thumbnailUrl) && (
-                  <div className="flex justify-end mb-2">
-                    <button onClick={() => handleDelete(course.id, course.title)} className="text-rose-400 hover:text-danger-500 hover:bg-danger-500/10 p-1.5 rounded-xl transition-colors" title="مسح الكورس">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                    </button>
-                  </div>
-                )}
-
-                <h3 className="text-2xl font-black text-foreground mb-2 truncate">{course.title}</h3>
-                <p className="text-muted text-sm mb-4 line-clamp-2">{course.description || "لا يوجد وصف لهذه الدورة حتى الآن..."}</p>
-                
-                <div className="flex flex-wrap items-center gap-3 text-xs text-muted mb-6 font-medium">
-                  {(() => {
-                    const totalLessons = (course.modules || []).reduce(
-                      (acc: number, m: any) => acc + (m._count?.lessons || 0),
-                      0
-                    );
-                    return (
-                      <>
-                        <div className="flex items-center gap-1.5 bg-background border border-border-ui text-muted px-3 py-1.5 rounded-xl font-bold">
-                          <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                          <span>{course.modules?.length || 0} وحدات</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 bg-background border border-border-ui text-muted px-3 py-1.5 rounded-xl font-bold">
-                          <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                          <span>{totalLessons} دروس</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 bg-success-500/10 text-success-500 border border-success-500/20 px-3 py-1.5 rounded-xl font-bold ms-auto">
-                          <span>{course.price ? `${course.price} ج.م` : 'مجانية'}</span>
-                        </div>
-                      </>
-                    );
-                  })()}
                 </div>
               </div>
-
-              <div className="flex items-center gap-3 pt-4 border-t border-border-ui">
-                <button
-                  onClick={() => togglePublish(course.id, course.isPublished)}
-                  className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all border shadow-sm ${
-                    course.isPublished 
-                      ? 'bg-warning-500/10 text-warning-500 border-warning-500/20 hover:bg-amber-100' 
-                      : 'bg-success-500/10 text-success-500 border-success-500/20 hover:bg-success-500/20'
-                  }`}
-                >
-                  {course.isPublished ? 'إخفاء المحاضرة' : 'نشر المحاضرة'}
-                </button>
-                <Link
-                  href={`/dashboard/courses/${course.id}`}
-                  className="flex-1 py-2.5 gradient-primary text-white rounded-xl text-xs font-bold text-center shadow-md shadow-primary-500/20 hover:gradient-primary-hover transition-all"
-                >
-                  تعديل وبناء المحتوى
-                </Link>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
+      {/* Pagination Bar */}
       <PaginationBar meta={meta} onPageChange={(p) => fetchCourses(p)} />
 
-      {/* COURSE LIMIT MODAL */}
-      {showLimitModal && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
-          <div className="bg-surface border border-border-ui rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl space-y-6 text-foreground text-center glass-panel">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-warning-500/10 text-warning-600 border border-warning-500/20 flex items-center justify-center"><svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg></div>
-            <div className="space-y-2">
-              <h3 className="text-2xl font-black text-foreground">لا يمكنك إضافة كورس آخر</h3>
-              <p className="text-sm font-medium text-muted leading-relaxed">
-                باقتك الحالية <span className="font-black text-foreground">{planLabel(planName)}</span> تسمح بحد أقصى{" "}
-                <span className="font-black text-foreground">{planCoursesLimit === 1 ? "كورس واحد" : `${planCoursesLimit} كورسات`}</span>.
-                قم بترقية باقتك لإضافة المزيد من المحاضرات.
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <Link
-                href="/dashboard/subscription"
-                className="flex-1 py-3 gradient-primary hover:gradient-primary-hover text-white font-black rounded-xl text-sm shadow-md shadow-primary-500/20"
-              >
-                ترقية الباقة الآن
-              </Link>
-              <button
-                type="button"
-                onClick={() => setShowLimitModal(false)}
-                className="flex-1 py-3 text-sm font-bold text-muted hover:bg-surface-hover rounded-xl border border-border-ui"
-              >
-                إغلاق
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* CREATE COURSE MODAL */}
+      {/* ===== CREATE COURSE MODAL ===== */}
       {showCreateModal && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
-          <div className="bg-surface border border-border-ui rounded-[2.5rem] p-8 md:p-10 max-w-lg w-full shadow-2xl space-y-6 text-foreground glass-panel">
-            <div className="flex items-center justify-between border-b border-border-ui pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-primary-500/10 border border-primary-500/20 text-primary-600 flex items-center justify-center">
+        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-surface border border-border-ui rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4 text-foreground">
+            <div className="flex items-center justify-between border-b border-border-ui pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-primary-500/10 border border-primary-500/20 text-primary-600 flex items-center justify-center">
                   <Sparkles className="w-4 h-4" />
                 </div>
-                <h3 className="text-2xl font-black text-foreground">إنشاء محاضرة جديدة</h3>
+                <h3 className="text-base font-black text-foreground">إنشاء محاضرة / دورة جديدة</h3>
               </div>
-              <button 
-                onClick={() => { setShowCreateModal(false); setLimitError(null); }}
-                className="p-2 text-muted hover:text-muted hover:bg-surface-hover rounded-xl"
+              <button
+                onClick={() => {
+                  setShowCreateModal(false);
+                  setLimitError(null);
+                }}
+                className="w-7 h-7 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover flex items-center justify-center"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {limitError && (
-              <div className="p-4 bg-danger-500/10 border border-danger-500/20 rounded-[2rem] text-danger-500 text-xs font-bold space-y-1">
-                <p className="flex items-center gap-2 text-sm font-black text-rose-900">
-                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-600 dark:text-rose-400 text-xs font-bold space-y-1">
+                <p className="flex items-center gap-1.5 font-black">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>تعذر إنشاء المحاضرة</span>
                 </p>
-                <p className="leading-relaxed opacity-90">{limitError}</p>
+                <p className="opacity-90 leading-relaxed">{limitError}</p>
               </div>
             )}
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">عنوان المحاضرة *</label>
+                <label className="block text-xs font-bold text-muted mb-1">عنوان المحاضرة *</label>
                 <input
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="مثال: مقدمة في الفيزياء الحديثة"
-                  className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
+                  placeholder="مثال: الباب الأول - الفيزياء الكهربية"
+                  className="w-full bg-background border border-border-ui rounded-xl px-3.5 py-2 text-xs font-medium focus:outline-none focus:border-primary-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">وصف المحاضرة (اختياري)</label>
+                <label className="block text-xs font-bold text-muted mb-1">وصف المحاضرة (اختياري)</label>
                 <textarea
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   placeholder="اكتب نبذة مختصرة عن محتوى المحاضرة..."
                   rows={2}
-                  className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
+                  className="w-full bg-background border border-border-ui rounded-xl px-3.5 py-2 text-xs font-medium focus:outline-none focus:border-primary-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-muted mb-1.5">سعر المحاضرة (بالجنيه المصري)</label>
+                <label className="block text-xs font-bold text-muted mb-1">سعر المحاضرة (بالجنيه المصري)</label>
                 <input
                   type="number"
                   value={newPrice}
                   onChange={(e) => setNewPrice(e.target.value)}
                   placeholder="0 (مجانية)"
-                  className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600"
+                  className="w-full bg-background border border-border-ui rounded-xl px-3.5 py-2 text-xs font-medium focus:outline-none focus:border-primary-500"
                 />
               </div>
 
               {/* Cover Image Upload in Create Modal */}
               <div>
-                <label className="block text-xs font-bold text-muted mb-1.5 flex items-center justify-between">
+                <label className="block text-xs font-bold text-muted mb-1 flex items-center justify-between">
                   <span>صورة غلاف المحاضرة (اختياري)</span>
-                  <span className="text-[10px] text-muted">JPG, PNG, WebP (بحد أقصى 5MB)</span>
+                  <span className="text-[10px] text-muted">JPG, PNG (بحد أقصى 5MB)</span>
                 </label>
-                
+
                 {newThumbnailPreview ? (
-                  <div className="relative w-full h-36 rounded-xl overflow-hidden border border-border-ui bg-black/5 group/newthumb">
-                    <img 
-                      src={newThumbnailPreview} 
-                      alt="غلاف المحاضرة" 
+                  <div className="relative w-full h-32 rounded-xl overflow-hidden border border-border-ui bg-black/5 group/newthumb">
+                    <img
+                      src={newThumbnailPreview}
+                      alt="غلاف المحاضرة"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/newthumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
@@ -426,7 +628,7 @@ export default function CoursesListPage() {
                         type="button"
                         onClick={() => newThumbnailInputRef.current?.click()}
                         disabled={uploadingNewThumbnail}
-                        className="px-3 py-1.5 bg-white text-slate-900 rounded-xl text-xs font-black shadow-md flex items-center gap-1.5"
+                        className="px-3 py-1.5 bg-white text-slate-900 rounded-lg text-xs font-black shadow-md flex items-center gap-1"
                       >
                         <Camera className="w-3.5 h-3.5" />
                         <span>تغيير</span>
@@ -438,7 +640,7 @@ export default function CoursesListPage() {
                           setNewThumbnailPreview(null);
                         }}
                         disabled={uploadingNewThumbnail}
-                        className="px-3 py-1.5 bg-rose-600 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5"
+                        className="px-3 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-black shadow-md flex items-center gap-1"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>إزالة</span>
@@ -446,9 +648,9 @@ export default function CoursesListPage() {
                     </div>
                   </div>
                 ) : (
-                  <div 
+                  <div
                     onClick={() => !uploadingNewThumbnail && newThumbnailInputRef.current?.click()}
-                    className="w-full h-24 border-2 border-dashed border-border-ui hover:border-primary-500/50 rounded-xl p-3 flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:bg-primary-50/20"
+                    className="w-full h-20 border-2 border-dashed border-border-ui hover:border-primary-500/50 rounded-xl p-3 flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:bg-primary-50/20"
                   >
                     {uploadingNewThumbnail ? (
                       <div className="flex items-center gap-2">
@@ -458,13 +660,13 @@ export default function CoursesListPage() {
                     ) : (
                       <div className="flex items-center gap-2 text-muted">
                         <ImageIcon className="w-4 h-4 text-primary-600" />
-                        <span className="text-xs font-bold text-foreground">اضغط لاختيار صورة غلاف المحاضرة</span>
+                        <span className="text-xs font-bold text-foreground">اضغط لاختيار صورة الغلاف</span>
                       </div>
                     )}
                   </div>
                 )}
 
-                <input 
+                <input
                   ref={newThumbnailInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -477,11 +679,11 @@ export default function CoursesListPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-ui">
+            <div className="flex items-center gap-2 pt-3 border-t border-border-ui">
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="px-5 py-3 text-sm font-bold text-muted hover:bg-surface-hover rounded-xl"
+                className="flex-1 py-2 text-xs font-bold text-muted hover:bg-surface-hover rounded-xl border border-border-ui"
               >
                 إلغاء
               </button>
@@ -489,7 +691,7 @@ export default function CoursesListPage() {
                 type="button"
                 onClick={handleCreateCourse}
                 disabled={creating || !newTitle.trim()}
-                className="px-6 py-3 gradient-primary text-white font-bold rounded-xl text-sm shadow-md disabled:opacity-50"
+                className="flex-1 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs shadow-sm disabled:opacity-50"
               >
                 {creating ? "جاري الإنشاء..." : "إنشاء وبدء إضافة الدروس"}
               </button>
@@ -499,27 +701,66 @@ export default function CoursesListPage() {
         document.body
       )}
 
-      {/* CONFIRMATION MODAL */}
-      {confirmAction && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
-          <div className="bg-surface border border-border-ui rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl space-y-6 text-foreground text-center glass-panel">
-            <div className="w-16 h-16 bg-danger-500/10 border border-danger-500/20 text-danger-500 rounded-full flex items-center justify-center mx-auto"><svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg></div>
-            <div>
-              <h3 className="text-2xl font-black text-foreground mb-2">{confirmAction.title}</h3>
-              <p className="text-sm font-medium text-muted leading-relaxed">{confirmAction.message}</p>
+      {/* ===== COURSE LIMIT MODAL ===== */}
+      {showLimitModal && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-surface border border-border-ui rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 text-foreground text-center">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center">
+              <Zap className="w-6 h-6" />
             </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
+            <div className="space-y-1">
+              <h3 className="text-base font-black text-foreground">بلغت الحد الأقصى للمحاضرات</h3>
+              <p className="text-xs text-muted leading-relaxed">
+                باقتك الحالية <span className="font-bold text-foreground">({planLabel(planName)})</span> تسمح بحد أقصى{" "}
+                <span className="font-bold text-foreground">
+                  {planCoursesLimit === 1 ? "كورس واحد" : `${planCoursesLimit} كورسات`}
+                </span>
+                . يمكنك ترقية الباقة لإنشاء عدد غير محدود من المحاضرات.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowLimitModal(false)}
+                className="flex-1 py-2 text-xs font-bold text-muted hover:bg-surface-hover rounded-xl border border-border-ui"
+              >
+                إغلاق
+              </button>
+              <Link
+                href="/dashboard/subscription"
+                className="flex-1 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs shadow-sm"
+              >
+                ترقية الباقة الآن
+              </Link>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ===== CONFIRMATION MODAL ===== */}
+      {confirmAction && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-surface border border-border-ui rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 text-foreground text-center">
+            <div className="w-12 h-12 bg-rose-500/10 border border-rose-500/20 text-rose-600 rounded-xl flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-foreground mb-1">{confirmAction.title}</h3>
+              <p className="text-xs text-muted leading-relaxed">{confirmAction.message}</p>
+            </div>
+            <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="flex-1 py-3 text-sm font-bold text-muted hover:bg-surface-hover rounded-xl border border-border-ui glass-panel"
+                className="flex-1 py-2 text-xs font-bold text-muted hover:bg-surface-hover rounded-xl border border-border-ui"
               >
                 إلغاء
               </button>
               <button
                 type="button"
                 onClick={confirmAction.onConfirm}
-                className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm shadow-md"
+                className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-sm"
               >
                 {confirmAction.actionText || "تأكيد"}
               </button>
