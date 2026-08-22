@@ -163,20 +163,20 @@ export default function PricingPage() {
           <Reveal>
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary-200 dark:border-primary-500/20 bg-primary-50 dark:bg-primary-500/10 text-xs font-bold text-primary-700 dark:text-primary-300">
               <Sparkles className="w-3.5 h-3.5 text-primary-600" />
-              <span>اشتراكات واضحة بدون أي عمولات خفية</span>
+              <span>باقات وأسعار أكاديمية رِواق التعليمية • Riwaq Academy</span>
             </div>
           </Reveal>
 
           <Reveal delay={100}>
             <h1 className="text-4xl md:text-5xl font-black leading-tight tracking-tight text-foreground text-balance">
-              استثمر في نمو أكاديميتك
-              <span className="block text-primary-600 dark:text-primary-400 py-1">بالباقة التي تناسب تطلعاتك</span>
+              باقات أسعار أكاديمية رِواق التعليمية
+              <span className="block text-primary-600 dark:text-primary-400 py-1">استثمر في نمو أكاديميتك الذكية</span>
             </h1>
           </Reveal>
 
           <Reveal delay={200}>
             <p className="text-base md:text-lg text-muted max-w-2xl mx-auto font-medium leading-relaxed">
-              ابدأ مجاناً 7 أيام كاملة، ثم اختر باقتك المفضلة واستقبل 100% من أرباحك مباشرة في محفظتك.
+              ابدأ تجربتك المجانية في أكاديمية رِواق (Riwaq Academy) لمدة 7 أيام كاملة، ثم اختر باقتك المفضلة واستقبل 100% من أرباحك مباشرة دون أي عمولات.
             </p>
           </Reveal>
 

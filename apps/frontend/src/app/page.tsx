@@ -604,20 +604,20 @@ export default function SaaSLandingPage() {
             <Reveal>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary-200 dark:border-primary-500/20 bg-primary-50 dark:bg-primary-500/10 text-xs font-bold text-primary-700 dark:text-primary-300">
                 <span className="w-2 h-2 rounded-full bg-primary-600 animate-pulse"></span>
-                <span>الصرح السحابي الأول لصناع المعرفة والأكاديميات</span>
+                <span>أكاديمية رِواق التعليمية • Riwaq Academy</span>
               </div>
             </Reveal>
 
             <Reveal delay={100}>
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-black leading-[1.18] tracking-tight text-foreground text-balance">
-                ابنِ صرحك التعليمي المستقل
-                <span className="block text-primary-600 dark:text-primary-400 py-1">بكامل هويتك وحريتك المالية</span>
+                أكاديمية رِواق التعليمية
+                <span className="block text-primary-600 dark:text-primary-400 py-1">ابنِ صرحك التعليمي المستقل بأمان</span>
               </h1>
             </Reveal>
 
             <Reveal delay={200}>
               <p className="text-lg md:text-xl text-muted max-w-2xl mx-auto lg:mx-0 font-medium leading-relaxed">
-                منصة سحابية متكاملة بنطاقك الخاص، تدعم الدفع المباشر عبر محافظ الهاتف دون أي عمولات، مع حماية مشددة للمحاضرات بعلامة مائية ذكية.
+                أكاديمية رِواق (Riwaq Academy) — المنصة السحابية المتكاملة لإنشاء وإدارة أكاديميتك التعليمية بنطاقك الخاص، تدعم الدفع المباشر عبر فودافون كاش وإنستاباي بنسبة 100% دون أي عمولات، مع حماية مشددة للمحاضرات بعلامة مائية ذكية.
               </p>
             </Reveal>
 
@@ -1472,7 +1472,7 @@ export default function SaaSLandingPage() {
           <div className="space-y-4">
             <RiwaqLogo showText size="lg" />
             <p className="text-xs text-white/70 leading-relaxed font-medium">
-              الصرح السحابي لتمكين المعلمين وصناع المحتوى من بناء وإدارة الأكاديميات التعليمية المستقلة بأعلى معايير الأمان والربحية.
+              أكاديمية رِواق التعليمية (Riwaq Academy) — الصرح السحابي لتمكين المعلمين وصناع المحتوى من بناء وإدارة الأكاديميات التعليمية المستقلة بأعلى معايير الأمان والربحية.
             </p>
             <p className="flex items-center gap-2 text-xs font-bold text-success-400">
               <span className="w-2 h-2 rounded-full bg-success-400 animate-pulse"></span>
@@ -1511,7 +1511,7 @@ export default function SaaSLandingPage() {
 
         <div className="border-t border-white/10">
           <div className="max-w-7xl mx-auto px-5 py-5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-medium text-white/60">
-            <p>© {new Date().getFullYear()} منصة رِواق التعليمية. جميع الحقوق محفوظة.</p>
+            <p>© {new Date().getFullYear()} أكاديمية رِواق التعليمية (Riwaq Academy). جميع الحقوق محفوظة.</p>
             <p className="flex items-center gap-1.5">
               صنع بأعلى معايير الجودة <Rocket className="w-3.5 h-3.5 text-primary-400" />
             </p>
