@@ -70,6 +70,18 @@ interface OAuthState {
   a?: string; // academy name (new teacher registration)
 }
 
+const getGoogleRedirectUri = (req: Request): string => {
+  if (env.GOOGLE_REDIRECT_URI && !env.GOOGLE_REDIRECT_URI.includes("localhost")) {
+    return env.GOOGLE_REDIRECT_URI;
+  }
+  const host = req.headers["x-forwarded-host"] || req.headers.host;
+  const proto = req.headers["x-forwarded-proto"] || (env.NODE_ENV === "production" ? "https" : "http");
+  if (typeof host === "string" && !host.includes("localhost") && !host.includes("127.0.0.1")) {
+    return `${proto}://${host}/api/v1/auth/google/callback`;
+  }
+  return env.GOOGLE_REDIRECT_URI || "https://api.riwaq-academy.org/api/v1/auth/google/callback";
+};
+
 /**
  * GET /auth/google/start?redirect_to=&tenant=&subdomain=&academyName=
  *
@@ -80,7 +92,8 @@ interface OAuthState {
 export const googleOAuthStart = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const fallback = frontendUrl() || "https://riwaq-academy.org";
-    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
+    const redirectUri = getGoogleRedirectUri(req);
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !redirectUri) {
       res.status(503).json({ error: "Google Sign-In is not configured." });
       return;
     }
@@ -96,7 +109,7 @@ export const googleOAuthStart = async (req: Request, res: Response, next: NextFu
 
     const params = new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID,
-      redirect_uri: env.GOOGLE_REDIRECT_URI,
+      redirect_uri: redirectUri,
       response_type: "code",
       scope: "openid email profile",
       state: signedState,
@@ -147,7 +160,8 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
     }
 
     try {
-      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
+      const redirectUri = getGoogleRedirectUri(req);
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !redirectUri) {
         redirectWithError(res, redirectTo, "google_not_configured");
         return;
       }
@@ -155,7 +169,7 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
       const oauthClient = new OAuth2Client({
         clientId: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
-        redirectUri: env.GOOGLE_REDIRECT_URI,
+        redirectUri,
       });
 
       const { tokens } = await oauthClient.getToken(code);

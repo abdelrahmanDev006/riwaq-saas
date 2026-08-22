@@ -8,6 +8,7 @@ RUN npm ci --workspace=apps/backend
 
 COPY packages/database ./packages/database
 COPY apps/backend ./apps/backend
+RUN rm -f apps/backend/.env apps/backend/.env.local apps/backend/.env.test
 
 # Generate Prisma Client (no DB connection required)
 RUN npm run generate -w @riwaq/database
@@ -28,6 +29,7 @@ RUN npm ci --workspace=apps/backend --omit=dev
 
 COPY packages/database ./packages/database
 COPY apps/backend ./apps/backend
+RUN rm -f apps/backend/.env apps/backend/.env.local apps/backend/.env.test
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
 COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
