@@ -268,7 +268,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       totalStudents, newStudentsThisMonth, totalCourses, activeEnrollments,
       totalRevenue, approvedPayments, quizPassRate,
       courseProgress, monthlyRevenue,
-      lessonCompletions, pendingPayments, paymentStatus,
+      lessonCompletions, totalWatchedSecondsAgg, pendingPayments, paymentStatus,
       monthlyEnrollments, quizStats, needsGradingCount,
       reviewStats, ratingDistribution,
       courseRevenueRows, courseEnrollmentRows, courseQuizRows,
@@ -362,6 +362,11 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       }),
       // Total completed lessons across the academy (engagement)
       prisma.lessonProgress.count({ where: { tenantId, completed: true } }),
+      // Total watched seconds across the academy
+      prisma.lessonProgress.aggregate({
+        where: { tenantId },
+        _sum: { watchedSeconds: true },
+      }),
       // Pending payments (amount waiting for review)
       prisma.paymentReceipt.aggregate({
         where: { tenantId, status: "PENDING" },
@@ -448,18 +453,29 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     const enrollByCourse = new Map<string | null, number>();
     for (const g of courseEnrollmentRows) enrollByCourse.set(g.courseId, g._count._all);
     const quizByCourse = new Map<string | null, { total: number; passed: number }>();
-    for (const g of courseQuizRows) quizByCourse.set(g.courseId, { total: g.total, passed: g.passed });
+    for (const row of courseQuizRows) {
+      quizByCourse.set(row.courseId, { total: row.total, passed: row.passed });
+    }
+
+    const academyTotalWatchedSeconds = totalWatchedSecondsAgg._sum.watchedSeconds || 0;
+    const totalWatchHours = Number((academyTotalWatchedSeconds / 3600).toFixed(1));
+    const totalWatchMinutes = Math.round(academyTotalWatchedSeconds / 60);
 
     const courseList = await prisma.course.findMany({
       where: { tenantId, isPublished: true },
-      select: { id: true, title: true, ratingAvg: true, ratingCount: true },
-      take: 12,
+      select: {
+        id: true,
+        title: true,
+        price: true,
+        ratingAvg: true,
+        ratingCount: true,
+      },
     });
     const completedByCourse = new Map<string, number>();
     for (const c of courseProgress) completedByCourse.set(c.id, c.completedLessons);
 
     const courses = courseList.map((c) => {
-      const quiz = quizByCourse.get(c.id);
+      const q = quizByCourse.get(c.id);
       const progress = courseProgress.find((p) => p.id === c.id);
       const totalLessons = progress?.totalLessons ?? 0;
       const completedLessons = completedByCourse.get(c.id) ?? 0;
@@ -467,15 +483,16 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       return {
         id: c.id,
         title: c.title,
-        students: enrollByCourse.get(c.id) ?? 0,
+        price: Number(c.price),
         revenue: revenueByCourse.get(c.id) ?? 0,
+        activeStudents: enrollByCourse.get(c.id) ?? 0,
+        averageRating: Number(c.ratingAvg) || 0,
+        ratingCount: c.ratingCount,
         completionRate,
         totalLessons,
         completedLessons,
-        quizPassRate: quiz && quiz.total > 0 ? Math.round((quiz.passed / quiz.total) * 100) : 0,
-        quizAttempts: quiz?.total ?? 0,
-        ratingAvg: Number(c.ratingAvg || 0),
-        ratingCount: c.ratingCount,
+        quizPassRate: q && q.total > 0 ? Math.round((q.passed / q.total) * 100) : null,
+        quizAttempts: q?.total ?? 0,
       };
     });
 
@@ -499,6 +516,8 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
         pendingPayments: pendingCount,
         pendingRevenue: Number(pendingPayments._sum.amount || 0),
         lessonCompletions,
+        totalWatchHours,
+        totalWatchMinutes,
         quizAttempts: quizStats._count._all,
         averageScore: Math.round(quizStats._avg.score || 0),
         needsGrading: needsGradingCount,
@@ -516,6 +535,256 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
 
     cacheSet(cacheKey, result, 60_000); // 60 seconds TTL
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getCourseAnalytics = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = req.tenant?.id;
+    const courseId = req.params.courseId as string;
+    if (!tenantId || !courseId) {
+      res.status(400).json({ error: "بيانات غير مكتملة." });
+      return;
+    }
+
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, tenantId },
+      include: {
+        modules: {
+          orderBy: { order: "asc" },
+          include: {
+            lessons: {
+              orderBy: { order: "asc" },
+              select: {
+                id: true,
+                title: true,
+                order: true,
+                isFreePreview: true,
+                videoUrl: true,
+              },
+            },
+          },
+        },
+        enrollments: {
+          where: { status: "ACTIVE" },
+          include: {
+            student: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                phone: true,
+                avatarUrl: true,
+                studentCode: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!course) {
+      res.status(404).json({ error: "الكورس غير موجود." });
+      return;
+    }
+
+    const allLessons = course.modules.flatMap((m) =>
+      m.lessons.map((l) => ({ ...l, moduleTitle: m.title, moduleId: m.id }))
+    );
+    const lessonIds = allLessons.map((l) => l.id);
+
+    const progressRecords = lessonIds.length > 0
+      ? await prisma.lessonProgress.findMany({
+          where: {
+            tenantId,
+            lessonId: { in: lessonIds },
+          },
+          include: {
+            student: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                phone: true,
+                avatarUrl: true,
+                studentCode: true,
+              },
+            },
+          },
+        })
+      : [];
+
+    const totalLessons = allLessons.length;
+    const enrolledStudentsCount = course.enrollments.length;
+
+    const studentWatchedMap = new Map<string, {
+      student: { id: string; name: string; email: string; phone: string; avatarUrl: string | null; studentCode: string | null };
+      watchedSeconds: number;
+      completedLessonsCount: number;
+      lastWatchedAt: Date;
+    }>();
+
+    const lessonStatsMap = new Map<string, {
+      uniqueViewers: Set<string>;
+      totalWatchedSeconds: number;
+      completedCount: number;
+    }>();
+
+    for (const l of allLessons) {
+      lessonStatsMap.set(l.id, {
+        uniqueViewers: new Set<string>(),
+        totalWatchedSeconds: 0,
+        completedCount: 0,
+      });
+    }
+
+    let courseTotalWatchedSeconds = 0;
+    let courseTotalCompletions = 0;
+
+    for (const record of progressRecords) {
+      const { studentId, lessonId, watchedSeconds, completed, updatedAt, student } = record;
+      courseTotalWatchedSeconds += watchedSeconds || 0;
+      if (completed) courseTotalCompletions += 1;
+
+      if (!studentWatchedMap.has(studentId)) {
+        const enrolled = course.enrollments.find((e) => e.studentId === studentId);
+        const s = student || enrolled?.student;
+        const fullName = s ? `${s.firstName || ""} ${s.lastName || ""}`.trim() || s.email : "طالب";
+        studentWatchedMap.set(studentId, {
+          student: {
+            id: studentId,
+            name: fullName,
+            email: s?.email || "",
+            phone: s?.phone || "",
+            avatarUrl: s?.avatarUrl || null,
+            studentCode: s?.studentCode || null,
+          },
+          watchedSeconds: 0,
+          completedLessonsCount: 0,
+          lastWatchedAt: updatedAt,
+        });
+      }
+      const sEntry = studentWatchedMap.get(studentId)!;
+      sEntry.watchedSeconds += watchedSeconds || 0;
+      if (completed) sEntry.completedLessonsCount += 1;
+      if (updatedAt > sEntry.lastWatchedAt) sEntry.lastWatchedAt = updatedAt;
+
+      const lEntry = lessonStatsMap.get(lessonId);
+      if (lEntry) {
+        if ((watchedSeconds || 0) > 0 || completed) {
+          lEntry.uniqueViewers.add(studentId);
+        }
+        lEntry.totalWatchedSeconds += watchedSeconds || 0;
+        if (completed) lEntry.completedCount += 1;
+      }
+    }
+
+    const uniqueStudentsCount = studentWatchedMap.size;
+    const avgWatchedSecondsPerStudent = uniqueStudentsCount > 0
+      ? Math.round(courseTotalWatchedSeconds / uniqueStudentsCount)
+      : 0;
+
+    const possibleTotalCompletions = Math.max(1, (enrolledStudentsCount || uniqueStudentsCount || 1) * Math.max(1, totalLessons));
+    const completionPercentage = Math.min(100, Math.round((courseTotalCompletions / possibleTotalCompletions) * 100));
+
+    const lessonsAnalytics = allLessons.map((l) => {
+      const stats = lessonStatsMap.get(l.id) || { uniqueViewers: new Set(), totalWatchedSeconds: 0, completedCount: 0 };
+      const viewersCount = stats.uniqueViewers.size;
+      const targetCount = enrolledStudentsCount > 0 ? enrolledStudentsCount : Math.max(1, viewersCount);
+      const lessonCompletionRate = Math.min(100, Math.round((stats.completedCount / targetCount) * 100));
+
+      return {
+        id: l.id,
+        title: l.title,
+        moduleId: l.moduleId,
+        moduleTitle: l.moduleTitle,
+        order: l.order,
+        isFreePreview: l.isFreePreview,
+        hasVideo: !!l.videoUrl,
+        viewersCount,
+        totalWatchedSeconds: stats.totalWatchedSeconds,
+        totalWatchedMinutes: Math.round(stats.totalWatchedSeconds / 60),
+        completedCount: stats.completedCount,
+        completionRate: lessonCompletionRate,
+      };
+    });
+
+    const studentListMap = new Map<string, any>();
+
+    for (const e of course.enrollments) {
+      const watchedData = studentWatchedMap.get(e.studentId);
+      const completedCount = watchedData?.completedLessonsCount || 0;
+      const progressPercent = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
+      const fullName = `${e.student.firstName || ""} ${e.student.lastName || ""}`.trim() || e.student.email;
+
+      studentListMap.set(e.studentId, {
+        id: e.student.id,
+        name: fullName,
+        email: e.student.email,
+        phoneNumber: e.student.phone || "",
+        avatarUrl: e.student.avatarUrl,
+        studentCode: e.student.studentCode,
+        isEnrolled: true,
+        enrolledAt: e.createdAt,
+        totalWatchedSeconds: watchedData?.watchedSeconds || 0,
+        totalWatchedMinutes: Math.round((watchedData?.watchedSeconds || 0) / 60),
+        completedLessonsCount: completedCount,
+        progressPercent,
+        lastWatchedAt: watchedData?.lastWatchedAt || e.createdAt,
+      });
+    }
+
+    for (const [sId, sData] of studentWatchedMap.entries()) {
+      if (!studentListMap.has(sId)) {
+        const completedCount = sData.completedLessonsCount || 0;
+        const progressPercent = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
+        studentListMap.set(sId, {
+          id: sData.student.id,
+          name: sData.student.name,
+          email: sData.student.email,
+          phoneNumber: sData.student.phone || "",
+          avatarUrl: sData.student.avatarUrl,
+          studentCode: sData.student.studentCode,
+          isEnrolled: false,
+          enrolledAt: null,
+          totalWatchedSeconds: sData.watchedSeconds,
+          totalWatchedMinutes: Math.round(sData.watchedSeconds / 60),
+          completedLessonsCount: completedCount,
+          progressPercent,
+          lastWatchedAt: sData.lastWatchedAt,
+        });
+      }
+    }
+
+    const students = Array.from(studentListMap.values()).sort((a, b) => b.totalWatchedSeconds - a.totalWatchedSeconds);
+
+    res.json({
+      course: {
+        id: course.id,
+        title: course.title,
+        price: Number(course.price),
+        isPublished: course.isPublished,
+        totalLessons,
+        enrolledStudentsCount,
+      },
+      summary: {
+        uniqueViewers: uniqueStudentsCount,
+        totalWatchedSeconds: courseTotalWatchedSeconds,
+        totalWatchedMinutes: Math.round(courseTotalWatchedSeconds / 60),
+        totalWatchedHours: Number((courseTotalWatchedSeconds / 3600).toFixed(1)),
+        avgWatchedSecondsPerStudent,
+        avgWatchedMinutesPerStudent: Math.round(avgWatchedSecondsPerStudent / 60),
+        completionPercentage,
+        totalCompletions: courseTotalCompletions,
+      },
+      lessons: lessonsAnalytics,
+      students,
+    });
   } catch (error) {
     next(error);
   }

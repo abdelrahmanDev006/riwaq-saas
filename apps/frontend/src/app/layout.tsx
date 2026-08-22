@@ -3,6 +3,8 @@ import { Cairo } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { safeJsonLd } from "@/lib/jsonLd";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import InstallAppPrompt from "@/components/InstallAppPrompt";
 
 const cairo = Cairo({
   subsets: ["arabic"],
@@ -240,7 +242,9 @@ export default function RootLayout({
       </head>
       <body className={`${cairo.variable} antialiased min-h-screen flex flex-col`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <ServiceWorkerRegister />
           {children}
+          <InstallAppPrompt />
         </ThemeProvider>
       </body>
     </html>

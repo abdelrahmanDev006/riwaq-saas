@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import LessonAttachments from "./LessonAttachments";
 import LessonCommentsModal from "./LessonCommentsModal";
 import QuizBuilderModal from "./QuizBuilderModal";
+import CourseEngagementAnalytics from "./CourseEngagementAnalytics";
 import { uploadVideoMultipart } from "@/lib/multipartUpload";
 import { extractYouTubeVideoId } from "@/components/SecureVideoPlayer";
 import {
@@ -26,6 +27,7 @@ import {
   Image as ImageIcon,
   Camera,
   Sparkles,
+  BarChart3,
 } from "lucide-react";
 
 function YouTubeIcon({ className = "w-5 h-5" }: { className?: string }) {
@@ -55,6 +57,7 @@ export default function CourseBuilderPage() {
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
+  const [activeTab, setActiveTab] = useState<"CONTENT" | "ANALYTICS">("CONTENT");
   
   useEffect(() => {
     setMounted(true);
@@ -405,7 +408,42 @@ export default function CourseBuilderPage() {
         </div>
       </header>
 
-      <div className="bg-surface backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-12 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+      {/* Tab Switcher: Content vs Analytics */}
+      <div className="flex items-center gap-2 p-1.5 bg-surface rounded-2xl border border-border-ui w-fit shadow-xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab("CONTENT")}
+          className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all cursor-pointer ${
+            activeTab === "CONTENT"
+              ? "bg-primary-600 text-white shadow-md"
+              : "text-muted hover:text-foreground hover:bg-surface-hover"
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>محتوى الكورس والدروس</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("ANALYTICS")}
+          className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all cursor-pointer ${
+            activeTab === "ANALYTICS"
+              ? "bg-primary-600 text-white shadow-md"
+              : "text-muted hover:text-foreground hover:bg-surface-hover"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>إحصائيات المشاهدة والطلاب</span>
+          <span className={`px-2 py-0.5 text-[10px] rounded-full font-black ${activeTab === "ANALYTICS" ? "bg-white/20 text-white" : "bg-primary-500/10 text-primary-600 dark:text-primary-400"}`}>
+            جديد
+          </span>
+        </button>
+      </div>
+
+      {activeTab === "ANALYTICS" ? (
+        <CourseEngagementAnalytics courseId={course?.id || (typeof params.courseId === "string" ? params.courseId : "")} />
+      ) : (
+        <div className="bg-surface backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-12 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
         
         {/* Course Details Section (Title, Price, Description, Cover Image) */}
         <div className="mb-12 bg-background p-6 md:p-8 rounded-[2.5rem] border border-border-ui shadow-inner space-y-6">
@@ -878,6 +916,7 @@ export default function CourseBuilderPage() {
         </button>
 
       </div>
+      )}
       
       {/* Toast Notification (Center Positioned & High Z-Index) */}
       {toast && (
