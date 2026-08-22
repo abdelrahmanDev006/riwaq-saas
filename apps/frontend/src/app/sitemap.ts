@@ -13,7 +13,13 @@ interface SitemapTenant {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org";
+  const envDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "";
+  const rootDomain = (envDomain && !envDomain.includes("localhost"))
+    ? envDomain
+    : process.env.NODE_ENV === "production"
+    ? "riwaq-academy.org"
+    : "localhost:3000";
+
   const isLocal = rootDomain.includes("localhost");
   const protocol = isLocal ? "http://" : "https://";
 
