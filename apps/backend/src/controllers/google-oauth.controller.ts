@@ -12,11 +12,21 @@ const STATE_TTL_SECONDS = 300; // 5 minutes
 
 const frontendUrl = (): string => env.FRONTEND_URL || "https://riwaq-academy.org";
 
-const getPlatformRootDomain = (): string => {
+const getPlatformRootDomain = (customHost?: string): string => {
+  if (customHost) {
+    const cleanHost = customHost.split(":")[0];
+    if (cleanHost === "localhost" || cleanHost === "127.0.0.1") return cleanHost;
+    const parts = cleanHost.split(".");
+    if (parts.length >= 2) {
+      return parts.slice(-2).join(".");
+    }
+    return cleanHost;
+  }
   if (env.ROOT_DOMAIN) return env.ROOT_DOMAIN.split(":")[0];
   if (env.FRONTEND_URL) {
     try {
-      return new URL(env.FRONTEND_URL).hostname;
+      const h = new URL(env.FRONTEND_URL).hostname;
+      if (h && h !== "localhost" && h !== "127.0.0.1") return h;
     } catch {}
   }
   return "riwaq-academy.org";
@@ -69,7 +79,7 @@ interface OAuthState {
  */
 export const googleOAuthStart = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const fallback = frontendUrl() || "http://localhost:3000";
+    const fallback = frontendUrl() || "https://riwaq-academy.org";
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
       res.status(503).json({ error: "Google Sign-In is not configured." });
       return;
@@ -112,7 +122,7 @@ const redirectWithError = (res: Response, fallback: string, error: string): void
  */
 export const googleOAuthCallback = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const fallback = frontendUrl() || "http://localhost:3000";
+    const fallback = frontendUrl() || "https://riwaq-academy.org";
     const { code, state, error } = req.query;
 
     if (error) {
@@ -142,90 +152,109 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
         return;
       }
 
-    const oauthClient = new OAuth2Client({
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-      redirectUri: env.GOOGLE_REDIRECT_URI,
-    });
+      const oauthClient = new OAuth2Client({
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        redirectUri: env.GOOGLE_REDIRECT_URI,
+      });
 
-    const { tokens } = await oauthClient.getToken(code);
-    if (!tokens.id_token) {
-      redirectWithError(res, redirectTo, "google_auth_failed");
-      return;
-    }
-
-    const ticket = await oauthClient.verifyIdToken({
-      idToken: tokens.id_token,
-      audience: env.GOOGLE_CLIENT_ID,
-    });
-    const payload = ticket.getPayload();
-    if (!payload || !payload.email || !payload.email_verified || !payload.sub) {
-      redirectWithError(res, redirectTo, "google_verification_failed");
-      return;
-    }
-
-    const result = await resolveGoogleUser(
-      {
-        email: payload.email.toLowerCase().trim(),
-        givenName: payload.given_name,
-        familyName: payload.family_name,
-        googleId: payload.sub,
-        picture: payload.picture,
-      },
-      req,
-      { tenantSubdomain: stateData.t, subdomain: stateData.s, academyName: stateData.a },
-    );
-
-    if (!result.ok) {
-      if (!("needsAcademy" in result)) {
-        redirectWithError(res, redirectTo, result.error);
+      const { tokens } = await oauthClient.getToken(code);
+      if (!tokens.id_token) {
+        redirectWithError(res, redirectTo, "google_auth_failed");
         return;
       }
-      redirectWithError(res, redirectTo, "needs_academy");
-      return;
-    }
 
-    const { user } = result;
-    const { accessToken, refreshToken } = await createSession(user);
-    setAuthCookie(res, accessToken);
-    setRefreshCookie(res, refreshToken);
+      const ticket = await oauthClient.verifyIdToken({
+        idToken: tokens.id_token,
+        audience: env.GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email || !payload.email_verified || !payload.sub) {
+        redirectWithError(res, redirectTo, "google_verification_failed");
+        return;
+      }
 
-    audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      method: "google_oauth",
-    });
+      const result = await resolveGoogleUser(
+        {
+          email: payload.email.toLowerCase().trim(),
+          givenName: payload.given_name,
+          familyName: payload.family_name,
+          googleId: payload.sub,
+          picture: payload.picture,
+        },
+        req,
+        { tenantSubdomain: stateData.t, subdomain: stateData.s, academyName: stateData.a },
+      );
 
-    const effectiveSubdomain = user.tenant?.subdomain || stateData.t;
+      if (!result.ok) {
+        if (!("needsAcademy" in result)) {
+          redirectWithError(res, redirectTo, result.error);
+          return;
+        }
+        redirectWithError(res, redirectTo, "needs_academy");
+        return;
+      }
 
-    const handoffCode = createHandoffCode(
-      accessToken,
-      refreshToken,
-      user.role,
-      user.firstName,
-      effectiveSubdomain,
-    );
+      const { user } = result;
+      const { accessToken, refreshToken } = await createSession(user);
+      setAuthCookie(res, accessToken);
+      setRefreshCookie(res, refreshToken);
 
-    const rootDomain = getPlatformRootDomain();
-    const proto = env.NODE_ENV === "production" ? "https:" : "http:";
+      audit("AUTH_LOGIN_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        method: "google_oauth",
+      });
 
-    // Teachers land directly on their academy's dashboard without any intermediate login page hop
-    if ((user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") && effectiveSubdomain) {
-      const target = `${proto}//${effectiveSubdomain}.${rootDomain}/dashboard?handoffCode=${handoffCode}`;
-      res.redirect(target);
-      return;
-    }
+      const effectiveSubdomain = user.tenant?.subdomain || stateData.t;
 
-    // Students land directly on their academy's storefront without any intermediate login page hop
-    if (user.role === "STUDENT" && effectiveSubdomain) {
-      const target = `${proto}//${effectiveSubdomain}.${rootDomain}/?handoffCode=${handoffCode}`;
-      res.redirect(target);
-      return;
-    }
+      const handoffCode = createHandoffCode(
+        accessToken,
+        refreshToken,
+        user.role,
+        user.firstName,
+        effectiveSubdomain,
+      );
 
-    res.redirect(`${redirectTo}${redirectTo.includes("?") ? "&" : "?"}handoffCode=${handoffCode}`);
+      // Determine target host and protocol based on sanitized redirectTo (where user came from)
+      let proto = env.NODE_ENV === "production" ? "https:" : "http:";
+      let rootDomain = getPlatformRootDomain();
+      let portSuffix = "";
+
+      try {
+        if (redirectTo) {
+          const u = new URL(redirectTo);
+          if (u.protocol === "https:" || u.protocol === "http:") {
+            proto = u.protocol;
+          }
+          if (u.port && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) {
+            portSuffix = `:${u.port}`;
+          }
+          rootDomain = getPlatformRootDomain(u.hostname);
+        }
+      } catch {}
+
+      const isLocal = rootDomain === "localhost" || rootDomain === "127.0.0.1";
+
+      // Teachers land directly on their academy's dashboard without any intermediate login page hop
+      if ((user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") && effectiveSubdomain) {
+        const host = isLocal ? `${effectiveSubdomain}.${rootDomain}${portSuffix}` : `${effectiveSubdomain}.${rootDomain}`;
+        const target = `${proto}//${host}/dashboard?handoffCode=${handoffCode}`;
+        res.redirect(target);
+        return;
+      }
+
+      // Students land directly on their academy's storefront without any intermediate login page hop
+      if (user.role === "STUDENT" && effectiveSubdomain) {
+        const host = isLocal ? `${effectiveSubdomain}.${rootDomain}${portSuffix}` : `${effectiveSubdomain}.${rootDomain}`;
+        const target = `${proto}//${host}/?handoffCode=${handoffCode}`;
+        res.redirect(target);
+        return;
+      }
+
+      res.redirect(`${redirectTo}${redirectTo.includes("?") ? "&" : "?"}handoffCode=${handoffCode}`);
     } catch {
       redirectWithError(res, redirectTo, "google_auth_failed");
     }
   } catch {
-    redirectWithError(res, frontendUrl() || "http://localhost:3000", "google_auth_failed");
+    redirectWithError(res, frontendUrl() || "https://riwaq-academy.org", "google_auth_failed");
   }
 };
