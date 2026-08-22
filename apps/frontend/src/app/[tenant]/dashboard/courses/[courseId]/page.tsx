@@ -434,8 +434,11 @@ export default function CourseBuilderPage() {
         >
           <BarChart3 className="w-4 h-4" />
           <span>إحصائيات المشاهدة والطلاب</span>
-          <span className={`px-2 py-0.5 text-[10px] rounded-full font-black ${activeTab === "ANALYTICS" ? "bg-white/20 text-white" : "bg-primary-500/10 text-primary-600 dark:text-primary-400"}`}>
-            جديد
+          <span className={`px-2 py-0.5 text-[10px] rounded-full font-black flex items-center gap-1 ${
+            activeTab === "ANALYTICS" ? "bg-amber-400 text-amber-950" : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+          }`}>
+            <span>👑</span>
+            <span>PRO</span>
           </span>
         </button>
       </div>

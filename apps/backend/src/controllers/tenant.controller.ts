@@ -549,6 +549,19 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       return;
     }
 
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { plan: true },
+    });
+    if (!tenant || !getPlanLimits(tenant.plan).allowAdvancedAnalytics) {
+      res.status(403).json({
+        error: "ميزة إحصائيات المشاهدة وتفاعل الطلاب متاحة فقط في باقة PRO فما فوق. يرجى ترقية باقتك للاستفادة منها.",
+        code: "PLAN_UPGRADE_REQUIRED",
+        requiredPlan: "PRO",
+      });
+      return;
+    }
+
     const course = await prisma.course.findFirst({
       where: { id: courseId, tenantId },
       include: {
