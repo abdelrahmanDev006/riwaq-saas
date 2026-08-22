@@ -51,8 +51,7 @@ const isAllowedRootDomainOrigin = (origin: string): boolean => {
       return true;
     }
 
-    const rootDomain = env.ROOT_DOMAIN;
-    if (!rootDomain) return false;
+    const rootDomain = env.ROOT_DOMAIN || "riwaq-academy.org";
     const cleanDomain = rootDomain.split(":")[0];
     return hostname === cleanDomain || hostname.endsWith(`.${cleanDomain}`);
   } catch {

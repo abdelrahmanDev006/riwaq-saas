@@ -25,8 +25,8 @@ services:
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       - REFRESH_TOKEN_COOKIE_MAX_AGE_MS=${REFRESH_TOKEN_COOKIE_MAX_AGE_MS:-604800000}
-      - CORS_ORIGIN=${CORS_ORIGIN}
-      - ROOT_DOMAIN=${ROOT_DOMAIN}
+      - CORS_ORIGIN=${CORS_ORIGIN:-https://riwaq-academy.org,https://api.riwaq-academy.org,http://localhost:3000,http://127.0.0.1:3000}
+      - ROOT_DOMAIN=${ROOT_DOMAIN:-riwaq-academy.org}
       - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
       - COOKIE_SECURE=${COOKIE_SECURE:-true}
       - COOKIE_SAME_SITE=${COOKIE_SAME_SITE:-lax}
