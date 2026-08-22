@@ -116,6 +116,14 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
   const finishAuth = (data: any) => {
     persistSession(data.role, data.firstName, data.token, data.subdomain);
+    if (data.role === "SUPER_ADMIN") {
+      localStorage.setItem("riwaq_user", JSON.stringify({ role: "SUPER_ADMIN", firstName: data.firstName }));
+      if (data.token) {
+        localStorage.setItem("riwaq_admin_token", data.token);
+      }
+      window.location.href = "/admin";
+      return;
+    }
     if (!isTenantDomain) {
       if (data.subdomain) {
         window.location.href = tenantUrl(data.subdomain, handoffPath(data.handoffCode));

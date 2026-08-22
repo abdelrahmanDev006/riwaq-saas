@@ -260,10 +260,15 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
           where: { email, tenant: { subdomain: tenantSubdomain, status: "ACTIVE" } },
           include: { tenant: true },
         })
-      : // Root-domain login allows teachers (TENANT_ADMIN / INSTRUCTOR) to sign in
-        // and get redirected to their academy. Students must use their academy subdomain.
+      : // Root-domain login allows SUPER_ADMIN and teachers (TENANT_ADMIN / INSTRUCTOR) to sign in.
         await prisma.user.findFirst({
-          where: { email, role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+          where: {
+            email,
+            OR: [
+              { role: "SUPER_ADMIN" },
+              { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+            ],
+          },
           include: { tenant: true },
         });
 
