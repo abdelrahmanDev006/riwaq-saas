@@ -4,34 +4,81 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
 import PlanLockScreen from "@/components/PlanLockScreen";
+import {
+  TrendingUp,
+  Wallet,
+  Clock,
+  Users,
+  Video,
+  Award,
+  Star,
+  RefreshCw,
+  BookOpen,
+  Layers,
+  ChevronLeft,
+  ArrowUpRight,
+  ArrowDownRight,
+  CheckCircle2,
+  AlertCircle,
+  BarChart3,
+  Flame,
+} from "lucide-react";
 
-const MONTH_NAMES = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const MONTH_NAMES = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+
 const monthLabel = (m: string) => {
   const [, month] = m.split("-");
   return MONTH_NAMES[Number(month) - 1] || m;
 };
 
 const AVATAR_COLORS = [
-  "bg-primary-100 text-primary-700 dark:bg-primary-500/15 dark:text-primary-400",
-  "bg-secondary-100 text-secondary-700 dark:bg-secondary-500/15 dark:text-secondary-400",
-  "bg-accent-100 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400",
-  "bg-warning-100 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400",
-  "bg-info-100 text-info-700 dark:bg-info-500/15 dark:text-info-400",
+  "bg-primary-500/15 text-primary-600 dark:text-primary-400 border border-primary-500/20",
+  "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20",
+  "bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20",
+  "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+  "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
 ];
 
 const STATUS_META: Record<string, { label: string; chip: string; dot: string }> = {
-  APPROVED: { label: "مقبول", chip: "bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400", dot: "bg-success-500" },
-  PENDING: { label: "معلق", chip: "bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400", dot: "bg-warning-500" },
-  REJECTED: { label: "مرفوض", chip: "bg-danger-50 text-danger-600 dark:bg-danger-500/10 dark:text-danger-400", dot: "bg-danger-500" },
+  APPROVED: {
+    label: "مقبول ومعتمد",
+    chip: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+    dot: "bg-emerald-500",
+  },
+  PENDING: {
+    label: "بانتظار المراجعة",
+    chip: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+    dot: "bg-amber-500",
+  },
+  REJECTED: {
+    label: "مرفوض",
+    chip: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20",
+    dot: "bg-rose-500",
+  },
 };
 
-function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
+function Stars({ rating, size = 13 }: { rating: number; size?: number }) {
   return (
     <div className="flex items-center gap-0.5" dir="ltr">
       {[1, 2, 3, 4, 5].map((i) => (
-        <svg key={i} width={size} height={size} viewBox="0 0 24 24" className={i <= rating ? "text-amber-500" : "text-border-ui"}>
-          <path fill="currentColor" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-        </svg>
+        <Star
+          key={i}
+          style={{ width: size, height: size }}
+          className={i <= rating ? "fill-amber-500 text-amber-500" : "text-border-ui"}
+        />
       ))}
     </div>
   );
@@ -64,21 +111,33 @@ export default function AnalyticsPage() {
     }
   }, []);
 
-  useEffect(() => { fetchAnalytics(); }, [fetchAnalytics]);
+  useEffect(() => {
+    fetchAnalytics();
+  }, [fetchAnalytics]);
 
-  if (loading) return (
-    <div className="flex min-h-[70vh] items-center justify-center">
-      <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
-    </div>
-  );
+  if (loading) {
+    return (
+      <div className="w-full space-y-6 animate-pulse font-sans">
+        <div className="h-16 bg-surface-hover/70 rounded-2xl border border-border-ui"></div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-28 bg-surface-hover/70 rounded-2xl border border-border-ui"></div>
+          ))}
+        </div>
+        <div className="h-72 bg-surface-hover/70 rounded-2xl border border-border-ui"></div>
+      </div>
+    );
+  }
 
-  if (planLocked) return (
-    <PlanLockScreen
-      title="التقارير المتقدمة"
-      description={planLocked}
-      planLabel="PRO"
-    />
-  );
+  if (planLocked) {
+    return (
+      <PlanLockScreen
+        title="التقارير المتقدمة"
+        description={planLocked}
+        planLabel="PRO"
+      />
+    );
+  }
 
   const overview = analytics?.overview || {};
   const revenueMonths = analytics?.monthlyRevenue || [];
@@ -89,9 +148,10 @@ export default function AnalyticsPage() {
 
   const maxRev = Math.max(...revenueMonths.map((x: any) => x.revenue), 1);
   const maxEnr = Math.max(...enrollmentMonths.map((x: any) => x.enrollments), 1);
-  const monthDelta = revenueMonths.length >= 2
-    ? revenueMonths[revenueMonths.length - 1].revenue - revenueMonths[revenueMonths.length - 2].revenue
-    : 0;
+  const monthDelta =
+    revenueMonths.length >= 2
+      ? revenueMonths[revenueMonths.length - 1].revenue - revenueMonths[revenueMonths.length - 2].revenue
+      : 0;
   const prevRev = revenueMonths[revenueMonths.length - 2]?.revenue || 0;
   const growthPct = prevRev > 0 ? Math.round((monthDelta / prevRev) * 100) : null;
 
@@ -103,174 +163,231 @@ export default function AnalyticsPage() {
 
   const kpis = [
     {
-      label: "إجمالي الإيرادات",
+      label: "إجمالي الإيرادات المحققة",
       value: (overview.totalRevenue || 0).toLocaleString(),
       suffix: "ج.م",
-      strip: "bg-success-500/60",
-      icon: "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400",
-      sub: `${overview.approvedPayments || 0} تحويل مقبول`,
-      iconSvg: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.31-8.86c-1.77-.45-2.34-.94-2.34-1.67 0-.84.79-1.43 2.1-1.43 1.38 0 1.9.66 1.94 1.64h1.71c-.05-1.34-.87-2.57-2.49-2.97V5H10.9v1.69c-1.51.32-2.72 1.3-2.72 2.81 0 1.79 1.49 2.69 3.66 3.21 1.95.46 2.34 1.15 2.34 1.87 0 .53-.39 1.64-2.25 1.64-1.74 0-2.1-.96-2.11-1.66H8.1c.04 1.52 1.04 2.73 2.8 3.1V19h2.33v-1.7c1.63-.35 2.78-1.46 2.78-2.96 0-2.32-2.15-2.82-3.7-3.2z" />,
+      badge: `${overview.approvedPayments || 0} عملية مقبولة`,
+      badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+      icon: Wallet,
+      iconBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
+      sub: "صافي المبيعات المعتمدة بالمنصة",
     },
     {
-      label: "بانتظار المراجعة",
+      label: "تحويلات بانتظار المراجعة",
       value: (overview.pendingPayments || 0).toLocaleString(),
-      suffix: `${(overview.pendingRevenue || 0).toLocaleString()} ج.م`,
-      strip: "bg-warning-500/60",
-      icon: "bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400",
-      sub: "مبالغ تحتاج موافقتك",
-      iconSvg: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
+      suffix: `طلب (${(overview.pendingRevenue || 0).toLocaleString()} ج.م)`,
+      badge: overview.pendingPayments > 0 ? "تحتاج اعتمادك" : "لا يوجد معلق",
+      badgeClass:
+        overview.pendingPayments > 0
+          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+          : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+      icon: Clock,
+      iconBg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+      sub: "إيصالات تنتظر الموافقة والتفعيل",
     },
     {
-      label: "الطلاب النشطين",
+      label: "الاشتراكات والطلاب النشطون",
       value: (overview.activeEnrollments || 0).toLocaleString(),
-      suffix: `+${overview.newStudentsThisMonth || 0} هذا الشهر`,
-      strip: "bg-primary-500/60",
-      icon: "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400",
-      sub: "اشتراكات مفعلة حالياً",
-      iconSvg: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />,
-    },
-    {
-      label: "الدروس المكتملة",
-      value: (overview.lessonCompletions || 0).toLocaleString(),
-      suffix: "درس",
-      strip: "bg-info-500/60",
-      icon: "bg-info-50 dark:bg-info-500/10 text-info-600 dark:text-info-400",
-      sub: "إجمالي الإنجاز الأكاديمي",
-      iconSvg: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />,
+      suffix: "طالب",
+      badge: `+${overview.newStudentsThisMonth || 0} هذا الشهر`,
+      badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20",
+      icon: Users,
+      iconBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20",
+      sub: "إجمالي الاشتراكات المفعلة حالياً",
     },
     {
       label: "إجمالي ساعات المشاهدة",
       value: (overview.totalWatchHours || 0).toLocaleString(),
       suffix: "ساعة",
-      strip: "bg-purple-500/60",
-      icon: "bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400",
-      sub: `${(overview.totalWatchMinutes || 0).toLocaleString()} دقيقة مشاهدة`,
-      iconSvg: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />,
+      badge: `${(overview.totalWatchMinutes || 0).toLocaleString()} دقيقة`,
+      badgeClass: "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20",
+      icon: Video,
+      iconBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20",
+      sub: `${(overview.lessonCompletions || 0).toLocaleString()} درس مكتمل بالكامل`,
     },
     {
       label: "نسبة نجاح الاختبارات",
       value: `${overview.quizPassRate || 0}%`,
-      suffix: `متوسط ${overview.averageScore || 0}%`,
-      strip: "bg-accent-500/60",
-      icon: "bg-accent-50 dark:bg-accent-500/10 text-accent-600 dark:text-accent-400",
-      sub: `${overview.quizAttempts || 0} محاولة`,
-      iconSvg: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />,
+      suffix: "",
+      badge: `متوسط ${overview.averageScore || 0}%`,
+      badgeClass: "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20",
+      icon: Award,
+      iconBg: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20",
+      sub: `${overview.quizAttempts || 0} محاولة اختبار`,
     },
     {
       label: "متوسط تقييم الأكاديمية",
       value: (overview.averageRating || 0).toFixed(1),
       suffix: "/ 5",
-      strip: "bg-secondary-500/60",
-      icon: "bg-secondary-50 dark:bg-secondary-500/10 text-secondary-600 dark:text-secondary-400",
-      sub: `${overview.reviewCount || 0} تقييم`,
-      iconSvg: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />,
+      badge: `${overview.reviewCount || 0} تقييم`,
+      badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+      icon: Star,
+      iconBg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+      sub: "معدل رضا الطلاب عن الكورسات",
     },
   ];
 
   const quizPct = overview.quizPassRate || 0;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <nav className="flex items-center gap-1.5 text-[11px] font-bold text-muted mb-2">
-            <Link href="/dashboard" className="hover:text-foreground transition-colors">لوحة التحكم</Link>
-            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-foreground">التقارير المتقدمة</span>
-          </nav>
-          <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">تقرير أداء الأكاديمية</h1>
-          <p className="text-sm text-muted font-medium mt-1.5">مؤشرات متقدمة لتنمية إيراداتك ورضا طلابك — آخر 6 أشهر.</p>
+    <div className="w-full space-y-6 font-sans">
+      {/* ===== 1. HEADER BAR ===== */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-6 h-6 text-primary-600" />
+            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">التقارير والإحصائيات المتقدمة</h1>
+            <span className="text-xs font-bold bg-primary-500/10 text-primary-700 dark:text-primary-300 px-2.5 py-0.5 rounded-full border border-primary-500/20">
+              آخر 6 أشهر
+            </span>
+          </div>
+          <p className="text-xs text-muted font-medium">
+            مؤشرات تحليلية شاملة للإيرادات، نسبة إنجاز الدروس، أداء الاختبارات، ومعدلات رضا الطلاب.
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden md:inline-flex items-center gap-2 text-[11px] font-black text-muted bg-surface border border-border-ui rounded-full px-4 py-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
-            آخر 6 أشهر
-          </span>
-          <button
-            onClick={() => { setRefreshing(true); fetchAnalytics(); }}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface border border-border-ui text-sm font-black text-foreground hover:bg-surface-hover transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <svg className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-            {refreshing ? "جارٍ التحديث..." : "تحديث البيانات"}
-          </button>
-        </div>
+
+        <button
+          onClick={() => {
+            setRefreshing(true);
+            fetchAnalytics();
+          }}
+          disabled={refreshing}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-hover hover:bg-border-ui active:scale-95 text-foreground text-xs font-black border border-border-ui shadow-2xs transition-all shrink-0 disabled:opacity-60"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-primary-600" : ""}`} />
+          <span>{refreshing ? "جاري التحديث..." : "تحديث البيانات"}</span>
+        </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-        {kpis.map((kpi, i) => (
-          <div key={i} className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
-            <span className={`absolute top-0 inset-x-0 h-0.5 ${kpi.strip}`}></span>
-            <div className="p-4">
-              <p className="text-muted font-bold text-[11px]">{kpi.label}</p>
-              <div className="flex items-center gap-2 mt-2.5 min-w-0">
-                <p className="text-lg font-black tabular-nums tracking-tight truncate">{kpi.value}</p>
-                {kpi.suffix && <span className="text-[10px] text-muted font-bold shrink-0">{kpi.suffix}</span>}
-              </div>
-              <div className="flex items-center justify-between mt-2.5 gap-2">
-                <span className="text-[10px] font-bold text-muted truncate">{kpi.sub}</span>
-                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${kpi.icon}`}>
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">{kpi.iconSvg}</svg>
+      {/* ===== 2. KPI METRICS (6 COMPACT HIGH-CONTRAST CARDS) ===== */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {kpis.map((kpi, i) => {
+          const IconComp = kpi.icon;
+          return (
+            <div
+              key={i}
+              className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-ui shadow-2xs hover:border-primary-500/30 hover:shadow-sm transition-all space-y-3"
+            >
+              {/* Top Row: Icon, Label & Badge */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-xl ${kpi.iconBg} flex items-center justify-center shrink-0`}>
+                    <IconComp className="w-4 h-4 stroke-[2.5]" />
+                  </div>
+                  <span className="text-xs font-bold text-muted">{kpi.label}</span>
+                </div>
+
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border shrink-0 ${kpi.badgeClass}`}>
+                  {kpi.badge}
                 </span>
               </div>
-            </div>
-          </div>
-        ))}
-      </div>
 
-      {/* Transfer status strip */}
-      <div className="flex flex-wrap items-center gap-3">
-        {paymentBreakdown.map((s: any, i: number) => {
-          const meta = STATUS_META[s.status] || { label: s.status, chip: "bg-surface-hover text-foreground", dot: "bg-border-ui" };
-          return (
-            <div key={i} className="inline-flex items-center gap-2.5 bg-surface border border-border-ui rounded-xl px-4 py-2.5">
-              <span className={`w-2 h-2 rounded-full ${meta.dot}`}></span>
-              <span className="text-xs font-black text-foreground">{meta.label}</span>
-              <span className="text-xs font-bold text-muted tabular-nums">{s.count} · {(s.amount || 0).toLocaleString()} ج.م</span>
+              {/* Middle Row: Value */}
+              <div className="flex items-baseline justify-between gap-2 pt-0.5">
+                <div className="flex items-baseline gap-1">
+                  <span className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+                    {kpi.value}
+                  </span>
+                  {kpi.suffix && <span className="text-xs font-bold text-muted">{kpi.suffix}</span>}
+                </div>
+              </div>
+
+              {/* Subtitle Caption */}
+              <p className="text-[11px] text-muted font-medium pt-1 border-t border-border-ui/50 truncate">
+                {kpi.sub}
+              </p>
             </div>
           );
         })}
       </div>
 
-      {/* Revenue chart + Quiz ring */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* Revenue chart */}
-        <div className="lg:col-span-3 relative bg-surface border border-border-ui rounded-2xl p-5 md:p-6 overflow-hidden">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-success-500/60"></span>
-          <div className="flex items-start justify-between gap-3 mb-6">
+      {/* ===== 3. PAYMENT STATUS BREAKDOWN BAR ===== */}
+      {paymentBreakdown.length > 0 && (
+        <div className="p-4 rounded-2xl bg-surface border border-border-ui shadow-2xs flex flex-wrap items-center gap-3">
+          <span className="text-xs font-black text-muted pl-2">حالة التحصيلات:</span>
+          {paymentBreakdown.map((s: any, i: number) => {
+            const meta = STATUS_META[s.status] || {
+              label: s.status,
+              chip: "bg-surface-hover text-foreground border-border-ui",
+              dot: "bg-border-ui",
+            };
+            return (
+              <div
+                key={i}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold ${meta.chip}`}
+              >
+                <span className={`w-2 h-2 rounded-full ${meta.dot}`}></span>
+                <span>{meta.label}</span>
+                <span className="font-black" dir="ltr">
+                  ({s.count} · {(s.amount || 0).toLocaleString()} ج.م)
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ===== 4. REVENUE BAR CHART + QUIZ SUCCESS RING ===== */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        {/* Monthly Revenue Chart */}
+        <div className="lg:col-span-3 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
+          <div className="flex items-start justify-between gap-3 border-b border-border-ui/60 pb-3">
             <div>
-              <h3 className="text-base font-black text-foreground">الإيرادات الشهرية</h3>
-              <p className="text-[11px] font-bold text-muted mt-1">صافي الإيصالات المقبولة شهرياً</p>
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-sm font-black text-foreground">الإيرادات الشهرية</h3>
+              </div>
+              <p className="text-[11px] text-muted font-medium mt-0.5">صافي التحصيلات المقبولة شهرياً</p>
             </div>
+
             {growthPct !== null && (
-              <span className={`inline-flex items-center gap-1 text-[11px] font-black px-3 py-1.5 rounded-full ${monthDelta >= 0 ? "bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400" : "bg-danger-50 text-danger-600 dark:bg-danger-500/10 dark:text-danger-400"}`}>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  {monthDelta >= 0
-                    ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                    : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" />}
-                </svg>
-                {Math.abs(growthPct)}%
-                <span className="font-bold text-muted">مقارنة بالشهر السابق</span>
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full border ${
+                  monthDelta >= 0
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                    : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                }`}
+              >
+                {monthDelta >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+                <span>{Math.abs(growthPct)}% مقارنة بالشهر السابق</span>
               </span>
             )}
           </div>
-          <div className="flex items-end justify-between gap-2 h-44">
+
+          <div className="flex items-end justify-between gap-2 h-44 pt-4">
             {revenueMonths.map((m: any, i: number) => {
               const h = (m.revenue / maxRev) * 100;
               const isCurrent = i === revenueMonths.length - 1;
               return (
                 <div key={i} className="flex-1 flex flex-col items-center gap-2 min-w-0">
-                  <span className={`text-[10px] font-black tabular-nums ${m.revenue > 0 ? "text-foreground" : "text-muted"}`}>{m.revenue > 0 ? m.revenue.toLocaleString() : "-"}</span>
-                  <div className="w-full flex items-end justify-center rounded-t-lg overflow-hidden"
-                    style={{ height: `${Math.max(h, 2)}%` }}
-                    title={`${monthLabel(m.month)}: ${m.revenue} ج.م`}>
-                    <div className={`w-full transition-all duration-700 ${isCurrent ? "bg-success-500" : "bg-success-500/40 hover:bg-success-500/60"}`} style={{ height: "100%" }}></div>
+                  <span
+                    className={`text-[10px] font-black tabular-nums ${
+                      m.revenue > 0 ? "text-foreground" : "text-muted"
+                    }`}
+                  >
+                    {m.revenue > 0 ? m.revenue.toLocaleString() : "-"}
+                  </span>
+                  <div
+                    className="w-full flex items-end justify-center rounded-t-lg overflow-hidden bg-surface-hover/60"
+                    style={{ height: "100%" }}
+                    title={`${monthLabel(m.month)}: ${m.revenue} ج.م`}
+                  >
+                    <div
+                      className={`w-full rounded-t-md transition-all duration-700 ${
+                        isCurrent ? "bg-emerald-600 dark:bg-emerald-500" : "bg-emerald-500/40 hover:bg-emerald-500/60"
+                      }`}
+                      style={{ height: `${Math.max(h, 4)}%` }}
+                    ></div>
                   </div>
                   <div className="flex flex-col items-center gap-0.5">
-                    {isCurrent && <span className="text-[8px] font-black text-success-600 dark:text-success-400 bg-success-50 dark:bg-success-500/10 px-1.5 py-0.5 rounded-full">الحالي</span>}
-                    <span className="text-[10px] font-bold text-muted truncate max-w-12">{monthLabel(m.month)}</span>
+                    {isCurrent && (
+                      <span className="text-[8px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.2 rounded-md">
+                        الحالي
+                      </span>
+                    )}
+                    <span className="text-[10px] font-bold text-muted truncate max-w-12">
+                      {monthLabel(m.month)}
+                    </span>
                   </div>
                 </div>
               );
@@ -278,29 +395,37 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        {/* Quiz performance ring */}
-        <div className="lg:col-span-2 relative bg-surface border border-border-ui rounded-2xl p-5 md:p-6 overflow-hidden">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-accent-500/60"></span>
-          <h3 className="text-base font-black text-foreground">أداء الاختبارات</h3>
-          <p className="text-[11px] font-bold text-muted mt-1">نسبة النجاح ومؤشرات التقييم</p>
-          <div className="flex flex-col items-center mt-6">
+        {/* Quiz Performance Ring */}
+        <div className="lg:col-span-2 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
+          <div className="border-b border-border-ui/60 pb-3">
+            <div className="flex items-center gap-2">
+              <Award className="w-4 h-4 text-sky-600" />
+              <h3 className="text-sm font-black text-foreground">أداء الاختبارات</h3>
+            </div>
+            <p className="text-[11px] text-muted font-medium mt-0.5">نسبة النجاح ومؤشرات تقييم الطلاب</p>
+          </div>
+
+          <div className="flex flex-col items-center pt-2">
             <div
-              className="w-36 h-36 rounded-full flex items-center justify-center"
-              style={{ background: `conic-gradient(var(--color-accent-500) ${quizPct * 3.6}deg, var(--color-surface-hover) 0deg)` }}
+              className="w-32 h-32 rounded-full flex items-center justify-center shadow-xs"
+              style={{
+                background: `conic-gradient(#0284c7 ${quizPct * 3.6}deg, var(--color-surface-hover, #f1f5f9) 0deg)`,
+              }}
             >
-              <div className="w-[7.2rem] h-[7.2rem] rounded-full bg-surface border border-border-ui flex flex-col items-center justify-center">
-                <span className="text-3xl font-black text-foreground tabular-nums">{quizPct}%</span>
-                <span className="text-[10px] font-bold text-muted mt-0.5">نسبة النجاح</span>
+              <div className="w-24 h-24 rounded-full bg-surface border border-border-ui flex flex-col items-center justify-center shadow-inner">
+                <span className="text-2xl font-black text-foreground tabular-nums">{quizPct}%</span>
+                <span className="text-[9px] font-bold text-muted">نسبة النجاح</span>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3 w-full mt-6">
+
+            <div className="grid grid-cols-3 gap-2 w-full mt-4">
               {[
                 { label: "محاولات", value: overview.quizAttempts || 0 },
                 { label: "متوسط الدرجة", value: `${overview.averageScore || 0}%` },
                 { label: "بانتظار التصحيح", value: overview.needsGrading || 0 },
               ].map((s, i) => (
-                <div key={i} className="bg-surface-hover border border-border-ui/60 rounded-xl py-3 text-center">
-                  <p className="text-base font-black text-foreground tabular-nums">{s.value}</p>
+                <div key={i} className="bg-surface-hover/70 border border-border-ui/60 rounded-xl py-2.5 text-center">
+                  <p className="text-sm font-black text-foreground tabular-nums">{s.value}</p>
                   <p className="text-[10px] font-bold text-muted mt-0.5">{s.label}</p>
                 </div>
               ))}
@@ -309,126 +434,213 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* Enrollments chart + Courses ranking */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* Enrollments chart */}
-        <div className="lg:col-span-2 relative bg-surface border border-border-ui rounded-2xl p-5 md:p-6 overflow-hidden">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-primary-500/60"></span>
-          <h3 className="text-base font-black text-foreground">انضمام الطلاب</h3>
-          <p className="text-[11px] font-bold text-muted mt-1">اشتراكات جديدة شهرياً</p>
-          <div className="flex items-end justify-between gap-2 h-40 mt-6">
+      {/* ===== 5. ENROLLMENTS CHART + COURSES RANKING ===== */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        {/* Enrollments Monthly Chart */}
+        <div className="lg:col-span-2 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
+          <div className="border-b border-border-ui/60 pb-3">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-indigo-600" />
+              <h3 className="text-sm font-black text-foreground">انضمام الطلاب</h3>
+            </div>
+            <p className="text-[11px] text-muted font-medium mt-0.5">اشتراكات جديدة شهرياً</p>
+          </div>
+
+          <div className="flex items-end justify-between gap-2 h-40 pt-2">
             {enrollmentMonths.map((m: any, i: number) => {
               const h = (m.enrollments / maxEnr) * 100;
               const isCurrent = i === enrollmentMonths.length - 1;
               return (
                 <div key={i} className="flex-1 flex flex-col items-center gap-2 min-w-0">
-                  <span className={`text-[10px] font-black tabular-nums ${m.enrollments > 0 ? "text-foreground" : "text-muted"}`}>{m.enrollments > 0 ? m.enrollments : "-"}</span>
-                  <div className="w-full flex items-end justify-center rounded-t-lg overflow-hidden" style={{ height: `${Math.max(h, 2)}%` }}>
-                    <div className={`w-full transition-all duration-700 ${isCurrent ? "bg-primary-500" : "bg-primary-500/40 hover:bg-primary-500/60"}`} style={{ height: "100%" }}></div>
+                  <span
+                    className={`text-[10px] font-black tabular-nums ${
+                      m.enrollments > 0 ? "text-foreground" : "text-muted"
+                    }`}
+                  >
+                    {m.enrollments > 0 ? m.enrollments : "-"}
+                  </span>
+                  <div
+                    className="w-full flex items-end justify-center rounded-t-lg overflow-hidden bg-surface-hover/60"
+                    style={{ height: "100%" }}
+                  >
+                    <div
+                      className={`w-full rounded-t-md transition-all duration-700 ${
+                        isCurrent ? "bg-indigo-600 dark:bg-indigo-500" : "bg-indigo-500/40 hover:bg-indigo-500/60"
+                      }`}
+                      style={{ height: `${Math.max(h, 4)}%` }}
+                    ></div>
                   </div>
-                  <span className={`text-[10px] font-bold ${isCurrent ? "text-primary-600 dark:text-primary-400" : "text-muted"} truncate max-w-12`}>{monthLabel(m.month)}</span>
+                  <span
+                    className={`text-[10px] font-bold ${
+                      isCurrent ? "text-indigo-600 dark:text-indigo-400" : "text-muted"
+                    } truncate max-w-12`}
+                  >
+                    {monthLabel(m.month)}
+                  </span>
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* Courses ranking */}
-        <div className="lg:col-span-3 relative bg-surface border border-border-ui rounded-2xl p-5 md:p-6 overflow-hidden">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-secondary-500/60"></span>
-          <div className="flex items-start justify-between gap-3 mb-5">
+        {/* Top Courses Ranking Table */}
+        <div className="lg:col-span-3 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
+          <div className="flex items-start justify-between gap-3 border-b border-border-ui/60 pb-3">
             <div>
-              <h3 className="text-base font-black text-foreground">أداء المحاضرات</h3>
-              <p className="text-[11px] font-bold text-muted mt-1">ترتيب حسب الإيرادات مع الإنجاز والتقييم</p>
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-amber-500" />
+                <h3 className="text-sm font-black text-foreground">أداء وترتيب الدورات</h3>
+              </div>
+              <p className="text-[11px] text-muted font-medium mt-0.5">ترتيب حسب الإيرادات، معدل الإنجاز، والتقييم</p>
             </div>
-            <Link href="/dashboard/courses" className="text-[11px] font-black text-primary-600 dark:text-primary-400 hover:underline shrink-0">إدارة المحاضرات</Link>
+            <Link
+              href="/dashboard/courses"
+              className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-0.5"
+            >
+              <span>إدارة الدورات</span>
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Link>
           </div>
-          <div className="space-y-4">
-            {courses.slice(0, 6).map((c: any, i: number) => (
-              <div key={c.id} className="flex items-center gap-3.5">
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${i === 0 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : i === 1 ? "bg-border-ui text-muted" : i === 2 ? "bg-orange-500/15 text-orange-600 dark:text-orange-400" : "bg-surface-hover text-muted"}`}>
+
+          <div className="space-y-3">
+            {courses.slice(0, 5).map((c: any, i: number) => (
+              <div
+                key={c.id}
+                className="flex items-center gap-3 p-2.5 rounded-xl bg-surface-hover/50 border border-border-ui/50 text-xs"
+              >
+                <span
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
+                    i === 0
+                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                      : i === 1
+                      ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"
+                      : "bg-surface text-muted border border-border-ui"
+                  }`}
+                >
                   {i + 1}
                 </span>
+
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-sm font-black text-foreground truncate">{c.title}</span>
-                    <span className="text-xs font-black text-success-600 dark:text-success-400 tabular-nums shrink-0">{(c.revenue || 0).toLocaleString()} ج.م</span>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-bold text-foreground truncate">{c.title}</span>
+                    <span className="font-black text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                      {(c.revenue || 0).toLocaleString()} ج.م
+                    </span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 bg-surface-hover rounded-full h-1.5 overflow-hidden">
-                      <div className="bg-secondary-500/70 h-1.5 rounded-full transition-all duration-700" style={{ width: `${c.completionRate || 0}%` }}></div>
+
+                  <div className="flex items-center gap-3 text-[10px] text-muted">
+                    <div className="flex-1 bg-border-ui/60 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className="bg-primary-600 h-1.5 rounded-full transition-all duration-700"
+                        style={{ width: `${c.completionRate || 0}%` }}
+                      ></div>
                     </div>
-                    <span className="text-[10px] font-bold text-muted tabular-nums shrink-0">{c.completionRate || 0}% إنجاز</span>
-                    <span className="text-[10px] font-bold text-foreground shrink-0">{c.students || 0} طالب</span>
+                    <span className="shrink-0">{c.completionRate || 0}% إنجاز</span>
+                    <span className="shrink-0 font-bold text-foreground">{c.students || 0} طالب</span>
                     {c.ratingCount > 0 && <Stars rating={Math.round(c.ratingAvg)} size={11} />}
                   </div>
                 </div>
               </div>
             ))}
+
             {courses.length === 0 && (
-              <p className="text-xs text-muted text-center py-8">لا توجد محاضرات منشورة بعد</p>
+              <p className="text-xs text-muted text-center py-6">لا توجد محاضرات منشورة بعد</p>
             )}
           </div>
         </div>
       </div>
 
-      {/* Ratings + Reviews */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* Rating distribution */}
-        <div className="lg:col-span-2 relative bg-surface border border-border-ui rounded-2xl p-5 md:p-6 overflow-hidden">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-warning-500/60"></span>
-          <h3 className="text-base font-black text-foreground">توزيع التقييمات</h3>
-          <p className="text-[11px] font-bold text-muted mt-1">رضا الطلاب على المحاضرات</p>
-          <div className="flex items-center gap-6 mt-6">
+      {/* ===== 6. RATINGS DISTRIBUTION + REVIEWS ===== */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        {/* Rating Distribution */}
+        <div className="lg:col-span-2 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
+          <div className="border-b border-border-ui/60 pb-3">
+            <div className="flex items-center gap-2">
+              <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+              <h3 className="text-sm font-black text-foreground">توزيع التقييمات</h3>
+            </div>
+            <p className="text-[11px] text-muted font-medium mt-0.5">معدل رضا الطلاب على جودة الشرح</p>
+          </div>
+
+          <div className="flex items-center gap-5 pt-2">
             <div className="text-center shrink-0">
-              <p className="text-4xl font-black text-foreground tabular-nums">{(overview.averageRating || 0).toFixed(1)}</p>
-              <div className="flex justify-center mt-1.5"><Stars rating={Math.round(overview.averageRating || 0)} size={14} /></div>
+              <p className="text-3xl font-black text-foreground tabular-nums">
+                {(overview.averageRating || 0).toFixed(1)}
+              </p>
+              <div className="flex justify-center mt-1">
+                <Stars rating={Math.round(overview.averageRating || 0)} size={14} />
+              </div>
               <p className="text-[10px] font-bold text-muted mt-1">{overview.reviewCount || 0} تقييم</p>
             </div>
-            <div className="flex-1 space-y-2">
+
+            <div className="flex-1 space-y-1.5">
               {ratingRows.map((row) => (
-                <div key={row.rating} className="flex items-center gap-2.5">
+                <div key={row.rating} className="flex items-center gap-2">
                   <span className="text-[10px] font-bold text-muted w-3 shrink-0">{row.rating}</span>
-                  <div className="flex-1 bg-surface-hover rounded-full h-2 overflow-hidden">
-                    <div className={`h-2 rounded-full ${row.rating >= 4 ? "bg-amber-500" : row.rating === 3 ? "bg-amber-400" : "bg-amber-300"}`} style={{ width: `${(row.count / distMax) * 100}%` }}></div>
+                  <div className="flex-1 bg-surface-hover rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-1.5 rounded-full ${
+                        row.rating >= 4 ? "bg-amber-500" : row.rating === 3 ? "bg-amber-400" : "bg-amber-300"
+                      }`}
+                      style={{ width: `${(row.count / distMax) * 100}%` }}
+                    ></div>
                   </div>
-                  <span className="text-[10px] font-black text-foreground tabular-nums w-5 text-end">{row.count}</span>
+                  <span className="text-[10px] font-black text-foreground tabular-nums w-4 text-end">
+                    {row.count}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Reviews */}
-        <div className="lg:col-span-3 relative bg-surface border border-border-ui rounded-2xl p-5 md:p-6 overflow-hidden">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-primary-500/60"></span>
-          <div className="flex items-center justify-between gap-3 mb-5">
-            <h3 className="text-base font-black text-foreground">آراء الطلاب</h3>
-            <span className="text-[11px] font-black text-muted bg-surface-hover border border-border-ui px-3 py-1 rounded-full">{reviews.length} تقييم</span>
+        {/* Reviews Cards List */}
+        <div className="lg:col-span-3 p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
+          <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
+            <div className="flex items-center gap-2">
+              <Star className="w-4 h-4 text-amber-500" />
+              <h3 className="text-sm font-black text-foreground">تقييمات وآراء الطلاب</h3>
+            </div>
+            <span className="text-xs font-bold text-muted bg-surface-hover px-2.5 py-0.5 rounded-md border border-border-ui">
+              {reviews.length} تقييم
+            </span>
           </div>
+
           {reviews.length === 0 ? (
-            <p className="text-xs text-muted text-center py-8">لم يقم الطلاب بإضافة تقييمات بعد.</p>
+            <p className="text-xs text-muted text-center py-6">لم يقم الطلاب بإضافة تقييمات بعد.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-72 overflow-y-auto pe-1">
               {reviews.map((rev, i) => {
-                const name = rev.studentName || (rev.student ? `${rev.student.firstName} ${rev.student.lastName}` : "طالب");
+                const name =
+                  rev.studentName ||
+                  (rev.student ? `${rev.student.firstName} ${rev.student.lastName}` : "طالب");
                 return (
-                  <div key={rev.id} className="bg-surface-hover/60 border border-border-ui/60 rounded-xl p-4 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}>
+                  <div
+                    key={rev.id}
+                    className="p-3 rounded-xl bg-surface-hover/50 border border-border-ui/50 text-xs space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+                            AVATAR_COLORS[i % AVATAR_COLORS.length]
+                          }`}
+                        >
                           {name.charAt(0)}
                         </span>
                         <div className="min-w-0">
-                          <p className="text-xs font-black text-foreground truncate">{name}</p>
-                          <p className="text-[10px] font-bold text-muted truncate">{rev.course?.title || "دورة"}</p>
+                          <p className="font-bold text-foreground truncate">{name}</p>
+                          <p className="text-[10px] text-muted truncate">{rev.course?.title || "دورة"}</p>
                         </div>
                       </div>
-                      <Stars rating={rev.rating} size={12} />
+                      <Stars rating={rev.rating} size={11} />
                     </div>
-                    <p className="text-[11px] text-foreground font-medium leading-relaxed">
-                      {rev.comment && rev.comment.length > 160 ? `"${rev.comment.slice(0, 160)}..."` : rev.comment ? `"${rev.comment}"` : "لا يوجد نص."}
-                    </p>
+
+                    {rev.comment && (
+                      <p className="text-[11px] text-muted italic line-clamp-2 bg-surface p-1.5 rounded-md border border-border-ui/40">
+                        «{rev.comment}»
+                      </p>
+                    )}
                   </div>
                 );
               })}
