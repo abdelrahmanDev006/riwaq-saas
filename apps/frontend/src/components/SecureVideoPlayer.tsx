@@ -103,6 +103,14 @@ export default function SecureVideoPlayer({
   const rawId = useId();
   const uniquePlayerId = `yt_player_${rawId.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
+  const flushProgress = useCallback((t?: number) => {
+    const target = typeof t === "number" ? t : currentTime;
+    if (onProgress && target > 0 && Math.abs(target - lastProgressReported.current) >= 2) {
+      lastProgressReported.current = target;
+      onProgress(Math.floor(target));
+    }
+  }, [currentTime, onProgress]);
+
   const handleTimeUpdate = useCallback((t: number) => {
     setCurrentTime(t);
     if (onProgress && t - lastProgressReported.current >= 15) {
@@ -110,6 +118,15 @@ export default function SecureVideoPlayer({
       onProgress(Math.floor(t));
     }
   }, [onProgress]);
+
+  // Flush progress when leaving or unmounting
+  useEffect(() => {
+    return () => {
+      if (onProgress && currentTime > lastProgressReported.current) {
+        onProgress(Math.floor(currentTime));
+      }
+    };
+  }, [currentTime, onProgress]);
 
   // Dynamic Moving Watermark Engine (Smooth Slow-Motion Float every 8 seconds)
   useEffect(() => {
@@ -221,8 +238,16 @@ export default function SecureVideoPlayer({
                 if (dur) setDuration(dur);
               } else if (event.data === 2) {
                 setIsPlaying(false);
+                try {
+                  const curr = event.target.getCurrentTime();
+                  if (typeof curr === "number") flushProgress(curr);
+                } catch {}
               } else if (event.data === 0) {
                 setIsPlaying(false);
+                try {
+                  const curr = event.target.getCurrentTime();
+                  if (typeof curr === "number") flushProgress(curr);
+                } catch {}
                 if (onEnded) onEnded();
               }
             },
@@ -513,9 +538,16 @@ export default function SecureVideoPlayer({
           ref={videoRef}
           src={src}
           onContextMenu={(e) => e.preventDefault()}
-          onEnded={onEnded}
+          onEnded={() => {
+            if (videoRef.current) flushProgress(videoRef.current.currentTime);
+            if (onEnded) onEnded();
+          }}
           onPlay={() => { setIsPlaying(true); showControlsTemporarily(); }}
-          onPause={() => { setIsPlaying(false); setShowControls(true); }}
+          onPause={(e) => {
+            setIsPlaying(false);
+            setShowControls(true);
+            flushProgress(e.currentTarget.currentTime);
+          }}
           onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
           onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
