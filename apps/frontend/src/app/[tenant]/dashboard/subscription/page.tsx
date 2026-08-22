@@ -47,13 +47,13 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     priceYearly: 9990,
     strip: "bg-primary-500/60",
     tile: "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400",
-    ribbon: "الأكثر طلباً 👑",
+    ribbon: "الأكثر طلباً",
     features: [
       "حتى 25 كورساً تعليمياً كاملاً",
       "حتى 3,000 طالب نشط",
-      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال 👑",
-      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري 👑",
-      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن 👑",
+      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
+      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
+      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",
       "كوبونات خصم وقسائم شراء غير محدودة",
       "لوحة تحليلات وتقارير الأداء المالي والمبيعات",
       "كل مميزات وأدوات الباقة الأساسية بالكامل",
@@ -630,7 +630,7 @@ export default function SubscriptionPage() {
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-black">
-              <span>خدمة خاصة للمعلمين والمؤسسات 👑</span>
+              <span>خدمة خاصة للمعلمين والمؤسسات</span>
             </div>
             <h3 className="text-lg md:text-xl font-black text-foreground">
               هل ترغب في امتلاك منصتك التعليمية المستقلة بالكامل؟

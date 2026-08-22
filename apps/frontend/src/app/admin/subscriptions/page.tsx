@@ -10,7 +10,7 @@ const PLANS = {
   FREE: { name: "تجربة مجانية 🎁" },
   BASIC: { name: "الباقة الأساسية ⚡" },
   PRO: { name: "الباقة الاحترافية PRO 💎" },
-  ENTERPRISE: { name: "الباقة الشاملة 👑" }
+  ENTERPRISE: { name: "الباقة الشاملة" }
 };
 
 export default function AdminSubscriptionsPage() {

@@ -221,7 +221,7 @@ export default function CourseBuilderPage() {
     } catch (error: any) {
       if (error.response?.data?.code === "PLAN_UPGRADE_REQUIRED") {
         setConfirmAction({
-          title: "ترقية الباقة مطلوبة 👑",
+          title: "ترقية الباقة مطلوبة",
           message: error.response?.data?.error || "ميزة تضمين ورفع فيديوهات اليوتيوب متاحة حصرياً لمشتركي الباقة الاحترافية (PRO). هل ترغب في ترقية باقتك الآن؟",
           actionText: "ترقية إلى باقة PRO الآن",
           onConfirm: () => {
@@ -434,11 +434,10 @@ export default function CourseBuilderPage() {
         >
           <BarChart3 className="w-4 h-4" />
           <span>إحصائيات المشاهدة والطلاب</span>
-          <span className={`px-2 py-0.5 text-[10px] rounded-full font-black flex items-center gap-1 ${
+          <span className={`px-2 py-0.5 text-[10px] rounded-full font-black ${
             activeTab === "ANALYTICS" ? "bg-amber-400 text-amber-950" : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
           }`}>
-            <span>👑</span>
-            <span>PRO</span>
+            PRO
           </span>
         </button>
       </div>
@@ -999,7 +998,7 @@ export default function CourseBuilderPage() {
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-black text-foreground">تضمين فيديو يوتيوب محمي</h3>
                     <span className="text-[10px] font-black bg-gradient-to-r from-red-600 to-amber-600 text-white px-2 py-0.5 rounded-full shadow-xs">
-                      باقة PRO 👑
+                      باقة PRO
                     </span>
                   </div>
                   <p className="text-xs text-muted font-medium mt-0.5 truncate max-w-xs">{youTubeModalLesson.lessonTitle}</p>
