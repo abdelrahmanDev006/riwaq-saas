@@ -154,10 +154,14 @@ api.interceptors.request.use(async (config) => {
       config.baseURL = dynamicBase;
     }
 
-    const isAdminPath = config.url?.includes('/admin');
+    const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
     const token = isAdminPath
       ? (localStorage.getItem('riwaq_admin_token') || localStorage.getItem('riwaq_token'))
       : (localStorage.getItem('riwaq_token') || localStorage.getItem('riwaq_admin_token'));
+
+    if (isAdminPath) {
+      config.headers['x-admin-context'] = 'true';
+    }
 
     if (token && !config.headers['Authorization']) {
       config.headers['Authorization'] = `Bearer ${token}`;

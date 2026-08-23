@@ -34,14 +34,14 @@ export const getRequestToken = (req: Request): string | undefined => {
   const authHeader = req.headers.authorization;
   const bearer = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
 
-  const isAdminRoute = req.baseUrl.includes("/admin");
+  const isAdminRoute = req.baseUrl.includes("/admin") || req.headers["x-admin-context"] === "true";
 
   if (isAdminRoute) {
     if (req.path.includes("/login")) return bearer;
-    return getCookie(req, ADMIN_AUTH_COOKIE_NAME) || bearer;
+    return bearer || getCookie(req, ADMIN_AUTH_COOKIE_NAME) || getCookie(req, AUTH_COOKIE_NAME);
   }
 
-  return getCookie(req, AUTH_COOKIE_NAME) || getCookie(req, ADMIN_AUTH_COOKIE_NAME) || bearer;
+  return bearer || getCookie(req, AUTH_COOKIE_NAME) || getCookie(req, ADMIN_AUTH_COOKIE_NAME);
 };
 
 export const getRefreshToken = (req: Request): string | undefined => {

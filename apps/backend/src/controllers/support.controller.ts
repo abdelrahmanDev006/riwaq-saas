@@ -288,7 +288,7 @@ export const addMessageToTicket = async (req: Request, res: Response): Promise<v
     }
 
     const isStaff = isSuperAdmin || (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR");
-    const isStaffReply = isStaff && !isAuthor;
+    const isStaffReply = isSuperAdmin ? true : (isStaff && !isAuthor);
 
     // Determine status update on reply
     let nextStatus = ticket.status;
