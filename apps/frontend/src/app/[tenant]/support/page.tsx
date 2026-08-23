@@ -12,18 +12,13 @@ import {
   Search,
   CheckCircle2,
   Clock,
-  AlertCircle,
   MessageSquare,
   Paperclip,
   X,
   UploadCloud,
   ChevronLeft,
-  Flame,
   CheckCircle,
-  ArrowRight,
-  Sparkles,
 } from "lucide-react";
-import { resolveStorageUrl } from "@/lib/storage";
 
 interface SupportTicket {
   id: string;

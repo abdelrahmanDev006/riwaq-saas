@@ -28,6 +28,8 @@ export const createAgent = (): TestAgent => {
 export const resetDatabase = async (): Promise<void> => {
   // Delete in dependency order to avoid foreign key errors.
   await prisma.$transaction([
+    prisma.supportMessage.deleteMany(),
+    prisma.supportTicket.deleteMany(),
     prisma.refreshToken.deleteMany(),
     prisma.emailJob.deleteMany(),
     prisma.quizResult.deleteMany(),

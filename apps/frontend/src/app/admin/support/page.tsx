@@ -9,14 +9,11 @@ import {
   Search,
   CheckCircle2,
   Clock,
-  AlertCircle,
   MessageSquare,
   Building2,
   Flame,
   CheckCircle,
-  ExternalLink,
   ChevronLeft,
-  Filter,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 

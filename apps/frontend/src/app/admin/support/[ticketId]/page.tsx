@@ -5,7 +5,6 @@ import Link from "next/link";
 import api from "@/lib/api";
 import {
   ArrowRight,
-  Headphones,
   Send,
   Paperclip,
   Clock,
@@ -13,14 +12,12 @@ import {
   AlertCircle,
   MessageSquare,
   ShieldCheck,
-  Star,
   CheckCircle,
   ExternalLink,
   RotateCcw,
   Check,
   Flame,
   Building2,
-  User,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 

@@ -64,7 +64,9 @@ export default function AdminSettingsPage() {
               lastName: u.lastName || u.name?.split(" ").slice(1).join(" ") || "Admin",
               email: u.email || "admin@riwaq.com",
             });
-          } catch {}
+          } catch (e) {
+            void e;
+          }
         }
       }
 

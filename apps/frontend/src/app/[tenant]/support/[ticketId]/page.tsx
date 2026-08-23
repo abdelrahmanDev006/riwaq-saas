@@ -6,7 +6,6 @@ import api from "@/lib/api";
 import TenantHeader from "@/components/TenantHeader";
 import {
   ArrowRight,
-  Headphones,
   Send,
   Paperclip,
   Clock,

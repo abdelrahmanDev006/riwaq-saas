@@ -118,7 +118,9 @@ export const setCsrfToken = (token: string): void => {
   if (typeof sessionStorage !== "undefined") {
     try {
       sessionStorage.setItem("riwaq_csrf_token", token);
-    } catch {}
+    } catch (e) {
+      void e;
+    }
   }
 };
 
@@ -132,7 +134,9 @@ export const getCsrfToken = (): string | null => {
     try {
       const stored = sessionStorage.getItem("riwaq_csrf_token");
       if (stored) return stored;
-    } catch {}
+    } catch (e) {
+      void e;
+    }
   }
   return null;
 };
@@ -144,8 +148,8 @@ api.interceptors.request.use(async (config) => {
     if (handoffPromise && !config.url?.includes('/auth/handoff')) {
       try {
         await handoffPromise;
-      } catch {
-        // Handoff error handled by redemption logic
+      } catch (e) {
+        void e;
       }
     }
 
@@ -178,7 +182,9 @@ api.interceptors.request.use(async (config) => {
             setCsrfToken(csrfRes.data.csrfToken);
             csrfToken = csrfRes.data.csrfToken;
           }
-        } catch {}
+        } catch (e) {
+          void e;
+        }
       }
       if (csrfToken) {
         config.headers['x-csrf-token'] = csrfToken;

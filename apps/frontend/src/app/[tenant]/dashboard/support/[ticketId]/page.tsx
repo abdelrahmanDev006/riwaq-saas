@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import {
   ArrowRight,
@@ -18,11 +18,9 @@ import {
   User,
   Star,
   Check,
-  RotateCcw,
   CheckCircle,
+  RotateCcw,
   ExternalLink,
-  X,
-  UploadCloud,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
@@ -78,7 +76,6 @@ interface SupportTicketDetail {
 
 export default function TicketDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const ticketId = (params?.ticketId as string) || "";
 
   const [ticket, setTicket] = useState<SupportTicketDetail | null>(null);
@@ -251,7 +248,6 @@ export default function TicketDetailPage() {
   }
 
   const isAuthor = currentUser?.id === ticket.userId;
-  const isStaff = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "TENANT_ADMIN" || currentUser?.role === "INSTRUCTOR";
 
   const getStatusBadge = (status: SupportTicketDetail["status"]) => {
     switch (status) {
@@ -279,7 +275,7 @@ export default function TicketDetailPage() {
       case "CLOSED":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
-            <CheckCircle className="w-3.5 h-3.5" />
+            <CheckCircle2 className="w-3.5 h-3.5" />
             مغلقة
           </span>
         );

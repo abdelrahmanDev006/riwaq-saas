@@ -19,13 +19,8 @@ import {
   UploadCloud,
   ChevronLeft,
   LifeBuoy,
-  ShieldAlert,
   Flame,
-  ArrowUpRight,
-  Filter,
   CheckCircle,
-  HelpCircle,
-  User,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 

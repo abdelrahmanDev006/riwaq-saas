@@ -241,13 +241,17 @@ export default function SecureVideoPlayer({
                 try {
                   const curr = event.target.getCurrentTime();
                   if (typeof curr === "number") flushProgress(curr);
-                } catch {}
+                } catch (e) {
+                  void e;
+                }
               } else if (event.data === 0) {
                 setIsPlaying(false);
                 try {
                   const curr = event.target.getCurrentTime();
                   if (typeof curr === "number") flushProgress(curr);
-                } catch {}
+                } catch (e) {
+                  void e;
+                }
                 if (onEnded) onEnded();
               }
             },
