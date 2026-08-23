@@ -205,7 +205,6 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       res.status(201).json({
         needsVerification: true,
         email: user.email,
-        ...(process.env.NODE_ENV === "development" ? { devCode: code } : {}),
       });
     } else {
       if (!user.emailVerifiedAt) {
@@ -535,7 +534,6 @@ export const resendEmailVerification = async (req: Request, res: Response, next:
 
     res.json({
       message: "تم إرسال كود جديد إلى بريدك الإلكتروني.",
-      ...(process.env.NODE_ENV === "development" ? { devCode: code } : {}),
     });
   } catch (error) {
     next(error);

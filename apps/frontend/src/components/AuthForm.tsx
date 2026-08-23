@@ -39,7 +39,6 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   const [verifyStep, setVerifyStep] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState("");
   const [verifyCode, setVerifyCode] = useState("");
-  const [devCode, setDevCode] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
 
@@ -165,8 +164,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   const handleResendCode = async () => {
     setError("");
     try {
-      const res = await api.post("/auth/resend-verification", { email: verifyEmail });
-      if (res.data?.devCode) setDevCode(res.data.devCode);
+      await api.post("/auth/resend-verification", { email: verifyEmail });
       setResendCountdown(60);
     } catch (err: any) {
       setError(err.response?.data?.error || "حدث خطأ أثناء إعادة الإرسال.");
@@ -263,7 +261,6 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         const res = await api.post("/auth/register", payload);
         if (res.data.needsVerification) {
           setVerifyEmail(res.data.email || formData.email);
-          setDevCode(res.data.devCode || null);
           setResendCountdown(60);
           setVerifyStep(true);
           return;
@@ -443,13 +440,6 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 {error && (
           <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
             {error}
-          </div>
-        )}
-
-        {devCode && (
-          <div className="mb-5 p-4 bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 rounded-xl text-success-700 dark:text-success-400 font-bold text-sm text-center animate-in fade-in" dir="ltr">
-            <span className="block text-xs mb-1">وضع التطوير — كود التأكيد</span>
-            <span className="text-3xl font-black tracking-[0.3em]">{devCode}</span>
           </div>
         )}
 
