@@ -538,18 +538,14 @@ export default function SuperAdminSupportPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse text-xs min-w-[1000px]">
+          <div className="w-full">
+            <table className="w-full text-start border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border-ui bg-surface-hover/70 text-muted font-black text-[11px]">
-                  <th className="py-4 px-5 text-start">رقم التذكرة والموضوع</th>
-                  <th className="py-4 px-5 text-start">نوع المستخدم وصاحب الطلب</th>
-                  <th className="py-4 px-5 text-start">الأكاديمية والجهة الموجهة</th>
-                  <th className="py-4 px-5 text-start">التصنيف</th>
-                  <th className="py-4 px-5 text-start">الأولوية</th>
-                  <th className="py-4 px-5 text-start">الحالة</th>
-                  <th className="py-4 px-5 text-start">آخر تحديث</th>
-                  <th className="py-4 px-5 text-end">الإجراء</th>
+                  <th className="py-3.5 px-4 text-start w-[40%]">التذكرة والموضوع</th>
+                  <th className="py-3.5 px-4 text-start w-[30%]">صاحب الطلب والأكاديمية</th>
+                  <th className="py-3.5 px-4 text-start w-[16%]">الحالة والتحديث</th>
+                  <th className="py-3.5 px-4 text-end w-[14%]">الإجراء</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui">
@@ -562,55 +558,69 @@ export default function SuperAdminSupportPage() {
                       key={ticket.id}
                       className="hover:bg-surface-hover/40 transition-colors group"
                     >
-                      {/* Ticket Number & Subject */}
-                      <td className="py-4 px-5 max-w-xs">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-black text-primary-600 dark:text-primary-400 bg-primary-500/10 px-2.5 py-0.5 rounded-md border border-primary-500/20 whitespace-nowrap">
-                            {ticket.ticketNumber}
-                          </span>
-                          {ticket._count?.messages ? (
-                            <span className="flex items-center gap-1 text-[10px] text-muted font-bold bg-surface-hover px-2 py-0.5 rounded-md border border-border-ui whitespace-nowrap">
-                              <MessageSquare className="w-3 h-3 text-primary-600" />
-                              {ticket._count.messages} ردود
+                      {/* Column 1: Ticket Number, Category, Priority & Subject */}
+                      <td className="py-4 px-4 align-top">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-xs font-black text-primary-600 dark:text-primary-400 bg-primary-500/10 px-2.5 py-0.5 rounded-md border border-primary-500/20 whitespace-nowrap">
+                              {ticket.ticketNumber}
                             </span>
-                          ) : null}
-                          {ticket.attachmentUrl && (
-                            <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-1.5 py-0.5 rounded whitespace-nowrap">
-                              📎 مرفق
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-surface-hover text-muted border border-border-ui whitespace-nowrap">
+                              {ticket.category === "TECHNICAL"
+                                ? "مشكلة تقنية ⚙️"
+                                : ticket.category === "FINANCIAL"
+                                ? "مالية 💳"
+                                : ticket.category === "ACADEMIC"
+                                ? "أكاديمية 📚"
+                                : "عام 💡"}
                             </span>
-                          )}
+                            {getPriorityBadge(ticket.priority)}
+                            {ticket._count?.messages ? (
+                              <span className="flex items-center gap-1 text-[10px] text-muted font-bold bg-surface-hover px-1.5 py-0.5 rounded border border-border-ui whitespace-nowrap">
+                                <MessageSquare className="w-2.5 h-2.5 text-primary-600" />
+                                {ticket._count.messages}
+                              </span>
+                            ) : null}
+                            {ticket.attachmentUrl && (
+                              <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                📎 مرفق
+                              </span>
+                            )}
+                          </div>
+
+                          <Link
+                            href={`/admin/support/${ticket.id}`}
+                            className="block font-black text-foreground text-xs leading-snug group-hover:text-primary-600 transition-colors"
+                          >
+                            {ticket.subject}
+                          </Link>
+
+                          <p className="text-[11px] text-muted line-clamp-1 font-medium">
+                            {ticket.description}
+                          </p>
                         </div>
-                        <Link
-                          href={`/admin/support/${ticket.id}`}
-                          className="block font-black text-foreground text-xs mt-1.5 truncate group-hover:text-primary-600 transition-colors"
-                        >
-                          {ticket.subject}
-                        </Link>
-                        <p className="text-[11px] text-muted truncate max-w-xs mt-0.5 font-medium">
-                          {ticket.description}
-                        </p>
                       </td>
 
-                      {/* Author & Role */}
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          {ticket.user.avatarUrl ? (
-                            <img
-                              src={resolveStorageUrl(ticket.user.avatarUrl)!}
-                              alt=""
-                              className="w-9 h-9 rounded-full object-cover border border-border-ui shadow-xs shrink-0"
-                            />
-                          ) : (
-                            <div
-                              className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs text-white shrink-0 shadow-xs ${
-                                isTeacher ? "bg-indigo-600" : "bg-teal-600"
-                              }`}
-                            >
-                              {ticket.user.firstName.charAt(0)}
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                      {/* Column 2: Author, Role & Academy */}
+                      <td className="py-4 px-4 align-top">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            {ticket.user.avatarUrl ? (
+                              <img
+                                src={resolveStorageUrl(ticket.user.avatarUrl)!}
+                                alt=""
+                                className="w-7 h-7 rounded-full object-cover border border-border-ui shadow-xs shrink-0"
+                              />
+                            ) : (
+                              <div
+                                className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-[10px] text-white shrink-0 shadow-xs ${
+                                  isTeacher ? "bg-indigo-600" : "bg-teal-600"
+                                }`}
+                              >
+                                {ticket.user.firstName.charAt(0)}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
                               <p className="font-black text-foreground text-xs truncate">
                                 {ticket.user.firstName} {ticket.user.lastName}
                               </p>
@@ -624,85 +634,63 @@ export default function SuperAdminSupportPage() {
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-muted font-mono truncate flex items-center gap-1 mt-0.5">
-                              <Mail className="w-2.5 h-2.5" />
-                              {ticket.user.email}
-                            </p>
+                          </div>
+
+                          <div className="text-[10px] text-muted flex items-center gap-1 truncate font-mono">
+                            <Mail className="w-2.5 h-2.5 shrink-0" />
+                            <span className="truncate">{ticket.user.email}</span>
+                          </div>
+
+                          <div>
+                            {ticket.tenant ? (
+                              <div className="flex items-center gap-1 text-[11px] font-bold text-foreground/80">
+                                <Building2 className="w-3 h-3 text-muted shrink-0" />
+                                <span className="truncate">{ticket.tenant.name}</span>
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 font-black text-[9px] border border-purple-500/20 whitespace-nowrap">
+                                <span>🔒 إدارة المنصة (سرية) 🛡️</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      {/* Tenant & Destination */}
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        {ticket.tenant ? (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <Building2 className="w-3.5 h-3.5 text-muted shrink-0" />
-                              <span className="font-bold text-foreground truncate max-w-[150px]">
-                                {ticket.tenant.name}
-                              </span>
-                            </div>
-                            <p className="text-[10px] text-muted font-mono ps-5">
-                              {ticket.tenant.subdomain}.riwaq-academy.org
-                            </p>
+                      {/* Column 3: Status & Last Update */}
+                      <td className="py-4 px-4 align-top">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {getStatusBadge(ticket.status)}
+                            <select
+                              disabled={updatingId === ticket.id}
+                              value={ticket.status}
+                              onChange={(e) => handleQuickStatusChange(ticket.id, e.target.value)}
+                              className="bg-surface-hover/80 hover:bg-surface-hover border border-border-ui text-[10px] font-bold text-muted hover:text-foreground rounded-lg px-1.5 py-0.5 cursor-pointer transition-colors"
+                              title="تغيير سريع للحالة"
+                            >
+                              <option value="OPEN">بانتظار الرد</option>
+                              <option value="IN_PROGRESS">قيد المتابعة</option>
+                              <option value="RESOLVED">تم الحل</option>
+                              <option value="CLOSED">إغلاق</option>
+                            </select>
                           </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 font-black text-[10px] border border-purple-500/20">
-                            <span>إدارة المنصة العامة 🛡️</span>
-                          </div>
-                        )}
-                      </td>
 
-                      {/* Category */}
-                      <td className="py-4 px-5 whitespace-nowrap font-bold">
-                        <span className="text-foreground/90">
-                          {ticket.category === "TECHNICAL"
-                            ? "مشكلة تقنية ⚙️"
-                            : ticket.category === "FINANCIAL"
-                            ? "مالية 💳"
-                            : ticket.category === "ACADEMIC"
-                            ? "أكاديمية 📚"
-                            : "عام 💡"}
-                        </span>
-                      </td>
-
-                      {/* Priority */}
-                      <td className="py-4 px-5 whitespace-nowrap">{getPriorityBadge(ticket.priority)}</td>
-
-                      {/* Status + Quick Select */}
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          {getStatusBadge(ticket.status)}
-                          <select
-                            disabled={updatingId === ticket.id}
-                            value={ticket.status}
-                            onChange={(e) => handleQuickStatusChange(ticket.id, e.target.value)}
-                            className="bg-surface-hover/80 hover:bg-surface-hover border border-border-ui text-[10px] font-bold text-muted hover:text-foreground rounded-lg px-2 py-1 cursor-pointer transition-colors"
-                            title="تغيير سريع للحالة"
-                          >
-                            <option value="OPEN">بانتظار الرد</option>
-                            <option value="IN_PROGRESS">قيد المتابعة</option>
-                            <option value="RESOLVED">تم الحل</option>
-                            <option value="CLOSED">إغلاق</option>
-                          </select>
+                          <p className="text-muted text-[10px] font-mono">
+                            {new Date(ticket.updatedAt).toLocaleDateString("ar-EG", {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
                         </div>
                       </td>
 
-                      {/* Updated At */}
-                      <td className="py-4 px-5 whitespace-nowrap text-muted text-[11px] font-mono">
-                        {new Date(ticket.updatedAt).toLocaleDateString("ar-EG", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </td>
-
-                      {/* Action */}
-                      <td className="py-4 px-5 text-end whitespace-nowrap">
+                      {/* Column 4: Action */}
+                      <td className="py-4 px-4 align-middle text-end whitespace-nowrap">
                         <Link
                           href={`/admin/support/${ticket.id}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow-md shadow-primary-600/20 transition-all hover:scale-105"
+                          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow-md shadow-primary-600/20 transition-all hover:scale-105"
                         >
                           <span>متابعة والرد</span>
                           <ChevronLeft className="w-3.5 h-3.5" />
