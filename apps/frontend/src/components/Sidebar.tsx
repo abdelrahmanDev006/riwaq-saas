@@ -230,14 +230,6 @@ export default function Sidebar() {
             <span className="truncate">شؤون الطلاب</span>
           </Link>
 
-          {profile?.role !== "INSTRUCTOR" && (
-            <Link href="/dashboard/instructors" className={linkCls(isInstructorsActive)}>
-              <GraduationCap className="w-4 h-4 shrink-0" />
-              <span className="truncate">فريق المعلمين</span>
-              {planInfo?.allowInstructors === false && lockBadge("BASIC")}
-            </Link>
-          )}
-
           <Link href="/dashboard/quizzes" className={linkCls(isQuizzesActive)}>
             <FileQuestion className="w-4 h-4 shrink-0" />
             <span className="truncate">الاختبارات التفاعلية</span>
