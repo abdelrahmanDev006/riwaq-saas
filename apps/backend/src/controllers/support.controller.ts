@@ -98,6 +98,14 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
       if (req.query.tenantId) {
         where.tenantId = String(req.query.tenantId);
       }
+      if (scope === "teachers") {
+        where.user = { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } };
+      } else if (scope === "students") {
+        where.user = { role: "STUDENT" };
+      } else if (scope === "urgent") {
+        where.priority = { in: [TicketPriority.HIGH, TicketPriority.URGENT] };
+        where.status = { not: TicketStatus.CLOSED };
+      }
     } else if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
       if (scope === "students") {
         where.tenantId = user.tenantId;
@@ -123,19 +131,63 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
     }
 
     if (q && q.trim()) {
+      const term = q.trim();
       where.AND = where.AND || [];
       where.AND.push({
         OR: [
-          { ticketNumber: { contains: q.trim(), mode: "insensitive" } },
-          { subject: { contains: q.trim(), mode: "insensitive" } },
-          { description: { contains: q.trim(), mode: "insensitive" } },
+          { ticketNumber: { contains: term, mode: "insensitive" } },
+          { subject: { contains: term, mode: "insensitive" } },
+          { description: { contains: term, mode: "insensitive" } },
+          { user: { firstName: { contains: term, mode: "insensitive" } } },
+          { user: { lastName: { contains: term, mode: "insensitive" } } },
+          { user: { email: { contains: term, mode: "insensitive" } } },
+          { tenant: { name: { contains: term, mode: "insensitive" } } },
+          { tenant: { subdomain: { contains: term, mode: "insensitive" } } },
         ],
       });
     }
 
     let studentsCount = 0;
     let platformCount = 0;
-    if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
+    let adminStats: any = null;
+
+    if (user.role === "SUPER_ADMIN") {
+      const [
+        teachersC,
+        studentsC,
+        openC,
+        inProgressC,
+        resolvedC,
+        closedC,
+        urgentC,
+        totalAllC,
+      ] = await Promise.all([
+        prisma.supportTicket.count({ where: { user: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } } } }),
+        prisma.supportTicket.count({ where: { user: { role: "STUDENT" } } }),
+        prisma.supportTicket.count({ where: { status: TicketStatus.OPEN } }),
+        prisma.supportTicket.count({ where: { status: TicketStatus.IN_PROGRESS } }),
+        prisma.supportTicket.count({ where: { status: TicketStatus.RESOLVED } }),
+        prisma.supportTicket.count({ where: { status: TicketStatus.CLOSED } }),
+        prisma.supportTicket.count({
+          where: {
+            priority: { in: [TicketPriority.HIGH, TicketPriority.URGENT] },
+            status: { not: TicketStatus.CLOSED },
+          },
+        }),
+        prisma.supportTicket.count(),
+      ]);
+
+      adminStats = {
+        teachersCount: teachersC,
+        studentsCount: studentsC,
+        openCount: openC,
+        inProgressCount: inProgressC,
+        resolvedCount: resolvedC,
+        closedCount: closedC,
+        urgentCount: urgentC,
+        totalAllCount: totalAllC,
+      };
+    } else if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
       const [sCount, pCount] = await Promise.all([
         prisma.supportTicket.count({
           where: {
@@ -194,6 +246,7 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
         limit,
         total,
         totalPages: Math.ceil(total / limit),
+        ...(user.role === "SUPER_ADMIN" ? { adminStats } : {}),
         ...(user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR"
           ? { studentsCount, platformCount }
           : {}),
@@ -379,12 +432,7 @@ export const updateTicketStatus = async (req: Request, res: Response): Promise<v
     }
 
     const id = String(req.params.id);
-    const { status } = req.body;
-
-    if (!status || !Object.values(TicketStatus).includes(status)) {
-      res.status(400).json({ error: "حالة التذكرة غير صالحة" });
-      return;
-    }
+    const { status, priority, category } = req.body;
 
     const ticket = await prisma.supportTicket.findUnique({
       where: { id },
@@ -400,25 +448,64 @@ export const updateTicketStatus = async (req: Request, res: Response): Promise<v
     const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") && ticket.tenantId === user.tenantId;
 
     if (!isSuperAdmin && !isAuthor && !isTenantStaff) {
-      res.status(403).json({ error: "غير مصرح بتعديل حالة التذكرة" });
+      res.status(403).json({ error: "غير مصرح بتعديل التذكرة" });
       return;
+    }
+
+    const dataToUpdate: any = { updatedAt: new Date() };
+
+    if (status) {
+      if (!Object.values(TicketStatus).includes(status)) {
+        res.status(400).json({ error: "حالة التذكرة غير صالحة" });
+        return;
+      }
+      dataToUpdate.status = status as TicketStatus;
+      dataToUpdate.closedAt = (status === TicketStatus.CLOSED || status === TicketStatus.RESOLVED) ? new Date() : null;
+    }
+
+    if (priority && isSuperAdmin) {
+      if (Object.values(TicketPriority).includes(priority)) {
+        dataToUpdate.priority = priority as TicketPriority;
+      }
+    }
+
+    if (category && isSuperAdmin) {
+      if (Object.values(TicketCategory).includes(category)) {
+        dataToUpdate.category = category as TicketCategory;
+      }
     }
 
     const updated = await prisma.supportTicket.update({
       where: { id },
-      data: {
-        status: status as TicketStatus,
-        closedAt: status === TicketStatus.CLOSED || status === TicketStatus.RESOLVED ? new Date() : null,
+      data: dataToUpdate,
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+            avatarUrl: true,
+          },
+        },
+        tenant: {
+          select: {
+            id: true,
+            name: true,
+            subdomain: true,
+          },
+        },
       },
     });
 
     res.json({
-      message: "تم تحديث حالة التذكرة بنجاح",
+      message: "تم تحديث التذكرة بنجاح",
       ticket: updated,
     });
   } catch (error: any) {
     console.error("Error updating ticket status:", error);
-    res.status(500).json({ error: "حدث خطأ أثناء تحديث حالة التذكرة" });
+    res.status(500).json({ error: "حدث خطأ أثناء تحديث التذكرة" });
   }
 };
 

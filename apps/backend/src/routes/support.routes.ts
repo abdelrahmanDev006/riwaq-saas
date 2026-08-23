@@ -19,6 +19,7 @@ router.get("/tickets", getTickets);
 router.get("/tickets/:id", getTicketById);
 router.post("/tickets/:id/messages", addMessageToTicket);
 router.patch("/tickets/:id/status", updateTicketStatus);
+router.put("/tickets/:id/status", updateTicketStatus);
 router.post("/tickets/:id/rate", rateTicket);
 
 export default router;
