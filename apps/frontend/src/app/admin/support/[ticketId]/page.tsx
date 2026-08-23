@@ -445,25 +445,36 @@ export default function AdminTicketDetailPage({
           {ticket.messages.map((msg) => {
             const isMe = currentUser?.id === msg.senderId;
             const isStaffReply = msg.isStaffReply;
+            const senderRole = msg.sender.role;
+
+            const getSenderTitle = () => {
+              if (senderRole === "SUPER_ADMIN" || isStaffReply) {
+                return "فريق الدعم الفني - منصة رِواق 🛡️";
+              }
+              if (senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR") {
+                return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} 👨‍🏫`;
+              }
+              return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} 🎓`;
+            };
 
             return (
               <div
                 key={msg.id}
-                className={`flex gap-3 text-xs ${isMe ? "justify-start flex-row-reverse" : "justify-start"}`}
+                className={`flex gap-3 text-xs ${isStaffReply ? "justify-start flex-row-reverse" : "justify-start"}`}
               >
                 {/* Avatar */}
-                {msg.sender.avatarUrl ? (
+                {senderRole === "SUPER_ADMIN" || isStaffReply ? (
+                  <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                ) : msg.sender.avatarUrl ? (
                   <img
                     src={resolveStorageUrl(msg.sender.avatarUrl)!}
                     alt=""
                     className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
                   />
                 ) : (
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-sm ${
-                      isStaffReply ? "bg-teal-600 text-white" : "bg-primary-600 text-white"
-                    }`}
-                  >
+                  <div className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                     {msg.sender.firstName.charAt(0)}
                   </div>
                 )}
@@ -471,30 +482,23 @@ export default function AdminTicketDetailPage({
                 {/* Message Bubble */}
                 <div
                   className={`max-w-lg rounded-2xl p-4 space-y-1.5 shadow-sm ${
-                    isMe
-                      ? "bg-primary-600 text-white rounded-tr-none"
-                      : isStaffReply
-                      ? "bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-500/20 text-foreground rounded-tl-none"
+                    senderRole === "SUPER_ADMIN" || isStaffReply
+                      ? "bg-teal-600 text-white rounded-tr-none"
                       : "bg-surface-hover border border-border-ui text-foreground rounded-tl-none"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3 text-[11px]">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <span>
-                        {isMe ? `أنت (${currentUser?.firstName || ""})` : `${msg.sender.firstName} ${msg.sender.lastName}`}
-                      </span>
-                      {isStaffReply && (
-                        <span
-                          className={`text-[9px] px-1.5 py-0.2 rounded font-black flex items-center gap-0.5 ${
-                            isMe ? "bg-white/20 text-white" : "bg-teal-500/20 text-teal-700 dark:text-teal-300"
-                          }`}
-                        >
-                          <ShieldCheck className="w-2.5 h-2.5" />
-                          فريق الدعم الفني
+                      <span>{getSenderTitle()}</span>
+                      {isMe && (
+                        <span className={`text-[9px] px-1.5 py-0.2 rounded font-black ${
+                          isStaffReply ? "bg-white/20 text-white" : "bg-primary-500/20 text-primary-600"
+                        }`}>
+                          (أنت)
                         </span>
                       )}
                     </div>
-                    <span className={`text-[10px] font-mono ${isMe ? "text-white/80" : "text-muted"}`}>
+                    <span className={`text-[10px] font-mono ${isStaffReply ? "text-white/80" : "text-muted"}`}>
                       {new Date(msg.createdAt).toLocaleTimeString("ar-EG", {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -512,7 +516,7 @@ export default function AdminTicketDetailPage({
                         target="_blank"
                         rel="noreferrer"
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                          isMe
+                          isStaffReply
                             ? "bg-white/20 hover:bg-white/30 text-white"
                             : "bg-background hover:bg-surface text-primary-600 border border-border-ui"
                         }`}

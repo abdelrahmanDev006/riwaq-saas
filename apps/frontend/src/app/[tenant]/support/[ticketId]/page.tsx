@@ -368,13 +368,28 @@ export default function StudentTicketDetailPage({
             {ticket.messages.map((msg) => {
               const isMe = currentUser?.id === msg.senderId;
               const isStaff = msg.isStaffReply;
+              const senderRole = msg.sender.role;
+
+              const getSenderTitle = () => {
+                if (senderRole === "SUPER_ADMIN") {
+                  return "فريق الدعم الفني - منصة رِواق 🛡️";
+                }
+                if (senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR") {
+                  return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} 👨‍🏫`;
+                }
+                return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} 🎓`;
+              };
 
               return (
                 <div
                   key={msg.id}
                   className={`flex gap-3 text-xs ${isMe ? "justify-start flex-row-reverse" : "justify-start"}`}
                 >
-                  {msg.sender.avatarUrl ? (
+                  {senderRole === "SUPER_ADMIN" ? (
+                    <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                      <ShieldCheck className="w-4 h-4" />
+                    </div>
+                  ) : msg.sender.avatarUrl ? (
                     <img
                       src={resolveStorageUrl(msg.sender.avatarUrl)!}
                       alt=""
@@ -401,15 +416,10 @@ export default function StudentTicketDetailPage({
                   >
                     <div className="flex items-center justify-between gap-3 text-[11px]">
                       <div className="flex items-center gap-1.5 font-bold">
-                        <span>{isMe ? `أنت (${currentUser?.firstName || ""})` : `${msg.sender.firstName} ${msg.sender.lastName}`}</span>
-                        {isStaff && (
-                          <span
-                            className={`text-[9px] px-1.5 py-0.2 rounded font-black flex items-center gap-0.5 ${
-                              isMe ? "bg-white/20 text-white" : "bg-teal-500/20 text-teal-700 dark:text-teal-300"
-                            }`}
-                          >
-                            <ShieldCheck className="w-2.5 h-2.5" />
-                            فريق الدعم والمعلم
+                        <span>{getSenderTitle()}</span>
+                        {isMe && (
+                          <span className="text-[9px] px-1.5 py-0.2 rounded font-black bg-white/20 text-white">
+                            (أنت)
                           </span>
                         )}
                       </div>
