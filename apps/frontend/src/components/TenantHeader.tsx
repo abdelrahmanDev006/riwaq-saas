@@ -187,11 +187,11 @@ export default function TenantHeader({
                     </Link>
 
                     <Link
-                      href={`/dashboard/support`}
+                      href={`/support`}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-all shadow-xs hover:border-primary-400 hover:text-primary-600"
                     >
                       <Headphones className="w-3.5 h-3.5" />
-                      <span>الدعم</span>
+                      <span>الدعم والمساعدة</span>
                     </Link>
                   </>
                 )}
@@ -304,7 +304,7 @@ export default function TenantHeader({
                 </Link>
 
                 <Link
-                  href="/dashboard/support"
+                  href="/support"
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
                 >
