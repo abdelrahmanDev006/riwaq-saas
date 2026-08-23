@@ -486,13 +486,25 @@ export default function TicketDetailPage() {
             return (
               <div
                 key={msg.id}
-                className={`flex gap-3 text-xs ${isStaffReply ? "justify-start flex-row-reverse" : "justify-start"}`}
+                className={`flex gap-3 text-xs ${isMe ? "justify-start flex-row-reverse" : "justify-start"}`}
               >
                 {/* Avatar */}
                 {senderRole === "SUPER_ADMIN" ? (
                   <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
+                ) : senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR" ? (
+                  msg.sender.avatarUrl ? (
+                    <img
+                      src={resolveStorageUrl(msg.sender.avatarUrl)!}
+                      alt=""
+                      className="w-8 h-8 rounded-full object-cover border-2 border-primary-500 shrink-0 shadow-sm"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm ring-2 ring-primary-500/30">
+                      {msg.sender.firstName.charAt(0)}
+                    </div>
+                  )
                 ) : msg.sender.avatarUrl ? (
                   <img
                     src={resolveStorageUrl(msg.sender.avatarUrl)!}
@@ -500,7 +512,7 @@ export default function TicketDetailPage() {
                     className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                  <div className="w-8 h-8 rounded-full bg-surface-hover border border-border-ui text-foreground flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                     {msg.sender.firstName.charAt(0)}
                   </div>
                 )}
@@ -519,9 +531,7 @@ export default function TicketDetailPage() {
                     <div className="flex items-center gap-1.5 font-bold">
                       <span>{getSenderTitle()}</span>
                       {isMe && (
-                        <span className={`text-[9px] px-1.5 py-0.2 rounded font-black ${
-                          senderRole === "SUPER_ADMIN" || isMe ? "bg-white/20 text-white" : "bg-primary-500/20 text-primary-600"
-                        }`}>
+                        <span className="text-[9px] px-1.5 py-0.2 rounded font-black bg-white/20 text-white">
                           (أنت)
                         </span>
                       )}

@@ -388,6 +388,18 @@ export default function StudentTicketDetailPage({
                     <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                       <ShieldCheck className="w-4 h-4" />
                     </div>
+                  ) : senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR" ? (
+                    msg.sender.avatarUrl ? (
+                      <img
+                        src={resolveStorageUrl(msg.sender.avatarUrl)!}
+                        alt=""
+                        className="w-8 h-8 rounded-full object-cover border-2 border-primary-500 shrink-0 shadow-sm"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm ring-2 ring-primary-500/30">
+                        {msg.sender.firstName.charAt(0)}
+                      </div>
+                    )
                   ) : msg.sender.avatarUrl ? (
                     <img
                       src={resolveStorageUrl(msg.sender.avatarUrl)!}
@@ -395,21 +407,19 @@ export default function StudentTicketDetailPage({
                       className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
                     />
                   ) : (
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-sm ${
-                        isStaff ? "bg-teal-600 text-white" : "bg-primary-600 text-white"
-                      }`}
-                    >
+                    <div className="w-8 h-8 rounded-full bg-surface-hover border border-border-ui text-foreground flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                       {msg.sender.firstName.charAt(0)}
                     </div>
                   )}
 
                   <div
                     className={`max-w-lg rounded-2xl p-4 space-y-1.5 shadow-sm ${
-                      isMe
+                      senderRole === "SUPER_ADMIN"
+                        ? "bg-teal-600 text-white rounded-tr-none"
+                        : isMe
                         ? "bg-primary-600 text-white rounded-tr-none"
-                        : isStaff
-                        ? "bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-500/20 text-foreground rounded-tl-none"
+                        : senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR"
+                        ? "bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-500/20 text-foreground rounded-tl-none"
                         : "bg-surface-hover border border-border-ui text-foreground rounded-tl-none"
                     }`}
                   >

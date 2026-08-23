@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import PaginationBar from "@/components/PaginationBar";
 import {
@@ -20,7 +19,9 @@ import {
   ChevronLeft,
   LifeBuoy,
   Flame,
-  CheckCircle,
+  User,
+  ShieldCheck,
+  GraduationCap,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
@@ -54,12 +55,19 @@ interface SupportTicket {
   };
 }
 
-export default function SupportTicketsPage() {
-  const params = useParams();
-  const tenant = (params?.tenant as string) || "";
+interface SupportMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  studentsCount?: number;
+  platformCount?: number;
+}
 
+export default function SupportTicketsPage() {
+  const [scope, setScope] = useState<"students" | "platform">("students");
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [meta, setMeta] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  const [meta, setMeta] = useState<SupportMeta>({ page: 1, limit: 15, total: 0, totalPages: 1, studentsCount: 0, platformCount: 0 });
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -87,14 +95,10 @@ export default function SupportTicketsPage() {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    fetchTickets(1);
-  }, [statusFilter, categoryFilter]);
-
-  const fetchTickets = async (page = 1) => {
+  const fetchTickets = async (page = 1, currentScope = scope) => {
     try {
       setLoading(true);
-      let queryUrl = `/support/tickets?page=${page}&limit=15`;
+      let queryUrl = `/support/tickets?page=${page}&limit=15&scope=${currentScope}`;
       if (statusFilter !== "ALL") queryUrl += `&status=${statusFilter}`;
       if (categoryFilter !== "ALL") queryUrl += `&category=${categoryFilter}`;
       if (searchQuery.trim()) queryUrl += `&q=${encodeURIComponent(searchQuery.trim())}`;
@@ -109,9 +113,13 @@ export default function SupportTicketsPage() {
     }
   };
 
+  useEffect(() => {
+    fetchTickets(1, scope);
+  }, [statusFilter, categoryFilter, scope]);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchTickets(1);
+    fetchTickets(1, scope);
   };
 
   const handleFileUpload = async (file: File) => {
@@ -186,7 +194,7 @@ export default function SupportTicketsPage() {
         attachmentUrl: attachmentKey || null,
       });
 
-      setFormSuccess("تم إنشاء تذكرة الدعم الفني بنجاح!");
+      setFormSuccess("تم إرسال تذكرة الدعم إلى إدارة المنصة بنجاح!");
       setSubject("");
       setDescription("");
       setAttachmentKey(null);
@@ -194,7 +202,8 @@ export default function SupportTicketsPage() {
       setTimeout(() => {
         setIsModalOpen(false);
         setFormSuccess("");
-        fetchTickets(1);
+        setScope("platform");
+        fetchTickets(1, "platform");
       }, 1200);
     } catch (err: any) {
       setFormError(err.response?.data?.error || "حدث خطأ أثناء إنشاء التذكرة");
@@ -222,7 +231,7 @@ export default function SupportTicketsPage() {
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
             <MessageSquare className="w-3 h-3" />
-            قيد المعالجة
+            قيد المتابعة
           </span>
         );
       case "RESOLVED":
@@ -235,7 +244,7 @@ export default function SupportTicketsPage() {
       case "CLOSED":
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
-            <CheckCircle className="w-3 h-3" />
+            <CheckCircle2 className="w-3 h-3" />
             مغلقة
           </span>
         );
@@ -304,18 +313,96 @@ export default function SupportTicketsPage() {
               </span>
             </h1>
             <p className="text-xs text-muted font-medium mt-0.5">
-              متابعة تذاكر الدعم الفني، وتقديم طلبات المساعدة لإدارة المنصة أو متابعة مشاكل طلاب أكاديميتك
+              متابعة استفسارات وشكاوي طلابك، والتواصل المباشر مع إدارة منصة رِواق
             </p>
           </div>
         </div>
 
         <button
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs shadow-md shadow-primary-600/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md shadow-teal-600/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
         >
-          <PlusCircle className="w-4 h-4" />
-          <span>فتح تذكرة دعم جديدة</span>
+          <ShieldCheck className="w-4 h-4" />
+          <span>فتح تذكرة دعم لإدارة المنصة</span>
         </button>
+      </div>
+
+      {/* Main Scope Switcher Tabs (Students vs Platform) */}
+      <div className="flex items-center gap-2 p-1.5 bg-surface rounded-2xl border border-border-ui shadow-sm">
+        <button
+          onClick={() => {
+            setScope("students");
+            fetchTickets(1, "students");
+          }}
+          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-black text-xs transition-all ${
+            scope === "students"
+              ? "bg-primary-600 text-white shadow-md shadow-primary-600/20"
+              : "text-muted hover:text-foreground hover:bg-surface-hover"
+          }`}
+        >
+          <GraduationCap className="w-4 h-4" />
+          <span>استفسارات وشكاوى الطلاب</span>
+          {meta.studentsCount !== undefined && meta.studentsCount > 0 && (
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                scope === "students"
+                  ? "bg-white/20 text-white"
+                  : "bg-primary-500/10 text-primary-600 dark:text-primary-400"
+              }`}
+            >
+              {meta.studentsCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => {
+            setScope("platform");
+            fetchTickets(1, "platform");
+          }}
+          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-black text-xs transition-all ${
+            scope === "platform"
+              ? "bg-teal-600 text-white shadow-md shadow-teal-600/20"
+              : "text-muted hover:text-foreground hover:bg-surface-hover"
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>تذاكري مع إدارة منصة رِواق</span>
+          {meta.platformCount !== undefined && meta.platformCount > 0 && (
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                scope === "platform"
+                  ? "bg-white/20 text-white"
+                  : "bg-teal-500/10 text-teal-600 dark:text-teal-400"
+              }`}
+            >
+              {meta.platformCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Scope Context Banner */}
+      <div
+        className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-3 ${
+          scope === "students"
+            ? "bg-primary-500/5 border-primary-500/20 text-primary-600 dark:text-primary-400"
+            : "bg-teal-500/5 border-teal-500/20 text-teal-600 dark:text-teal-400"
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          {scope === "students" ? (
+            <>
+              <GraduationCap className="w-4 h-4 shrink-0" />
+              <span>أنت تشاهد تذاكر واستفسارات طلاب أكاديميتك — يمكنك الرد المباشر عليهم ومساعدتهم.</span>
+            </>
+          ) : (
+            <>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>أنت تشاهد تذاكرك المرفوعة لإدارة منصة رِواق — لمتابعة طلبات الدعم الفني وترقية الباقات.</span>
+            </>
+          )}
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -423,21 +510,27 @@ export default function SupportTicketsPage() {
         ) : tickets.length === 0 ? (
           <div className="p-12 text-center space-y-4">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
-              <Headphones className="w-7 h-7" />
+              {scope === "students" ? <GraduationCap className="w-7 h-7" /> : <ShieldCheck className="w-7 h-7" />}
             </div>
             <div>
-              <h3 className="text-sm font-bold text-foreground">لا توجد تذاكر دعم فني حالياً</h3>
+              <h3 className="text-sm font-bold text-foreground">
+                {scope === "students" ? "لا توجد استفسارات أو شكاوى من الطلاب حالياً" : "لم تقم بفتح أي تذاكر مع إدارة المنصة"}
+              </h3>
               <p className="text-xs text-muted mt-1 max-w-sm mx-auto">
-                عند مواجهة أي استفسار أو مشكلة تقنية، يمكنك فتح تذكرة جديدة وسيقوم فريق الدعم بالرد الفوري عليك.
+                {scope === "students"
+                  ? "عندما يقوم أحد طلابك بفتح تذكرة استفسار، ستظهر هنا فوراً لتتمكن من الرد عليه ومساعدته."
+                  : "عند مواجهة أي مشكلة تقنية أو الرغبة في ترقية الباقة، يمكنك فتح تذكرة وسيرد فريق دعم رِواق عليك فوراً."}
               </p>
             </div>
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs shadow-md transition-all"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>فتح أول تذكرة الآن</span>
-            </button>
+            {scope === "platform" && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md transition-all"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>فتح تذكرة للمنصة الآن</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -485,7 +578,9 @@ export default function SupportTicketsPage() {
                             className="w-6 h-6 rounded-full object-cover border border-border-ui"
                           />
                         ) : (
-                          <div className="w-6 h-6 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-[10px]">
+                          <div className={`w-6 h-6 rounded-full text-white flex items-center justify-center font-bold text-[10px] ${
+                            ticket.user.role === "STUDENT" ? "bg-primary-600" : "bg-teal-600"
+                          }`}>
                             {ticket.user.firstName.charAt(0)}
                           </div>
                         )}
@@ -494,7 +589,7 @@ export default function SupportTicketsPage() {
                             {ticket.user.firstName} {ticket.user.lastName}
                           </p>
                           <span className="text-[10px] text-muted font-medium">
-                            {ticket.user.role === "STUDENT" ? "طالب" : "معلم / مسؤول"}
+                            {ticket.user.role === "STUDENT" ? "🎓 طالب" : "👨‍🏫 أنت (المعلم)"}
                           </span>
                         </div>
                       </div>
@@ -523,9 +618,13 @@ export default function SupportTicketsPage() {
                     <td className="py-3.5 px-4 text-end whitespace-nowrap">
                       <Link
                         href={`/dashboard/support/${ticket.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-primary-600 hover:text-white text-foreground font-bold text-xs transition-colors border border-border-ui shadow-sm"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-colors border shadow-sm ${
+                          scope === "students"
+                            ? "bg-primary-600 hover:bg-primary-700 text-white border-primary-600"
+                            : "bg-surface-hover hover:bg-teal-600 hover:text-white text-foreground border-border-ui"
+                        }`}
                       >
-                        <span>متابعة والرد</span>
+                        <span>{scope === "students" ? "متابعة والرد على الطالب" : "متابعة التذكرة"}</span>
                         <ChevronLeft className="w-3.5 h-3.5" />
                       </Link>
                     </td>
@@ -541,13 +640,13 @@ export default function SupportTicketsPage() {
           <div className="p-4 border-t border-border-ui">
             <PaginationBar
               meta={meta}
-              onPageChange={(p) => fetchTickets(p)}
+              onPageChange={(p) => fetchTickets(p, scope)}
             />
           </div>
         )}
       </div>
 
-      {/* Create Ticket Modal */}
+      {/* Create Ticket Modal (Directed to Riwaq Platform) */}
       {isModalOpen &&
         mounted &&
         createPortal(
@@ -555,12 +654,12 @@ export default function SupportTicketsPage() {
             <div className="bg-surface border border-border-ui rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-border-ui pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
-                    <Headphones className="w-5 h-5" />
+                  <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-black text-foreground text-base">فتح تذكرة دعم فني جديدة</h3>
-                    <p className="text-xs text-muted">سيقوم فريق الدعم الفني بمراجعة طلبك والرد بأسرع وقت</p>
+                    <h3 className="font-black text-foreground text-base">فتح تذكرة لإدارة منصة رِواق</h3>
+                    <p className="text-xs text-muted">سيقوم فريق الدعم الفني للإدارة العامة بمراجعة طلبك والرد السريع</p>
                   </div>
                 </div>
                 <button
@@ -572,82 +671,80 @@ export default function SupportTicketsPage() {
               </div>
 
               {formError && (
-                <div className="p-3 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs">
-                  {formError}
+                <div className="p-3 rounded-xl bg-danger-500/10 border border-danger-500/20 text-danger-600 dark:text-danger-400 text-xs font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
                 </div>
               )}
 
               {formSuccess && (
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-xl text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                  {formSuccess}
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{formSuccess}</span>
                 </div>
               )}
 
               <form onSubmit={handleCreateTicket} className="space-y-4 text-xs">
-                {/* Subject */}
-                <div className="space-y-1">
-                  <label className="font-bold text-foreground">عنوان التذكرة / المشكلة *</label>
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1">
+                    عنوان التذكرة <span className="text-danger-500">*</span>
+                  </label>
                   <input
                     type="text"
                     required
-                    placeholder="مثال: استفسار بخصوص رفع المحاضرات بجودة 1080p"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    className="field-input text-xs py-2 px-3 rounded-xl font-medium w-full"
+                    placeholder="مثال: استفسار حول ترقية باقة الأكاديمية إلى Pro"
+                    className="field-input text-xs py-2 px-3 rounded-xl w-full"
                   />
                 </div>
 
-                {/* Category & Priority Grid */}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="font-bold text-foreground">نوع الاستفسار / التصنيف</label>
+                  <div>
+                    <label className="block text-xs font-bold text-foreground mb-1">التصنيف</label>
                     <select
                       value={category}
-                      onChange={(e: any) => setCategory(e.target.value)}
-                      className="field-input text-xs py-2 px-3 rounded-xl font-bold w-full bg-surface"
+                      onChange={(e) => setCategory(e.target.value as any)}
+                      className="field-input text-xs py-2 px-3 rounded-xl w-full"
                     >
                       <option value="TECHNICAL">مشكلة تقنية</option>
-                      <option value="FINANCIAL">استفسار مالي واشتراكات</option>
-                      <option value="ACADEMIC">استفسار أكاديمي</option>
-                      <option value="GENERAL">اقتراح أو استفسار عام</option>
+                      <option value="FINANCIAL">مالية واشتراكات</option>
+                      <option value="ACADEMIC">أكاديمية ودورات</option>
+                      <option value="GENERAL">عام ومقترحات</option>
                     </select>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="font-bold text-foreground">درجة الأهمية / الأولوية</label>
+                  <div>
+                    <label className="block text-xs font-bold text-foreground mb-1">مستوى الأولوية</label>
                     <select
                       value={priority}
-                      onChange={(e: any) => setPriority(e.target.value)}
-                      className="field-input text-xs py-2 px-3 rounded-xl font-bold w-full bg-surface"
+                      onChange={(e) => setPriority(e.target.value as any)}
+                      className="field-input text-xs py-2 px-3 rounded-xl w-full"
                     >
-                      <option value="LOW">منخفضة (استفسار عادي)</option>
-                      <option value="MEDIUM">متوسطة</option>
-                      <option value="HIGH">عاجلة (تؤثر على الطلاب)</option>
-                      <option value="URGENT">حرجة / فورية 🔴</option>
+                      <option value="LOW">منخفضة</option>
+                      <option value="MEDIUM">متوسطة (عادي)</option>
+                      <option value="HIGH">عاجلة</option>
+                      <option value="URGENT">حرجة / فورية</option>
                     </select>
                   </div>
                 </div>
 
-                {/* Description */}
-                <div className="space-y-1">
-                  <label className="font-bold text-foreground">تفاصيل المشكلة أو الرسالة *</label>
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1">
+                    تفاصيل التذكرة <span className="text-danger-500">*</span>
+                  </label>
                   <textarea
                     required
                     rows={4}
-                    placeholder="يرجى كتابة تفاصيل المشكلة بدقة، والخطوات التي قمت بها..."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="field-input text-xs py-2 px-3 rounded-xl font-medium w-full resize-none"
+                    placeholder="اشرح مشكلتك أو استفسارك بالتفصيل..."
+                    className="field-input text-xs py-2 px-3 rounded-xl w-full resize-none"
                   />
                 </div>
 
-                {/* File Attachment */}
-                <div className="space-y-1.5">
-                  <label className="font-bold text-foreground flex items-center justify-between">
-                    <span>إرفاق صورة أو سكرين شوت (اختياري)</span>
-                    <span className="text-[10px] text-muted font-normal">الحد الأقصى 10 ميجابايت</span>
-                  </label>
-
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1">إرفاق لقطة شاشة / ملف (اختياري)</label>
                   <input
                     type="file"
                     ref={fileInputRef}
@@ -656,11 +753,15 @@ export default function SupportTicketsPage() {
                     accept="image/*,.pdf"
                   />
 
-                  {attachmentPreview ? (
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-hover border border-border-ui">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Paperclip className="w-4 h-4 text-primary-600 shrink-0" />
-                        <span className="text-xs font-bold text-foreground truncate">تم إرفاق الملف بنجاح</span>
+                  {attachmentKey ? (
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-surface-hover border border-border-ui">
+                      <div className="flex items-center gap-2">
+                        {attachmentPreview && attachmentPreview !== "FILE" ? (
+                          <img src={attachmentPreview} alt="Preview" className="w-10 h-10 rounded-lg object-cover" />
+                        ) : (
+                          <Paperclip className="w-5 h-5 text-primary-600" />
+                        )}
+                        <span className="text-xs font-bold text-foreground">تم إرفاق الملف بنجاح</span>
                       </div>
                       <button
                         type="button"
@@ -670,7 +771,7 @@ export default function SupportTicketsPage() {
                         }}
                         className="text-danger-500 hover:text-danger-600 text-xs font-bold"
                       >
-                        إزالة
+                        حذف
                       </button>
                     </div>
                   ) : (
@@ -678,31 +779,38 @@ export default function SupportTicketsPage() {
                       type="button"
                       disabled={uploadingAttachment}
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full py-3 px-4 rounded-xl border border-dashed border-border-ui hover:border-primary-500 bg-surface-hover/50 hover:bg-surface-hover text-muted hover:text-foreground flex items-center justify-center gap-2 transition-all"
+                      className="w-full border-2 border-dashed border-border-ui hover:border-teal-500 rounded-xl p-4 text-center transition-colors flex flex-col items-center justify-center gap-1.5 text-muted hover:text-teal-600"
                     >
-                      <UploadCloud className="w-4 h-4 text-primary-600" />
-                      <span className="font-bold">
-                        {uploadingAttachment ? "جاري رفع الملف..." : "اضغط لاختيار صورة أو لقطة شاشة"}
-                      </span>
+                      {uploadingAttachment ? (
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
+                          <span>جاري رفع المرفق...</span>
+                        </div>
+                      ) : (
+                        <>
+                          <UploadCloud className="w-6 h-6" />
+                          <span className="font-bold">اضغط هنا لرفع صورة المشكلة</span>
+                          <span className="text-[10px] text-muted">PNG, JPG, PDF (بحد أقصى 10MB)</span>
+                        </>
+                      )}
                     </button>
                   )}
                 </div>
 
-                {/* Actions */}
                 <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border-ui">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-surface-hover text-muted hover:text-foreground font-bold"
+                    className="px-4 py-2 rounded-xl bg-surface-hover hover:bg-surface text-muted hover:text-foreground font-bold text-xs transition-colors"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
                     disabled={submitting || uploadingAttachment}
-                    className="px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold shadow-md disabled:opacity-50 transition-all"
+                    className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-teal-600/20 transition-all"
                   >
-                    {submitting ? "جاري الإرسال..." : "إرسال التذكرة"}
+                    {submitting ? "جاري الإرسال..." : "إرسال التذكرة للمنصة"}
                   </button>
                 </div>
               </form>

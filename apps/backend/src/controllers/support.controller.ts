@@ -89,6 +89,7 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
     const status = req.query.status as string;
     const category = req.query.category as string;
     const q = req.query.q as string;
+    const scope = req.query.scope as string;
 
     const where: any = {};
 
@@ -98,10 +99,17 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
         where.tenantId = String(req.query.tenantId);
       }
     } else if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
-      where.OR = [
-        { tenantId: user.tenantId },
-        { userId: user.id },
-      ];
+      if (scope === "students") {
+        where.tenantId = user.tenantId;
+        where.user = { role: "STUDENT" };
+      } else if (scope === "platform") {
+        where.userId = user.id;
+      } else {
+        where.OR = [
+          { tenantId: user.tenantId },
+          { userId: user.id },
+        ];
+      }
     } else {
       where.userId = user.id;
     }
@@ -123,6 +131,26 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
           { description: { contains: q.trim(), mode: "insensitive" } },
         ],
       });
+    }
+
+    let studentsCount = 0;
+    let platformCount = 0;
+    if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
+      const [sCount, pCount] = await Promise.all([
+        prisma.supportTicket.count({
+          where: {
+            tenantId: user.tenantId,
+            user: { role: "STUDENT" },
+          },
+        }),
+        prisma.supportTicket.count({
+          where: {
+            userId: user.id,
+          },
+        }),
+      ]);
+      studentsCount = sCount;
+      platformCount = pCount;
     }
 
     const [total, tickets] = await Promise.all([
@@ -166,6 +194,9 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
         limit,
         total,
         totalPages: Math.ceil(total / limit),
+        ...(user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR"
+          ? { studentsCount, platformCount }
+          : {}),
       },
     });
   } catch (error: any) {

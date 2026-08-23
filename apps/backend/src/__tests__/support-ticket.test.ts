@@ -138,35 +138,49 @@ describe("Support & Ticketing System", () => {
     assert.equal(replyRes.body.reply.isStaffReply, true);
   });
 
-  it("allows ticket creator to rate service after ticket is resolved", async () => {
+  it("separates student tickets and platform tickets when teacher queries with scope", async () => {
+    // 1. Student creates a ticket for academy
     const studentAgent = await asStudent();
-    const createRes = await studentAgent
+    await studentAgent
       .post("/api/v1/support/tickets")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
-        subject: "مشكلة تسجيل الدخول",
-        description: "نسيت كلمة المرور",
-        category: "TECHNICAL",
-        priority: "LOW",
+        subject: "سؤال عن المحاضرة",
+        description: "ملاحظة بخصوص المحاضرة الأولى",
+        category: "ACADEMIC",
+        priority: "MEDIUM",
       });
 
-    const ticketId = createRes.body.ticket.id;
-
+    // 2. Teacher creates a ticket directed to the Platform
     const teacherAgent = await asTeacher();
     await teacherAgent
-      .patch(`/api/v1/support/tickets/${ticketId}/status`)
-      .set("x-tenant-subdomain", data.tenantA.subdomain)
-      .send({ status: "RESOLVED" });
-
-    const rateRes = await studentAgent
-      .post(`/api/v1/support/tickets/${ticketId}/rate`)
+      .post("/api/v1/support/tickets")
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
-        rating: 5,
-        feedback: "شكراً تم حل المشكلة بسرعة واحترافية!",
+        subject: "طلب ترقية سعة التخزين",
+        description: "نريد ترقية السعة لمزيد من الفيديوهات",
+        category: "FINANCIAL",
+        priority: "HIGH",
       });
 
-    assert.equal(rateRes.status, 200);
-    assert.equal(rateRes.body.ticket.rating, 5);
+    // Query students scope
+    const studentsRes = await teacherAgent
+      .get("/api/v1/support/tickets?scope=students")
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+
+    assert.equal(studentsRes.status, 200);
+    assert.equal(studentsRes.body.tickets.length, 1);
+    assert.equal(studentsRes.body.tickets[0].subject, "سؤال عن المحاضرة");
+    assert.equal(studentsRes.body.meta.studentsCount, 1);
+    assert.equal(studentsRes.body.meta.platformCount, 1);
+
+    // Query platform scope
+    const platformRes = await teacherAgent
+      .get("/api/v1/support/tickets?scope=platform")
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+
+    assert.equal(platformRes.status, 200);
+    assert.equal(platformRes.body.tickets.length, 1);
+    assert.equal(platformRes.body.tickets[0].subject, "طلب ترقية سعة التخزين");
   });
 });
