@@ -17,6 +17,7 @@ import {
   Star,
   CheckCircle,
   ExternalLink,
+  User,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
@@ -268,6 +269,8 @@ export default function StudentTicketDetailPage({
     );
   }
 
+  const isAuthor = currentUser?.id === ticket.userId;
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans" dir="rtl">
       <TenantHeader tenantName={tenantName} />
@@ -310,12 +313,22 @@ export default function StudentTicketDetailPage({
             {/* Initial problem message */}
             <div className="p-4 sm:p-5 rounded-2xl bg-surface-hover/70 border border-border-ui space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-xs">
-                    {ticket.user.firstName.charAt(0)}
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  {ticket.user.avatarUrl ? (
+                    <img
+                      src={resolveStorageUrl(ticket.user.avatarUrl)!}
+                      alt=""
+                      className="w-8 h-8 rounded-full object-cover border border-border-ui"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold text-xs">
+                      {ticket.user.firstName.charAt(0)}
+                    </div>
+                  )}
                   <div>
-                    <span className="font-bold text-foreground text-xs">أنت (صاحب الطلب)</span>
+                    <span className="font-bold text-foreground text-xs">
+                      {isAuthor ? "أنت (صاحب الطلب)" : `${ticket.user.firstName} ${ticket.user.lastName}`}
+                    </span>
                     <span className="text-[10px] text-muted ms-2">
                       {new Date(ticket.createdAt).toLocaleTimeString("ar-EG", {
                         hour: "2-digit",
@@ -325,6 +338,10 @@ export default function StudentTicketDetailPage({
                     </span>
                   </div>
                 </div>
+
+                <span className="text-[10px] px-2 py-0.5 rounded bg-primary-500/10 text-primary-600 font-bold border border-primary-500/20">
+                  {ticket.user.role === "STUDENT" ? "طالب" : "معلم / مسؤول"}
+                </span>
               </div>
 
               <div className="text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed pe-2">
@@ -357,13 +374,21 @@ export default function StudentTicketDetailPage({
                   key={msg.id}
                   className={`flex gap-3 text-xs ${isMe ? "justify-start flex-row-reverse" : "justify-start"}`}
                 >
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-sm ${
-                      isStaff ? "bg-teal-600 text-white" : "bg-primary-600 text-white"
-                    }`}
-                  >
-                    {msg.sender.firstName.charAt(0)}
-                  </div>
+                  {msg.sender.avatarUrl ? (
+                    <img
+                      src={resolveStorageUrl(msg.sender.avatarUrl)!}
+                      alt=""
+                      className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
+                    />
+                  ) : (
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-sm ${
+                        isStaff ? "bg-teal-600 text-white" : "bg-primary-600 text-white"
+                      }`}
+                    >
+                      {msg.sender.firstName.charAt(0)}
+                    </div>
+                  )}
 
                   <div
                     className={`max-w-lg rounded-2xl p-4 space-y-1.5 shadow-sm ${
@@ -376,7 +401,7 @@ export default function StudentTicketDetailPage({
                   >
                     <div className="flex items-center justify-between gap-3 text-[11px]">
                       <div className="flex items-center gap-1.5 font-bold">
-                        <span>{isMe ? "أنت" : `${msg.sender.firstName} ${msg.sender.lastName}`}</span>
+                        <span>{isMe ? `أنت (${currentUser?.firstName || ""})` : `${msg.sender.firstName} ${msg.sender.lastName}`}</span>
                         {isStaff && (
                           <span
                             className={`text-[9px] px-1.5 py-0.2 rounded font-black flex items-center gap-0.5 ${
@@ -424,7 +449,14 @@ export default function StudentTicketDetailPage({
           </div>
 
           {/* Reply Form */}
-          <form onSubmit={handleSendReply} className="p-4 border-t border-border-ui bg-surface space-y-2">
+          <form onSubmit={handleSendReply} className="p-4 border-t border-border-ui bg-surface space-y-2.5">
+            {currentUser && (
+              <div className="flex items-center gap-2 text-[11px] text-muted font-bold px-1">
+                <User className="w-3.5 h-3.5 text-primary-600" />
+                <span>أنت ترسل الرد بصفتك: <strong className="text-foreground">{currentUser.firstName} {currentUser.lastName}</strong> ({currentUser.role === "STUDENT" ? "طالب" : "معلم"})</span>
+              </div>
+            )}
+
             {replyAttachmentKey && (
               <div className="flex items-center justify-between p-2 rounded-xl bg-surface-hover border border-border-ui text-xs">
                 <span className="font-bold text-primary-600 flex items-center gap-1.5">
@@ -487,7 +519,7 @@ export default function StudentTicketDetailPage({
         </div>
 
         {/* 5-Star Satisfaction Widget for Student */}
-        {(ticket.status === "RESOLVED" || ticket.status === "CLOSED") && (
+        {isAuthor && (ticket.status === "RESOLVED" || ticket.status === "CLOSED") && (
           <div className="p-6 rounded-3xl bg-gradient-to-tr from-primary-500/10 via-surface to-surface border border-primary-500/20 shadow-sm space-y-3">
             <div className="flex items-center gap-2.5">
               <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
