@@ -20,6 +20,9 @@ import {
   RefreshCw,
   XCircle,
   Mail,
+  Filter,
+  Layers,
+  ChevronDown,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
@@ -100,7 +103,7 @@ export default function SuperAdminSupportPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
-    }, 400);
+    }, 350);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
@@ -148,12 +151,10 @@ export default function SuperAdminSupportPage() {
         status: newStatus,
       });
 
-      // Update in local state
       setTickets((prev) =>
         prev.map((t) => (t.id === ticketId ? { ...t, status: res.data.ticket.status } : t))
       );
 
-      // Re-fetch counts
       fetchTickets(meta.page);
     } catch (err: any) {
       alert(err.response?.data?.error || "فشل تحديث حالة التذكرة");
@@ -193,28 +194,28 @@ export default function SuperAdminSupportPage() {
     switch (status) {
       case "OPEN":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
             <Clock className="w-3 h-3 animate-pulse" />
             بانتظار الرد
           </span>
         );
       case "IN_PROGRESS":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap">
             <MessageSquare className="w-3 h-3" />
             قيد المتابعة
           </span>
         );
       case "RESOLVED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
             <CheckCircle2 className="w-3 h-3" />
             تم الحل
           </span>
         );
       case "CLOSED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20 whitespace-nowrap">
             <CheckCircle className="w-3 h-3" />
             مغلقة
           </span>
@@ -226,27 +227,27 @@ export default function SuperAdminSupportPage() {
     switch (priority) {
       case "URGENT":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-black bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 whitespace-nowrap">
             <Flame className="w-3 h-3 fill-rose-500 text-rose-500" />
             حرجة
           </span>
         );
       case "HIGH":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-black bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 whitespace-nowrap">
             <Zap className="w-3 h-3 text-orange-500" />
             عاجلة
           </span>
         );
       case "MEDIUM":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
             متوسطة
           </span>
         );
       case "LOW":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20 whitespace-nowrap">
             منخفضة
           </span>
         );
@@ -254,8 +255,8 @@ export default function SuperAdminSupportPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
+    <div className="space-y-6 max-w-[1400px] mx-auto">
+      {/* Top Banner Header */}
       <div className="relative overflow-hidden rounded-3xl bg-linear-to-r from-primary-900 via-primary-800 to-indigo-900 p-6 md:p-8 text-white shadow-xl">
         <div className="absolute -end-10 -top-10 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -265,10 +266,10 @@ export default function SuperAdminSupportPage() {
               مركز الدعم الفني العام لمنصة رِواق
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-              إدارة شكاوى واستفسارات المعلمين والطلاب 🛡️
+              إدارة تذاكر وشكاوى المعلمين والطلاب 🛡️
             </h1>
-            <p className="text-sm text-white/80 max-w-2xl font-medium leading-relaxed">
-              تحكم مركزي شامل لمتابعة كافة الشكاوى التقنية والمالية والأكاديمية، والرد المباشر بصفتك فريق الدعم الفني للإدارة العامة.
+            <p className="text-xs md:text-sm text-white/80 max-w-2xl font-medium leading-relaxed">
+              مركز موحد للرد على استفسارات وشكاوى المعلمين الموجهة للمنصة ومتابعة تذاكر الطلاب في الأكاديميات.
             </p>
           </div>
 
@@ -278,207 +279,192 @@ export default function SuperAdminSupportPage() {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all border border-white/15 backdrop-blur-md"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              <span>تحديث البيانات</span>
+              <span>تحديث التذاكر</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Top 4 KPI Interactive Cards */}
+      {/* 4 Interactive KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Teachers Platform Tickets */}
         <button
           onClick={() => setScopeFilter(scopeFilter === "teachers" ? "all" : "teachers")}
-          className={`text-start p-5 rounded-2xl border transition-all duration-300 relative overflow-hidden group shadow-sm ${
+          className={`text-start p-5 rounded-2xl border transition-all duration-200 relative overflow-hidden group shadow-sm ${
             scopeFilter === "teachers"
-              ? "bg-primary-500/10 border-primary-500 ring-2 ring-primary-500/30"
-              : "bg-surface border-border-ui hover:border-primary-500/50 hover:shadow-md"
+              ? "bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/30"
+              : "bg-surface border-border-ui hover:border-indigo-500/40 hover:shadow-md"
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="w-11 h-11 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center font-black group-hover:scale-110 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-lg group-hover:scale-105 transition-transform">
               👨‍🏫
             </div>
-            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-primary-500/10 text-primary-600 border border-primary-500/20">
+            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
               موجهة للمنصة
             </span>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <span className="text-2xl font-black text-foreground tracking-tight">
               {stats.teachersCount}
             </span>
-            <p className="text-xs font-bold text-muted mt-0.5">تذاكر المعلمين والمدراء</p>
-          </div>
-          <div className="mt-2 text-[10px] text-primary-600 dark:text-primary-400 font-bold flex items-center gap-1">
-            <span>انقر للفلترة والتصفح</span>
-            <ChevronLeft className="w-3 h-3" />
+            <p className="text-xs font-bold text-muted mt-0.5">شكاوى المعلمين والمدراء</p>
           </div>
         </button>
 
         {/* Students Academy Tickets */}
         <button
           onClick={() => setScopeFilter(scopeFilter === "students" ? "all" : "students")}
-          className={`text-start p-5 rounded-2xl border transition-all duration-300 relative overflow-hidden group shadow-sm ${
+          className={`text-start p-5 rounded-2xl border transition-all duration-200 relative overflow-hidden group shadow-sm ${
             scopeFilter === "students"
               ? "bg-teal-500/10 border-teal-500 ring-2 ring-teal-500/30"
-              : "bg-surface border-border-ui hover:border-teal-500/50 hover:shadow-md"
+              : "bg-surface border-border-ui hover:border-teal-500/40 hover:shadow-md"
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="w-11 h-11 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center font-black group-hover:scale-110 transition-transform">
-              <GraduationCap className="w-6 h-6 text-teal-600" />
+            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center font-black group-hover:scale-105 transition-transform">
+              <GraduationCap className="w-5 h-5 text-teal-600" />
             </div>
-            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-600 border border-teal-500/20">
-              تذاكر الطلاب
+            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30">
+              داخل الأكاديميات
             </span>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <span className="text-2xl font-black text-foreground tracking-tight">
               {stats.studentsCount}
             </span>
             <p className="text-xs font-bold text-muted mt-0.5">استفسارات وشكاوى الطلاب</p>
-          </div>
-          <div className="mt-2 text-[10px] text-teal-600 dark:text-teal-400 font-bold flex items-center gap-1">
-            <span>انقر للفلترة والتصفح</span>
-            <ChevronLeft className="w-3 h-3" />
           </div>
         </button>
 
         {/* Urgent & Critical Tickets */}
         <button
           onClick={() => setScopeFilter(scopeFilter === "urgent" ? "all" : "urgent")}
-          className={`text-start p-5 rounded-2xl border transition-all duration-300 relative overflow-hidden group shadow-sm ${
+          className={`text-start p-5 rounded-2xl border transition-all duration-200 relative overflow-hidden group shadow-sm ${
             scopeFilter === "urgent"
               ? "bg-rose-500/10 border-rose-500 ring-2 ring-rose-500/30"
-              : "bg-surface border-border-ui hover:border-rose-500/50 hover:shadow-md"
+              : "bg-surface border-border-ui hover:border-rose-500/40 hover:shadow-md"
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center font-black group-hover:scale-110 transition-transform">
-              <Flame className="w-6 h-6 fill-rose-500 text-rose-500 animate-pulse" />
+            <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center font-black group-hover:scale-105 transition-transform">
+              <Flame className="w-5 h-5 fill-rose-500 text-rose-500" />
             </div>
-            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 border border-rose-500/20">
+            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
               تحتاج تدخل عاجل
             </span>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <span className="text-2xl font-black text-rose-600 dark:text-rose-400 tracking-tight">
               {stats.urgentCount}
             </span>
             <p className="text-xs font-bold text-muted mt-0.5">تذاكر حرجة وعاجلة مفتوحة</p>
-          </div>
-          <div className="mt-2 text-[10px] text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
-            <span>عرض التذاكر العاجلة</span>
-            <ChevronLeft className="w-3 h-3" />
           </div>
         </button>
 
         {/* Total & Resolution Rate */}
         <div className="p-5 rounded-2xl bg-surface border border-border-ui shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black">
-              <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
             </div>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-surface-hover text-muted">
               الإجمالي: {stats.totalAllCount}
             </span>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-black text-foreground tracking-tight">
                 {stats.resolvedCount + stats.closedCount}
               </span>
               <span className="text-xs font-bold text-emerald-600">
-                ({stats.totalAllCount > 0 ? Math.round(((stats.resolvedCount + stats.closedCount) / stats.totalAllCount) * 100) : 0}% تم الحل)
+                ({stats.totalAllCount > 0 ? Math.round(((stats.resolvedCount + stats.closedCount) / stats.totalAllCount) * 100) : 0}% منجز)
               </span>
             </div>
             <p className="text-xs font-bold text-muted mt-0.5">
-              مفتوحة: <strong className="text-amber-600">{stats.openCount}</strong> | قيد المتابعة: <strong className="text-blue-600">{stats.inProgressCount}</strong>
+              مفتوحة: <strong className="text-amber-600">{stats.openCount}</strong> | متابعة: <strong className="text-blue-600">{stats.inProgressCount}</strong>
             </p>
           </div>
         </div>
       </div>
 
-      {/* Scope Navigation Tabs */}
-      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-surface border border-border-ui overflow-x-auto scrollbar-none shadow-xs">
-        {[
-          { key: "all", label: "كل التذاكر العامة 📑", count: stats.totalAllCount },
-          { key: "teachers", label: "شكاوى المعلمين الموجهة للمنصة 👨‍🏫", count: stats.teachersCount },
-          { key: "students", label: "شكاوى واستفسارات الطلاب 🎓", count: stats.studentsCount },
-          { key: "urgent", label: "تذاكر عاجلة وحرجة ⚡", count: stats.urgentCount },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setScopeFilter(tab.key as any)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap ${
-              scopeFilter === tab.key
-                ? "bg-primary-600 text-white shadow-md shadow-primary-600/20"
-                : "text-muted hover:text-foreground hover:bg-surface-hover"
-            }`}
-          >
-            <span>{tab.label}</span>
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                scopeFilter === tab.key
-                  ? "bg-white/20 text-white"
-                  : "bg-surface-hover text-muted border border-border-ui"
-              }`}
-            >
-              {tab.count}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Advanced Filters & Search Bar */}
-      <div className="p-4 rounded-2xl bg-surface border border-border-ui shadow-sm space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Status Quick Filters */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
-            {[
-              { key: "ALL", label: "الكل", count: stats.totalAllCount },
-              { key: "OPEN", label: "بانتظار الرد", count: stats.openCount },
-              { key: "IN_PROGRESS", label: "قيد المتابعة", count: stats.inProgressCount },
-              { key: "RESOLVED", label: "تم الحل", count: stats.resolvedCount },
-              { key: "CLOSED", label: "مغلقة", count: stats.closedCount },
-            ].map((tab) => (
+      {/* Main Unified Control & Filter Box */}
+      <div className="bg-surface rounded-3xl border border-border-ui shadow-sm p-4 space-y-4">
+        {/* Row 1: Main Scope Tabs */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-surface-hover/60 p-1.5 rounded-2xl border border-border-ui">
+          {[
+            { key: "all", label: "كل التذاكر العامة", icon: "📑", count: stats.totalAllCount },
+            { key: "teachers", label: "شكاوى المعلمين (المنصة)", icon: "👨‍🏫", count: stats.teachersCount },
+            { key: "students", label: "شكاوى الطلاب (الأكاديميات)", icon: "🎓", count: stats.studentsCount },
+            { key: "urgent", label: "تذاكر عاجلة وحرجة", icon: "⚡", count: stats.urgentCount },
+          ].map((tab) => {
+            const isActive = scopeFilter === tab.key;
+            return (
               <button
                 key={tab.key}
-                onClick={() => setStatusFilter(tab.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                  statusFilter === tab.key
-                    ? "bg-foreground text-background shadow-xs font-black"
-                    : "bg-surface-hover text-muted hover:text-foreground"
+                onClick={() => setScopeFilter(tab.key as any)}
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-black transition-all ${
+                  isActive
+                    ? "bg-primary-600 text-white shadow-md shadow-primary-600/25"
+                    : "text-muted hover:text-foreground hover:bg-surface/80"
                 }`}
               >
-                <span>{tab.label}</span>
+                <div className="flex items-center gap-1.5 truncate">
+                  <span>{tab.icon}</span>
+                  <span className="truncate">{tab.label}</span>
+                </div>
+                <span
+                  className={`ms-2 px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-surface text-muted border border-border-ui"
+                  }`}
+                >
+                  {tab.count}
+                </span>
               </button>
-            ))}
+            );
+          })}
+        </div>
+
+        {/* Row 2: Search, Status, Category, and Tenant Filters (Uniform Grid) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+          {/* Search Box (4 cols) */}
+          <div className="lg:col-span-4 relative">
+            <Search className="w-4 h-4 text-muted absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="بحث برقم التذكرة، الاسم، الإيميل، الأكاديمية..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="field-input h-10 text-xs ps-10 pe-3 rounded-xl font-medium w-full bg-surface-hover/50 border-border-ui"
+            />
           </div>
 
-          {/* Academy, Category and Search */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Tenant Selector */}
-            <div className="relative">
-              <select
-                value={selectedTenantId}
-                onChange={(e) => setSelectedTenantId(e.target.value)}
-                className="field-input text-xs py-2 px-3 rounded-xl font-bold w-auto bg-surface-hover border-border-ui pe-7"
-              >
-                <option value="">كافة الأكاديميات</option>
-                {tenants.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.subdomain})
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* Academy Dropdown (3 cols) */}
+          <div className="lg:col-span-3 relative">
+            <Building2 className="w-4 h-4 text-muted absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              value={selectedTenantId}
+              onChange={(e) => setSelectedTenantId(e.target.value)}
+              className="field-input h-10 text-xs ps-10 pe-8 rounded-xl font-bold w-full bg-surface-hover/50 border-border-ui appearance-none cursor-pointer"
+            >
+              <option value="">كافة الأكاديميات (الكل)</option>
+              {tenants.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.subdomain})
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-muted absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
 
-            {/* Category Selector */}
+          {/* Category Dropdown (2 cols) */}
+          <div className="lg:col-span-2 relative">
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="field-input text-xs py-2 px-3 rounded-xl font-bold w-auto bg-surface-hover border-border-ui"
+              className="field-input h-10 text-xs px-3 pe-8 rounded-xl font-bold w-full bg-surface-hover/50 border-border-ui appearance-none cursor-pointer"
             >
               <option value="ALL">كافة التصنيفات</option>
               <option value="TECHNICAL">مشاكل تقنية ⚙️</option>
@@ -486,79 +472,90 @@ export default function SuperAdminSupportPage() {
               <option value="ACADEMIC">أكاديمية 📚</option>
               <option value="GENERAL">عام ومقترحات 💡</option>
             </select>
+            <ChevronDown className="w-3.5 h-3.5 text-muted absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
 
-            {/* Search Input */}
-            <div className="relative flex-1 sm:w-64">
-              <input
-                type="text"
-                placeholder="بحث برقم التذكرة، الاسم، الإيميل، الأكاديمية..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="field-input text-xs py-2 ps-8 pe-3 rounded-xl font-medium w-full"
-              />
-              <Search className="w-3.5 h-3.5 text-muted absolute start-2.5 top-1/2 -translate-y-1/2" />
-            </div>
+          {/* Status Dropdown (2 cols) */}
+          <div className="lg:col-span-2 relative">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="field-input h-10 text-xs px-3 pe-8 rounded-xl font-bold w-full bg-surface-hover/50 border-border-ui appearance-none cursor-pointer"
+            >
+              <option value="ALL">كافة الحالات ({stats.totalAllCount})</option>
+              <option value="OPEN">بانتظار الرد ({stats.openCount})</option>
+              <option value="IN_PROGRESS">قيد المتابعة ({stats.inProgressCount})</option>
+              <option value="RESOLVED">تم الحل ({stats.resolvedCount})</option>
+              <option value="CLOSED">مغلقة ({stats.closedCount})</option>
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-muted absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
 
-            {/* Clear Filters Button */}
-            {hasActiveFilters && (
+          {/* Reset Filters (1 col) */}
+          <div className="lg:col-span-1 flex items-center justify-end">
+            {hasActiveFilters ? (
               <button
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 font-bold text-xs transition-colors"
-                title="إلغاء جميع الفلاتر"
+                className="w-full h-10 inline-flex items-center justify-center gap-1 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 font-black text-xs transition-colors"
+                title="إعادة ضبط الفلاتر"
               >
-                <XCircle className="w-3.5 h-3.5" />
-                <span>إعادة ضبط</span>
+                <XCircle className="w-4 h-4" />
+                <span className="hidden sm:inline lg:hidden">إعادة ضبط</span>
               </button>
+            ) : (
+              <div className="w-full h-10 flex items-center justify-center text-muted text-xs">
+                <Filter className="w-4 h-4" />
+              </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Tickets List */}
+      {/* Tickets List Container */}
       <div className="bg-surface rounded-3xl border border-border-ui shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-16 text-center space-y-3">
-            <div className="w-10 h-10 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <div className="p-20 text-center space-y-3">
+            <div className="w-12 h-12 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-xs text-muted font-bold">جاري تحميل وتحديث تذاكر الدعم الفني...</p>
           </div>
         ) : tickets.length === 0 ? (
           <div className="p-16 text-center space-y-3">
-            <div className="w-14 h-14 rounded-2xl bg-surface-hover text-muted flex items-center justify-center mx-auto">
-              <Headphones className="w-7 h-7" />
+            <div className="w-16 h-16 rounded-2xl bg-surface-hover text-muted flex items-center justify-center mx-auto">
+              <Headphones className="w-8 h-8" />
             </div>
             <h3 className="text-base font-black text-foreground">لا توجد تذاكر تطابق معايير البحث الحالية</h3>
-            <p className="text-xs text-muted font-medium max-w-sm mx-auto">
-              جرب تغيير نوع التبويب أو تصفية الحالة أو إزالة معايير البحث للعثور على تذاكر أخرى.
+            <p className="text-xs text-muted font-medium max-w-md mx-auto">
+              جرب تغيير التبويب أو تصفية الحالة أو إزالة معايير البحث للعثور على تذاكر أخرى.
             </p>
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-600 text-white text-xs font-bold shadow-sm hover:bg-primary-700 transition-all"
+                className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-600 text-white text-xs font-bold shadow-md hover:bg-primary-700 transition-all"
               >
-                <span>عرض كافة التذاكر</span>
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>عرض كافة التذاكر العامة</span>
               </button>
             )}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse text-xs">
+            <table className="w-full text-start border-collapse text-xs min-w-[1000px]">
               <thead>
-                <tr className="border-b border-border-ui bg-surface-hover/60 text-muted font-black text-[11px]">
-                  <th className="py-3.5 px-4 text-start">رقم التذكرة والموضوع</th>
-                  <th className="py-3.5 px-4 text-start">نوع المستخدم وصاحب الطلب</th>
-                  <th className="py-3.5 px-4 text-start">الأكاديمية والجهة الموجهة</th>
-                  <th className="py-3.5 px-4 text-start">التصنيف</th>
-                  <th className="py-3.5 px-4 text-start">الأولوية</th>
-                  <th className="py-3.5 px-4 text-start">الحالة</th>
-                  <th className="py-3.5 px-4 text-start">آخر تحديث</th>
-                  <th className="py-3.5 px-4 text-end">الإجراءات</th>
+                <tr className="border-b border-border-ui bg-surface-hover/70 text-muted font-black text-[11px]">
+                  <th className="py-4 px-5 text-start">رقم التذكرة والموضوع</th>
+                  <th className="py-4 px-5 text-start">نوع المستخدم وصاحب الطلب</th>
+                  <th className="py-4 px-5 text-start">الأكاديمية والجهة الموجهة</th>
+                  <th className="py-4 px-5 text-start">التصنيف</th>
+                  <th className="py-4 px-5 text-start">الأولوية</th>
+                  <th className="py-4 px-5 text-start">الحالة</th>
+                  <th className="py-4 px-5 text-start">آخر تحديث</th>
+                  <th className="py-4 px-5 text-end">الإجراء</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui">
                 {tickets.map((ticket) => {
                   const isTeacher =
                     ticket.user.role === "TENANT_ADMIN" || ticket.user.role === "INSTRUCTOR";
-                  const isStudent = ticket.user.role === "STUDENT";
 
                   return (
                     <tr
@@ -566,19 +563,19 @@ export default function SuperAdminSupportPage() {
                       className="hover:bg-surface-hover/40 transition-colors group"
                     >
                       {/* Ticket Number & Subject */}
-                      <td className="py-4 px-4 max-w-sm">
+                      <td className="py-4 px-5 max-w-xs">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-[11px] font-black text-primary-600 dark:text-primary-400 bg-primary-500/10 px-2 py-0.5 rounded-md border border-primary-500/20">
+                          <span className="font-mono text-xs font-black text-primary-600 dark:text-primary-400 bg-primary-500/10 px-2.5 py-0.5 rounded-md border border-primary-500/20 whitespace-nowrap">
                             {ticket.ticketNumber}
                           </span>
                           {ticket._count?.messages ? (
-                            <span className="flex items-center gap-1 text-[10px] text-muted font-bold bg-surface-hover px-2 py-0.5 rounded-md border border-border-ui">
+                            <span className="flex items-center gap-1 text-[10px] text-muted font-bold bg-surface-hover px-2 py-0.5 rounded-md border border-border-ui whitespace-nowrap">
                               <MessageSquare className="w-3 h-3 text-primary-600" />
                               {ticket._count.messages} ردود
                             </span>
                           ) : null}
                           {ticket.attachmentUrl && (
-                            <span className="text-[10px] text-primary-600 font-bold bg-primary-500/10 px-1.5 py-0.5 rounded">
+                            <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-1.5 py-0.5 rounded whitespace-nowrap">
                               📎 مرفق
                             </span>
                           )}
@@ -589,23 +586,23 @@ export default function SuperAdminSupportPage() {
                         >
                           {ticket.subject}
                         </Link>
-                        <p className="text-[11px] text-muted truncate max-w-xs mt-0.5">
+                        <p className="text-[11px] text-muted truncate max-w-xs mt-0.5 font-medium">
                           {ticket.description}
                         </p>
                       </td>
 
                       {/* Author & Role */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
+                      <td className="py-4 px-5 whitespace-nowrap">
+                        <div className="flex items-center gap-3">
                           {ticket.user.avatarUrl ? (
                             <img
                               src={resolveStorageUrl(ticket.user.avatarUrl)!}
                               alt=""
-                              className="w-8 h-8 rounded-full object-cover border border-border-ui shadow-xs shrink-0"
+                              className="w-9 h-9 rounded-full object-cover border border-border-ui shadow-xs shrink-0"
                             />
                           ) : (
                             <div
-                              className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-xs ${
+                              className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs text-white shrink-0 shadow-xs ${
                                 isTeacher ? "bg-indigo-600" : "bg-teal-600"
                               }`}
                             >
@@ -614,20 +611,20 @@ export default function SuperAdminSupportPage() {
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="font-bold text-foreground text-xs truncate">
+                              <p className="font-black text-foreground text-xs truncate">
                                 {ticket.user.firstName} {ticket.user.lastName}
                               </p>
                               {isTeacher ? (
-                                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
+                                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 whitespace-nowrap">
                                   معلم 👨‍🏫
                                 </span>
                               ) : (
-                                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30">
+                                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 whitespace-nowrap">
                                   طالب 🎓
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-muted font-mono truncate flex items-center gap-1">
+                            <p className="text-[10px] text-muted font-mono truncate flex items-center gap-1 mt-0.5">
                               <Mail className="w-2.5 h-2.5" />
                               {ticket.user.email}
                             </p>
@@ -636,12 +633,12 @@ export default function SuperAdminSupportPage() {
                       </td>
 
                       {/* Tenant & Destination */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      <td className="py-4 px-5 whitespace-nowrap">
                         {ticket.tenant ? (
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-1.5">
                               <Building2 className="w-3.5 h-3.5 text-muted shrink-0" />
-                              <span className="font-bold text-foreground truncate max-w-[140px]">
+                              <span className="font-bold text-foreground truncate max-w-[150px]">
                                 {ticket.tenant.name}
                               </span>
                             </div>
@@ -650,14 +647,14 @@ export default function SuperAdminSupportPage() {
                             </p>
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold text-[10px] border border-purple-500/20">
+                          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 font-black text-[10px] border border-purple-500/20">
                             <span>إدارة المنصة العامة 🛡️</span>
                           </div>
                         )}
                       </td>
 
                       {/* Category */}
-                      <td className="py-4 px-4 whitespace-nowrap font-bold">
+                      <td className="py-4 px-5 whitespace-nowrap font-bold">
                         <span className="text-foreground/90">
                           {ticket.category === "TECHNICAL"
                             ? "مشكلة تقنية ⚙️"
@@ -670,17 +667,17 @@ export default function SuperAdminSupportPage() {
                       </td>
 
                       {/* Priority */}
-                      <td className="py-4 px-4 whitespace-nowrap">{getPriorityBadge(ticket.priority)}</td>
+                      <td className="py-4 px-5 whitespace-nowrap">{getPriorityBadge(ticket.priority)}</td>
 
-                      {/* Status + Quick Status Dropdown */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
+                      {/* Status + Quick Select */}
+                      <td className="py-4 px-5 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
                           {getStatusBadge(ticket.status)}
                           <select
                             disabled={updatingId === ticket.id}
                             value={ticket.status}
                             onChange={(e) => handleQuickStatusChange(ticket.id, e.target.value)}
-                            className="bg-transparent border-0 text-[10px] font-bold text-muted hover:text-foreground cursor-pointer focus:ring-0 p-0"
+                            className="bg-surface-hover/80 hover:bg-surface-hover border border-border-ui text-[10px] font-bold text-muted hover:text-foreground rounded-lg px-2 py-1 cursor-pointer transition-colors"
                             title="تغيير سريع للحالة"
                           >
                             <option value="OPEN">بانتظار الرد</option>
@@ -692,7 +689,7 @@ export default function SuperAdminSupportPage() {
                       </td>
 
                       {/* Updated At */}
-                      <td className="py-4 px-4 whitespace-nowrap text-muted text-[11px] font-mono">
+                      <td className="py-4 px-5 whitespace-nowrap text-muted text-[11px] font-mono">
                         {new Date(ticket.updatedAt).toLocaleDateString("ar-EG", {
                           month: "short",
                           day: "numeric",
@@ -702,10 +699,10 @@ export default function SuperAdminSupportPage() {
                       </td>
 
                       {/* Action */}
-                      <td className="py-4 px-4 text-end whitespace-nowrap">
+                      <td className="py-4 px-5 text-end whitespace-nowrap">
                         <Link
                           href={`/admin/support/${ticket.id}`}
-                          className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow-sm shadow-primary-600/20 transition-all hover:scale-105"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow-md shadow-primary-600/20 transition-all hover:scale-105"
                         >
                           <span>متابعة والرد</span>
                           <ChevronLeft className="w-3.5 h-3.5" />
