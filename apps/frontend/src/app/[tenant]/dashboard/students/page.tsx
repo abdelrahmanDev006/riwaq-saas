@@ -165,6 +165,7 @@ export default function StudentsPage() {
         try {
           await api.delete(`/students/${studentId}`);
           setStudents((prev) => prev.filter((s) => s.id !== studentId));
+          setMeta((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
           setModalState({
             title: "تم حذف الطالب",
             message: `تم حذف حساب الطالب ${studentName} بنجاح.`,

@@ -7,9 +7,16 @@ declare module "express-serve-static-core" {
   }
 }
 
+/**
+ * SEC-06: Always generate the request ID server-side.
+ *
+ * Previously, this middleware accepted a client-provided x-request-id header.
+ * An attacker could inject arbitrary values to pollute structured logs and
+ * mislead incident investigation.  Server-generated UUIDs eliminate this
+ * vector entirely while still providing traceability.
+ */
 export const requestId = (req: Request, res: Response, next: NextFunction): void => {
-  const incoming = req.headers["x-request-id"];
-  const id = typeof incoming === "string" && incoming.length > 0 ? incoming : randomUUID();
+  const id = randomUUID();
   req.requestId = id;
   res.setHeader("x-request-id", id);
   next();

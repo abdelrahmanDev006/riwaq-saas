@@ -106,8 +106,38 @@ app.use(requestId);
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(apiRateLimiter);
 
-app.get("/health", (_req, res) => {
-  res.json({ status: "OK", timestamp: new Date() });
+app.get("/health", async (_req, res) => {
+  const timestamp = new Date();
+  let dbHealthy = false;
+  let redisHealthy = false;
+
+  // Check database connectivity
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    dbHealthy = true;
+  } catch {
+    dbHealthy = false;
+  }
+
+  // Check Redis connectivity (non-critical — platform works without it)
+  try {
+    const { pingRedis } = await import("./config/redis");
+    redisHealthy = await pingRedis();
+  } catch {
+    redisHealthy = false;
+  }
+
+  const status = !dbHealthy ? "unhealthy" : !redisHealthy ? "degraded" : "healthy";
+  const httpStatus = !dbHealthy ? 503 : 200;
+
+  res.status(httpStatus).json({
+    status,
+    timestamp,
+    services: {
+      database: dbHealthy ? "up" : "down",
+      redis: redisHealthy ? "up" : "down",
+    },
+  });
 });
 
 // Serve local uploads statically for development fallback only. In any other

@@ -21,7 +21,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
         where: { id: tenantId },
         select: { id: true, name: true, subdomain: true, plan: true, status: true },
       }),
-      prisma.user.count({ where: { tenantId, role: "STUDENT" } }),
+      prisma.user.count({ where: { tenantId, role: "STUDENT", deletedAt: null } }),
       prisma.course.count({ where: { tenantId } }),
       prisma.paymentReceipt.aggregate({
         _sum: { amount: true },

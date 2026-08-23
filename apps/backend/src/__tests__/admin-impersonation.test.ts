@@ -2,13 +2,12 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createAgent, createSuperAdmin, resetDatabase, seedTestData, loginSuperAdmin, SeedResult, TestAgent } from "./setup";
 
-describe("Admin Impersonation", () => {
+describe("Admin Impersonation", { concurrency: 1 }, () => {
   let data: SeedResult;
   const superAdminEmail = "superadmin@riwaq.test";
   const superAdminPassword = "SuperAdminPass123!";
 
   beforeEach(async () => {
-    await resetDatabase();
     data = await seedTestData();
     await createSuperAdmin(superAdminEmail, superAdminPassword);
   });

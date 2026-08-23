@@ -29,6 +29,7 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
     const where = {
       tenantId,
       role: "STUDENT" as const,
+      deletedAt: null,
       NOT: [
         { email: { startsWith: "deleted_" } },
         { lastName: { contains: "(حساب محذوف)" } },
@@ -202,7 +203,7 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
     // of the mutation condition itself, preventing a race between read and delete.
     const result = await prisma.$transaction(async (tx) => {
       const student = await tx.user.findFirst({
-        where: { id: studentId, tenantId, role: "STUDENT" },
+        where: { id: studentId, tenantId, role: "STUDENT", deletedAt: null },
         select: { id: true },
       });
       if (!student) return null;
@@ -215,6 +216,9 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
       await tx.user.updateMany({
         where: { id: studentId, tenantId, role: "STUDENT" },
         data: { deletedAt: new Date(), isSuspended: true },
+      });
+      await tx.refreshToken.deleteMany({
+        where: { userId: studentId },
       });
 
       return { deleted: true };

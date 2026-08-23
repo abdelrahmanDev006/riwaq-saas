@@ -25,12 +25,16 @@ export const createAgent = (): TestAgent => {
   return agent;
 };
 
+import { cacheClear } from "../utils/cache";
+
 export const resetDatabase = async (): Promise<void> => {
+  cacheClear();
   // Delete in dependency order to avoid foreign key errors.
   await prisma.$transaction([
     prisma.supportMessage.deleteMany(),
     prisma.supportTicket.deleteMany(),
     prisma.refreshToken.deleteMany(),
+    prisma.passwordResetToken.deleteMany(),
     prisma.emailJob.deleteMany(),
     prisma.quizResult.deleteMany(),
     prisma.quizOption.deleteMany(),
@@ -41,7 +45,12 @@ export const resetDatabase = async (): Promise<void> => {
     prisma.lessonComment.deleteMany(),
     prisma.courseReview.deleteMany(),
     prisma.enrollment.deleteMany(),
+    prisma.refundRequest.deleteMany(),
     prisma.paymentReceipt.deleteMany(),
+    prisma.subscriptionPayment.deleteMany(),
+    prisma.tenantSubscription.deleteMany(),
+    prisma.coupon.deleteMany(),
+    prisma.attachment.deleteMany(),
     prisma.lesson.deleteMany(),
     prisma.module.deleteMany(),
     prisma.course.deleteMany(),

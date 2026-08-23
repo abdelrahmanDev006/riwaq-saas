@@ -30,6 +30,11 @@ const EMAIL_VERIFY_TTL_MS = 15 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
 
+// SEC-05: Account lockout after repeated failed login attempts.
+// Mitigates distributed brute-force attacks across multiple IPs.
+const MAX_LOGIN_ATTEMPTS = 10;
+const LOGIN_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
+
 const generateEmailVerifyCode = (): string =>
   String(crypto.randomInt(0, 100_000_000)).padStart(8, "0");
 
@@ -90,7 +95,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
 
           const currentStudentsCount = await tx.user.count({
-            where: { tenantId: tenant.id, role: "STUDENT" },
+            where: { tenantId: tenant.id, role: "STUDENT", deletedAt: null },
           });
           if (currentStudentsCount >= limits.maxStudents) {
             throw new Error("PLAN_LIMIT_REACHED");
@@ -286,6 +291,29 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
+    // SEC-05: Check account lockout BEFORE bcrypt to fail fast and avoid
+    // wasting CPU on locked accounts.
+    if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
+      const remainingMs = user.loginLockedUntil.getTime() - Date.now();
+      const remainingMin = Math.ceil(remainingMs / 60_000);
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "account_locked",
+        lockedUntil: user.loginLockedUntil.toISOString(),
+      });
+      res.status(429).json({
+        error: `تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة. يرجى المحاولة بعد ${remainingMin} دقيقة.`,
+      });
+      return;
+    }
+
+    if (user.deletedAt) {
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "account_deleted",
+      });
+      res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
+      return;
+    }
+
     // Check suspension before bcrypt to avoid timing side-channels while preserving security.
     if (user.isSuspended) {
       audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
@@ -318,11 +346,35 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        reason: "invalid_password",
-      });
+      // SEC-05: Increment failed attempts counter and lock if threshold reached.
+      const newAttempts = (user.loginFailedAttempts || 0) + 1;
+      const updateData: Record<string, unknown> = {
+        loginFailedAttempts: newAttempts,
+        lastLoginAttempt: new Date(),
+      };
+      if (newAttempts >= MAX_LOGIN_ATTEMPTS) {
+        updateData.loginLockedUntil = new Date(Date.now() + LOGIN_LOCKOUT_MS);
+        audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+          reason: "account_locked_threshold",
+          attempts: newAttempts,
+        });
+      } else {
+        audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+          reason: "invalid_password",
+          attempts: newAttempts,
+        });
+      }
+      await prisma.user.update({ where: { id: user.id }, data: updateData });
       res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
       return;
+    }
+
+    // SEC-05: Reset lockout counter on successful login.
+    if (user.loginFailedAttempts > 0 || user.loginLockedUntil) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+      });
     }
 
     const { accessToken, refreshToken } = await createSession(user);

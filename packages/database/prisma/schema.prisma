@@ -145,6 +145,13 @@ model User {
   emailVerifyAttempts   Int        @default(0)
   emailVerifyLockedUntil DateTime?
 
+  // SEC-05: Account lockout after repeated failed login attempts.
+  // After MAX_LOGIN_ATTEMPTS (10) consecutive failures the account is
+  // locked for 30 minutes, mitigating distributed brute-force attacks.
+  loginFailedAttempts  Int        @default(0)
+  loginLockedUntil     DateTime?
+  lastLoginAttempt     DateTime?
+
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
   tenant       Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)

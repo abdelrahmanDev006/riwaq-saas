@@ -91,11 +91,54 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    // SEC-05: Check account lockout before bcrypt.
+    if (admin.loginLockedUntil && admin.loginLockedUntil > new Date()) {
+      const remainingMs = admin.loginLockedUntil.getTime() - Date.now();
+      const remainingMin = Math.ceil(remainingMs / 60_000);
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+        success: false,
+        reason: "account_locked",
+        lockedUntil: admin.loginLockedUntil.toISOString(),
+      });
+      res.status(429).json({
+        error: `تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة. يرجى المحاولة بعد ${remainingMin} دقيقة.`,
+      });
+      return;
+    }
+
     const isMatch = await bcrypt.compare(password, admin.passwordHash);
     if (!isMatch) {
-      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, { success: false, reason: "invalid_password" });
+      // SEC-05: Increment failed attempts and lock at threshold.
+      const newAttempts = (admin.loginFailedAttempts || 0) + 1;
+      const updateData: Record<string, unknown> = {
+        loginFailedAttempts: newAttempts,
+        lastLoginAttempt: new Date(),
+      };
+      if (newAttempts >= 10) {
+        updateData.loginLockedUntil = new Date(Date.now() + 30 * 60 * 1000);
+        audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+          success: false,
+          reason: "account_locked_threshold",
+          attempts: newAttempts,
+        });
+      } else {
+        audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+          success: false,
+          reason: "invalid_password",
+          attempts: newAttempts,
+        });
+      }
+      await prisma.user.update({ where: { id: admin.id }, data: updateData });
       res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
       return;
+    }
+
+    // SEC-05: Reset lockout counter on successful login.
+    if (admin.loginFailedAttempts > 0 || admin.loginLockedUntil) {
+      await prisma.user.update({
+        where: { id: admin.id },
+        data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+      });
     }
 
     const { accessToken, refreshToken } = await createSession(admin);

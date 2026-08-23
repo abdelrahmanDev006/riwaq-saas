@@ -70,7 +70,16 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
 
   const headerToken = req.headers[CSRF_HEADER_NAME];
 
-  if (!headerToken || typeof headerToken !== "string" || headerToken !== csrfCookie) {
+  if (!headerToken || typeof headerToken !== "string") {
+    res.status(403).json({ error: "CSRF token missing or invalid." });
+    return;
+  }
+
+  // SEC-07: Use timing-safe comparison to prevent timing side-channel attacks
+  // that could leak the token value byte-by-byte.
+  const headerBuf = Buffer.from(headerToken);
+  const cookieBuf = Buffer.from(csrfCookie);
+  if (headerBuf.length !== cookieBuf.length || !crypto.timingSafeEqual(headerBuf, cookieBuf)) {
     res.status(403).json({ error: "CSRF token missing or invalid." });
     return;
   }

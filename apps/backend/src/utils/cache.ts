@@ -15,14 +15,14 @@ type CacheEntry = {
   expiresAt: number;
 };
 
-const isTest = process.env.NODE_ENV === "test";
+const isTest = () => process.env.NODE_ENV === "test";
 
 const memory = new Map<string, CacheEntry>();
 const MAX_ENTRIES = 10_000;
 const DEFAULT_TTL_MS = 60_000;
 
 export const cacheGet = <T>(key: string): T | undefined => {
-  if (isTest) return undefined;
+  if (isTest()) return undefined;
   const entry = memory.get(key);
   if (!entry) return undefined;
   if (entry.expiresAt <= Date.now()) {
@@ -33,7 +33,7 @@ export const cacheGet = <T>(key: string): T | undefined => {
 };
 
 export const cacheSet = (key: string, value: unknown, ttlMs: number = DEFAULT_TTL_MS): void => {
-  if (isTest) return;
+  if (isTest()) return;
   if (memory.size >= MAX_ENTRIES) {
     // Lazy eviction: drop the oldest entry to keep the cache bounded.
     const oldestKey = memory.keys().next().value;
@@ -44,4 +44,8 @@ export const cacheSet = (key: string, value: unknown, ttlMs: number = DEFAULT_TT
 
 export const cacheDelete = (key: string): void => {
   memory.delete(key);
+};
+
+export const cacheClear = (): void => {
+  memory.clear();
 };
