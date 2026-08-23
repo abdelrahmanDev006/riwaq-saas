@@ -56,8 +56,8 @@ export const resolveStorageUrl = (url?: string | null): string | null => {
 
   const cleanPath = trimmed.replace(/^\/+/, "");
 
-  // If object key is inside MinIO bucket (e.g., "tenants/...")
-  if (cleanPath.startsWith("tenants/")) {
+  // If object key is inside MinIO bucket (e.g., "tenants/..." or "platform/...")
+  if (cleanPath.startsWith("tenants/") || cleanPath.startsWith("platform/")) {
     return `${originBase}/riwaq-storage-bucket/${cleanPath}`;
   }
 

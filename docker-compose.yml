@@ -95,8 +95,8 @@ services:
     container_name: riwaq-minio
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-riwaqminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-c0e15f883ee63e02d57ccb83057ca3f5a5c253e4698f6dc65e6908574dd05ca4}
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -110,8 +110,8 @@ services:
     depends_on:
       - minio
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-riwaqminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-c0e15f883ee63e02d57ccb83057ca3f5a5c253e4698f6dc65e6908574dd05ca4}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-riwaq-storage-bucket}
     entrypoint: >
       /bin/sh -c "
@@ -123,6 +123,9 @@ services:
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/thumbnails || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/receipts || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/attachments || true;
+      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/support || true;
+      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/platform/support || true;
+      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/platform/avatars || true;
       exit 0;
       "
 
