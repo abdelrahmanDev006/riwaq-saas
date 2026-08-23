@@ -36,7 +36,7 @@ const MAX_LOGIN_ATTEMPTS = 10;
 const LOGIN_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 const generateEmailVerifyCode = (): string =>
-  String(crypto.randomInt(0, 100_000_000)).padStart(8, "0");
+  String(crypto.randomInt(100_000, 1_000_000));
 
 const isTestEnv = (): boolean => process.env.NODE_ENV === "test";
 
