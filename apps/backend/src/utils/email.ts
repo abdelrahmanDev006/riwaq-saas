@@ -69,9 +69,6 @@ export const notify = (to: string, subject: string, html: string): void => {
       data: { to, subject, html },
     })
     .then(() => {
-      if (process.env.NODE_ENV === "development") {
-        console.log(`[EMAIL] Queued -> To: ${to} | Subject: ${subject}`);
-      }
       // Trigger delivery immediately in background (zero lag!)
       setImmediate(() => {
         processEmailQueue().catch((err) => {
@@ -294,9 +291,6 @@ const wrap = (
 // --- Templates ---
 
 export const sendEmailVerificationCode = (to: string, code: string): void => {
-  if (process.env.NODE_ENV !== "production") {
-    console.log(`[EMAIL] Email verification code for ${to}: ${code}`);
-  }
   const safeCode = escapeHtml(code);
   notify(
     to,
@@ -338,9 +332,6 @@ export const sendEmailVerificationCode = (to: string, code: string): void => {
 };
 
 export const sendResetPasswordEmail = (to: string, resetLink: string, academy: string): void => {
-  if (process.env.NODE_ENV !== "production") {
-    console.log(`[EMAIL] Reset password link: ${resetLink}`);
-  }
   const safeAcademy = escapeHtml(academy);
   const safeResetLink = escapeHtml(resetLink);
   notify(

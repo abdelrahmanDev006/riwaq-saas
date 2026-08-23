@@ -34,6 +34,5 @@ export const errorHandler = (err: any, req: Request, res: Response, _next: NextF
   res.status(status).json({
     error: clientMessage,
     requestId: req.requestId || null,
-    ...(env.NODE_ENV === "development" && { stack: err.stack }),
   });
 };

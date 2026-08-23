@@ -654,7 +654,7 @@ describe("Adversarial Security Verification", () => {
         await request(app)
           .post("/api/v1/auth/login")
           .set("x-tenant-subdomain", data.tenantA.subdomain)
-          .send({ email: data.studentA.email, password: "wrong" })
+          .send({ email: "ratelimit-probe@tenant-a.test", password: "wrong" })
           .set("x-test-client-id", sharedClientId);
       }
 
