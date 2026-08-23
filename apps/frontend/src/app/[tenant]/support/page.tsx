@@ -72,6 +72,7 @@ export default function StudentSupportPage({
   const [formSuccess, setFormSuccess] = useState("");
 
   // Form Fields
+  const [targetDestination, setTargetDestination] = useState<"ACADEMY" | "PLATFORM">("ACADEMY");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<"TECHNICAL" | "FINANCIAL" | "ACADEMIC" | "GENERAL">("TECHNICAL");
@@ -181,6 +182,7 @@ export default function StudentSupportPage({
         category,
         priority,
         attachmentUrl: attachmentKey || null,
+        target: targetDestination,
       });
 
       setFormSuccess("تم إرسال تذكرة الدعم بنجاح! سيتم الرد عليك قريباً.");
@@ -355,6 +357,16 @@ export default function StudentSupportPage({
                       {getStatusBadge(ticket.status)}
                       <span className="text-[11px] text-muted font-bold">•</span>
                       {getCategoryBadge(ticket.category)}
+                      <span className="text-[11px] text-muted font-bold">•</span>
+                      {ticket.tenant ? (
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                          موجهة للأكاديمية 🏫
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                          موجهة لإدارة المنصة 🛡️
+                        </span>
+                      )}
                     </div>
                     <h3 className="font-black text-sm text-foreground group-hover:text-primary-600 transition-colors truncate">
                       {ticket.subject}
@@ -431,6 +443,48 @@ export default function StudentSupportPage({
               )}
 
               <form onSubmit={handleCreateTicket} className="space-y-4 text-xs">
+                {/* Destination Selector */}
+                <div className="space-y-2">
+                  <label className="font-bold text-foreground block">توجيه التذكرة إلى: *</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setTargetDestination("ACADEMY")}
+                      className={`p-3 rounded-2xl border text-start transition-all ${
+                        targetDestination === "ACADEMY"
+                          ? "bg-primary-500/10 border-primary-500 ring-2 ring-primary-500/25"
+                          : "bg-surface-hover/50 border-border-ui hover:border-primary-500/40"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">👨‍🏫</span>
+                        <span className="font-black text-xs text-foreground">إدارة الأكاديمية (المعلم)</span>
+                      </div>
+                      <p className="text-[10px] text-muted font-medium mt-1 leading-relaxed">
+                        للاستفسارات الخاصة بالدروس، الواجبات، ومراجعة إيصالات الاشتراك.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setTargetDestination("PLATFORM")}
+                      className={`p-3 rounded-2xl border text-start transition-all ${
+                        targetDestination === "PLATFORM"
+                          ? "bg-purple-500/10 border-purple-500 ring-2 ring-purple-500/25"
+                          : "bg-surface-hover/50 border-border-ui hover:border-purple-500/40"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">🛡️</span>
+                        <span className="font-black text-xs text-foreground">إدارة منصة رِواق العامة</span>
+                      </div>
+                      <p className="text-[10px] text-muted font-medium mt-1 leading-relaxed">
+                        للمشاكل التقنية العامة أو شكوى سرية ومباشرة بحق الأكاديمية.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
                 <div className="space-y-1">
                   <label className="font-bold text-foreground">عنوان المشكلة أو السؤال *</label>
                   <input

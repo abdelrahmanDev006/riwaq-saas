@@ -60,6 +60,11 @@ interface SupportTicketDetail {
     role: string;
     avatarUrl: string | null;
   };
+  tenant?: {
+    id: string;
+    name: string;
+    subdomain: string;
+  } | null;
   messages: SupportMessage[];
 }
 
@@ -286,10 +291,19 @@ export default function StudentTicketDetailPage({
               <ArrowRight className="w-4 h-4" />
             </Link>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-xs font-black text-primary-600 dark:text-primary-400 bg-primary-500/10 px-2 py-0.5 rounded border border-primary-500/20">
                   {ticket.ticketNumber}
                 </span>
+                {ticket.tenant ? (
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                    موجهة للأكاديمية 🏫
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                    موجهة لإدارة المنصة (سرية) 🛡️
+                  </span>
+                )}
                 <span className="text-xs text-muted font-bold">
                   {new Date(ticket.createdAt).toLocaleDateString("ar-EG", {
                     year: "numeric",

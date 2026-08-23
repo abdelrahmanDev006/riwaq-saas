@@ -29,8 +29,12 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
     const datePrefix = new Date().toISOString().slice(2, 7).replace("-", "");
     const ticketNumber = `TCK-${datePrefix}-${randomSuffix}`;
 
-    // Tenant Context:
-    const tenantId = user.tenantId || targetTenantId || req.tenant?.id || null;
+    // Tenant Context & Target Destination:
+    // If target === "PLATFORM", it is a direct confidential ticket to Super Admin (tenantId is null)
+    let tenantId: string | null = null;
+    if (req.body.target !== "PLATFORM") {
+      tenantId = user.tenantId || targetTenantId || req.tenant?.id || null;
+    }
 
     const ticket = await prisma.supportTicket.create({
       data: {
