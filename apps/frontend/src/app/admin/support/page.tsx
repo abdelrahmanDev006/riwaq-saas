@@ -366,7 +366,7 @@ export default function SuperAdminSupportPage() {
                     {/* Action */}
                     <td className="py-3.5 px-4 text-end whitespace-nowrap">
                       <Link
-                        href={ticket.tenant ? `/${ticket.tenant.subdomain}/dashboard/support/${ticket.id}` : `/dashboard/support/${ticket.id}`}
+                        href={`/admin/support/${ticket.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs shadow-sm transition-all"
                       >
                         <span>متابعة والرد</span>
