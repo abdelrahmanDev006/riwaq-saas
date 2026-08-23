@@ -22,6 +22,7 @@ import {
   Menu,
   X,
   Headphones,
+  GraduationCap,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
@@ -34,6 +35,7 @@ interface PlanInfo {
   allowQuizzes?: boolean;
   allowCoupons?: boolean;
   allowAdvancedAnalytics?: boolean;
+  allowInstructors?: boolean;
 }
 
 export default function Sidebar() {
@@ -50,8 +52,9 @@ export default function Sidebar() {
     allowQuizzes: false,
     allowCoupons: false,
     allowAdvancedAnalytics: false,
+    allowInstructors: false,
   });
-  const [profile, setProfile] = useState<{ firstName: string; lastName: string; avatarUrl: string | null } | null>(null);
+  const [profile, setProfile] = useState<{ firstName: string; lastName: string; avatarUrl: string | null; role?: string } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
 
@@ -85,7 +88,7 @@ export default function Sidebar() {
         if (u.subdomain && currentSubdomain && u.subdomain !== currentSubdomain) {
           return;
         }
-        setProfile({ firstName: u.firstName || "", lastName: u.lastName || "", avatarUrl: u.avatarUrl || null });
+        setProfile({ firstName: u.firstName || "", lastName: u.lastName || "", avatarUrl: u.avatarUrl || null, role: u.role });
         fetchTenantPlan();
       }
     }).catch(() => {});
@@ -123,6 +126,7 @@ export default function Sidebar() {
           allowQuizzes: res.data.planLimits?.allowQuizzes ?? false,
           allowCoupons: res.data.planLimits?.allowCoupons ?? false,
           allowAdvancedAnalytics: res.data.planLimits?.allowAdvancedAnalytics ?? false,
+          allowInstructors: res.data.planLimits?.allowInstructors ?? false,
         });
       }
     } catch (err: any) {
@@ -135,6 +139,7 @@ export default function Sidebar() {
   const isDashboardActive = pathname === "/dashboard" || pathname === `/${tenant}/dashboard`;
   const isCoursesActive = pathname.includes("/courses");
   const isStudentsActive = pathname.includes("/students");
+  const isInstructorsActive = pathname.includes("/instructors");
   const isQuizzesActive = pathname.includes("/quizzes");
   const isCouponsActive = pathname.includes("/coupons");
   const isSubscriptionActive = pathname.includes("/subscription");
@@ -225,6 +230,14 @@ export default function Sidebar() {
             <span className="truncate">شؤون الطلاب</span>
           </Link>
 
+          {profile?.role !== "INSTRUCTOR" && (
+            <Link href="/dashboard/instructors" className={linkCls(isInstructorsActive)}>
+              <GraduationCap className="w-4 h-4 shrink-0" />
+              <span className="truncate">فريق المعلمين</span>
+              {planInfo?.allowInstructors === false && lockBadge("BASIC")}
+            </Link>
+          )}
+
           <Link href="/dashboard/quizzes" className={linkCls(isQuizzesActive)}>
             <FileQuestion className="w-4 h-4 shrink-0" />
             <span className="truncate">الاختبارات التفاعلية</span>
@@ -245,10 +258,12 @@ export default function Sidebar() {
             {planInfo?.allowAdvancedAnalytics === false && lockBadge("PRO")}
           </Link>
 
-          <Link href="/dashboard/subscription" className={linkCls(isSubscriptionActive)}>
-            <CreditCard className="w-4 h-4 shrink-0" />
-            <span className="truncate">الاشتراك والترقية</span>
-          </Link>
+          {profile?.role !== "INSTRUCTOR" && (
+            <Link href="/dashboard/subscription" className={linkCls(isSubscriptionActive)}>
+              <CreditCard className="w-4 h-4 shrink-0" />
+              <span className="truncate">الاشتراك والترقية</span>
+            </Link>
+          )}
 
           <Link href="/dashboard/support" className={linkCls(isSupportActive)}>
             <Headphones className="w-4 h-4 shrink-0" />

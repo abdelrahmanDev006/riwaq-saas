@@ -31,6 +31,7 @@ import subscriptionRoutes from "./routes/subscription.routes";
 import couponRoutes from "./routes/coupon.routes";
 import progressRoutes from "./routes/progress.routes";
 import supportRoutes from "./routes/support.routes";
+import instructorRoutes from "./routes/instructor.routes";
 
 export const app = express();
 
@@ -161,6 +162,7 @@ app.use("/api/v1/subscription", subscriptionRoutes);
 app.use("/api/v1/coupons", couponRoutes);
 app.use("/api/v1/progress", progressRoutes);
 app.use("/api/v1/support", supportRoutes);
+app.use("/api/v1/tenant/instructors", instructorRoutes);
 
 app.get("/api/v1/tenant-info", resolveTenant, authenticateJWT, enforceTenantAccess, (req, res) => {
   res.json({

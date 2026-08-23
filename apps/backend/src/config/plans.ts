@@ -32,7 +32,7 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
   BASIC: {
     maxCourses: 5,
     maxStudents: 500,
-    allowInstructors: false,
+    allowInstructors: true,
     customDomainAllowed: false,
     allowCoupons: true,
     allowQuizzes: false,
