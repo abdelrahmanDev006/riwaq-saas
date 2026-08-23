@@ -65,6 +65,27 @@ enum QuestionType {
   ESSAY
 }
 
+enum TicketCategory {
+  TECHNICAL
+  FINANCIAL
+  ACADEMIC
+  GENERAL
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
 // --- MODELS ---
 
 model Tenant {
@@ -99,6 +120,7 @@ model Tenant {
   quizResults         QuizResult[]
   refundRequests      RefundRequest[]
   lessonProgress      LessonProgress[]
+  supportTickets      SupportTicket[]
 
   @@index([subdomain])
 }
@@ -139,6 +161,9 @@ model User {
   lessonLikes    LessonLike[]
   quizResults    QuizResult[]
   lessonProgress LessonProgress[]
+  createdTickets SupportTicket[]  @relation("CreatedTickets")
+  assignedTickets SupportTicket[] @relation("AssignedTickets")
+  supportMessages SupportMessage[]
 
   @@unique([email, tenantId])
   @@index([tenantId])
@@ -662,4 +687,57 @@ model EmailJob {
   updatedAt     DateTime       @updatedAt
 
   @@index([status, nextAttemptAt])
+}
+
+model SupportTicket {
+  id           String         @id @default(uuid())
+  ticketNumber String         @unique
+  subject      String
+  description  String         @db.Text
+  category     TicketCategory @default(GENERAL)
+  priority     TicketPriority @default(MEDIUM)
+  status       TicketStatus   @default(OPEN)
+  attachmentUrl String?
+
+  rating       Int?
+  feedback     String?        @db.Text
+
+  userId       String
+  user         User           @relation("CreatedTickets", fields: [userId], references: [id], onDelete: Cascade)
+
+  tenantId     String?
+  tenant       Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  assignedToId String?
+  assignedTo   User?          @relation("AssignedTickets", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  messages     SupportMessage[]
+
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  closedAt     DateTime?
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+  @@index([category])
+  @@index([priority])
+}
+
+model SupportMessage {
+  id            String        @id @default(uuid())
+  ticketId      String
+  ticket        SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  senderId      String
+  sender        User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  message       String        @db.Text
+  attachmentUrl String?
+  isStaffReply  Boolean       @default(false)
+
+  createdAt     DateTime      @default(now())
+
+  @@index([ticketId])
+  @@index([senderId])
 }

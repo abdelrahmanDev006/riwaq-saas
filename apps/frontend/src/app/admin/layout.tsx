@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut } from "lucide-react";
+import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut, Headphones } from "lucide-react";
 import api from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
@@ -249,6 +249,10 @@ export default function SuperAdminLayout({
           <Link href="/admin/reports" className={linkCls(pathname === "/admin/reports")}>
             <BarChart3 className="w-4 h-4 shrink-0" />
             <span>التقارير والإحصائيات</span>
+          </Link>
+          <Link href="/admin/support" className={linkCls(pathname === "/admin/support")}>
+            <Headphones className="w-4 h-4 shrink-0" />
+            <span>تذاكر الدعم الفني</span>
           </Link>
           <Link href="/admin/settings" className={linkCls(pathname === "/admin/settings")}>
             <Settings className="w-4 h-4 shrink-0" />

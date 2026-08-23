@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   Menu,
   X,
+  Headphones,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
@@ -138,6 +139,7 @@ export default function Sidebar() {
   const isCouponsActive = pathname.includes("/coupons");
   const isSubscriptionActive = pathname.includes("/subscription");
   const isAnalyticsActive = pathname.includes("/analytics");
+  const isSupportActive = pathname.includes("/support");
   const isSettingsActive = pathname.includes("/settings");
 
   const getPlanBadge = (plan: string) => {
@@ -246,6 +248,11 @@ export default function Sidebar() {
           <Link href="/dashboard/subscription" className={linkCls(isSubscriptionActive)}>
             <CreditCard className="w-4 h-4 shrink-0" />
             <span className="truncate">الاشتراك والترقية</span>
+          </Link>
+
+          <Link href="/dashboard/support" className={linkCls(isSupportActive)}>
+            <Headphones className="w-4 h-4 shrink-0" />
+            <span className="truncate">الدعم الفني</span>
           </Link>
 
           <Link href="/dashboard/settings" className={linkCls(isSettingsActive)}>

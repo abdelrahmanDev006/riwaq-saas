@@ -6,7 +6,7 @@ import api, { clearLocalSession } from "@/lib/api";
 import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import ProfileCompletionBanner from "./ProfileCompletionBanner";
-import { ArrowLeft, BookOpen, GraduationCap, Menu, ShieldAlert, User, LogOut, X, LayoutDashboard, Clock } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Menu, ShieldAlert, User, LogOut, X, LayoutDashboard, Clock, Headphones } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
 export default function TenantHeader({
@@ -178,12 +178,22 @@ export default function TenantHeader({
                 )}
 
                 {role === "STUDENT" && (
-                  <Link
-                    href={`/requests`}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-all shadow-xs hover:border-primary-400 hover:text-primary-600"
-                  >
-                    <span>طلباتي</span>
-                  </Link>
+                  <>
+                    <Link
+                      href={`/requests`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-all shadow-xs hover:border-primary-400 hover:text-primary-600"
+                    >
+                      <span>طلباتي</span>
+                    </Link>
+
+                    <Link
+                      href={`/dashboard/support`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-all shadow-xs hover:border-primary-400 hover:text-primary-600"
+                    >
+                      <Headphones className="w-3.5 h-3.5" />
+                      <span>الدعم</span>
+                    </Link>
+                  </>
                 )}
 
                 <button 
@@ -291,6 +301,15 @@ export default function TenantHeader({
                 >
                   <User className="w-4 h-4 text-muted shrink-0" />
                   <span>الملف الشخصي والحساب</span>
+                </Link>
+
+                <Link
+                  href="/dashboard/support"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+                >
+                  <Headphones className="w-4 h-4 text-muted shrink-0" />
+                  <span>الدعم الفني والمساعدة</span>
                 </Link>
               </>
             )}
