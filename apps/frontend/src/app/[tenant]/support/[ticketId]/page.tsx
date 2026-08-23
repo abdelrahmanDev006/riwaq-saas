@@ -349,16 +349,35 @@ export default function StudentTicketDetailPage({
 
               {ticket.attachmentUrl && (
                 <div className="pt-2 border-t border-border-ui">
-                  <a
-                    href={resolveStorageUrl(ticket.attachmentUrl)!}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-background hover:bg-primary-50 text-primary-600 font-bold text-xs border border-border-ui transition-colors group"
-                  >
-                    <Paperclip className="w-3.5 h-3.5 text-primary-600" />
-                    <span>معاينة الصورة المرفقة</span>
-                    <ExternalLink className="w-3 h-3 text-muted group-hover:text-primary-600" />
-                  </a>
+                  {ticket.attachmentUrl.match(/\.(png|jpg|jpeg|webp|gif)($|\?)/i) ? (
+                    <a
+                      href={resolveStorageUrl(ticket.attachmentUrl)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block group"
+                    >
+                      <img
+                        src={resolveStorageUrl(ticket.attachmentUrl)!}
+                        alt="مرفق التذكرة"
+                        className="max-h-60 rounded-xl object-contain border border-border-ui shadow-sm group-hover:opacity-90 transition-opacity bg-black/5 dark:bg-white/5"
+                      />
+                      <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-primary-600 dark:text-primary-400">
+                        <Paperclip className="w-3 h-3" />
+                        <span>عرض الصورة بالحجم الكامل</span>
+                      </span>
+                    </a>
+                  ) : (
+                    <a
+                      href={resolveStorageUrl(ticket.attachmentUrl)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-background hover:bg-primary-50 text-primary-600 font-bold text-xs border border-border-ui transition-colors group"
+                    >
+                      <Paperclip className="w-3.5 h-3.5 text-primary-600" />
+                      <span>معاينة المرفق / المستند</span>
+                      <ExternalLink className="w-3 h-3 text-muted group-hover:text-primary-600" />
+                    </a>
+                  )}
                 </div>
               )}
             </div>
@@ -366,7 +385,6 @@ export default function StudentTicketDetailPage({
             {/* Replies */}
             {ticket.messages.map((msg) => {
               const isMe = currentUser?.id === msg.senderId;
-              const isStaff = msg.isStaffReply;
               const senderRole = msg.sender.role;
 
               const getSenderTitle = () => {
@@ -445,19 +463,40 @@ export default function StudentTicketDetailPage({
 
                     {msg.attachmentUrl && (
                       <div className="pt-2">
-                        <a
-                          href={resolveStorageUrl(msg.attachmentUrl)!}
-                          target="_blank"
-                          rel="noreferrer"
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                            isMe
-                              ? "bg-white/20 hover:bg-white/30 text-white"
-                              : "bg-background hover:bg-surface text-primary-600 border border-border-ui"
-                          }`}
-                        >
-                          <Paperclip className="w-3 h-3" />
-                          <span>معاينة المرفق</span>
-                        </a>
+                        {msg.attachmentUrl.match(/\.(png|jpg|jpeg|webp|gif)($|\?)/i) ? (
+                          <a
+                            href={resolveStorageUrl(msg.attachmentUrl)!}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block mt-1 group"
+                          >
+                            <img
+                              src={resolveStorageUrl(msg.attachmentUrl)!}
+                              alt="مرفق الرسالة"
+                              className="max-h-48 rounded-xl object-contain border border-white/20 shadow-md group-hover:opacity-95 transition-opacity bg-black/10"
+                            />
+                            <span className={`inline-flex items-center gap-1 mt-1 text-[10px] font-bold ${
+                              isMe ? "text-white/80" : "text-primary-600 dark:text-primary-400"
+                            }`}>
+                              <Paperclip className="w-3 h-3" />
+                              <span>عرض الصورة بالحجم الكامل</span>
+                            </span>
+                          </a>
+                        ) : (
+                          <a
+                            href={resolveStorageUrl(msg.attachmentUrl)!}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                              isMe
+                                ? "bg-white/20 hover:bg-white/30 text-white"
+                                : "bg-background hover:bg-surface text-primary-600 border border-border-ui"
+                            }`}
+                          >
+                            <Paperclip className="w-3 h-3" />
+                            <span>معاينة المرفق (PDF / مستند)</span>
+                          </a>
+                        )}
                       </div>
                     )}
                   </div>

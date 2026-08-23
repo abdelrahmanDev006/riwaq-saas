@@ -16,6 +16,7 @@ import {
   isValidReceiptUpload,
   isValidVideoUpload,
   isValidAttachmentUpload,
+  isValidSupportAttachmentUpload,
   normalizeMimeType,
   sanitizeFileName,
   isTenantObjectKey,
@@ -111,20 +112,18 @@ export const generateAvatarUploadUrl = async (req: Request, res: Response, _next
       return;
     }
 
-    const tenantId = getTenantId(req);
-    if (!tenantId) {
-      res.status(403).json({ error: "Tenant context is missing for storage operation." });
-      return;
-    }
-
+    const tenantId = req.tenant?.id || req.user?.tenantId;
     const userId = req.user?.id || "unknown";
-    const objectKey = `tenants/${tenantId}/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+    const objectKey = tenantId
+      ? `tenants/${tenantId}/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`
+      : `platform/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+
     const command = new PutObjectCommand({
       Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
       Metadata: {
-        tenantId,
+        ...(tenantId ? { tenantId } : {}),
         uploadedBy: userId,
         purpose: "profile-avatar",
       },
@@ -262,56 +261,97 @@ export const generateAttachmentUploadUrl = async (req: Request, res: Response, _
   try {
     const { lessonId, fileName, fileType: rawFileType, fileSize } = req.body;
 
-    if (!isNonEmptyString(lessonId) || !isNonEmptyString(fileName) || !isNonEmptyString(rawFileType)) {
-      res.status(400).json({ error: "lessonId, fileName, and fileType are required." });
+    if (!isNonEmptyString(fileName) || !isNonEmptyString(rawFileType)) {
+      res.status(400).json({ error: "fileName and fileType are required." });
       return;
     }
 
     const fileType = normalizeMimeType(fileName, rawFileType);
-    const validation = isValidAttachmentUpload(fileName, fileType);
-    if (!validation.valid) {
-      res.status(400).json({ error: validation.error });
+
+    // Case 1: Lesson attachment (when lessonId is provided)
+    if (isNonEmptyString(lessonId)) {
+      const validation = isValidAttachmentUpload(fileName, fileType);
+      if (!validation.valid) {
+        res.status(400).json({ error: validation.error });
+        return;
+      }
+
+      if (!isValidFileSize(fileSize, 50 * 1024 * 1024)) {
+        res.status(400).json({ error: "Attachment file size must be between 1 byte and 50 MB." });
+        return;
+      }
+
+      const tenantId = req.tenant?.id || req.user?.tenantId;
+      if (!tenantId) {
+        res.status(403).json({ error: "Tenant context is missing." });
+        return;
+      }
+
+      const lesson = await prisma.lesson.findFirst({
+        where: { id: lessonId, tenantId },
+        select: { id: true, tenantId: true },
+      });
+      if (!lesson) {
+        res.status(404).json({ error: "Lesson not found or unauthorized access attempt." });
+        return;
+      }
+
+      const objectKey = `tenants/${tenantId}/attachments/${lessonId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+      const command = new PutObjectCommand({
+        Bucket: S3_BUCKET,
+        Key: objectKey,
+        ContentType: fileType,
+        Metadata: {
+          tenantId,
+          lessonId,
+          uploadedBy: req.user?.id || "unknown",
+          purpose: "lesson-attachment",
+        },
+      });
+
+      let uploadUrl: string;
+      if (isDevMockStorage) {
+        uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, 50 * 1024 * 1024, 900)}`;
+      } else {
+        uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 900 });
+      }
+
+      res.json({ uploadUrl, key: objectKey });
       return;
     }
 
-    // Attachments should not exceed 50 MB
-    if (!isValidFileSize(fileSize, 50 * 1024 * 1024)) {
-      res.status(400).json({ error: "Attachment file size must be between 1 byte and 50 MB." });
+    // Case 2: Support Ticket Attachment / Screenshot (when lessonId is omitted)
+    const supportValidation = isValidSupportAttachmentUpload(fileName, fileType);
+    if (!supportValidation.valid) {
+      res.status(400).json({ error: supportValidation.error });
       return;
     }
 
-    const tenantId = getTenantId(req);
-    if (!tenantId) {
-      res.status(403).json({ error: "Tenant context is missing." });
+    if (!isValidFileSize(fileSize, 15 * 1024 * 1024)) {
+      res.status(400).json({ error: "حجم الملف يجب ألا يتجاوز 15 ميجابايت." });
       return;
     }
 
-    const lesson = await prisma.lesson.findFirst({
-      where: { id: lessonId, tenantId },
-      select: { id: true, tenantId: true },
-    });
-    if (!lesson) {
-      res.status(404).json({ error: "Lesson not found or unauthorized access attempt." });
-      return;
-    }
+    const userId = req.user?.id || "unknown";
+    const tenantId = req.tenant?.id || req.user?.tenantId;
+    const objectKey = tenantId
+      ? `tenants/${tenantId}/support/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`
+      : `platform/support/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
 
-    const objectKey = `tenants/${tenantId}/attachments/${lessonId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
     const command = new PutObjectCommand({
       Bucket: S3_BUCKET,
       Key: objectKey,
       ContentType: fileType,
       Metadata: {
-        tenantId,
-        lessonId,
-        uploadedBy: req.user?.id || "unknown",
-        purpose: "lesson-attachment",
+        ...(tenantId ? { tenantId } : {}),
+        uploadedBy: userId,
+        purpose: "support-attachment",
       },
     });
 
-    // isDevMockStorage is imported
     let uploadUrl: string;
     if (isDevMockStorage) {
-      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, 50 * 1024 * 1024, 900)}`;
+      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, 15 * 1024 * 1024, 900)}`;
     } else {
       uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 900 });
     }

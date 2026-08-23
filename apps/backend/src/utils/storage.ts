@@ -11,10 +11,18 @@ export const ALLOWED_ATTACHMENT_MIME_TYPES = [
   "application/vnd.ms-excel",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ] as const;
+export const ALLOWED_SUPPORT_ATTACHMENT_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+] as const;
 
 export type ReceiptMimeType = (typeof ALLOWED_RECEIPT_MIME_TYPES)[number];
 export type VideoMimeType = (typeof ALLOWED_VIDEO_MIME_TYPES)[number];
 export type AttachmentMimeType = (typeof ALLOWED_ATTACHMENT_MIME_TYPES)[number];
+export type SupportAttachmentMimeType = (typeof ALLOWED_SUPPORT_ATTACHMENT_MIME_TYPES)[number];
 
 // Local-mock storage may only ever be active in an explicitly declared
 // development/test environment. A production box with NODE_ENV unset must not
@@ -44,6 +52,14 @@ const ATTACHMENT_EXTENSIONS: Record<AttachmentMimeType, string[]> = {
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ["xlsx"],
 };
 
+const SUPPORT_ATTACHMENT_EXTENSIONS: Record<SupportAttachmentMimeType, string[]> = {
+  "image/jpeg": ["jpg", "jpeg"],
+  "image/png": ["png"],
+  "image/webp": ["webp"],
+  "image/gif": ["gif"],
+  "application/pdf": ["pdf"],
+};
+
 const MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf",
   doc: "application/msword",
@@ -56,6 +72,7 @@ const MIME_BY_EXT: Record<string, string> = {
   jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
+  gif: "image/gif",
 };
 
 export const normalizeMimeType = (fileName: string, fileType: string): string => {
@@ -117,6 +134,22 @@ export const isValidAttachmentUpload = (
   const ext = getExtension(fileName);
   if (!ext || !ATTACHMENT_EXTENSIONS[fileType as AttachmentMimeType].includes(ext)) {
     return { valid: false, error: `File extension does not match the declared type ${fileType}.` };
+  }
+
+  return { valid: true };
+};
+
+export const isValidSupportAttachmentUpload = (
+  fileName: string,
+  fileType: string,
+): { valid: true } | { valid: false; error: string } => {
+  if (!ALLOWED_SUPPORT_ATTACHMENT_MIME_TYPES.includes(fileType as SupportAttachmentMimeType)) {
+    return { valid: false, error: "نوع الملف غير مدعوم. المسموح به فقط صور (JPG, PNG, WEBP, GIF) أو ملفات PDF." };
+  }
+
+  const ext = getExtension(fileName);
+  if (!ext || !SUPPORT_ATTACHMENT_EXTENSIONS[fileType as SupportAttachmentMimeType].includes(ext)) {
+    return { valid: false, error: `امتداد الملف لا يتطابق مع نوع الملف المرفوع.` };
   }
 
   return { valid: true };

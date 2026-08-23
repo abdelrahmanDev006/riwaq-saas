@@ -183,4 +183,51 @@ describe("Support & Ticketing System", () => {
     assert.equal(platformRes.body.tickets.length, 1);
     assert.equal(platformRes.body.tickets[0].subject, "طلب ترقية سعة التخزين");
   });
+
+  it("allows student, teacher, and super admin to generate presigned upload URLs for support screenshots", async () => {
+    // 1. Student uploading screenshot
+    const studentAgent = await asStudent();
+    const studentUploadRes = await studentAgent
+      .post("/api/v1/uploads/presigned-attachment-url")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        fileName: "error-screenshot.png",
+        fileType: "image/png",
+        fileSize: 1024 * 500, // 500 KB
+      });
+
+    assert.equal(studentUploadRes.status, 200);
+    assert.ok(studentUploadRes.body.uploadUrl);
+    assert.ok(studentUploadRes.body.key.includes(`/support/`));
+
+    // 2. Teacher uploading screenshot
+    const teacherAgent = await asTeacher();
+    const teacherUploadRes = await teacherAgent
+      .post("/api/v1/uploads/presigned-attachment-url")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        fileName: "platform-issue.jpg",
+        fileType: "image/jpeg",
+        fileSize: 1024 * 800,
+      });
+
+    assert.equal(teacherUploadRes.status, 200);
+    assert.ok(teacherUploadRes.body.uploadUrl);
+    assert.ok(teacherUploadRes.body.key.includes(`/support/`));
+
+    // 3. Super Admin uploading screenshot from admin panel without tenant subdomain
+    const adminAgent = await asSuperAdmin();
+    const adminUploadRes = await adminAgent
+      .post("/api/v1/uploads/presigned-attachment-url")
+      .set("x-admin-context", "true")
+      .send({
+        fileName: "admin-solution.png",
+        fileType: "image/png",
+        fileSize: 1024 * 300,
+      });
+
+    assert.equal(adminUploadRes.status, 200);
+    assert.ok(adminUploadRes.body.uploadUrl);
+    assert.ok(adminUploadRes.body.key.includes(`platform/support/`));
+  });
 });
