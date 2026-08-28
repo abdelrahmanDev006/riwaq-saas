@@ -1,0 +1,291 @@
+import "./env";
+import { describe, it, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import crypto from "crypto";
+import { prisma, resetDatabase, seedTestData, createAgent, login } from "./setup";
+import { verifyPaymobHmac } from "../utils/paymob.service";
+
+describe("Paymob Payment Gateway Integration", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  describe("HMAC Verification Utility", () => {
+    const hmacSecret = "TEST_SECRET_HMAC_12345";
+
+    it("verifies a valid HMAC signature calculated on Paymob payload", () => {
+      const payload = {
+        obj: {
+          id: 123456,
+          pending: false,
+          amount_cents: 10000,
+          success: true,
+          is_auth: false,
+          is_capture: false,
+          is_standalone_payment: true,
+          is_voided: false,
+          is_refunded: false,
+          is_3d_secure: true,
+          integration_id: 9999,
+          has_parent_transaction: false,
+          order: { id: 77777 },
+          owner: 8888,
+          created_at: "2026-08-26T20:00:00.000Z",
+          currency: "EGP",
+          error_occured: false,
+          source_data: {
+            pan: "2346",
+            sub_type: "MasterCard",
+            type: "card",
+          },
+        },
+      };
+
+      // Concatenate fields in exact order
+      const getVal = (v: any) => (v === undefined || v === null ? "" : typeof v === "boolean" ? (v ? "true" : "false") : String(v));
+      const concat =
+        getVal(payload.obj.amount_cents) +
+        getVal(payload.obj.created_at) +
+        getVal(payload.obj.currency) +
+        getVal(payload.obj.error_occured) +
+        getVal(payload.obj.has_parent_transaction) +
+        getVal(payload.obj.id) +
+        getVal(payload.obj.integration_id) +
+        getVal(payload.obj.is_3d_secure) +
+        getVal(payload.obj.is_auth) +
+        getVal(payload.obj.is_capture) +
+        getVal(payload.obj.is_refunded) +
+        getVal(payload.obj.is_standalone_payment) +
+        getVal(payload.obj.is_voided) +
+        getVal(payload.obj.order.id) +
+        getVal(payload.obj.owner) +
+        getVal(payload.obj.pending) +
+        getVal(payload.obj.source_data.pan) +
+        getVal(payload.obj.source_data.sub_type) +
+        getVal(payload.obj.source_data.type) +
+        getVal(payload.obj.success);
+
+      const calculatedHmac = crypto.createHmac("sha512", hmacSecret).update(concat).digest("hex");
+
+      const isValid = verifyPaymobHmac(payload, hmacSecret, calculatedHmac);
+      assert.equal(isValid, true);
+    });
+
+    it("rejects tampered payloads with invalid HMAC", () => {
+      const payload = {
+        obj: {
+          id: 123456,
+          amount_cents: 10000,
+          success: true,
+          currency: "EGP",
+        },
+      };
+      const invalidHmac = "0000000000000000000000000000000000000000000000000000000000000000";
+      assert.equal(verifyPaymobHmac(payload, hmacSecret, invalidHmac), false);
+    });
+
+    it("rejects missing secrets or missing hmac", () => {
+      assert.equal(verifyPaymobHmac({}, "", "12345"), false);
+      assert.equal(verifyPaymobHmac({}, hmacSecret, ""), false);
+    });
+  });
+
+  describe("Paymob Checkout Flow and Webhooks", () => {
+    it("allows student to initiate checkout and auto-approves 100% discount coupons", async () => {
+      const seed = await seedTestData();
+      const agent = createAgent();
+      await login(agent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
+
+      // Create a 100% off coupon
+      const coupon = await prisma.coupon.create({
+        data: {
+          code: "FREE100",
+          discountType: "PERCENTAGE",
+          discountValue: 100,
+          tenantId: seed.tenantA.id,
+          maxUses: 10,
+        },
+      });
+
+      const res = await agent
+        .post("/api/v1/payments/paymob/initiate")
+        .set("x-tenant-subdomain", seed.tenantA.subdomain)
+        .send({
+          courseId: seed.courseA.id,
+          couponCode: "FREE100",
+          idempotencyKey: "test-coupon-100",
+        });
+
+      assert.equal(res.status, 200);
+      assert.equal(res.body.autoApproved, true);
+
+      // Verify enrollment created
+      const enrollment = await prisma.enrollment.findFirst({
+        where: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          status: "ACTIVE",
+        },
+      });
+      assert.ok(enrollment);
+    });
+
+    it("processes Paymob Webhook, verifies HMAC, and activates student enrollment", async () => {
+      const seed = await seedTestData();
+      const hmacSecret = "tenant_hmac_secret_key_12345";
+
+      // Configure tenant Paymob settings
+      await prisma.tenant.update({
+        where: { id: seed.tenantA.id },
+        data: {
+          paymobEnabled: true,
+          paymobHmacSecret: hmacSecret,
+          paymobPublicKey: "test_public_key",
+          paymobSecretKey: "test_secret_key",
+        },
+      });
+
+      // Create a pending receipt for student
+      const receipt = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "PENDING",
+          paymobOrderId: "ORDER_998877",
+          idempotencyKey: "idemp_paymob_test_1",
+        },
+      });
+
+      // Prepare Webhook payload
+      const webhookPayload = {
+        type: "TRANSACTION",
+        obj: {
+          id: 55443322,
+          pending: false,
+          amount_cents: 10000,
+          success: true,
+          is_auth: false,
+          is_capture: false,
+          is_standalone_payment: true,
+          is_voided: false,
+          is_refunded: false,
+          is_3d_secure: true,
+          integration_id: 1234,
+          has_parent_transaction: false,
+          order: { id: "ORDER_998877" },
+          owner: 1010,
+          created_at: "2026-08-26T20:00:00.000Z",
+          currency: "EGP",
+          error_occured: false,
+          source_data: {
+            pan: "1234",
+            sub_type: "Visa",
+            type: "card",
+          },
+          special_reference: `RIWAQ_${seed.tenantA.id.slice(0, 6)}_${receipt.id}_test`,
+        },
+      };
+
+      // Calculate HMAC
+      const getVal = (v: any) => (v === undefined || v === null ? "" : typeof v === "boolean" ? (v ? "true" : "false") : String(v));
+      const concat =
+        getVal(webhookPayload.obj.amount_cents) +
+        getVal(webhookPayload.obj.created_at) +
+        getVal(webhookPayload.obj.currency) +
+        getVal(webhookPayload.obj.error_occured) +
+        getVal(webhookPayload.obj.has_parent_transaction) +
+        getVal(webhookPayload.obj.id) +
+        getVal(webhookPayload.obj.integration_id) +
+        getVal(webhookPayload.obj.is_3d_secure) +
+        getVal(webhookPayload.obj.is_auth) +
+        getVal(webhookPayload.obj.is_capture) +
+        getVal(webhookPayload.obj.is_refunded) +
+        getVal(webhookPayload.obj.is_standalone_payment) +
+        getVal(webhookPayload.obj.is_voided) +
+        getVal(webhookPayload.obj.order.id) +
+        getVal(webhookPayload.obj.owner) +
+        getVal(webhookPayload.obj.pending) +
+        getVal(webhookPayload.obj.source_data.pan) +
+        getVal(webhookPayload.obj.source_data.sub_type) +
+        getVal(webhookPayload.obj.source_data.type) +
+        getVal(webhookPayload.obj.success);
+
+      const calculatedHmac = crypto.createHmac("sha512", hmacSecret).update(concat).digest("hex");
+
+      const webhookAgent = createAgent();
+      const res = await webhookAgent
+        .post(`/api/v1/payments/paymob/webhook?tenantId=${seed.tenantA.id}&receiptId=${receipt.id}&hmac=${calculatedHmac}`)
+        .send(webhookPayload);
+
+      assert.equal(res.status, 200);
+      assert.equal(res.body.status, "approved");
+
+      // Verify receipt updated to APPROVED
+      const updatedReceipt = await prisma.paymentReceipt.findUnique({
+        where: { id: receipt.id },
+      });
+      assert.equal(updatedReceipt?.status, "APPROVED");
+      assert.equal(updatedReceipt?.paymobTransactionId, "55443322");
+
+      // Verify Enrollment is ACTIVE
+      const enrollment = await prisma.enrollment.findFirst({
+        where: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          status: "ACTIVE",
+        },
+      });
+      assert.ok(enrollment);
+
+      // Verify duplicate webhook handling is idempotent
+      const dupRes = await webhookAgent
+        .post(`/api/v1/payments/paymob/webhook?tenantId=${seed.tenantA.id}&receiptId=${receipt.id}&hmac=${calculatedHmac}`)
+        .send(webhookPayload);
+      assert.equal(dupRes.status, 200);
+      assert.equal(dupRes.body.status, "already_approved");
+    });
+
+    it("verifies payment verification endpoint for student callback", async () => {
+      const seed = await seedTestData();
+      const agent = createAgent();
+      await login(agent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
+
+      const receipt = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "APPROVED",
+          paymobTransactionId: "TX_123456",
+        },
+      });
+
+      await prisma.enrollment.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          status: "ACTIVE",
+        },
+      });
+
+      const res = await agent
+        .get(`/api/v1/payments/paymob/verify/${receipt.id}`)
+        .set("x-tenant-subdomain", seed.tenantA.subdomain);
+
+      assert.equal(res.status, 200);
+      assert.equal(res.body.status, "APPROVED");
+      assert.equal(res.body.isEnrolled, true);
+      assert.equal(res.body.transactionId, "TX_123456");
+    });
+  });
+});

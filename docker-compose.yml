@@ -7,21 +7,30 @@ services:
     command: postgres -c max_connections=200
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-riwaq_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-4e0508ebc89ed191a0eb6fd3016e981fd608c4c30e43af3c66329a484e1694e1}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD environment variable is required}
       POSTGRES_DB: riwaq
     volumes:
       - postgres-data:/var/lib/postgresql/data
     restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1024M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-riwaq_admin} -d riwaq"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   riwaq-backend:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
-    container_name: riwaq-backend
     environment:
       - NODE_ENV=${NODE_ENV:-production}
-      - DATABASE_URL=postgres://${POSTGRES_USER:-riwaq_admin}:${POSTGRES_PASSWORD:-4e0508ebc89ed191a0eb6fd3016e981fd608c4c30e43af3c66329a484e1694e1}@postgres-db:5432/riwaq?schema=public
-      - JWT_SECRET=${JWT_SECRET}
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL environment variable is required}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET environment variable is required}
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       - REFRESH_TOKEN_COOKIE_MAX_AGE_MS=${REFRESH_TOKEN_COOKIE_MAX_AGE_MS:-604800000}
@@ -30,42 +39,57 @@ services:
       - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
       - COOKIE_SECURE=${COOKIE_SECURE:-true}
       - COOKIE_SAME_SITE=${COOKIE_SAME_SITE:-lax}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - REDIS_URL=${REDIS_URL:-redis://riwaq-redis:6379}
       - ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}
-      - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL}
-      - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD}
+      - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL:-}
+      - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD:-}
       - SUPER_ADMIN_FIRST_NAME=${SUPER_ADMIN_FIRST_NAME:-Platform}
       - SUPER_ADMIN_LAST_NAME=${SUPER_ADMIN_LAST_NAME:-Admin}
       - AWS_REGION=${AWS_REGION:-us-east-1}
       - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-riwaqminio}
-      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:-c0e15f883ee63e02d57ccb83057ca3f5a5c253e4698f6dc65e6908574dd05ca4}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD environment variable is required}
       - AWS_ENDPOINT=${AWS_ENDPOINT:-http://minio:9000}
       - AWS_S3_BUCKET=${AWS_S3_BUCKET:-riwaq-storage-bucket}
       - AWS_FORCE_PATH_STYLE=${AWS_FORCE_PATH_STYLE:-true}
       - ALLOW_EXTERNAL_VIDEO_URLS=${ALLOW_EXTERNAL_VIDEO_URLS:-false}
-      - RESEND_API_KEY=${RESEND_API_KEY}
-      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL}
-      - SMTP_HOST=${SMTP_HOST}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
+      - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_SECURE=${SMTP_SECURE:-false}
-      - SMTP_USER=${SMTP_USER}
-      - SMTP_PASS=${SMTP_PASS}
-      - SMTP_FROM=${SMTP_FROM}
-      - FRONTEND_URL=${FRONTEND_URL:-https://${ROOT_DOMAIN}}
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
-      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
-      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      - FRONTEND_URL=${FRONTEND_URL:-https://${ROOT_DOMAIN:-riwaq-academy.org}}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
       - REQUIRE_EMAIL_VERIFICATION=${REQUIRE_EMAIL_VERIFICATION:-false}
-      - SENTRY_DSN=${SENTRY_DSN}
+      - SENTRY_DSN=${SENTRY_DSN:-}
       - PRISMA_CONNECTION_LIMIT=${PRISMA_CONNECTION_LIMIT:-20}
       - PORT=4000
     ports:
       - "127.0.0.1:4000:4000"
     restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1024M
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:4000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
-      - postgres-db
-      - minio
-      - riwaq-redis
+      postgres-db:
+        condition: service_healthy
+      riwaq-redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
 
   riwaq-frontend:
     build:
@@ -76,7 +100,6 @@ services:
         - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-riwaq-academy.org}
         - NEXT_PUBLIC_STORAGE_BASE_URL=${NEXT_PUBLIC_STORAGE_BASE_URL:-https://api.riwaq-academy.org}
         - NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
-    container_name: riwaq-frontend
     environment:
       - INTERNAL_API_URL=http://riwaq-backend:4000/api/v1
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.riwaq-academy.org/api/v1}
@@ -87,6 +110,11 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1024M
     depends_on:
       - riwaq-backend
 
@@ -96,22 +124,33 @@ services:
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-riwaqminio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-c0e15f883ee63e02d57ccb83057ca3f5a5c253e4698f6dc65e6908574dd05ca4}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD environment variable is required}
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     volumes:
       - minio-data:/data
     restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1024M
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
   minio-mc:
     image: minio/mc
     container_name: riwaq-minio-mc
     depends_on:
-      - minio
+      minio:
+        condition: service_healthy
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-riwaqminio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-c0e15f883ee63e02d57ccb83057ca3f5a5c253e4698f6dc65e6908574dd05ca4}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD environment variable is required}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-riwaq-storage-bucket}
     entrypoint: >
       /bin/sh -c "
@@ -131,10 +170,24 @@ services:
   riwaq-redis:
     image: redis:7-alpine
     container_name: riwaq-redis
-    command: redis-server --maxmemory 512mb --maxmemory-policy volatile-lru
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+    entrypoint: >
+      /bin/sh -c "
+      if [ -n \"$$REDIS_PASSWORD\" ]; then
+        exec redis-server --requirepass \"$$REDIS_PASSWORD\" --maxmemory 512mb --maxmemory-policy volatile-lru;
+      else
+        exec redis-server --maxmemory 512mb --maxmemory-policy volatile-lru;
+      fi
+      "
     restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then redis-cli -a \"$$REDIS_PASSWORD\" ping; else redis-cli ping; fi"]
       interval: 10s
       timeout: 3s
       retries: 5

@@ -49,10 +49,10 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
     cacheSet(cacheKey, user, USER_CACHE_TTL_MS);
   }
 
-    if (user.isSuspended) {
-      res.status(403).json({ error: "Account suspended" });
-      return;
-    }
+  if (user.isSuspended) {
+    res.status(403).json({ error: "Account suspended" });
+    return;
+  }
 
   // Reject tokens where the role or tenant has changed since issuance.
   if (user.role !== payload.role || user.tenantId !== payload.tenantId) {

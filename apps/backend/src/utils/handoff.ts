@@ -4,7 +4,7 @@ import { env } from "../config/env";
 export const getPlatformRootDomain = (): string => {
   const custom = env.ROOT_DOMAIN;
   if (custom) return custom.split(":")[0];
-  const fe = env.FRONTEND_URL || "http://localhost:3000";
+  const fe = env.FRONTEND_URL || (env.NODE_ENV === "production" ? "https://riwaq-academy.org" : "http://localhost:3000");
   try {
     const host = new URL(fe).hostname;
     const parts = host.split(".");

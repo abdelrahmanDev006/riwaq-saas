@@ -20,15 +20,14 @@ export const resolveStorageUrl = (url?: string | null): string | null => {
   if (!base) {
     if (typeof window !== "undefined") {
       const hostname = window.location.hostname;
-      if (hostname.includes("riwaq-academy.org")) {
-        base = "https://api.riwaq-academy.org";
-      } else if (hostname.includes("nip.io")) {
-        const nipHost = hostname.replace(/^(?:[a-zA-Z0-9-]+\.)*(nip\.io)$/, "$1");
-        base = `https://api.${nipHost}`;
+      if (hostname !== "localhost" && hostname !== "127.0.0.1" && !hostname.endsWith(".localhost")) {
+        const parts = hostname.split(".");
+        const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : hostname;
+        base = `https://api.${rootDomain}`;
       } else if (process.env.NEXT_PUBLIC_API_URL && !process.env.NEXT_PUBLIC_API_URL.includes("localhost")) {
         base = process.env.NEXT_PUBLIC_API_URL;
       } else {
-        base = "http://localhost:4000";
+        base = process.env.NODE_ENV === "production" ? "https://api.riwaq-academy.org" : "http://localhost:4000";
       }
     } else {
       // Server-Side Rendering (SSR)
@@ -44,7 +43,7 @@ export const resolveStorageUrl = (url?: string | null): string | null => {
     }
   }
 
-  let originBase = base.replace(/\/$/, "");
+  let originBase = (base || "https://api.riwaq-academy.org").replace(/\/$/, "");
   // Strip API path suffixes if accidentally included in base URL
   originBase = originBase.replace(/\/api(?:\/v1)?$/i, "");
   if (originBase.endsWith("/riwaq-storage-bucket")) {
@@ -61,15 +60,6 @@ export const resolveStorageUrl = (url?: string | null): string | null => {
     return `${originBase}/riwaq-storage-bucket/${cleanPath}`;
   }
 
-  // If already prefixed with bucket name
-  if (cleanPath.startsWith("riwaq-storage-bucket/")) {
-    return `${originBase}/${cleanPath}`;
-  }
-
-  // If path starts with uploads or local static assets
-  if (cleanPath.startsWith("uploads/")) {
-    return `${originBase}/${cleanPath}`;
-  }
-
-  return `${originBase}/${cleanPath}`;
+  // Local fallback disk upload
+  return `${originBase}/uploads/${cleanPath}`;
 };

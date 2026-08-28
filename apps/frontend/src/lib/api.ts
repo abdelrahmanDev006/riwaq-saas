@@ -9,12 +9,11 @@ export const getApiBaseUrl = (): string => {
       return `https://api.${rootDomain}/api/v1`;
     }
   }
-  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+  return process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "https://api.riwaq-academy.org/api/v1" : "http://localhost:4000/api/v1");
 };
 
 const api = axios.create({
-  // Automatically fallback to port 4000 if NEXT_PUBLIC_API_URL isn't set
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1",
+  baseURL: process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "https://api.riwaq-academy.org/api/v1" : "http://localhost:4000/api/v1"),
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -159,16 +158,8 @@ api.interceptors.request.use(async (config) => {
     }
 
     const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
-    const token = isAdminPath
-      ? (localStorage.getItem('riwaq_admin_token') || localStorage.getItem('riwaq_token'))
-      : (localStorage.getItem('riwaq_token') || localStorage.getItem('riwaq_admin_token'));
-
     if (isAdminPath) {
       config.headers['x-admin-context'] = 'true';
-    }
-
-    if (token && !config.headers['Authorization']) {
-      config.headers['Authorization'] = `Bearer ${token}`;
     }
 
     // SEC-04: Attach CSRF token for state-changing requests

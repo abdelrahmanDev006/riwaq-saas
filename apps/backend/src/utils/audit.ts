@@ -25,6 +25,8 @@ type AuditAction =
   | "PAYMENT_APPROVE"
   | "PAYMENT_REJECT"
   | "PAYMENT_SETTINGS_UPDATE"
+  | "PAYMOB_CHECKOUT_INITIATED"
+  | "PAYMOB_PAYMENT_SUCCESS"
   | "SUBSCRIPTION_PAYMENT_SUBMIT"
   | "ADMIN_APPROVE_SUBSCRIPTION"
   | "LESSON_LIKE"
@@ -122,6 +124,10 @@ const SENSITIVE_AUDIT_KEYS = new Set([
   "vodafoneCashNumber",
   "instaPayId",
   "paymentInstructions",
+  "paymobApiKey",
+  "paymobSecretKey",
+  "paymobPublicKey",
+  "paymobHmacSecret",
 ]);
 
 const sanitizeAuditMeta = (meta: Record<string, unknown>): Record<string, unknown> => {

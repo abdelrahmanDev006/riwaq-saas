@@ -65,9 +65,6 @@ export default function SuperAdminLayout({
     try {
       const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
       localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
-      if (res.data.token) {
-        localStorage.setItem("riwaq_admin_token", res.data.token);
-      }
       setUser(res.data.user);
       window.location.reload();
     } catch (err: any) {
@@ -79,7 +76,6 @@ export default function SuperAdminLayout({
 
   const handleLogout = () => {
     localStorage.removeItem("riwaq_user");
-    localStorage.removeItem("riwaq_admin_token");
     api.post("/admin/logout").finally(() => {
       setUser(null);
       window.location.reload();

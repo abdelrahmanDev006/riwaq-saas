@@ -139,7 +139,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         Bucket: S3_BUCKET,
         Key: lesson.videoUrl,
       });
-      streamUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 3600 });
+      streamUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 900 });
     }
 
     res.json({ streamUrl });

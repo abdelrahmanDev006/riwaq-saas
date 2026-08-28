@@ -250,7 +250,7 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
       res.status(409).json({ error: "هذا الإيصال مُستخدم بالفعل في عملية دفع أخرى. يرجى رفع إيصال جديد." });
       return;
     }
-    if (error.message === "يوجد طلب دفع قيد المراجعة بالفعل" || error.message === "لا يمكن الاشتراك في خطة أقل أو مساوية لخطتك الحالية") {
+    if (error.message === "يوجد طلب دفع قيد المراجعة بالفعل" || error.message?.startsWith("لا يمكن تخفيض الباقة")) {
       res.status(400).json({ error: error.message });
       return;
     }

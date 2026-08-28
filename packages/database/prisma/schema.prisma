@@ -96,10 +96,17 @@ model Tenant {
   plan                SubscriptionPlan @default(FREE)
   status              TenantStatus     @default(ACTIVE)
 
-  // Teacher Payment Gateway Settings (E-Wallets / InstaPay)
+  // Teacher Payment Gateway Settings (E-Wallets / InstaPay / Paymob)
   vodafoneCashNumber  String?
   instaPayId          String?
   paymentInstructions String?          @db.Text
+  paymobEnabled       Boolean          @default(false)
+  paymobApiKey        String?
+  paymobSecretKey     String?
+  paymobPublicKey     String?
+  paymobCardIntegrationId String?
+  paymobWalletIntegrationId String?
+  paymobHmacSecret    String?
 
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
@@ -431,12 +438,14 @@ model PaymentReceipt {
   courseId        String?
   course          Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
-couponId        String?
+  couponId        String?
   coupon          Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
 
   referenceNumber String?            // رقم مرجعي من الطالب للتحقق
   idempotencyKey  String?
   priceAtPurchase Decimal?           @db.Decimal(10, 2)
+  paymobOrderId   String?
+  paymobTransactionId String?
 
   refundRequest   RefundRequest?
 
@@ -489,7 +498,7 @@ model TenantSubscription {
   currentPeriodStart DateTime?
   currentPeriodEnd   DateTime?
 
-tenantId             String             @unique
+  tenantId             String             @unique
   tenant               Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   payments             SubscriptionPayment[]
@@ -539,6 +548,13 @@ model PlatformSettings {
   vodafoneCashNumber   String?
   instaPayId           String?
   paymentInstructions  String?  @db.Text
+  paymobEnabled        Boolean  @default(false)
+  paymobApiKey         String?
+  paymobSecretKey      String?
+  paymobPublicKey      String?
+  paymobCardIntegrationId String?
+  paymobWalletIntegrationId String?
+  paymobHmacSecret     String?
 
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt

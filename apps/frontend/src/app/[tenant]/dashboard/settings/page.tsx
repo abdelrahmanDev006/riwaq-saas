@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
+import { getRootDomain } from "@/lib/tenantUrl";
+import { Lock, CreditCard, ShieldCheck, Eye, EyeOff, Sparkles, HelpCircle } from "lucide-react";
 
 export default function TeacherSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -14,10 +16,19 @@ export default function TeacherSettingsPage() {
   // Academy Form State
   const [academyName, setAcademyName] = useState("");
   const [subdomain, setSubdomain] = useState("");
-  const [initialSubdomain, setInitialSubdomain] = useState("");
   const [vodafoneCashNumber, setVodafoneCashNumber] = useState("");
   const [instaPayId, setInstaPayId] = useState("");
   const [paymentInstructions, setPaymentInstructions] = useState("");
+
+  // Paymob Payment Gateway State
+  const [paymobEnabled, setPaymobEnabled] = useState(false);
+  const [paymobApiKey, setPaymobApiKey] = useState("");
+  const [paymobSecretKey, setPaymobSecretKey] = useState("");
+  const [paymobPublicKey, setPaymobPublicKey] = useState("");
+  const [paymobCardIntegrationId, setPaymobCardIntegrationId] = useState("");
+  const [paymobWalletIntegrationId, setPaymobWalletIntegrationId] = useState("");
+  const [paymobHmacSecret, setPaymobHmacSecret] = useState("");
+  const [showPaymobSecrets, setShowPaymobSecrets] = useState(false);
 
   // Profile Form State
   const [firstName, setFirstName] = useState("");
@@ -46,10 +57,16 @@ export default function TeacherSettingsPage() {
       if (res.data.tenant) {
         setAcademyName(res.data.tenant.name || "");
         setSubdomain(res.data.tenant.subdomain || "");
-        setInitialSubdomain(res.data.tenant.subdomain || "");
         setVodafoneCashNumber(res.data.tenant.vodafoneCashNumber || "");
         setInstaPayId(res.data.tenant.instaPayId || "");
         setPaymentInstructions(res.data.tenant.paymentInstructions || "");
+        setPaymobEnabled(!!res.data.tenant.paymobEnabled);
+        setPaymobApiKey(res.data.tenant.paymobApiKey || "");
+        setPaymobSecretKey(res.data.tenant.paymobSecretKey || "");
+        setPaymobPublicKey(res.data.tenant.paymobPublicKey || "");
+        setPaymobCardIntegrationId(res.data.tenant.paymobCardIntegrationId || "");
+        setPaymobWalletIntegrationId(res.data.tenant.paymobWalletIntegrationId || "");
+        setPaymobHmacSecret(res.data.tenant.paymobHmacSecret || "");
       }
       if (res.data.user) {
         setFirstName(res.data.user.firstName || "");
@@ -79,32 +96,38 @@ export default function TeacherSettingsPage() {
       return;
     }
 
+    const previewUrl = URL.createObjectURL(file);
+    setAvatarPreview(previewUrl);
     setUploadingAvatar(true);
     setError("");
-    try {
-      const urlRes = await api.post("/uploads/presigned-avatar-url", {
-        fileName: file.name,
-        fileType: file.type,
-        fileSize: file.size,
-      });
-      const { uploadUrl, key } = urlRes.data;
 
-      const putRes = await fetch(uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": file.type },
+    try {
+      const presignRes = await api.post("/uploads/avatar", {
+        filename: file.name,
+        contentType: file.type,
       });
-      if (!putRes.ok) {
-        throw new Error(`الرفع فشل (${putRes.status})`);
-      }
+      const { uploadUrl, key } = presignRes.data;
+
+      const xhr = new XMLHttpRequest();
+      await new Promise<void>((resolve, reject) => {
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`Failed to upload avatar: ${xhr.status}`));
+        };
+        xhr.onerror = () => reject(new Error("Network error during avatar upload"));
+        xhr.send(file);
+      });
 
       setAvatarKey(key);
-      setAvatarPreview(URL.createObjectURL(file));
+      setSuccess("تم رفع صورة الملف الشخصي بنجاح. اضغط 'حفظ التغييرات' لتطبيقها.");
     } catch (err: any) {
-      setError(err.response?.data?.error || "فشل رفع صورة الملف الشخصي.");
+      console.error("Avatar upload failed:", err);
+      setError(err?.response?.data?.error || "فشل رفع الصورة. يرجى المحاولة مرة أخرى.");
+      setAvatarPreview(null);
     } finally {
       setUploadingAvatar(false);
-      if (avatarInputRef.current) avatarInputRef.current.value = "";
     }
   };
 
@@ -115,19 +138,13 @@ export default function TeacherSettingsPage() {
     if (avatarInputRef.current) avatarInputRef.current.value = "";
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setSuccess("");
 
     if (!academyName.trim() || !firstName.trim() || !lastName.trim()) {
       setError("يرجى ملء جميع الحقول المطلوبة (اسم الأكاديمية، الاسم الأول، والاسم الأخير).");
-      return;
-    }
-
-    const cleanSubdomain = subdomain.trim().toLowerCase();
-    if (!cleanSubdomain || cleanSubdomain.length < 3) {
-      setError("الرابط الفرعي للأكاديمية مطلوب ويجب ألا يقل عن 3 أحرف.");
       return;
     }
 
@@ -140,10 +157,16 @@ export default function TeacherSettingsPage() {
     try {
       const res = await api.put("/tenant/settings", {
         academyName,
-        subdomain: cleanSubdomain,
         vodafoneCashNumber,
         instaPayId,
         paymentInstructions,
+        paymobEnabled,
+        paymobApiKey,
+        paymobSecretKey,
+        paymobPublicKey,
+        paymobCardIntegrationId,
+        paymobWalletIntegrationId,
+        paymobHmacSecret,
         firstName,
         lastName,
         phone,
@@ -156,86 +179,60 @@ export default function TeacherSettingsPage() {
       setNewPassword("");
       if (avatarKey !== null || avatarUrl === null) setAvatarUrl(avatarKey);
 
-      // Update localStorage name if changed
-      localStorage.setItem("riwaq_name", firstName.trim());
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("riwaq_profile_updated"));
-      }
-
-      // If subdomain changed, redirect to new subdomain
-      if (res.data.subdomainChanged && res.data.newSubdomain) {
-        const newSub = res.data.newSubdomain;
-        setInitialSubdomain(newSub);
-        setTimeout(() => {
-          if (typeof window !== "undefined") {
-            const hostParts = window.location.hostname.split(".");
-            if (hostParts.length >= 2 && !window.location.hostname.includes("localhost")) {
-              window.location.href = `https://${newSub}.riwaq-academy.org/dashboard/settings`;
-            } else {
-              window.location.href = `/${newSub}/dashboard/settings`;
-            }
-          }
-        }, 1800);
+        localStorage.setItem("riwaq_name", firstName.trim());
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || "حدث خطأ أثناء حفظ الإعدادات.");
+      setError(err.response?.data?.error || "حدث خطأ أثناء حفظ التغييرات.");
     } finally {
       setSaving(false);
     }
   };
 
-  const displayAvatar = avatarPreview || resolveStorageUrl(avatarKey || avatarUrl);
-  const displayName = `${firstName || ""} ${lastName || ""}`.trim() || "المعلم";
-
   if (loading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="w-8 h-8 border-4 border-primary-500/20 border-t-primary-500 rounded-full animate-spin"></div>
       </div>
     );
   }
 
+  const effectiveAvatarUrl = avatarPreview || (avatarUrl ? resolveStorageUrl(avatarUrl) : null);
+
   return (
-    <div className="space-y-6 text-foreground">
+    <div className="max-w-4xl mx-auto space-y-8 pb-12">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <nav className="flex items-center gap-1.5 text-[11px] font-bold text-muted mb-2">
-            <Link href="/dashboard" className="hover:text-foreground transition-colors">لوحة التحكم</Link>
-            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-foreground">الإعدادات</span>
-          </nav>
-          <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">إعدادات الأكاديمية والملف الشخصي</h1>
-          <p className="text-sm text-muted font-medium mt-1.5">بيانات أكاديميتك، وسائل تحويل الأموال، ومعلومات حسابك الشخصي.</p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-black text-foreground">إعدادات الأكاديمية والحساب</h1>
+        <p className="text-xs font-bold text-muted mt-1">
+          إدارة بيانات الأكاديمية، بوابات الدفع الإلكتروني، والملف الشخصي
+        </p>
       </div>
 
-      {/* Messages */}
       {error && (
-        <div className="flex items-center gap-2.5 bg-danger-50 dark:bg-danger-500/10 border border-danger-500/20 text-danger-600 dark:text-danger-400 rounded-xl px-4 py-3 text-xs font-bold">
-          <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+        <div className="p-4 rounded-xl bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-xs font-bold text-danger-600 dark:text-danger-400">
           {error}
         </div>
       )}
+
       {success && (
-        <div className="flex items-center gap-2.5 bg-success-50 dark:bg-success-500/10 border border-success-500/20 text-success-600 dark:text-success-400 rounded-xl px-4 py-3 text-xs font-bold">
-          <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-xs font-bold text-emerald-600 dark:text-emerald-400">
           {success}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Section 1: Academy Info & Payment Gateways */}
-        <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-primary-500/60"></span>
+      <form onSubmit={handleSave} className="space-y-8">
+        {/* Section 1: Academy & Offline Payments */}
+        <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
+          <span className="absolute top-0 inset-x-0 h-0.5 bg-primary-500"></span>
           <div className="p-6 md:p-7 space-y-6">
             <div className="flex items-center gap-3 border-b border-border-ui pb-4">
               <span className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
               </span>
               <div>
-                <h2 className="text-base font-black text-foreground">بيانات الأكاديمية ووسائل الدفع</h2>
-                <p className="text-[11px] font-bold text-muted mt-0.5">البيانات التي تظهر للطلاب عند التسجيل والاشتراك</p>
+                <h2 className="text-base font-black text-foreground">بيانات الأكاديمية وطرق التحويل اليدوي</h2>
+                <p className="text-[11px] font-bold text-muted mt-0.5">الاسم العام للأكاديمية والتحويل عبر فودافون كاش أو إنستا باي</p>
               </div>
             </div>
 
@@ -247,44 +244,26 @@ export default function TeacherSettingsPage() {
                   required
                   value={academyName}
                   onChange={(e) => setAcademyName(e.target.value)}
-                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-black text-foreground focus:outline-none focus:border-primary-500"
+                  placeholder="مثال: أكاديمية النخبة"
+                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-black text-muted ms-1">رابط الأكاديمية الفرعي (Subdomain) *</label>
-                  <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400">قابل للتعديل ⚡</span>
-                </div>
-                <div className="relative flex items-center" dir="ltr">
+                <label className="text-[11px] font-black text-muted ms-1">رابط الأكاديمية (Subdomain)</label>
+                <div className="relative flex items-center">
                   <input
                     type="text"
-                    required
+                    disabled
                     value={subdomain}
-                    onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                    placeholder="my-academy"
-                    className="w-full bg-surface border border-border-ui rounded-xl ps-4 pe-44 py-3 text-sm font-mono font-black text-foreground focus:outline-none focus:border-primary-500 transition-colors"
+                    className="w-full bg-surface-hover/50 border border-border-ui rounded-xl ps-4 pe-44 py-3 text-sm font-mono font-black text-muted cursor-not-allowed opacity-80 select-all"
                   />
                   <span className="absolute right-3.5 text-xs font-mono font-bold text-muted pointer-events-none select-none">
-                    .riwaq-academy.org
+                    .{getRootDomain()}
                   </span>
                 </div>
               </div>
             </div>
-
-            {/* Subdomain Change Warning Alert */}
-            {initialSubdomain && subdomain.trim().toLowerCase() !== initialSubdomain.toLowerCase() && (
-              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 space-y-1.5 text-xs font-bold animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 font-black text-amber-700 dark:text-amber-300">
-                  <span className="text-base">⚠️</span>
-                  <span>تنبيه هام بشأن تغيير رابط الأكاديمية:</span>
-                </div>
-                <p className="text-[11px] font-medium leading-relaxed">
-                  سيتم تغيير رابط أكاديميتك إلى (<span className="font-mono font-bold" dir="ltr">https://{subdomain.trim().toLowerCase() || "..."}.riwaq-academy.org</span>).
-                  يرجى ملاحظة أن أي روابط قديمة شاركتها أو طبعتها للطلاب ستتوقف عن العمل وسيحتاج الطلاب للدخول عبر الرابط الجديد.
-                </p>
-              </div>
-            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5">
@@ -325,7 +304,133 @@ export default function TeacherSettingsPage() {
           </div>
         </div>
 
-        {/* Section 2: Personal Info & Avatar */}
+        {/* Section 2: Paymob Payment Gateway Integration */}
+        <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
+          <span className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-emerald-500 via-primary-500 to-indigo-500"></span>
+          <div className="p-6 md:p-7 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-ui pb-4">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <CreditCard className="w-5 h-5" />
+                </span>
+                <div>
+                  <h2 className="text-base font-black text-foreground flex items-center gap-2">
+                    <span>بوابة الدفع الإلكتروني المباشر (Paymob)</span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                      فيزا / ماستركارد ومحافظ إلكترونية
+                    </span>
+                  </h2>
+                  <p className="text-[11px] font-bold text-muted mt-0.5">
+                    استقبال مدفوعات الطلاب وتفعيل اشتراكاتهم تلقائياً على حسابك في Paymob
+                  </p>
+                </div>
+              </div>
+
+              {/* Paymob Toggle Switch */}
+              <label className="relative inline-flex items-center cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={paymobEnabled}
+                  onChange={(e) => setPaymobEnabled(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-12 h-6 bg-surface-hover peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border-ui after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                <span className="ms-3 text-xs font-black text-foreground">
+                  {paymobEnabled ? "مفعلة ✓" : "معطلة"}
+                </span>
+              </label>
+            </div>
+
+            {paymobEnabled && (
+              <div className="space-y-5 animate-in fade-in duration-300">
+                <div className="p-4 rounded-xl bg-surface-hover/50 border border-border-ui text-xs font-bold text-muted leading-relaxed flex items-start gap-2.5">
+                  <Sparkles className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <span>
+                    عند تفعيل Paymob، سيتمكن طلابك من الدفع فورياً عبر البطاقات البنكية (Visa / Mastercard / Meeza) أو المحافظ الإلكترونية وتفعيل اشتراكهم آلياً دون الحاجة لمراجعة الإيصالات اليدوية.
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-foreground">بيانات الربط مع Paymob Accept:</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymobSecrets(!showPaymobSecrets)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400"
+                  >
+                    {showPaymobSecrets ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <span>{showPaymobSecrets ? "إخفاء المفاتيح السرية" : "إظهار المفاتيح السرية"}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-black text-muted ms-1">المفتاح العام (Public Key)</label>
+                    <input
+                      type="text"
+                      value={paymobPublicKey}
+                      onChange={(e) => setPaymobPublicKey(e.target.value)}
+                      placeholder="e.g. PKG_..."
+                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-black text-muted ms-1">المفتاح السري (Secret Key)</label>
+                    <input
+                      type={showPaymobSecrets ? "text" : "password"}
+                      value={paymobSecretKey}
+                      onChange={(e) => setPaymobSecretKey(e.target.value)}
+                      placeholder="e.g. SEC_..."
+                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
+                      dir="ltr"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-black text-muted ms-1">معرّف دمج البطاقات (Cards ID)</label>
+                    <input
+                      type="text"
+                      value={paymobCardIntegrationId}
+                      onChange={(e) => setPaymobCardIntegrationId(e.target.value)}
+                      placeholder="e.g. 123456"
+                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-black text-muted ms-1">معرّف دمج المحافظ (Wallets ID)</label>
+                    <input
+                      type="text"
+                      value={paymobWalletIntegrationId}
+                      onChange={(e) => setPaymobWalletIntegrationId(e.target.value)}
+                      placeholder="e.g. 654321"
+                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-black text-muted ms-1">رمز التحقق الأمني (HMAC Secret)</label>
+                    <input
+                      type={showPaymobSecrets ? "text" : "password"}
+                      value={paymobHmacSecret}
+                      onChange={(e) => setPaymobHmacSecret(e.target.value)}
+                      placeholder="e.g. A6B7C8..."
+                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
+                      dir="ltr"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Section 3: Personal Info & Avatar */}
         <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
           <span className="absolute top-0 inset-x-0 h-0.5 bg-secondary-500/60"></span>
           <div className="p-6 md:p-7 space-y-6">
@@ -334,68 +439,60 @@ export default function TeacherSettingsPage() {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
               </span>
               <div>
-                <h2 className="text-base font-black text-foreground">الملف الشخصي للمعلم</h2>
-                <p className="text-[11px] font-bold text-muted mt-0.5">صورتك وبيانات التواصل الظاهرة في النظام</p>
+                <h2 className="text-base font-black text-foreground">بياناتك الشخصية</h2>
+                <p className="text-[11px] font-bold text-muted mt-0.5">صورتك واسمك كما يظهران للطلاب في صفحة الكورسات والشهادات</p>
               </div>
             </div>
 
-            {/* Avatar upload */}
-            <div className="flex flex-wrap items-center gap-5">
-              <div className="relative shrink-0">
-                {displayAvatar ? (
-                  <img
-                    src={displayAvatar}
-                    alt={displayName}
-                    className="w-24 h-24 rounded-full object-cover border-4 border-border-ui shadow-sm"
-                  />
+            {/* Avatar Upload */}
+            <div className="flex flex-col sm:flex-row items-center gap-6 p-4 rounded-xl bg-surface-hover/40 border border-border-ui">
+              <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-primary-500/10 border-2 border-border-ui flex items-center justify-center shrink-0 shadow-inner">
+                {effectiveAvatarUrl ? (
+                  <img src={effectiveAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-24 h-24 rounded-full bg-primary-100 dark:bg-primary-500/15 border-4 border-border-ui flex items-center justify-center">
-                    <span className="text-3xl font-black text-primary-700 dark:text-primary-400">{displayName.charAt(0)}</span>
-                  </div>
+                  <span className="text-2xl font-black text-primary-600 dark:text-primary-400">
+                    {firstName?.[0] || "U"}
+                  </span>
                 )}
                 {uploadingAvatar && (
-                  <div className="absolute -bottom-1 -left-1 w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center shadow-md">
-                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   </div>
                 )}
               </div>
-              <div className="space-y-2 min-w-0">
-                <p className="text-sm font-black text-foreground">{displayName}</p>
-                <p className="text-[11px] font-bold text-muted">JPG أو PNG أو WEBP — بحد أقصى 5 ميجابايت</p>
-                <div className="flex flex-wrap items-center gap-2">
+
+              <div className="space-y-2 text-center sm:text-right">
+                <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start">
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handleAvatarSelect}
+                    disabled={uploadingAvatar}
+                  />
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={uploadingAvatar}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-black transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl text-xs font-black transition-all disabled:opacity-50"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4m4-4v12" /></svg>
-                    {uploadingAvatar ? "جاري الرفع..." : "رفع صورة جديدة"}
+                    {uploadingAvatar ? "جارٍ الرفع..." : "تغيير الصورة"}
                   </button>
-                  {(avatarKey || avatarUrl) && (
+                  {effectiveAvatarUrl && (
                     <button
                       type="button"
                       onClick={handleRemoveAvatar}
                       disabled={uploadingAvatar}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-hover text-muted hover:text-danger-600 dark:hover:text-danger-400 rounded-xl text-xs font-black border border-border-ui transition-all disabled:opacity-50"
+                      className="px-4 py-2 bg-danger-50 hover:bg-danger-100 dark:bg-danger-500/10 dark:hover:bg-danger-500/20 text-danger-600 dark:text-danger-400 rounded-xl text-xs font-bold transition-all"
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                      إزالة الصورة
+                      حذف الصورة
                     </button>
                   )}
                 </div>
-                {(avatarKey || avatarPreview) && !avatarUrl && (
-                  <p className="text-[10px] font-bold text-success-600 dark:text-success-400">
-                    الصورة جاهزة — اضغط "حفظ التغييرات" بالأسفل لحفظها نهائياً.
-                  </p>
-                )}
-                <input
-                  ref={avatarInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleAvatarSelect}
-                  className="hidden"
-                />
+                <p className="text-[10px] text-muted font-bold">
+                  JPG أو PNG أو WEBP بحد أقصى 5 ميجابايت. يُفضل مقاس مربع 500×500 بكسل.
+                </p>
               </div>
             </div>
 
@@ -407,39 +504,44 @@ export default function TeacherSettingsPage() {
                   required
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-black text-foreground focus:outline-none focus:border-primary-500"
+                  placeholder="محمد"
+                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-black text-muted ms-1">الاسم الأخير *</label>
+                <label className="text-[11px] font-black text-muted ms-1">اسم العائلة / اللقب *</label>
                 <input
                   type="text"
                   required
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-black text-foreground focus:outline-none focus:border-primary-500"
+                  placeholder="أحمد"
+                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary-500"
                 />
               </div>
+            </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-1.5">
-                <label className="text-[11px] font-black text-muted ms-1">البريد الإلكتروني (حسابك)</label>
+                <label className="text-[11px] font-black text-muted ms-1">البريد الإلكتروني (غير قابل للتغيير)</label>
                 <input
                   type="email"
                   disabled
                   value={email}
-                  className="w-full bg-surface-hover/50 border border-border-ui rounded-xl px-4 py-3 text-sm font-mono font-bold text-muted cursor-not-allowed"
+                  className="w-full bg-surface-hover/50 border border-border-ui rounded-xl px-4 py-3 text-sm font-bold text-muted cursor-not-allowed opacity-80"
                   dir="ltr"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-black text-muted ms-1">رقم الهاتف / الواتساب</label>
+                <label className="text-[11px] font-black text-muted ms-1">رقم الهاتف الشخصي</label>
                 <input
-                  type="tel"
+                  type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-mono font-black text-foreground focus:outline-none focus:border-primary-500"
+                  placeholder="01012345678"
+                  className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
                   dir="ltr"
                 />
               </div>
@@ -447,18 +549,18 @@ export default function TeacherSettingsPage() {
           </div>
         </div>
 
-        {/* Section 3: Password Change */}
+        {/* Section 4: Password Change */}
         {hasPassword !== false ? (
           <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
-            <span className="absolute top-0 inset-x-0 h-0.5 bg-warning-500/60"></span>
+            <span className="absolute top-0 inset-x-0 h-0.5 bg-border-ui"></span>
             <div className="p-6 md:p-7 space-y-6">
               <div className="flex items-center gap-3 border-b border-border-ui pb-4">
-                <span className="w-10 h-10 rounded-xl bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400 flex items-center justify-center shrink-0">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>
+                <span className="w-10 h-10 rounded-xl bg-surface-hover text-muted flex items-center justify-center shrink-0">
+                  <Lock className="w-5 h-5" />
                 </span>
                 <div>
                   <h2 className="text-base font-black text-foreground">تغيير كلمة المرور</h2>
-                  <p className="text-[11px] font-bold text-muted mt-0.5">اترك هذه الحقول فارغة إذا كنت لا ترغب في تغيير كلمة المرور</p>
+                  <p className="text-[11px] font-bold text-muted mt-0.5">اترك هذه الحقول فارغة إذا كنت لا ترغب في تغييرها</p>
                 </div>
               </div>
 
@@ -469,20 +571,20 @@ export default function TeacherSettingsPage() {
                     type="password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-mono font-black text-foreground focus:outline-none focus:border-primary-500"
+                    placeholder="••••••••••••"
+                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500"
                     dir="ltr"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-muted ms-1">كلمة المرور الجديدة</label>
+                  <label className="text-[11px] font-black text-muted ms-1">كلمة المرور الجديدة (12 حرفاً على الأقل)</label>
                   <input
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="أقل شيء 12 حرفاً"
-                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-mono font-black text-foreground focus:outline-none focus:border-primary-500"
+                    placeholder="••••••••••••"
+                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500"
                     dir="ltr"
                   />
                 </div>
@@ -503,94 +605,6 @@ export default function TeacherSettingsPage() {
             </div>
           </div>
         )}
-
-        {/* Section 4: Google SEO & Search Readiness Studio */}
-        <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
-          <span className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-blue-500 via-emerald-500 to-indigo-500"></span>
-          <div className="p-6 md:p-7 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-ui pb-4">
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                </span>
-                <div>
-                  <h2 className="text-base font-black text-foreground flex items-center gap-2">
-                    <span>دليل وظهور الأكاديمية في بحث جوجل</span>
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                      SEO مفعّل تلقائياً ✓
-                    </span>
-                  </h2>
-                  <p className="text-[11px] font-bold text-muted mt-0.5">
-                    كيف تظهر أكاديميتك وكورساتك للطلاب عند البحث عن اسمك في Google
-                  </p>
-                </div>
-              </div>
-
-              {subdomain && (
-                <a
-                  href={`https://www.google.com/search?q=site:${subdomain}.riwaq-academy.org`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-surface-hover hover:bg-primary-500/10 border border-border-ui text-xs font-black text-foreground rounded-xl transition-all hover:scale-105"
-                >
-                  <span>فحص الأرشفة على Google</span>
-                  <svg className="w-3.5 h-3.5 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
-                </a>
-              )}
-            </div>
-
-            {/* Live Simulated Google Search Preview */}
-            <div className="space-y-2">
-              <label className="text-[11px] font-black text-muted ms-1">معاينة حية لشكل ظهورك في نتائج بحث Google:</label>
-              <div className="p-4 rounded-xl bg-slate-900 text-slate-100 border border-slate-800 space-y-1 font-sans text-right" dir="rtl">
-                <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                  <span className="w-4 h-4 rounded-full bg-primary-600 text-white flex items-center justify-center text-[8px] font-bold">R</span>
-                  <span className="font-mono text-emerald-400" dir="ltr">https://{subdomain || "your-subdomain"}.riwaq-academy.org</span>
-                </div>
-                <h4 className="text-base font-bold text-blue-400 hover:underline cursor-pointer">
-                  {academyName || "اسم الأكاديمية"} | أكاديمية {firstName} {lastName} التعليمية - منصة رِواق
-                </h4>
-                <div className="flex items-center gap-1.5 text-xs text-amber-400 font-bold">
-                  <span>⭐⭐⭐⭐⭐</span>
-                  <span className="text-slate-400 text-[11px]">(4.9 تقييم • 24 طالب)</span>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
-                  انضم إلى أكاديمية {academyName || "الأكاديمية"} للمعلّم {firstName} {lastName} على منصة رِواق التعليمية. تصفح الكورسات والمحاضرات واختبارات MCQ ومتابعة الدروس أونلاين.
-                </p>
-              </div>
-            </div>
-
-            {/* Google Ranking Pro-Tips */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-              <div className="p-4 rounded-xl bg-surface-hover/60 border border-border-ui space-y-1.5">
-                <div className="text-xs font-black text-foreground flex items-center gap-2">
-                  <span>🎯 1. وضوح اسم المعلم</span>
-                </div>
-                <p className="text-[11px] text-muted leading-relaxed">
-                  احرص على كتابة اسمك الكامل والشائع بين طلابك في الاسم الأول والأخير أعلاه.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-surface-hover/60 border border-border-ui space-y-1.5">
-                <div className="text-xs font-black text-foreground flex items-center gap-2">
-                  <span>📚 2. تسمية الكورسات</span>
-                </div>
-                <p className="text-[11px] text-muted leading-relaxed">
-                  اكتب اسم المادة والصف الدراسي في عنوان الكورس (مثال: فيزياء 3 ثانوي - الباب الأول).
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-surface-hover/60 border border-border-ui space-y-1.5">
-                <div className="text-xs font-black text-foreground flex items-center gap-2">
-                  <span>⚡ 3. مشاركة الرابط</span>
-                </div>
-                <p className="text-[11px] text-muted leading-relaxed">
-                  مشاركة رابط أكاديميتك مع الطلاب يعطي Google إشارة نشاط ترفع ترتيبك للمركز الأول.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
 
         {/* Save Submit Button */}
         <div className="flex justify-end">

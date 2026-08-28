@@ -5,7 +5,7 @@ import Link from "next/link";
 import api, { isAuthenticated, clearLocalSession, getApiBaseUrl } from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { validateRegisterForm, validateLoginForm } from "@/lib/validation";
-import { getTenantUrl } from "@/lib/tenantUrl";
+import { getTenantUrl, getRootDomain } from "@/lib/tenantUrl";
 
 type AuthMode = "LOGIN" | "REGISTER";
 
@@ -117,9 +117,6 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     persistSession(data.role, data.firstName, data.token, data.subdomain);
     if (data.role === "SUPER_ADMIN") {
       localStorage.setItem("riwaq_user", JSON.stringify({ role: "SUPER_ADMIN", firstName: data.firstName }));
-      if (data.token) {
-        localStorage.setItem("riwaq_admin_token", data.token);
-      }
       window.location.href = "/admin";
       return;
     }
@@ -402,7 +399,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
                 onChange={e => setFormData({...formData, subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")})}
                 className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none font-mono"
               />
-              <span className="text-xs text-muted font-mono shrink-0">.{process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost'}</span>
+              <span className="text-xs text-muted font-mono shrink-0">.{getRootDomain()}</span>
             </div>
           </div>
 
@@ -575,7 +572,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
                 onChange={e => setFormData({...formData, subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")})}
                 className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none font-mono"
               />
-              <span className="text-xs text-muted font-mono shrink-0">.{process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost'}</span>
+              <span className="text-xs text-muted font-mono shrink-0">.{getRootDomain()}</span>
             </div>
           </div>
         )}

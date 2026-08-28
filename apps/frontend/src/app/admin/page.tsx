@@ -5,7 +5,7 @@ import Link from "next/link";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
 
-import { getTenantUrl, getTenantHost } from "@/lib/tenantUrl";
+import { getTenantUrl, getTenantHost, getRootDomain } from "@/lib/tenantUrl";
 
 export default function SuperAdminPage() {
   const [metrics, setMetrics] = useState({
@@ -35,9 +35,7 @@ export default function SuperAdminPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
-  const hostSuffix = typeof window !== "undefined" 
-    ? (window.location.hostname === "localhost" ? ".localhost:3000" : `.${window.location.host}`) 
-    : ".localhost:3000";
+  const hostSuffix = `.${getRootDomain()}`;
 
   const tenantHost = (subdomainStr: string) => getTenantHost(subdomainStr);
   const tenantUrl = (tenantSubdomain: string, path = "") => getTenantUrl(tenantSubdomain, path);

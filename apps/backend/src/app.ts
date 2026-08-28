@@ -84,8 +84,7 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: [
           "'self'",
-          "'unsafe-inline'",
-          ...(env.NODE_ENV !== "production" ? ["'unsafe-eval'"] : []),
+          ...(env.NODE_ENV !== "production" ? ["'unsafe-inline'", "'unsafe-eval'"] : []),
         ],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:", "https://*"],
@@ -210,7 +209,7 @@ export const startServer = (): import("http").Server => {
     setTimeout(() => {
       console.error(`Graceful shutdown timed out after ${GRACEFUL_SHUTDOWN_TIMEOUT_MS}ms. Forcing exit.`);
       process.exit(1);
-    }, GRACEFUL_SHUTDOWN_TIMEOUT_MS);
+    }, GRACEFUL_SHUTDOWN_TIMEOUT_MS).unref();
   };
 
   process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));

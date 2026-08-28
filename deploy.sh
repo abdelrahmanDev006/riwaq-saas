@@ -6,15 +6,15 @@ set -e
 # ============================================================================
 # Usage:
 #   1. Copy the project to the server, e.g.:
-#      scp -r /path/to/riwaq root@167.86.121.94:/opt/
+#      scp -r /path/to/riwaq root@<SERVER_IP>:/opt/
 #   2. On the server run:
 #      bash /opt/riwaq/deploy.sh
 #
 # IMPORTANT:
 #   - This script must run as root or a user with passwordless sudo.
-#   - If you own a domain, set DOMAIN below BEFORE running.
+#   - If you own a domain, set DOMAIN below or in .env BEFORE running.
 #   - Without a domain the script will use a self-signed certificate and
-#     tenants will use <tenant>.167.86.121.94.nip.io addresses.
+#     tenants will use <tenant>.<SERVER_IP>.nip.io addresses.
 # ============================================================================
 
 # ---------------------------- CONFIGURATION ---------------------------------
@@ -23,10 +23,11 @@ if [ -f .env ]; then
   source <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env | sed 's/\r$//') 2>/dev/null || true
   set +a
 fi
-SERVER_IP="167.86.121.94"
-DOMAIN="riwaq-academy.org"       # Production domain
-LETSENCRYPT_EMAIL="admin@riwaq-academy.org"
-APP_DIR="/opt/riwaq"
+
+SERVER_IP="${SERVER_IP:-$(curl -s --max-time 3 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")}"
+DOMAIN="${DOMAIN:-riwaq-academy.org}"       # Production domain
+LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-admin@riwaq-academy.org}"
+APP_DIR="${APP_DIR:-/opt/riwaq}"
 # ----------------------------------------------------------------------------
 
 if [ "$EUID" -ne 0 ]; then
@@ -56,6 +57,7 @@ fi
 
 echo "=============================================="
 echo " Riwaq Production Deploy"
+echo " SERVER_IP:   $SERVER_IP"
 echo " ROOT_DOMAIN: $ROOT_DOMAIN"
 echo " API_DOMAIN:  $API_DOMAIN"
 echo " APP_DIR:     $APP_DIR"
@@ -69,6 +71,7 @@ if [ -f "$APP_DIR/.deployment-credentials" ]; then
   MINIO_ROOT_USER="${MINIO_ROOT_USER:-$(grep 'MinIO Root User:' "$APP_DIR/.deployment-credentials" | awk '{print $4}')}"
   MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-$(grep 'MinIO Root Password:' "$APP_DIR/.deployment-credentials" | awk '{print $4}')}"
   JWT_SECRET="${JWT_SECRET:-$(grep 'JWT Secret:' "$APP_DIR/.deployment-credentials" | awk '{print $3}')}"
+  REDIS_PASSWORD="${REDIS_PASSWORD:-$(grep 'Redis Password:' "$APP_DIR/.deployment-credentials" | awk '{print $3}')}"
 fi
 
 if [ -f "$APP_DIR/.env" ]; then
@@ -83,6 +86,7 @@ POSTGRES_USER="${POSTGRES_USER:-riwaq_admin}"
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
 MINIO_ROOT_USER="${MINIO_ROOT_USER:-riwaqminio}"
 MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-$(openssl rand -hex 32)}"
+REDIS_PASSWORD="${REDIS_PASSWORD:-$(openssl rand -hex 32)}"
 SUPER_ADMIN_EMAIL="${SUPER_ADMIN_EMAIL:-admin@$ROOT_DOMAIN}"
 SUPER_ADMIN_PASSWORD="${SUPER_ADMIN_PASSWORD:-$(openssl rand -base64 24)}"
 AWS_S3_BUCKET="riwaq-storage-bucket"
@@ -91,6 +95,7 @@ AWS_FORCE_PATH_STYLE="true"
 
 # Database URL used inside Docker network
 DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-db:5432/riwaq?schema=public"
+REDIS_URL="redis://:${REDIS_PASSWORD}@riwaq-redis:6379"
 
 # Public S3 endpoint — points to API domain so AWS SigV4 canonical URI matches Nginx route
 AWS_ENDPOINT="https://${API_DOMAIN}"
@@ -148,6 +153,9 @@ JWT_SECRET=$JWT_SECRET
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 REFRESH_TOKEN_COOKIE_MAX_AGE_MS=604800000
+
+REDIS_PASSWORD=$REDIS_PASSWORD
+REDIS_URL=$REDIS_URL
 
 ROOT_DOMAIN=$ROOT_DOMAIN
 COOKIE_SECURE=true
@@ -382,12 +390,12 @@ docker compose up -d
 echo "[7/8] Waiting for backend to start..."
 sleep 15
 
-BACKEND_LOGS=$(docker logs riwaq-backend 2>&1 || true)
+BACKEND_LOGS=$(docker compose logs riwaq-backend 2>&1 || true)
 if echo "$BACKEND_LOGS" | grep -q "Enterprise Backend securely running"; then
   echo "Backend started successfully."
 else
   echo "WARNING: Backend may not have started correctly. Check logs:"
-  echo "  docker logs riwaq-backend"
+  echo "  docker compose logs riwaq-backend"
 fi
 
 # (Bootstrap is secure because it requires knowing the auto-generated 24-character SUPER_ADMIN_PASSWORD)
@@ -403,6 +411,8 @@ echo "Root domain:       https://$ROOT_DOMAIN"
 echo "API domain:        https://$API_DOMAIN"
 echo "Super admin email: $SUPER_ADMIN_EMAIL"
 echo "Super admin pass:  $SUPER_ADMIN_PASSWORD"
+echo "PostgreSQL User:   $POSTGRES_USER"
+echo "Redis:             Configured with authentication"
 echo ""
 echo "IMPORTANT:"
 echo "1. Save these credentials immediately. They will not be shown again."
@@ -410,10 +420,10 @@ echo "2. If you are using a self-signed certificate, browsers will warn you."
 echo "3. For a real production deployment, buy a domain and re-run with DOMAIN set."
 echo ""
 echo "Useful commands:"
-echo "  docker ps"
-echo "  docker logs riwaq-backend"
-echo "  docker logs riwaq-frontend"
-echo "  docker logs riwaq-postgres"
+echo "  docker compose ps"
+echo "  docker compose logs riwaq-backend"
+echo "  docker compose logs riwaq-frontend"
+echo "  docker compose logs postgres-db"
 echo ""
 
 # Save credentials to a file with restricted permissions
@@ -424,6 +434,7 @@ PostgreSQL User: $POSTGRES_USER
 PostgreSQL Password: $POSTGRES_PASSWORD
 MinIO Root User: $MINIO_ROOT_USER
 MinIO Root Password: $MINIO_ROOT_PASSWORD
+Redis Password: $REDIS_PASSWORD
 JWT Secret: $JWT_SECRET
 EOF
 

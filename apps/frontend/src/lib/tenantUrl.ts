@@ -2,11 +2,38 @@
  * Tenant URL helper for cross-subdomain navigation.
  * Dynamically resolves whether running on localhost vs production domain.
  */
+
+export const getRootDomain = (): string => {
+  if (typeof window !== "undefined") {
+    const hostname = window.location.hostname;
+    // 1. Localhost or 127.0.0.1 development
+    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".localhost")) {
+      const port = window.location.port ? `:${window.location.port}` : ":3000";
+      return `localhost${port}`;
+    }
+
+    // 2. Production domain (use window.location.hostname or strip subdomains)
+    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "").split(":")[0];
+    if (envRoot && !envRoot.includes("localhost")) {
+      return envRoot;
+    }
+
+    const parts = hostname.split(".");
+    if (parts.length >= 2) {
+      return parts.slice(-2).join(".");
+    }
+    return hostname;
+  }
+
+  const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0];
+  return envRoot;
+};
+
 export const getTenantUrl = (subdomain: string, path = ""): string => {
   if (typeof window === "undefined") {
-    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000").split(":")[0];
+    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0];
     const isLocal = envRoot.includes("localhost");
-    return `http://${subdomain}.${isLocal ? "localhost:3000" : envRoot}${path}`;
+    return `${isLocal ? "http" : "https"}://${subdomain}.${envRoot}${path}`;
   }
 
   const proto = window.location.protocol;
@@ -31,12 +58,13 @@ export const getTenantUrl = (subdomain: string, path = ""): string => {
     }
   }
 
-  return `${proto}//${subdomain}.${rootDomain}${port}${path}`;
+  const portSuffix = (port === ":80" || port === ":443") ? "" : port;
+  return `${proto}//${subdomain}.${rootDomain}${portSuffix}${path}`;
 };
 
 export const getTenantHost = (subdomain: string): string => {
   if (typeof window === "undefined") {
-    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000").split(":")[0];
+    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0];
     const isLocal = envRoot.includes("localhost");
     return `${subdomain}.${isLocal ? "localhost:3000" : envRoot}`;
   }
@@ -60,5 +88,6 @@ export const getTenantHost = (subdomain: string): string => {
     }
   }
 
-  return `${subdomain}.${rootDomain}${port}`;
+  const portSuffix = (port === ":80" || port === ":443") ? "" : port;
+  return `${subdomain}.${rootDomain}${portSuffix}`;
 };

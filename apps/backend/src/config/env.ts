@@ -71,11 +71,7 @@ const parseIntEnv = (value: string | undefined, fallback: number): number => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
-const getCookieSameSite = (): "strict" | "lax" | "none" | undefined => {
-  const value = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
-  if (value === "strict" || value === "lax" || value === "none") return value;
-  return "lax";
-};
+
 
 export const env = {
   PORT: process.env.PORT || 4000,
@@ -88,13 +84,15 @@ export const env = {
   ROOT_DOMAIN: process.env.ROOT_DOMAIN?.trim().toLowerCase(),
   COOKIE_DOMAIN: getCookieDomain(),
   COOKIE_SECURE: parseBooleanEnv(process.env.COOKIE_SECURE),
-  COOKIE_SAME_SITE: getCookieSameSite(),
+  COOKIE_SAME_SITE: cookieSameSite,
   AWS_REGION: getRequiredEnv("AWS_REGION", "us-east-1"),
   AWS_ACCESS_KEY_ID: getRequiredEnv("AWS_ACCESS_KEY_ID", "minioadmin"),
   AWS_SECRET_ACCESS_KEY: getRequiredEnv("AWS_SECRET_ACCESS_KEY", "minioadmin"),
   AWS_ENDPOINT: getRequiredEnv("AWS_ENDPOINT", "http://localhost:9000"),
   AWS_S3_BUCKET: getRequiredEnv("AWS_S3_BUCKET", "riwaq-storage-bucket"),
-  AWS_FORCE_PATH_STYLE: parseBooleanEnv(process.env.AWS_FORCE_PATH_STYLE) || true,
+  AWS_FORCE_PATH_STYLE: process.env.AWS_FORCE_PATH_STYLE !== undefined
+    ? parseBooleanEnv(process.env.AWS_FORCE_PATH_STYLE)
+    : true,
   // External video URLs are intentionally supported when this flag is true.
   // The server never fetches the URL; it is only stored and returned to clients.
   // Enabling this means tenants may reference arbitrary third-party URLs, which
@@ -129,4 +127,11 @@ export const env = {
       : "http://localhost:3000"),
   // Email verification (OTP) is opt-in via REQUIRE_EMAIL_VERIFICATION=true
   REQUIRE_EMAIL_VERIFICATION: parseBooleanEnv(process.env.REQUIRE_EMAIL_VERIFICATION),
+  // Paymob Payment Gateway Configuration
+  PAYMOB_API_KEY: process.env.PAYMOB_API_KEY || "",
+  PAYMOB_SECRET_KEY: process.env.PAYMOB_SECRET_KEY || "",
+  PAYMOB_PUBLIC_KEY: process.env.PAYMOB_PUBLIC_KEY || "",
+  PAYMOB_CARD_INTEGRATION_ID: process.env.PAYMOB_CARD_INTEGRATION_ID || "",
+  PAYMOB_WALLET_INTEGRATION_ID: process.env.PAYMOB_WALLET_INTEGRATION_ID || "",
+  PAYMOB_HMAC_SECRET: process.env.PAYMOB_HMAC_SECRET || "",
 };

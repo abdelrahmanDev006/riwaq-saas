@@ -864,7 +864,7 @@ export const changeMyPassword = async (req: Request, res: Response, next: NextFu
 
 const RESET_TOKEN_EXPIRY = "15m";
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
-const ROOT_DOMAIN = env.ROOT_DOMAIN || "localhost:3000";
+const ROOT_DOMAIN = env.ROOT_DOMAIN || (env.NODE_ENV === "production" ? "riwaq-academy.org" : "localhost:3000");
 
 const hashResetTokenJti = (jti: string): string =>
   crypto.createHash("sha256").update(`password-reset:${jti}`).digest("hex");

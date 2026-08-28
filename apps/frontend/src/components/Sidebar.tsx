@@ -22,7 +22,6 @@ import {
   Menu,
   X,
   Headphones,
-  GraduationCap,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
