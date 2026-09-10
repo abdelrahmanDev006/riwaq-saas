@@ -51,7 +51,13 @@ if [ "$CONFIRM" != "RESTORE" ]; then
 fi
 
 echo "[1/3] Verifying the dump archive..."
-pg_restore --list "$DUMP_FILE" >/dev/null
+# Works on Docker-only hosts too (no PostgreSQL client tools installed).
+if command -v pg_restore >/dev/null 2>&1; then
+  pg_restore --list "$DUMP_FILE" >/dev/null
+else
+  docker run --rm -v "$(dirname "$DUMP_FILE")":/b postgres:15-alpine \
+    pg_restore --list "/b/$(basename "$DUMP_FILE")" >/dev/null
+fi
 
 echo "[2/3] Copying dump into the container..."
 docker cp "$DUMP_FILE" riwaq-postgres:/tmp/riwaq_restore.dump

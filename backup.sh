@@ -30,6 +30,18 @@ POSTGRES_DB_="${POSTGRES_DB:-riwaq}"
 
 mkdir -p "$BACKUP_DIR"
 
+# Verify a custom-format archive. Hosts without PostgreSQL client tools (Docker-only
+# servers) run pg_restore inside a throwaway postgres container instead.
+verify_dump() {
+  local file="$1"
+  if command -v pg_restore >/dev/null 2>&1; then
+    pg_restore --list "$file" >/dev/null 2>&1
+  else
+    docker run --rm -v "$(dirname "$file")":/b postgres:15-alpine \
+      pg_restore --list "/b/$(basename "$file")" >/dev/null 2>&1
+  fi
+}
+
 echo "[$(date)] Starting backup of Postgres (riwaq-postgres container)..."
 if docker exec riwaq-postgres pg_dump -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
   --no-owner --no-acl --format=custom --compress=9 -f /tmp/riwaq_backup.dump; then
@@ -37,7 +49,7 @@ if docker exec riwaq-postgres pg_dump -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
   docker exec riwaq-postgres rm -f /tmp/riwaq_backup.dump
 
   # Verify the archive is readable before declaring success.
-  if ! pg_restore --list "$BACKUP_FILE" >/dev/null 2>&1; then
+  if ! verify_dump "$BACKUP_FILE"; then
     echo "[$(date)] ERROR: backup archive failed verification (pg_restore --list). Keeping the file for inspection." >&2
     exit 1
   fi
@@ -49,7 +61,7 @@ else
   export PGPASSWORD="${POSTGRES_PASSWORD:-}"
   pg_dump -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
     --no-owner --no-acl --format=custom --compress=9 -f "$BACKUP_FILE"
-  pg_restore --list "$BACKUP_FILE" >/dev/null
+  verify_dump "$BACKUP_FILE"
   chmod 600 "$BACKUP_FILE"
   echo "[$(date)] Backup created and verified: $BACKUP_FILE"
 fi

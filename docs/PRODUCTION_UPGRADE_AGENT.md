@@ -29,7 +29,10 @@ migrations) فلازم تشغيل `scripts/baseline-legacy-db.sh` قبل الن�
 cd /opt/riwaq
 cp .env ".env.bak.$(date +%F_%H%M)"
 bash backup.sh
-LATEST=$(ls -t /opt/riwaq/backups/riwaq_*.dump | head -1)
+
+# ملاحظة مهمة: ملفات النسخ القديمة بصيغة .sql.gz هي في الحقيقة pg_dump بصيغة
+# custom بتسمية قديمة خاطئة. لا تستخدم gunzip عليها أبداً.
+LATEST=$(ls -t /opt/riwaq/backups/riwaq_*.dump /opt/riwaq/backups/riwaq_*.sql.gz 2>/dev/null | head -1)
 echo "$LATEST"
 docker run --rm -v /opt/riwaq/backups:/b postgres:15-alpine \
   pg_restore --list "/b/$(basename "$LATEST")" >/dev/null && echo BACKUP_VERIFIED
