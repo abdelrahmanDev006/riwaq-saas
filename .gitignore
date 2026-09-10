@@ -26,6 +26,9 @@ dist/
 .env.test.local
 .env.production
 .env.production.local
+# Backup copies of env files are secrets too — never commit them.
+.env.bak*
+*.env.bak
 
 # Local Uploads & Temp Files
 apps/backend/uploads/
