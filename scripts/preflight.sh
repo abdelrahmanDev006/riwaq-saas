@@ -73,8 +73,10 @@ if [ -n "${RESEND_API_KEY:-}" ]; then
   ok "Resend provider configured"
 elif [ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_USER:-}" ]; then
   ok "SMTP provider configured ($SMTP_HOST)"
+elif [ "${PREFLIGHT_ALLOW_NO_EMAIL:-false}" = "true" ]; then
+  warn "No email provider configured and PREFLIGHT_ALLOW_NO_EMAIL=true — verification and password-reset emails will NOT be delivered until a provider is added."
 else
-  bad "No email provider configured (RESEND_API_KEY or SMTP_HOST/SMTP_USER). Verification and password-reset emails will fail."
+  bad "No email provider configured (RESEND_API_KEY or SMTP_HOST/SMTP_USER). Verification and password-reset emails will fail. Set PREFLIGHT_ALLOW_NO_EMAIL=true to deploy anyway (not recommended)."
 fi
 
 # --------------------------------------------------------------- Database
