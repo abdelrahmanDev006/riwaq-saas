@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from "express";
-import { prisma } from "@riwaq/database";
+import { prisma, Prisma } from "@riwaq/database";
 import bcrypt from "bcrypt";
 import { BCRYPT_ROUNDS } from "../utils/authTokens";
 import { getPlanLimits } from "../config/plans";
-import { isNonEmptyString } from "../utils/request";
-import { isTenantObjectKey } from "../utils/storage";
+import { isNonEmptyString, getPagination, paginationMeta } from "../utils/request";
+import { isTenantObjectKey, isValidHttpUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
-import { cacheGet, cacheSet } from "../utils/cache";
+import { cacheGet, cacheSet, cacheDelete } from "../utils/cache";
 
 export const getTenantStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -22,7 +22,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
         select: { id: true, name: true, subdomain: true, plan: true, status: true },
       }),
       prisma.user.count({ where: { tenantId, role: "STUDENT", deletedAt: null } }),
-      prisma.course.count({ where: { tenantId } }),
+      prisma.course.count({ where: { tenantId, deletedAt: null } }),
       prisma.paymentReceipt.aggregate({
         _sum: { amount: true },
         where: { tenantId, status: "APPROVED" },
@@ -78,6 +78,11 @@ export const getTenantSettings = async (req: Request, res: Response, next: NextF
       return;
     }
 
+    const canSeePaymentSettings =
+      req.user?.role === "TENANT_ADMIN" ||
+      req.user?.role === "SUPER_ADMIN" ||
+      (req.user?.permissions ?? []).includes("manage_payments");
+
     const [tenant, user] = await Promise.all([
       prisma.tenant.findUnique({
         where: { id: tenantId },
@@ -85,9 +90,10 @@ export const getTenantSettings = async (req: Request, res: Response, next: NextF
           id: true,
           name: true,
           subdomain: true,
-          vodafoneCashNumber: true,
-          instaPayId: true,
-          paymentInstructions: true,
+          // Wallet numbers/instructions only for staff who manage payments.
+          ...(canSeePaymentSettings
+            ? { vodafoneCashNumber: true, instaPayId: true, paymentInstructions: true }
+            : {}),
         },
       }),
       prisma.user.findUnique({
@@ -118,7 +124,7 @@ export const getTenantSettings = async (req: Request, res: Response, next: NextF
 
 export const updateTenantSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const tenantId = req.tenant?.id;
+    const tenantId = req.tenant?.id || req.user?.tenantId;
     const userId = req.user?.id;
     if (!tenantId || !userId) {
       res.status(400).json({ error: "Context missing" });
@@ -136,7 +142,12 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
     if (avatarUrl !== undefined) {
       if (avatarUrl === "" || avatarUrl === null) {
         userUpdateData.avatarUrl = null;
-      } else if (typeof avatarUrl === "string" && isTenantObjectKey(avatarUrl, tenantId, "avatars")) {
+      } else if (
+        typeof avatarUrl === "string" &&
+        (isTenantObjectKey(avatarUrl, tenantId, "avatars") ||
+          avatarUrl.startsWith("platform/avatars/") ||
+          isValidHttpUrl(avatarUrl))
+      ) {
         userUpdateData.avatarUrl = avatarUrl.trim();
       } else {
         res.status(400).json({ error: "صورة الملف الشخصي غير صالحة." });
@@ -173,7 +184,7 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
     if (instaPayId !== undefined) tenantUpdateData.instaPayId = instaPayId ? instaPayId.trim() : null;
     if (paymentInstructions !== undefined) tenantUpdateData.paymentInstructions = paymentInstructions ? paymentInstructions.trim() : null;
 
-    await Promise.all([
+    const dbOperations: any[] = [
       prisma.user.update({
         where: { id: userId },
         data: userUpdateData,
@@ -182,7 +193,22 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
         where: { id: tenantId },
         data: tenantUpdateData,
       }),
-    ]);
+    ];
+
+    if (userUpdateData.passwordHash) {
+      dbOperations.push(
+        prisma.refreshToken.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+      );
+    }
+
+    await prisma.$transaction(dbOperations);
+
+    if (userUpdateData.passwordHash) {
+      await cacheDelete(`user:${userId}`);
+    }
 
     audit("PAYMENT_SETTINGS_UPDATE", { req, actorId: userId, tenantId }, { academyName, vodafoneCashNumber });
 
@@ -229,7 +255,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     ] = await Promise.all([
       prisma.user.count({ where: { tenantId, role: "STUDENT" } }),
       prisma.user.count({ where: { tenantId, role: "STUDENT", createdAt: { gte: monthStart } } }),
-      prisma.course.count({ where: { tenantId } }),
+      prisma.course.count({ where: { tenantId, deletedAt: null } }),
       prisma.enrollment.count({ where: { tenantId, status: "ACTIVE" } }),
       prisma.paymentReceipt.aggregate({ where: { tenantId, status: "APPROVED" }, _sum: { amount: true } }),
       prisma.paymentReceipt.count({ where: { tenantId, status: "APPROVED" } }),
@@ -246,13 +272,12 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       // Course progress (completion per course, batched)
       (async () => {
         const courses = await prisma.course.findMany({
-          where: { tenantId, isPublished: true },
+          where: { tenantId, isPublished: true, deletedAt: null },
           select: {
             id: true, title: true,
             modules: { select: { lessons: { select: { id: true } } } },
             _count: { select: { enrollments: { where: { status: "ACTIVE" } } } },
           },
-          take: 6,
         });
         const courseIds = courses.map((c) => c.id);
         const completedGroups = courseIds.length > 0
@@ -416,7 +441,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     const totalWatchMinutes = Math.round(academyTotalWatchedSeconds / 60);
 
     const courseList = await prisma.course.findMany({
-      where: { tenantId, isPublished: true },
+      where: { tenantId, isPublished: true, deletedAt: null },
       select: {
         id: true,
         title: true,
@@ -516,8 +541,10 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       return;
     }
 
+    const { page, limit, offset } = getPagination(req, 50, 100);
+
     const course = await prisma.course.findFirst({
-      where: { id: courseId, tenantId },
+      where: { id: courseId, tenantId, deletedAt: null },
       include: {
         modules: {
           orderBy: { order: "asc" },
@@ -534,23 +561,6 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
             },
           },
         },
-        enrollments: {
-          where: { status: "ACTIVE" },
-          include: {
-            student: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                phone: true,
-                avatarUrl: true,
-                studentCode: true,
-                createdAt: true,
-              },
-            },
-          },
-        },
       },
     });
 
@@ -563,95 +573,36 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       m.lessons.map((l) => ({ ...l, moduleTitle: m.title, moduleId: m.id }))
     );
     const lessonIds = allLessons.map((l) => l.id);
-
-    const progressRecords = lessonIds.length > 0
-      ? await prisma.lessonProgress.findMany({
-          where: {
-            tenantId,
-            lessonId: { in: lessonIds },
-          },
-          include: {
-            student: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                phone: true,
-                avatarUrl: true,
-                studentCode: true,
-              },
-            },
-          },
-        })
-      : [];
-
     const totalLessons = allLessons.length;
-    const enrolledStudentsCount = course.enrollments.length;
 
-    const studentWatchedMap = new Map<string, {
-      student: { id: string; name: string; email: string; phone: string; avatarUrl: string | null; studentCode: string | null };
-      watchedSeconds: number;
-      completedLessonsCount: number;
-      lastWatchedAt: Date;
-    }>();
+    const [enrolledStudentsCount, progressAgg, completedCount, distinctViewerResult] = await Promise.all([
+      prisma.enrollment.count({
+        where: { tenantId, courseId, status: "ACTIVE" },
+      }),
+      lessonIds.length > 0
+        ? prisma.lessonProgress.aggregate({
+            where: { tenantId, lessonId: { in: lessonIds } },
+            _sum: { watchedSeconds: true },
+          })
+        : { _sum: { watchedSeconds: 0 } },
+      lessonIds.length > 0
+        ? prisma.lessonProgress.count({
+            where: { tenantId, lessonId: { in: lessonIds }, completed: true },
+          })
+        : 0,
+      lessonIds.length > 0
+        ? prisma.$queryRaw<{ count: bigint | number }[]>`
+            SELECT COUNT(DISTINCT "studentId") as count
+            FROM "LessonProgress"
+            WHERE "tenantId" = ${tenantId} AND "lessonId" IN (${Prisma.join(lessonIds)})
+          `
+        : Promise.resolve([{ count: 0 }]),
+    ]);
 
-    const lessonStatsMap = new Map<string, {
-      uniqueViewers: Set<string>;
-      totalWatchedSeconds: number;
-      completedCount: number;
-    }>();
+    const courseTotalWatchedSeconds = progressAgg._sum.watchedSeconds || 0;
+    const courseTotalCompletions = completedCount;
+    const uniqueStudentsCount = Number(distinctViewerResult[0]?.count || 0);
 
-    for (const l of allLessons) {
-      lessonStatsMap.set(l.id, {
-        uniqueViewers: new Set<string>(),
-        totalWatchedSeconds: 0,
-        completedCount: 0,
-      });
-    }
-
-    let courseTotalWatchedSeconds = 0;
-    let courseTotalCompletions = 0;
-
-    for (const record of progressRecords) {
-      const { studentId, lessonId, watchedSeconds, completed, updatedAt, student } = record;
-      courseTotalWatchedSeconds += watchedSeconds || 0;
-      if (completed) courseTotalCompletions += 1;
-
-      if (!studentWatchedMap.has(studentId)) {
-        const enrolled = course.enrollments.find((e) => e.studentId === studentId);
-        const s = student || enrolled?.student;
-        const fullName = s ? `${s.firstName || ""} ${s.lastName || ""}`.trim() || s.email : "طالب";
-        studentWatchedMap.set(studentId, {
-          student: {
-            id: studentId,
-            name: fullName,
-            email: s?.email || "",
-            phone: s?.phone || "",
-            avatarUrl: s?.avatarUrl || null,
-            studentCode: s?.studentCode || null,
-          },
-          watchedSeconds: 0,
-          completedLessonsCount: 0,
-          lastWatchedAt: updatedAt,
-        });
-      }
-      const sEntry = studentWatchedMap.get(studentId)!;
-      sEntry.watchedSeconds += watchedSeconds || 0;
-      if (completed) sEntry.completedLessonsCount += 1;
-      if (updatedAt > sEntry.lastWatchedAt) sEntry.lastWatchedAt = updatedAt;
-
-      const lEntry = lessonStatsMap.get(lessonId);
-      if (lEntry) {
-        if ((watchedSeconds || 0) > 0 || completed) {
-          lEntry.uniqueViewers.add(studentId);
-        }
-        lEntry.totalWatchedSeconds += watchedSeconds || 0;
-        if (completed) lEntry.completedCount += 1;
-      }
-    }
-
-    const uniqueStudentsCount = studentWatchedMap.size;
     const avgWatchedSecondsPerStudent = uniqueStudentsCount > 0
       ? Math.round(courseTotalWatchedSeconds / uniqueStudentsCount)
       : 0;
@@ -659,9 +610,43 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
     const possibleTotalCompletions = Math.max(1, (enrolledStudentsCount || uniqueStudentsCount || 1) * Math.max(1, totalLessons));
     const completionPercentage = Math.min(100, Math.round((courseTotalCompletions / possibleTotalCompletions) * 100));
 
+    // Lesson-level analytics using efficient group queries
+    const [lessonProgressGrouped, lessonCompletedGrouped] = await Promise.all([
+      lessonIds.length > 0
+        ? prisma.lessonProgress.groupBy({
+            by: ["lessonId"],
+            where: { tenantId, lessonId: { in: lessonIds } },
+            _sum: { watchedSeconds: true },
+            _count: { studentId: true },
+          })
+        : [],
+      lessonIds.length > 0
+        ? prisma.lessonProgress.groupBy({
+            by: ["lessonId"],
+            where: { tenantId, lessonId: { in: lessonIds }, completed: true },
+            _count: { studentId: true },
+          })
+        : [],
+    ]);
+
+    const statsMap = new Map<string, { totalWatchedSeconds: number; uniqueViewers: number; completedCount: number }>();
+    for (const g of lessonProgressGrouped) {
+      statsMap.set(g.lessonId, {
+        totalWatchedSeconds: g._sum.watchedSeconds || 0,
+        uniqueViewers: g._count.studentId,
+        completedCount: 0,
+      });
+    }
+    for (const c of lessonCompletedGrouped) {
+      const existing = statsMap.get(c.lessonId);
+      if (existing) {
+        existing.completedCount = c._count.studentId;
+      }
+    }
+
     const lessonsAnalytics = allLessons.map((l) => {
-      const stats = lessonStatsMap.get(l.id) || { uniqueViewers: new Set(), totalWatchedSeconds: 0, completedCount: 0 };
-      const viewersCount = stats.uniqueViewers.size;
+      const stats = statsMap.get(l.id) || { totalWatchedSeconds: 0, uniqueViewers: 0, completedCount: 0 };
+      const viewersCount = stats.uniqueViewers;
       const targetCount = enrolledStudentsCount > 0 ? enrolledStudentsCount : Math.max(1, viewersCount);
       const lessonCompletionRate = Math.min(100, Math.round((stats.completedCount / targetCount) * 100));
 
@@ -681,15 +666,67 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       };
     });
 
-    const studentListMap = new Map<string, any>();
+    // Paginated student analytics to prevent OOM on large courses
+    const paginatedEnrollments = await prisma.enrollment.findMany({
+      where: { tenantId, courseId, status: "ACTIVE" },
+      skip: offset,
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      include: {
+        student: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+            studentCode: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
 
-    for (const e of course.enrollments) {
+    const paginatedStudentIds = paginatedEnrollments.map((e) => e.studentId);
+    const paginatedProgress = (paginatedStudentIds.length > 0 && lessonIds.length > 0)
+      ? await prisma.lessonProgress.findMany({
+          where: {
+            tenantId,
+            studentId: { in: paginatedStudentIds },
+            lessonId: { in: lessonIds },
+          },
+          select: {
+            studentId: true,
+            watchedSeconds: true,
+            completed: true,
+            updatedAt: true,
+          },
+        })
+      : [];
+
+    const studentWatchedMap = new Map<string, { watchedSeconds: number; completedLessonsCount: number; lastWatchedAt: Date }>();
+    for (const r of paginatedProgress) {
+      if (!studentWatchedMap.has(r.studentId)) {
+        studentWatchedMap.set(r.studentId, {
+          watchedSeconds: 0,
+          completedLessonsCount: 0,
+          lastWatchedAt: r.updatedAt,
+        });
+      }
+      const entry = studentWatchedMap.get(r.studentId)!;
+      entry.watchedSeconds += r.watchedSeconds || 0;
+      if (r.completed) entry.completedLessonsCount += 1;
+      if (r.updatedAt > entry.lastWatchedAt) entry.lastWatchedAt = r.updatedAt;
+    }
+
+    const students = paginatedEnrollments.map((e) => {
       const watchedData = studentWatchedMap.get(e.studentId);
       const completedCount = watchedData?.completedLessonsCount || 0;
       const progressPercent = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
       const fullName = `${e.student.firstName || ""} ${e.student.lastName || ""}`.trim() || e.student.email;
 
-      studentListMap.set(e.studentId, {
+      return {
         id: e.student.id,
         name: fullName,
         email: e.student.email,
@@ -703,32 +740,8 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
         completedLessonsCount: completedCount,
         progressPercent,
         lastWatchedAt: watchedData?.lastWatchedAt || e.createdAt,
-      });
-    }
-
-    for (const [sId, sData] of studentWatchedMap.entries()) {
-      if (!studentListMap.has(sId)) {
-        const completedCount = sData.completedLessonsCount || 0;
-        const progressPercent = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
-        studentListMap.set(sId, {
-          id: sData.student.id,
-          name: sData.student.name,
-          email: sData.student.email,
-          phoneNumber: sData.student.phone || "",
-          avatarUrl: sData.student.avatarUrl,
-          studentCode: sData.student.studentCode,
-          isEnrolled: false,
-          enrolledAt: null,
-          totalWatchedSeconds: sData.watchedSeconds,
-          totalWatchedMinutes: Math.round(sData.watchedSeconds / 60),
-          completedLessonsCount: completedCount,
-          progressPercent,
-          lastWatchedAt: sData.lastWatchedAt,
-        });
-      }
-    }
-
-    const students = Array.from(studentListMap.values()).sort((a, b) => b.totalWatchedSeconds - a.totalWatchedSeconds);
+      };
+    });
 
     res.json({
       course: {
@@ -751,6 +764,7 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       },
       lessons: lessonsAnalytics,
       students,
+      pagination: paginationMeta(page, limit, enrolledStudentsCount),
     });
   } catch (error) {
     next(error);

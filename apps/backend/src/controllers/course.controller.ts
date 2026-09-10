@@ -92,7 +92,7 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
 
     const [tenant, existingCoursesCount] = await Promise.all([
       prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } }),
-      prisma.course.count({ where: { tenantId } }),
+      prisma.course.count({ where: { tenantId, deletedAt: null } }),
     ]);
 
     if (!tenant) {
@@ -147,6 +147,7 @@ export const getCourses = async (req: Request, res: Response, next: NextFunction
       prisma.course.findMany({
         where: {
           tenantId,
+          deletedAt: null,
           ...(studentView ? { isPublished: true } : {}),
         },
         select: courseListSelect,
@@ -157,6 +158,7 @@ export const getCourses = async (req: Request, res: Response, next: NextFunction
       prisma.course.count({
         where: {
           tenantId,
+          deletedAt: null,
           ...(studentView ? { isPublished: true } : {}),
         },
       }),
@@ -187,7 +189,7 @@ export const createModule = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const course = await prisma.course.findFirst({ where: { id: courseId, tenantId } });
+    const course = await prisma.course.findFirst({ where: { id: courseId, tenantId, deletedAt: null } });
     if (!course) {
       res.status(404).json({ error: "Course not found or unauthorized" });
       return;
@@ -363,11 +365,12 @@ export const deleteCourse = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    // Use deleteMany so the tenantId is part of the mutation condition itself.
-    // This prevents a race condition where the record could change between
-    // the read and the delete, and avoids relying on the prior findFirst result.
-    const { count } = await prisma.course.deleteMany({
-      where: { id: courseId, tenantId },
+    // Soft delete: enrollments, progress, quiz results and payment receipts
+    // must survive so learning/financial history is never destroyed. The
+    // tenantId is part of the mutation condition itself (race-safe).
+    const { count } = await prisma.course.updateMany({
+      where: { id: courseId, tenantId, deletedAt: null },
+      data: { deletedAt: new Date(), isPublished: false },
     });
 
     if (count === 0) {
@@ -377,6 +380,7 @@ export const deleteCourse = async (req: Request, res: Response, next: NextFuncti
 
     audit("COURSE_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
       courseId,
+      softDeleted: true,
     });
 
     res.json({ message: "Course deleted successfully" });
@@ -400,6 +404,7 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
       where: {
         id: courseId,
         tenantId,
+        deletedAt: null,
         ...(studentView ? { isPublished: true } : {}),
       },
       include: {
@@ -660,7 +665,7 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
         },
       }),
       prisma.course.findFirst({
-        where: { id: courseId, tenantId },
+        where: { id: courseId, tenantId, deletedAt: null },
         select: { price: true },
       }),
     ]);
@@ -706,7 +711,7 @@ export const submitCourseReview = async (req: Request, res: Response, next: Next
         where: { id: studentId, tenantId, role: "STUDENT", isSuspended: false },
         select: { firstName: true, lastName: true },
       }),
-      prisma.course.findFirst({ where: { id: courseId, tenantId, isPublished: true }, select: { id: true, price: true } }),
+      prisma.course.findFirst({ where: { id: courseId, tenantId, isPublished: true, deletedAt: null }, select: { id: true, price: true } }),
       prisma.enrollment.findFirst({ where: { studentId, courseId, tenantId, status: "ACTIVE" }, select: { id: true } }),
     ]);
 
@@ -774,7 +779,7 @@ export const getTenantReviews = async (req: Request, res: Response, next: NextFu
       prisma.courseReview.findMany({
         where: { tenantId },
         include: {
-          student: { select: { id: true, firstName: true, lastName: true, email: true, isSuspended: true } },
+          student: { select: { id: true, firstName: true, lastName: true, isSuspended: true } },
           course: { select: { id: true, title: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -823,7 +828,7 @@ export const getCourseReviews = async (req: Request, res: Response, next: NextFu
       // Scoped to the tenant: a foreign courseId must never leak another
       // academy's aggregate rating.
       prisma.course.findFirst({
-        where: { id: courseId, tenantId },
+        where: { id: courseId, tenantId, deletedAt: null },
         select: { ratingAvg: true, ratingCount: true },
       }),
       prisma.courseReview.count({ where: { courseId, tenantId } }),

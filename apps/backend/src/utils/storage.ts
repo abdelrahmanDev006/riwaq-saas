@@ -1,5 +1,6 @@
 import { Request } from "express";
 import crypto from "crypto";
+import path from "path";
 import { env } from "../config/env";
 
 export const ALLOWED_RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
@@ -165,8 +166,11 @@ export const buildTenantObjectPrefix = (tenantId: string, purpose: string) => {
 
 export const isTenantObjectKey = (key: string | null | undefined, tenantId: string, purpose: string): boolean => {
   if (!key) return true; // null/empty is allowed (no file)
+  if (typeof key !== "string" || key.includes("\0")) return false;
+  const normalized = path.posix.normalize(key.replace(/\\/g, "/"));
+  if (normalized.includes("..") || normalized.startsWith("/")) return false;
   const prefix = buildTenantObjectPrefix(tenantId, purpose);
-  return key.startsWith(prefix + "/");
+  return normalized.startsWith(prefix + "/");
 };
 
 export const isValidFileSize = (fileSize: unknown, maxBytes: number): boolean => {

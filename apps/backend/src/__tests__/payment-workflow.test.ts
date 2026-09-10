@@ -213,6 +213,154 @@ describe("Payment Workflow", () => {
     assert.equal(enrollment, null);
   });
 
+  it("rejecting a pending receipt never resets an exhausted coupon counter", async () => {
+    const { prisma } = await import("./setup");
+    const coupon = await prisma.coupon.create({
+      data: {
+        code: "EXHAUSTED",
+        discountType: "FIXED",
+        discountValue: 10,
+        maxUses: 1,
+        usedCount: 1,
+        tenantId: data.tenantA.id,
+      },
+    });
+
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: data.courseA.id,
+        amount: 90,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        tenantId: data.tenantA.id,
+        status: "PENDING",
+        couponId: coupon.id,
+      },
+    });
+
+    const adminAgent = await asAdmin();
+    const res = await adminAgent
+      .post(`/api/v1/payments/${receipt.id}/reject`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(res.status, 200);
+
+    const after = await prisma.coupon.findUnique({ where: { id: coupon.id } });
+    assert.equal(after?.usedCount, 1, "rejecting a PENDING receipt must not decrement coupon usage");
+  });
+
+  it("rejects a manual receipt that declares the PAYMOB gateway method", async () => {
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+    const res = await studentAgent
+      .post("/api/v1/payments/receipts")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        courseId: data.courseA.id,
+        amount: data.courseA.price,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        paymentMethod: "PAYMOB",
+        idempotencyKey: "manual-paymob-1",
+      });
+    assert.equal(res.status, 400);
+  });
+
+  it("refund approval marks the receipt REFUNDED, suspends enrollment, and restores the coupon", async () => {
+    const { prisma } = await import("./setup");
+    const coupon = await prisma.coupon.create({
+      data: {
+        code: "REFUND10",
+        discountType: "FIXED",
+        discountValue: 10,
+        maxUses: 5,
+        usedCount: 0,
+        tenantId: data.tenantA.id,
+      },
+    });
+
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+
+    const submitRes = await studentAgent
+      .post("/api/v1/payments/receipts")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        courseId: data.courseA.id,
+        amount: 90,
+        couponCode: "REFUND10",
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/refund.pdf`,
+        idempotencyKey: "refund-flow-1",
+      });
+    assert.equal(submitRes.status, 201);
+    const receiptId = submitRes.body.receipt.id as string;
+
+    const adminAgent = await asAdmin();
+    const approveRes = await adminAgent
+      .post(`/api/v1/payments/${receiptId}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(approveRes.status, 200);
+
+    const couponAfterApprove = await prisma.coupon.findUnique({ where: { id: coupon.id } });
+    assert.equal(couponAfterApprove?.usedCount, 1);
+
+    const refundReqRes = await studentAgent
+      .post(`/api/v1/payments/${receiptId}/refund`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ reason: "لم يعجبني الكورس" });
+    assert.equal(refundReqRes.status, 201);
+    const refundId = refundReqRes.body.refund.id as string;
+
+    const approveRefundRes = await adminAgent
+      .post(`/api/v1/payments/refunds/${refundId}/approve`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(approveRefundRes.status, 200);
+
+    const finalReceipt = await prisma.paymentReceipt.findUnique({ where: { id: receiptId } });
+    assert.equal(finalReceipt?.status, "REFUNDED");
+
+    const enrollment = await prisma.enrollment.findFirst({
+      where: { studentId: data.studentA.id, courseId: data.courseA.id },
+    });
+    assert.equal(enrollment?.status, "SUSPENDED");
+
+    const couponAfterRefund = await prisma.coupon.findUnique({ where: { id: coupon.id } });
+    assert.equal(couponAfterRefund?.usedCount, 0);
+  });
+
+  it("allows a rejected refund request to be re-opened by the student", async () => {
+    const { prisma } = await import("./setup");
+    const receipt = await prisma.paymentReceipt.create({
+      data: {
+        studentId: data.studentA.id,
+        courseId: data.courseA.id,
+        amount: 100,
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
+        tenantId: data.tenantA.id,
+        status: "APPROVED",
+      },
+    });
+
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+    const adminAgent = await asAdmin();
+
+    const first = await studentAgent
+      .post(`/api/v1/payments/${receipt.id}/refund`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ reason: "first" });
+    assert.equal(first.status, 201);
+
+    const rejectRes = await adminAgent
+      .post(`/api/v1/payments/refunds/${first.body.refund.id}/reject`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain);
+    assert.equal(rejectRes.status, 200);
+
+    const second = await studentAgent
+      .post(`/api/v1/payments/${receipt.id}/refund`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ reason: "second" });
+    assert.equal(second.status, 201);
+
+    const refund = await prisma.refundRequest.findUnique({ where: { receiptId: receipt.id } });
+    assert.equal(refund?.status, "PENDING");
+  });
+
   it("rejects cross-tenant payment access", async () => {
     const { prisma } = await import("./setup");
     const receipt = await prisma.paymentReceipt.create({

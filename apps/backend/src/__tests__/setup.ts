@@ -29,34 +29,11 @@ import { cacheClear } from "../utils/cache";
 
 export const resetDatabase = async (): Promise<void> => {
   cacheClear();
-  // Delete in dependency order to avoid foreign key errors.
-  await prisma.$transaction([
-    prisma.supportMessage.deleteMany(),
-    prisma.supportTicket.deleteMany(),
-    prisma.refreshToken.deleteMany(),
-    prisma.passwordResetToken.deleteMany(),
-    prisma.emailJob.deleteMany(),
-    prisma.quizResult.deleteMany(),
-    prisma.quizOption.deleteMany(),
-    prisma.quizQuestion.deleteMany(),
-    prisma.quiz.deleteMany(),
-    prisma.lessonProgress.deleteMany(),
-    prisma.lessonLike.deleteMany(),
-    prisma.lessonComment.deleteMany(),
-    prisma.courseReview.deleteMany(),
-    prisma.enrollment.deleteMany(),
-    prisma.refundRequest.deleteMany(),
-    prisma.paymentReceipt.deleteMany(),
-    prisma.subscriptionPayment.deleteMany(),
-    prisma.tenantSubscription.deleteMany(),
-    prisma.coupon.deleteMany(),
-    prisma.attachment.deleteMany(),
-    prisma.lesson.deleteMany(),
-    prisma.module.deleteMany(),
-    prisma.course.deleteMany(),
-    prisma.user.deleteMany(),
-    prisma.tenant.deleteMany(),
-  ]);
+  // TRUNCATE ... CASCADE keeps working when new models are added — no more
+  // hand-maintained deletion order that silently misses tables.
+  await prisma.$executeRawUnsafe(
+    `TRUNCATE TABLE "AuditLog", "PlatformSettings", "Notification", "SupportMessage", "SupportTicket", "RefreshToken", "PasswordResetToken", "EmailJob", "QuizResult", "QuizOption", "QuizQuestion", "Quiz", "LessonProgress", "LessonLike", "LessonComment", "CourseReview", "Enrollment", "RefundRequest", "PaymentReceipt", "SubscriptionPayment", "TenantSubscription", "Coupon", "Attachment", "Lesson", "Module", "Course", "User", "Tenant" RESTART IDENTITY CASCADE`
+  );
 };
 
 import { generateStudentCode } from "../utils/studentCode";
@@ -119,6 +96,13 @@ export const seedTestData = async (): Promise<SeedResult> => {
       lastName: "A",
       role: "INSTRUCTOR",
       tenantId: tenantA.id,
+      permissions: [
+        "manage_courses",
+        "manage_quizzes",
+        "manage_payments",
+        "view_students",
+        "manage_coupons",
+      ],
     },
   });
 

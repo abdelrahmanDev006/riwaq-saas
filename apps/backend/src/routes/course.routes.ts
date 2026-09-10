@@ -16,12 +16,12 @@ import {
   getTenantReviews,
   getCourseReviews,
 } from "../controllers/course.controller";
-import { enforceTenantAccess, requireRoles, resolveTenant, enforceActiveSubscription } from "../middlewares/tenant.middleware";
+import { enforceTenantAccess, requireRoles, requireStaffWithPermission, resolveTenant, enforceActiveSubscription } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 import { courseMutationRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
-const canManageCourses = requireRoles("TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN");
+const canManageCourses = requireStaffWithPermission("manage_courses");
 
 router.use(resolveTenant);
 

@@ -7,6 +7,7 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isDevMockStorage } from "../utils/storage";
+import { createNotification, notifyTenantStaff } from "../utils/notification";
 
 export const getLessonInteractions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -25,10 +26,10 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
         select: {
           moduleId: true,
           isFreePreview: true,
-          module: { select: { courseId: true, course: { select: { price: true } } } }
+          module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } }
         }
       });
-      if (!lesson || !lesson.module) {
+      if (!lesson || !lesson.module || lesson.module.course?.deletedAt) {
          res.status(404).json({ error: "Lesson not found." });
          return;
       }
@@ -130,10 +131,12 @@ const canStudentInteract = async (
     where: { id: lessonId, tenantId },
     select: {
       isFreePreview: true,
-      module: { select: { courseId: true, course: { select: { price: true } } } },
+      module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
     },
   });
-  if (!lesson) return { allowed: false, status: 404, error: "Lesson not found." };
+  if (!lesson || lesson.module?.course?.deletedAt) {
+    return { allowed: false, status: 404, error: "Lesson not found." };
+  }
   if (lesson.isFreePreview) return { allowed: true };
   // Free courses (price = 0) are open to any non-suspended student of the
   // tenant — mirror the stream/interactions gates, not just free previews.
@@ -162,6 +165,11 @@ export const addComment = async (req: Request, res: Response, next: NextFunction
 
     if (!isNonEmptyString(content)) {
       res.status(400).json({ error: "Comment content cannot be empty." });
+      return;
+    }
+
+    if (content.trim().length > 5000) {
+      res.status(400).json({ error: "التعليق يتجاوز الحد المسموح (5000 حرف)." });
       return;
     }
 
@@ -215,6 +223,48 @@ export const addComment = async (req: Request, res: Response, next: NextFunction
       isReply: !!parentId
     });
 
+    // Fire-and-forget notification dispatch
+    (async () => {
+      try {
+        const lesson = await prisma.lesson.findUnique({
+          where: { id: lessonId },
+          select: { title: true, module: { select: { courseId: true } } },
+        });
+        const courseId = lesson?.module?.courseId;
+        const lessonLink = courseId ? `/courses/${courseId}/lessons/${lessonId}` : undefined;
+        const authorName = comment.user ? `${comment.user.firstName} ${comment.user.lastName}`.trim() : "مستخدم";
+
+        if (parentId) {
+          // If this is a reply, notify the parent comment owner (if different person)
+          const parentComment = await prisma.lessonComment.findUnique({
+            where: { id: parentId },
+            select: { userId: true },
+          });
+
+          if (parentComment && parentComment.userId !== userId) {
+            await createNotification({
+              userId: parentComment.userId,
+              tenantId,
+              type: "COMMENT_REPLY",
+              title: "رد جديد على تعليقك",
+              message: `قام ${authorName} بالرد على استفسارك في درس "${lesson?.title || "الدرس"}".`,
+              link: lessonLink,
+            });
+          }
+        } else if (req.user?.role === "STUDENT") {
+          // If this is a new student question, notify teacher/staff
+          await notifyTenantStaff(tenantId, {
+            type: "NEW_COMMENT",
+            title: "سؤال جديد من طالب",
+            message: `أضاف الطالب ${authorName} استفساراً جديداً على درس "${lesson?.title || "الدرس"}".`,
+            link: lessonLink,
+          });
+        }
+      } catch (notifErr) {
+        logger.error("Failed to send comment notification", { error: String(notifErr) });
+      }
+    })().catch(() => {});
+
     res.status(201).json({ message: "Comment added", comment });
   } catch (error) {
     next(error);
@@ -251,9 +301,14 @@ export const deleteComment = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    await prisma.lessonComment.delete({
-      where: { id: commentId }
+    const { count } = await prisma.lessonComment.deleteMany({
+      where: { id: commentId, tenantId },
     });
+
+    if (count === 0) {
+      res.status(404).json({ error: "Comment not found." });
+      return;
+    }
 
     audit("LESSON_COMMENT_DELETE", { req, actorId: userId, actorRole: userRole, tenantId }, {
       lessonId: existing.lessonId,
@@ -294,17 +349,19 @@ export const toggleLike = async (req: Request, res: Response, next: NextFunction
       }
     }
 
-    const existingLike = await prisma.lessonLike.findFirst({
-      where: { lessonId, userId, tenantId }
+    // Atomic toggle: the scoped deleteMany both checks and removes in one step,
+    // so concurrent requests cannot both create (unique constraint race).
+    const deleted = await prisma.lessonLike.deleteMany({
+      where: { lessonId, userId, tenantId },
     });
 
-    if (existingLike) {
-      await prisma.lessonLike.deleteMany({
-        where: { lessonId, userId, tenantId }
-      });
+    if (deleted.count > 0) {
       audit("LESSON_UNLIKE", { req, actorId: userId, tenantId }, { lessonId });
       res.json({ message: "Like removed", hasLiked: false, userLiked: false });
-    } else {
+      return;
+    }
+
+    try {
       await prisma.lessonLike.create({
         data: {
           lessonId,
@@ -312,9 +369,13 @@ export const toggleLike = async (req: Request, res: Response, next: NextFunction
           tenantId
         }
       });
-      audit("LESSON_LIKE", { req, actorId: userId, tenantId }, { lessonId });
-      res.json({ message: "Like added", hasLiked: true, userLiked: true });
+    } catch (error: any) {
+      // A concurrent request created the like first — treat as liked.
+      if (error?.code !== "P2002") throw error;
     }
+
+    audit("LESSON_LIKE", { req, actorId: userId, tenantId }, { lessonId });
+    res.json({ message: "Like added", hasLiked: true, userLiked: true });
   } catch (error) {
     next(error);
   }

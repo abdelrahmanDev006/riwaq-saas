@@ -7,6 +7,7 @@ declare global {
         id: string;
         role: UserRole;
         tenantId?: string | null;
+        permissions?: string[];
       };
       tenant?: {
         id: string;

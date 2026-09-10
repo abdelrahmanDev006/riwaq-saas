@@ -121,3 +121,36 @@ export const requireRoles = (...roles: UserRole[]) => {
     next();
   };
 };
+
+export const requireStaffWithPermission = (permission: string) => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    // Super Admin and Tenant Admin always have full authority
+    if (req.user.role === "SUPER_ADMIN" || req.user.role === "TENANT_ADMIN") {
+      next();
+      return;
+    }
+
+    // Instructors must hold the requested permission.
+    if (req.user.role === "INSTRUCTOR") {
+      const perms = req.user.permissions ?? [];
+      if (perms.includes(permission)) {
+        next();
+        return;
+      }
+
+      res.status(403).json({
+        error: "عفواً، لا تملك الصلاحية الكافية لتنفيذ هذا الإجراء.",
+        code: "INSUFFICIENT_INSTRUCTOR_PERMISSION",
+        requiredPermission: permission,
+      });
+      return;
+    }
+
+    res.status(403).json({ error: "Insufficient permissions" });
+  };
+};

@@ -16,6 +16,7 @@ import { initSentry } from "./utils/sentry";
 import { prisma } from "@riwaq/database";
 import { initCronJobs } from "./cron";
 import { isDevMockStorage } from "./utils/storage";
+import { isAllowedRootDomainOrigin } from "./utils/origin";
 import path from "path";
 
 import uploadRoutes from "./routes/upload.routes";
@@ -32,34 +33,18 @@ import couponRoutes from "./routes/coupon.routes";
 import progressRoutes from "./routes/progress.routes";
 import supportRoutes from "./routes/support.routes";
 import instructorRoutes from "./routes/instructor.routes";
+import notificationRoutes from "./routes/notification.routes";
 
 export const app = express();
 
 initSentry();
 
-// Trust the reverse proxy (Nginx/Caddy) in production so that req.ip reflects
-// the real client IP for rate limiting and audit logging.
-if (env.NODE_ENV === "production") {
+// Trust the reverse proxy (Nginx/Caddy) whenever we are not explicitly running
+// in development/test, so req.ip reflects the real client IP for rate limiting
+// and audit logging. A production box with NODE_ENV unset is covered too.
+if (!env.IS_EXPLICIT_DEV_OR_TEST) {
   app.set("trust proxy", 1);
 }
-
-const isAllowedRootDomainOrigin = (origin: string): boolean => {
-  try {
-    const { protocol, hostname } = new URL(origin);
-    if (protocol !== "http:" && protocol !== "https:") return false;
-
-    // In local development, allow localhost and any *.localhost subdomain
-    if (hostname === "localhost" || hostname.endsWith(".localhost")) {
-      return true;
-    }
-
-    const rootDomain = env.ROOT_DOMAIN || "riwaq-academy.org";
-    const cleanDomain = rootDomain.split(":")[0];
-    return hostname === cleanDomain || hostname.endsWith(`.${cleanDomain}`);
-  } catch {
-    return false;
-  }
-};
 
 const corsOrigin: CorsOptions["origin"] = (origin, callback) => {
   if (!origin || env.CORS_ORIGIN === true) {
@@ -162,6 +147,7 @@ app.use("/api/v1/coupons", couponRoutes);
 app.use("/api/v1/progress", progressRoutes);
 app.use("/api/v1/support", supportRoutes);
 app.use("/api/v1/tenant/instructors", instructorRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
 
 app.get("/api/v1/tenant-info", resolveTenant, authenticateJWT, enforceTenantAccess, (req, res) => {
   res.json({
@@ -195,6 +181,12 @@ export const startServer = (): import("http").Server => {
     server.close(async (err) => {
       if (err) {
         console.error("Error closing HTTP server:", err);
+      }
+      try {
+        const { disconnectRedis } = await import("./config/redis");
+        await disconnectRedis();
+      } catch (redisError) {
+        console.error("Error disconnecting from Redis:", redisError);
       }
       try {
         await prisma.$disconnect();

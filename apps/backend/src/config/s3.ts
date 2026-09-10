@@ -33,6 +33,10 @@ export const presignS3Client = new S3Client({
   },
   endpoint: getPublicS3Endpoint(),
   forcePathStyle: true,
+  // Only calculate CRC32 checksums when the operation requires them. Otherwise
+  // the presigned URL embeds an empty-body checksum (AAAAAA==) that strict
+  // S3/R2 endpoints reject for real payloads.
+  requestChecksumCalculation: "WHEN_REQUIRED",
 });
 
 export const S3_BUCKET = env.AWS_S3_BUCKET;

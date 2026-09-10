@@ -32,15 +32,25 @@ export const validateAndCalculateCoupon = async (
     return { valid: false, error: "كود الخصم هذا غير مخصص لهذه الدورة." };
   }
 
-  let discountAmount = 0;
+  // Integer-cent arithmetic avoids floating-point drift (e.g. 33% of 499.99)
+  // and guarantees the discounted amount matches what the payment flow stores.
+  const priceCents = Math.round(originalPrice * 100);
   const val = Number(coupon.discountValue);
+  let discountCents: number;
   if (coupon.discountType === "PERCENTAGE") {
-    discountAmount = (originalPrice * val) / 100;
+    const safePercent = Math.min(Math.max(Number.isFinite(val) ? val : 0, 0), 100);
+    discountCents = Math.round((priceCents * safePercent) / 100);
   } else {
-    discountAmount = Math.min(originalPrice, val);
+    discountCents = Math.round((Number.isFinite(val) ? val : 0) * 100);
   }
+  discountCents = Math.min(Math.max(discountCents, 0), priceCents);
 
-  const finalAmount = Math.max(0, originalPrice - discountAmount);
+  const finalCents = priceCents - discountCents;
 
-  return { valid: true, coupon, discountAmount, finalAmount };
+  return {
+    valid: true,
+    coupon,
+    discountAmount: discountCents / 100,
+    finalAmount: finalCents / 100,
+  };
 };

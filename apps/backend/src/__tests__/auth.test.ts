@@ -61,7 +61,7 @@ describe("Authentication", () => {
     assert.ok(refreshRes.headers["set-cookie"]);
   });
 
-  it("refresh token rotation revokes the old refresh token", async () => {
+  it("refresh token rotation detects reuse and revokes the session family", async () => {
     const agent = createAgent();
     const loginRes = await agent
       .post("/api/v1/auth/login")
@@ -87,9 +87,10 @@ describe("Authentication", () => {
       .set("Cookie", oldRefreshCookie);
     assert.equal(reuseRes.status, 401);
 
-    // The original agent should still be able to refresh because it holds the new cookie.
+    // Presenting a rotated token is treated as theft: the whole session family
+    // (including the freshly rotated token) is revoked for everyone.
     const secondRefresh = await agent.post("/api/v1/auth/refresh");
-    assert.equal(secondRefresh.status, 200);
+    assert.equal(secondRefresh.status, 401);
   });
 
   it("invalid refresh token is rejected", async () => {

@@ -230,4 +230,82 @@ describe("Support & Ticketing System", () => {
     assert.ok(adminUploadRes.body.uploadUrl);
     assert.ok(adminUploadRes.body.key.includes(`platform/support/`));
   });
+
+  it("REGRESSION: ticket author cannot change the workflow status", async () => {
+    const studentAgent = await asStudent();
+    const createRes = await studentAgent
+      .post("/api/v1/support/tickets")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        subject: "تغيير الحالة",
+        description: "أريد إغلاق تذكرتي بنفسي",
+        category: "GENERAL",
+        priority: "LOW",
+      });
+    assert.equal(createRes.status, 201);
+    const ticketId = createRes.body.ticket.id;
+
+    const res = await studentAgent
+      .patch(`/api/v1/support/tickets/${ticketId}/status`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ status: "RESOLVED" });
+
+    assert.equal(res.status, 403, "authors must not resolve/close their own tickets");
+  });
+
+  it("REGRESSION: ticket rating is allowed only once after resolution", async () => {
+    const studentAgent = await asStudent();
+    const createRes = await studentAgent
+      .post("/api/v1/support/tickets")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        subject: "تقييم الخدمة",
+        description: "أريد تقييم التجربة بعد الحل",
+        category: "GENERAL",
+        priority: "LOW",
+      });
+    const ticketId = createRes.body.ticket.id;
+
+    // Rating before resolution is rejected.
+    const earlyRate = await studentAgent
+      .post(`/api/v1/support/tickets/${ticketId}/rate`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ rating: 5 });
+    assert.equal(earlyRate.status, 400);
+
+    const teacherAgent = await asTeacher();
+    const resolveRes = await teacherAgent
+      .patch(`/api/v1/support/tickets/${ticketId}/status`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ status: "RESOLVED" });
+    assert.equal(resolveRes.status, 200);
+
+    const firstRate = await studentAgent
+      .post(`/api/v1/support/tickets/${ticketId}/rate`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ rating: 5, feedback: "خدمة ممتازة" });
+    assert.equal(firstRate.status, 200);
+
+    const secondRate = await studentAgent
+      .post(`/api/v1/support/tickets/${ticketId}/rate`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ rating: 1, feedback: "تغيير التقييم" });
+    assert.equal(secondRate.status, 409, "tickets can only be rated once");
+  });
+
+  it("REGRESSION: cross-tenant support attachment keys are rejected", async () => {
+    const studentAgent = await asStudent();
+    const res = await studentAgent
+      .post("/api/v1/support/tickets")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        subject: "مرفق غير صالح",
+        description: "محاولة ربط مرفق أكاديمية أخرى",
+        category: "GENERAL",
+        priority: "LOW",
+        attachmentUrl: `tenants/${data.tenantB.id}/support/foreign.png`,
+      });
+
+    assert.equal(res.status, 400);
+  });
 });

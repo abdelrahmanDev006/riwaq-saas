@@ -3,8 +3,23 @@ import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
 import { getPlanLimits } from "../config/plans";
+import { createNotification, notifyTenantStaff } from "../utils/notification";
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
+
+// Bounds for user-generated quiz content. Without these a single request can
+// persist and fan out megabytes of text to every student submission.
+const QUIZ_LIMITS = {
+  titleMax: 300,
+  questionTextMax: 2000,
+  optionTextMax: 1000,
+  sampleAnswerMax: 5000,
+  maxQuestions: 100,
+  maxOptionsPerQuestion: 10,
+  maxPointsPerQuestion: 1000,
+} as const;
+
+const QUESTION_TYPES = new Set(["MCQ", "TRUE_FALSE", "ESSAY"]);
 
 const assertQuizAllowed = async (tenantId: string): Promise<boolean> => {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
@@ -26,11 +41,59 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       return;
     }
 
+    // Gate access exactly like submitQuiz: students may only open quizzes for
+    // lessons of courses they are enrolled in (free-preview / free courses are
+    // open). Staff can always preview.
+    if (req.user?.role === "STUDENT") {
+      const lessonAccess = await prisma.lesson.findFirst({
+        where: { id: lessonId, tenantId },
+        select: {
+          isFreePreview: true,
+          module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
+        },
+      });
+
+      if (!lessonAccess || lessonAccess.module?.course?.deletedAt) {
+        res.status(404).json({ error: "Quiz not found." });
+        return;
+      }
+
+      const courseId = lessonAccess.module?.courseId;
+      const isCourseFree = Number(lessonAccess.module?.course?.price) === 0;
+      let hasActiveEnrollment = false;
+      if (!lessonAccess.isFreePreview && !isCourseFree && courseId) {
+        const enrollment = await prisma.enrollment.findFirst({
+          where: { studentId: req.user.id, courseId, tenantId },
+          select: { status: true },
+        });
+        hasActiveEnrollment = enrollment?.status === "ACTIVE";
+      }
+
+      if (!lessonAccess.isFreePreview && !isCourseFree && !hasActiveEnrollment) {
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لعرض الاختبار." });
+        return;
+      }
+    }
+
     const quiz = await prisma.quiz.findFirst({
       where: { lessonId, tenantId },
-      include: {
+      select: {
+        id: true,
+        title: true,
+        passingScore: true,
+        timeLimitMinutes: true,
+        lessonId: true,
+        tenantId: true,
+        createdAt: true,
+        updatedAt: true,
         questions: {
-          include: {
+          select: {
+            id: true,
+            questionText: true,
+            type: true,
+            points: true,
+            // sampleAnswer is deliberately NOT selected: it is the answer key
+            // for ESSAY auto-grading and must never reach a student client.
             options: {
               select: {
                 id: true,
@@ -38,15 +101,20 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
                 questionId: true,
                 createdAt: true,
                 updatedAt: true,
-              }
+              },
             },
           },
         },
       },
     });
 
+    if (!quiz) {
+      res.status(404).json({ error: "Quiz not found." });
+      return;
+    }
+
     let lastResult = null;
-    if (req.user?.id && quiz) {
+    if (req.user?.id) {
       lastResult = await prisma.quizResult.findFirst({
         where: {
           quizId: quiz.id,
@@ -115,15 +183,44 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
       res.status(400).json({ error: "عنوان الاختبار مطلوب." });
       return;
     }
+    if (title.trim().length > QUIZ_LIMITS.titleMax) {
+      res.status(400).json({ error: `عنوان الاختبار يتجاوز الحد المسموح (${QUIZ_LIMITS.titleMax} حرف).` });
+      return;
+    }
 
     if (!Array.isArray(questions) || questions.length === 0) {
       res.status(400).json({ error: "يجب إضافة سؤال واحد على الأقل للاختبار." });
+      return;
+    }
+    if (questions.length > QUIZ_LIMITS.maxQuestions) {
+      res.status(400).json({ error: `عدد الأسئلة يتجاوز الحد المسموح (${QUIZ_LIMITS.maxQuestions} سؤال).` });
       return;
     }
 
     for (const q of questions) {
       if (!q.questionText || typeof q.questionText !== "string" || !q.questionText.trim()) {
         res.status(400).json({ error: "جميع الأسئلة يجب أن تحتوي على نص السؤال." });
+        return;
+      }
+      if (q.questionText.trim().length > QUIZ_LIMITS.questionTextMax) {
+        res.status(400).json({ error: `نص السؤال يتجاوز الحد المسموح (${QUIZ_LIMITS.questionTextMax} حرف).` });
+        return;
+      }
+      if (q.type !== undefined && !QUESTION_TYPES.has(String(q.type))) {
+        res.status(400).json({ error: "نوع سؤال غير صالح." });
+        return;
+      }
+      if (
+        q.sampleAnswer !== undefined &&
+        q.sampleAnswer !== null &&
+        typeof q.sampleAnswer === "string" &&
+        q.sampleAnswer.length > QUIZ_LIMITS.sampleAnswerMax
+      ) {
+        res.status(400).json({ error: `الإجابة النموذجية تتجاوز الحد المسموح (${QUIZ_LIMITS.sampleAnswerMax} حرف).` });
+        return;
+      }
+      if (q.options !== undefined && (!Array.isArray(q.options) || q.options.length > QUIZ_LIMITS.maxOptionsPerQuestion)) {
+        res.status(400).json({ error: `عدد الخيارات يتجاوز الحد المسموح (${QUIZ_LIMITS.maxOptionsPerQuestion}).` });
         return;
       }
       if (q.type === "MCQ") {
@@ -134,6 +231,16 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
         const hasCorrect = q.options.some((opt: any) => opt.isCorrect);
         if (!hasCorrect) {
           res.status(400).json({ error: "يجب تحديد إجابة صحيحة واحدة على الأقل لكل سؤال MCQ." });
+          return;
+        }
+      }
+      for (const opt of q.options || []) {
+        if (!opt?.optionText || typeof opt.optionText !== "string" || !opt.optionText.trim()) {
+          res.status(400).json({ error: "جميع الخيارات يجب أن تحتوي على نص." });
+          return;
+        }
+        if (opt.optionText.trim().length > QUIZ_LIMITS.optionTextMax) {
+          res.status(400).json({ error: `نص الخيار يتجاوز الحد المسموح (${QUIZ_LIMITS.optionTextMax} حرف).` });
           return;
         }
       }
@@ -192,33 +299,50 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
         ).map((row) => row.id)
       );
 
+      const updatedQuestions = questions.filter((q) => q.id);
+      const updatedQuestionIds = updatedQuestions.map((q) => q.id);
+
+      for (const qId of updatedQuestionIds) {
+        if (!ownedQuestionIds.has(qId)) {
+          throw new Error("QUIZ_QUESTION_NOT_IN_QUIZ");
+        }
+      }
+
+      // Batch delete all old options for updated questions in a single query
+      if (updatedQuestionIds.length > 0) {
+        await tx.quizOption.deleteMany({
+          where: { questionId: { in: updatedQuestionIds } },
+        });
+      }
+
+      const optionsToCreate: { questionId: string; optionText: string; isCorrect: boolean }[] = [];
+
+      const safePoints = (value: unknown): number =>
+        Math.min(QUIZ_LIMITS.maxPointsPerQuestion, Math.max(1, Math.floor(Number(value)) || 1));
+      const safeType = (value: unknown): "MCQ" | "TRUE_FALSE" | "ESSAY" =>
+        QUESTION_TYPES.has(String(value)) ? (value as "MCQ" | "TRUE_FALSE" | "ESSAY") : "MCQ";
+
       for (const q of questions) {
         if (q.id) {
-          if (!ownedQuestionIds.has(q.id)) {
-            throw new Error("QUIZ_QUESTION_NOT_IN_QUIZ");
-          }
           // Update existing question
           await tx.quizQuestion.update({
             where: { id: q.id },
             data: {
               questionText: q.questionText.trim(),
-              type: (q.type as any) || "MCQ",
-              points: Number(q.points) || 1,
+              type: safeType(q.type),
+              points: safePoints(q.points),
               sampleAnswer: q.sampleAnswer ? q.sampleAnswer.trim() : null,
-            }
+            },
           });
-          
-          // For options, we do the delete/create approach to keep it simple, 
-          // or we can just delete all options for this question and recreate them since options don't have historical results tied to their IDs directly.
-          await tx.quizOption.deleteMany({ where: { questionId: q.id } });
+
           if (q.options && q.options.length > 0) {
-            await tx.quizOption.createMany({
-              data: q.options.map((opt: any) => ({
+            for (const opt of q.options) {
+              optionsToCreate.push({
                 questionId: q.id,
                 optionText: opt.optionText.trim(),
-                isCorrect: !!opt.isCorrect
-              }))
-            });
+                isCorrect: !!opt.isCorrect,
+              });
+            }
           }
         } else {
           // Create new question
@@ -226,18 +350,23 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
             data: {
               quizId: currentQuizId,
               questionText: q.questionText.trim(),
-              type: (q.type as any) || "MCQ",
-              points: Number(q.points) || 1,
+              type: safeType(q.type),
+              points: safePoints(q.points),
               sampleAnswer: q.sampleAnswer ? q.sampleAnswer.trim() : null,
               options: {
                 create: (q.options || []).map((opt: any) => ({
                   optionText: opt.optionText.trim(),
-                  isCorrect: !!opt.isCorrect
-                }))
-              }
-            }
+                  isCorrect: !!opt.isCorrect,
+                })),
+              },
+            },
           });
         }
+      }
+
+      // Batch insert all options for updated questions in one single call
+      if (optionsToCreate.length > 0) {
+        await tx.quizOption.createMany({ data: optionsToCreate });
       }
 
       return tx.quiz.findFirst({
@@ -332,7 +461,7 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       where: { lessonId, tenantId },
       include: {
         lesson: {
-          select: { isFreePreview: true, module: { select: { courseId: true } } },
+          select: { isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
         },
         questions: {
           include: { options: true },
@@ -340,16 +469,18 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       },
     });
 
-    if (!quiz) {
+    if (!quiz || quiz.lesson?.module?.course?.deletedAt) {
       res.status(404).json({ error: "Quiz not found." });
       return;
     }
 
     // Students may only submit quizzes for lessons of courses they are
-    // enrolled in (free-preview lessons are open to all students).
+    // enrolled in (free-preview lessons and free courses are open to all students).
     if (req.user?.role === "STUDENT") {
+      const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0;
       const isEnrolled =
         quiz.lesson?.isFreePreview ||
+        isCourseFree ||
         (await prisma.enrollment.findFirst({
           where: {
             studentId: userId,
@@ -394,11 +525,8 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
             const normStudent = normalizeText(studentAnswer);
             const normSample = normalizeText(question.sampleAnswer);
 
-            // If normalized match or substring inclusion for flexible answers
-            if (
-              normStudent === normSample ||
-              (normSample.length >= 3 && (normStudent.includes(normSample) || normSample.includes(normStudent)))
-            ) {
+            // Exact normalized match awards points; otherwise route to teacher for manual grading
+            if (normStudent === normSample) {
               earnedPoints += qPoints;
             } else {
               hasPendingEssay = true;
@@ -435,6 +563,28 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
     });
 
     audit("QUIZ_SUBMIT", { req, actorId: userId, tenantId }, { quizId: quiz.id, scorePercentage, passed });
+
+    (async () => {
+      try {
+        const courseId = quiz.lesson?.module?.courseId;
+        const link = courseId ? `/courses/${courseId}` : undefined;
+        await createNotification({
+          userId,
+          tenantId,
+          type: "QUIZ_GRADED",
+          title: passed ? "تهانينا! اجتزت الاختبار بنجاح" : "نتيجة الاختبار",
+          message: `حصلت على ${scorePercentage}% في اختبار "${quiz.title || "الاختبار"}".`,
+          link,
+        });
+
+        await notifyTenantStaff(tenantId, {
+          type: "QUIZ_GRADED",
+          title: "تسليم اختبار جديد",
+          message: `قام طالب بتسليم اختبار "${quiz.title || "الاختبار"}" بنتيجة ${scorePercentage}%.`,
+          link: "/dashboard/students",
+        });
+      } catch {}
+    })().catch(() => {});
 
     res.json({
       message: passed ? "تهانينا! لقد اجتزت الاختبار بنجاح 🎉" : "للأسف لم تتجاوز نسبة النجاح المطلوبة. حاول مرة أخرى 🔄",
@@ -530,6 +680,7 @@ export const gradeQuizSubmission = async (req: Request, res: Response, next: Nex
         earnedPoints: newEarnedPoints,
         score: newScore,
         passed,
+        needsGrading: false,
       },
     });
 

@@ -6,7 +6,7 @@ import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { TRIAL_DAYS } from "../config/plans";
 import { getPagination, getParam, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail, paginationMeta } from "../utils/request";
-import { cacheGet, cacheSet } from "../utils/cache";
+import { cacheGet, cacheSet, cacheDelete } from "../utils/cache";
 import {
   clearAdminAuthCookie,
   clearImpersonationCookies,
@@ -28,6 +28,7 @@ import {
   signAccessToken,
 } from "../utils/authTokens";
 import { audit } from "../utils/audit";
+import { withPresignedReceipt } from "../utils/presign";
 import { notifyTeacherSubscriptionApproved, notifyTeacherSubscriptionRejected } from "../utils/email";
 
 const timingSafeStringCompare = (a: string, b: string): boolean => {
@@ -35,6 +36,18 @@ const timingSafeStringCompare = (a: string, b: string): boolean => {
   const bufB = Buffer.from(b);
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
+};
+
+const maskSecret = (val: string | null | undefined): string | null => {
+  if (!val) return null;
+  if (val.length <= 8) return "••••••••";
+  return `${val.slice(0, 4)}••••••••${val.slice(-4)}`;
+};
+
+const sanitizeTenantSecrets = <T extends Record<string, any>>(tenant: T): Omit<T, "paymobApiKey" | "paymobSecretKey" | "paymobHmacSecret"> => {
+  if (!tenant) return tenant;
+  const { paymobApiKey, paymobSecretKey, paymobHmacSecret, ...rest } = tenant;
+  return rest;
 };
 
 export const enforceSuperAdmin = (req: Request, res: Response, next: NextFunction): void => {
@@ -185,14 +198,25 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
     });
 
     if (!tokenRecord || tokenRecord.revokedAt || tokenRecord.expiresAt <= new Date() || tokenRecord.user.role !== "SUPER_ADMIN") {
+      const reuseOfRotatedToken = !!tokenRecord?.replacedByJti;
+      if (reuseOfRotatedToken) {
+        // Replayed rotated admin token: revoke the whole admin session family.
+        await prisma.refreshToken.updateMany({
+          where: { userId: tokenRecord!.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
       audit("ADMIN_REFRESH_FAILURE", { req }, {
         reason: tokenRecord
           ? tokenRecord.revokedAt
-            ? "revoked"
+            ? reuseOfRotatedToken
+              ? "reuse_of_rotated_token"
+              : "revoked"
             : tokenRecord.expiresAt <= new Date()
               ? "expired"
               : "role_not_super_admin"
           : "jti_not_found",
+        familyRevoked: reuseOfRotatedToken,
       });
       res.status(401).json({ error: "Unauthorized: Invalid admin refresh token" });
       return;
@@ -209,15 +233,15 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
 
     const user = tokenRecord.user;
     const rotationResult = await prisma.$transaction(async (tx) => {
+      const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
       const { count } = await tx.refreshToken.updateMany({
         where: { id: tokenRecord.id, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: new Date(), replacedByJti: newJti },
       });
       if (count === 0) {
         return { replayed: true };
       }
 
-      const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
       const newRefreshTokenHash = await hashRefreshToken(newSecret);
 
       await tx.refreshToken.create({
@@ -239,8 +263,15 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
     });
 
     if ("replayed" in rotationResult) {
+      // Reuse of an admin refresh token indicates theft: revoke the whole
+      // session family for this super admin.
+      await prisma.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       audit("ADMIN_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role }, {
         reason: "concurrent_reuse",
+        familyRevoked: true,
       });
       res.status(401).json({ error: "Unauthorized: Refresh token has already been used" });
       return;
@@ -313,7 +344,7 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
       prisma.tenant.count({ where: { status: "SUSPENDED" } }),
       prisma.user.count({ where: { role: "STUDENT" } }),
       prisma.user.count({ where: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } } }),
-      prisma.course.count(),
+      prisma.course.count({ where: { deletedAt: null } }),
       prisma.lesson.count(),
       prisma.paymentReceipt.aggregate({
         where: { status: "APPROVED" },
@@ -344,7 +375,7 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
         totalLessons,
         totalRevenue: approvedPayments._sum.amount || 0,
         pendingReceiptsCount,
-        recentTenants,
+        recentTenants: recentTenants.map(sanitizeTenantSecrets),
       },
     });
   } catch (error) {
@@ -495,7 +526,7 @@ export const getAllTenants = async (req: Request, res: Response, next: NextFunct
       prisma.tenant.count(),
     ]);
 
-    res.json({ tenants, meta: paginationMeta(page, limit, total) });
+    res.json({ tenants: tenants.map(sanitizeTenantSecrets), meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -624,6 +655,8 @@ export const toggleTenantStatus = async (req: Request, res: Response, next: Next
       data: { status },
     });
 
+    cacheDelete(`tenant:subdomain:${tenant.subdomain}`);
+
     audit("ADMIN_TENANT_TOGGLE_STATUS", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
       tenantId: tenant.id,
       tenantSubdomain: tenant.subdomain,
@@ -701,6 +734,8 @@ export const updateTenantPlan = async (req: Request, res: Response, next: NextFu
       return updatedTenant;
     });
 
+    cacheDelete(`tenant:subdomain:${tenant.subdomain}`);
+
     audit("ADMIN_TENANT_UPDATE_PLAN", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
       tenantId: tenant.id,
       tenantSubdomain: tenant.subdomain,
@@ -727,7 +762,31 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       return;
     }
 
+    // Financial records must never be destroyed. If the academy has processed
+    // money, deletion is refused and the admin is directed to suspend instead.
+    const [paidReceipts, paidSubscriptions] = await Promise.all([
+      prisma.paymentReceipt.count({
+        where: { tenantId: id, status: { in: ["APPROVED", "REFUNDED"] } },
+      }),
+      prisma.subscriptionPayment.count({
+        where: { tenantId: id, status: "APPROVED" },
+      }),
+    ]);
+
+    if (paidReceipts > 0 || paidSubscriptions > 0) {
+      res.status(409).json({
+        error:
+          "لا يمكن حذف أكاديمية لديها سجل مالي (دفعات معتمدة أو مدفوعات اشتراك). يمكنك تعليق الأكاديمية بدلاً من حذفها للحفاظ على السجلات المالية.",
+        code: "TENANT_HAS_FINANCIAL_HISTORY",
+      });
+      return;
+    }
+
     await prisma.$transaction([
+      prisma.supportMessage.deleteMany({ where: { ticket: { tenantId: id } } }),
+      prisma.supportTicket.deleteMany({ where: { tenantId: id } }),
+      prisma.notification.deleteMany({ where: { tenantId: id } }),
+      prisma.lessonProgress.deleteMany({ where: { tenantId: id } }),
       prisma.refundRequest.deleteMany({ where: { tenantId: id } }),
       prisma.coupon.deleteMany({ where: { tenantId: id } }),
       prisma.quizResult.deleteMany({ where: { tenantId: id } }),
@@ -746,6 +805,8 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       prisma.tenantSubscription.deleteMany({ where: { tenantId: id } }),
       prisma.tenant.delete({ where: { id } }),
     ]);
+
+    cacheDelete(`tenant:subdomain:${tenant.subdomain}`);
 
     audit("ADMIN_TENANT_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role }, {
       tenantId: id,
@@ -831,7 +892,8 @@ export const getAllPlatformPayments = async (req: Request, res: Response, next: 
       prisma.paymentReceipt.count(),
     ]);
 
-    res.json({ receipts, meta: paginationMeta(page, limit, total) });
+    const presignedReceipts = await Promise.all(receipts.map((receipt) => withPresignedReceipt(receipt)));
+    res.json({ receipts: presignedReceipts, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -851,7 +913,7 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       // Only allow a single transition from PENDING to APPROVED/REJECTED.
       const { count } = await tx.paymentReceipt.updateMany({
         where: { id, status: "PENDING" },
-        data: { status },
+        data: { status, reviewedBy: req.user?.id || null, reviewedAt: new Date() },
       });
       if (count === 0) {
         return null;
@@ -859,12 +921,12 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
 
       const receipt = await tx.paymentReceipt.findUniqueOrThrow({ where: { id } });
 
-      // Restore the coupon use consumed at submission when the receipt is
-      // rejected (or the receipt has no course to enroll into).
-      if (status === "REJECTED" && receipt.couponId) {
+      // Coupon usage is consumed on approval and restored on refund — never on
+      // rejection, otherwise submit -> reject loops reset an exhausted coupon.
+      if (status === "APPROVED" && receipt.couponId) {
         await tx.coupon.updateMany({
-          where: { id: receipt.couponId, tenantId: receipt.tenantId, usedCount: { gt: 0 } },
-          data: { usedCount: { decrement: 1 } },
+          where: { id: receipt.couponId, tenantId: receipt.tenantId },
+          data: { usedCount: { increment: 1 } },
         });
       }
 
@@ -948,7 +1010,8 @@ export const getPendingSubscriptions = async (req: Request, res: Response, next:
       prisma.subscriptionPayment.count({ where: whereClause })
     ]);
 
-    res.json({ subscriptions, meta: paginationMeta(page, limit, total) });
+    const presignedSubscriptions = await Promise.all(subscriptions.map((subscription) => withPresignedReceipt(subscription)));
+    res.json({ subscriptions: presignedSubscriptions, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -982,8 +1045,19 @@ export const approveSubscriptionPayment = async (req: Request, res: Response, ne
         where: { id }
       });
 
+      const subscription = await tx.tenantSubscription.findUniqueOrThrow({
+        where: { id: payment.subscriptionId },
+        select: { currentPeriodEnd: true },
+      });
+
       const now = new Date();
-      const end = new Date(now);
+      // Early renewal must extend the current paid period, not discard the
+      // remaining days the tenant already paid for.
+      const base =
+        subscription.currentPeriodEnd && subscription.currentPeriodEnd > now
+          ? new Date(subscription.currentPeriodEnd)
+          : now;
+      const end = new Date(base);
       if (payment.billingCycle === "YEARLY") {
         end.setDate(end.getDate() + 365);
       } else {
@@ -1123,7 +1197,15 @@ export const getPlatformSettings = async (req: Request, res: Response, next: Nex
         paymentInstructions: "",
       };
     }
-    res.json({ settings });
+    const maskedSettings = settings
+      ? {
+          ...settings,
+          paymobApiKey: maskSecret((settings as any).paymobApiKey),
+          paymobSecretKey: maskSecret((settings as any).paymobSecretKey),
+          paymobHmacSecret: maskSecret((settings as any).paymobHmacSecret),
+        }
+      : settings;
+    res.json({ settings: maskedSettings });
   } catch (error) {
     next(error);
   }
@@ -1150,7 +1232,16 @@ export const updatePlatformSettings = async (req: Request, res: Response, next: 
 
     audit("ADMIN_UPDATE_PLATFORM_SETTINGS", { req, actorId: req.user?.id, actorRole: req.user?.role }, {});
 
-    res.json({ message: "تم تحديث إعدادات الدفع بنجاح", settings });
+    const maskedSettings = settings
+      ? {
+          ...settings,
+          paymobApiKey: maskSecret((settings as any).paymobApiKey),
+          paymobSecretKey: maskSecret((settings as any).paymobSecretKey),
+          paymobHmacSecret: maskSecret((settings as any).paymobHmacSecret),
+        }
+      : settings;
+
+    res.json({ message: "تم تحديث إعدادات الدفع بنجاح", settings: maskedSettings });
   } catch (error) {
     next(error);
   }
@@ -1196,8 +1287,32 @@ export const updateSuperAdminProfile = async (req: Request, res: Response, next:
       return;
     }
 
+    const currentAdmin = await prisma.user.findUnique({
+      where: { id: adminId },
+      select: { email: true, passwordHash: true },
+    });
+
+    if (!currentAdmin) {
+      res.status(404).json({ error: "الحساب غير موجود" });
+      return;
+    }
+
     const normalizedEmail = email ? normalizeEmail(email) : null;
-    if (normalizedEmail) {
+    if (normalizedEmail && normalizedEmail !== currentAdmin.email) {
+      const { currentPassword } = req.body;
+      if (!isNonEmptyString(currentPassword)) {
+        res.status(400).json({ error: "كلمة المرور الحالية مطلوبة لتعديل البريد الإلكتروني" });
+        return;
+      }
+      if (!currentAdmin.passwordHash) {
+        res.status(400).json({ error: "لا يمكن تعديل البريد الإلكتروني للحسابات المرتبطة بتسجيل دخول خارجي" });
+        return;
+      }
+      const match = await bcrypt.compare(currentPassword, currentAdmin.passwordHash);
+      if (!match) {
+        res.status(400).json({ error: "كلمة المرور الحالية غير صحيحة" });
+        return;
+      }
       const existing = await prisma.user.findFirst({
         where: { email: normalizedEmail, id: { not: adminId } },
       });
@@ -1223,6 +1338,8 @@ export const updateSuperAdminProfile = async (req: Request, res: Response, next:
       },
     });
 
+    await cacheDelete(`user:${adminId}`);
+
     audit("PROFILE_UPDATE", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, {});
 
     res.json({ message: "تم تحديث البيانات بنجاح", user: updated });
@@ -1246,8 +1363,8 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
       return;
     }
 
-    if (newPassword.length < 8) {
-      res.status(400).json({ error: "يجب ألا تقل كلمة المرور الجديدة عن 8 أحرف" });
+    if (newPassword.length < 12) {
+      res.status(400).json({ error: "يجب ألا تقل كلمة المرور الجديدة عن 12 حرفاً" });
       return;
     }
 
@@ -1269,10 +1386,18 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
 
     const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
-    await prisma.user.update({
-      where: { id: adminId },
-      data: { passwordHash: newHash },
-    });
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: adminId },
+        data: { passwordHash: newHash },
+      }),
+      prisma.refreshToken.updateMany({
+        where: { userId: adminId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+
+    await cacheDelete(`user:${adminId}`);
 
     audit("PROFILE_PASSWORD_CHANGE", { req, actorId: adminId, actorRole: "SUPER_ADMIN" }, {});
 

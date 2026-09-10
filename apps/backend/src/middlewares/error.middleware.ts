@@ -3,7 +3,12 @@ import { env } from "../config/env";
 import { logger } from "../utils/logger";
 import { captureException } from "../utils/sentry";
 
-export const errorHandler = (err: any, req: Request, res: Response, _next: NextFunction): void => {
+interface AppError extends Error {
+  statusCode?: number;
+  status?: number;
+}
+
+export const errorHandler = (err: AppError, req: Request, res: Response, _next: NextFunction): void => {
   const status = err.statusCode || err.status || 500;
   const isServerError = status >= 500;
 

@@ -1,4 +1,5 @@
 import { Request } from "express";
+import { prisma, Prisma } from "@riwaq/database";
 import { logger } from "./logger";
 
 type AuditAction =
@@ -33,6 +34,7 @@ type AuditAction =
   | "LESSON_UNLIKE"
   | "REFUND_REQUEST"
   | "REFUND_APPROVE"
+  | "REFUND_REJECT"
   | "ADMIN_REJECT_SUBSCRIPTION"
   | "STUDENT_STATUS_TOGGLE"
   | "STUDENT_UPDATE"
@@ -95,6 +97,8 @@ export const audit = (
   const ip = context.ip ?? requestContext.ip ?? "unknown";
   const userAgent = context.userAgent ?? requestContext.userAgent ?? "unknown";
 
+  const sanitizedMeta = meta ? sanitizeAuditMeta(meta) : undefined;
+
   logger.info("AUDIT", {
     action,
     actorId,
@@ -102,13 +106,41 @@ export const audit = (
     tenantId,
     ip,
     userAgent,
-    ...(meta ? sanitizeAuditMeta(meta) : {}),
+    ...(sanitizedMeta || {}),
   });
+
+  // Durable append-only trail: stdout alone is lost on log rotation, and a
+  // missing audit record makes payment/tenant decisions unprovable. Persistence
+  // is fire-and-forget so audit logging never blocks or breaks the request.
+  const entityId =
+    sanitizedMeta && typeof sanitizedMeta.entityId === "string" ? sanitizedMeta.entityId : null;
+
+  void prisma.auditLog
+    .create({
+      data: {
+        action,
+        actorId: actorId === "anonymous" ? null : actorId,
+        actorRole,
+        tenantId,
+        entityId,
+        ...(sanitizedMeta ? { metadata: sanitizedMeta as Prisma.InputJsonValue } : {}),
+        ip,
+        userAgent,
+      },
+    })
+    .catch((error: unknown) => {
+      logger.error("Failed to persist audit log", {
+        action,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
 };
 
 const SENSITIVE_AUDIT_KEYS = new Set([
   "password",
   "passwordHash",
+  "currentPassword",
+  "newPassword",
   "token",
   "refreshToken",
   "accessToken",
@@ -135,7 +167,14 @@ const sanitizeAuditMeta = (meta: Record<string, unknown>): Record<string, unknow
   for (const [key, value] of Object.entries(meta)) {
     if (SENSITIVE_AUDIT_KEYS.has(key)) {
       sanitized[key] = "[REDACTED]";
-    } else if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    } else if (Array.isArray(value)) {
+      // Recurse into arrays as well: secrets can be nested inside list values.
+      sanitized[key] = value.map((item) =>
+        typeof item === "object" && item !== null
+          ? sanitizeAuditMeta(item as Record<string, unknown>)
+          : item
+      );
+    } else if (typeof value === "object" && value !== null) {
       sanitized[key] = sanitizeAuditMeta(value as Record<string, unknown>);
     } else {
       sanitized[key] = value;

@@ -25,9 +25,10 @@ router.put("/me", authenticateJWT, updateMe);
 router.post("/me/password", authenticateJWT, changeMyPassword);
 router.post("/forgot-password", authRateLimiter, forgotPassword);
 router.post("/reset-password", authRateLimiter, resetPassword);
-router.get("/csrf", (req, res) => {
-  const token = req.cookies?.riwaq_csrf || res.getHeader("x-csrf-token") || "";
-  res.json({ csrfToken: token });
+router.get("/csrf", (_req, res) => {
+  // The nonce cookie is httpOnly; the client gets the derived token from the
+  // response header set by the CSRF middleware.
+  res.json({ csrfToken: (res.getHeader("x-csrf-token") as string) || "" });
 });
 router.post("/handoff", oauthRateLimiter, redeemHandoff);
 

@@ -160,4 +160,59 @@ describe("Security Hardening Regression Tests", () => {
     });
     assert.ok(tenantBDuplicate, "Tenant B's own receipt should be created");
   });
+
+  it("REGRESSION: email OTPs are stored hashed, never in plaintext", async () => {
+    await resetDatabase();
+    const data = await seedTestData();
+
+    const res = await createAgent()
+      .post("/api/v1/auth/resend-verification")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ email: data.tenantAdminA.email });
+    assert.equal(res.status, 200);
+
+    const stored = await prisma.user.findUnique({
+      where: { id: data.tenantAdminA.id },
+      select: { emailVerifyCode: true },
+    });
+    assert.ok(stored?.emailVerifyCode, "a verification code should have been generated");
+    assert.match(stored!.emailVerifyCode!, /^[a-f0-9]{64}$/, "code must be stored as a sha256 hash");
+  });
+
+  it("REGRESSION: resend-verification cannot clear the OTP lockout", async () => {
+    await resetDatabase();
+    const data = await seedTestData();
+
+    await prisma.user.update({
+      where: { id: data.tenantAdminA.id },
+      data: {
+        emailVerifyLockedUntil: new Date(Date.now() + 10 * 60 * 1000),
+        emailVerifyAttempts: 5,
+      },
+    });
+
+    const res = await createAgent()
+      .post("/api/v1/auth/resend-verification")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ email: data.tenantAdminA.email });
+    assert.equal(res.status, 429, "locked accounts must not receive a new code");
+
+    const after = await prisma.user.findUnique({
+      where: { id: data.tenantAdminA.id },
+      select: { emailVerifyLockedUntil: true, emailVerifyAttempts: true },
+    });
+    assert.equal(after?.emailVerifyAttempts, 5, "attempt counter must be preserved");
+    assert.ok(after?.emailVerifyLockedUntil, "lockout must be preserved");
+  });
+
+  it("REGRESSION: verify-email does not reveal whether an email exists", async () => {
+    await resetDatabase();
+
+    const res = await createAgent()
+      .post("/api/v1/auth/verify-email")
+      .send({ email: "nobody@example.com", code: "123456" });
+
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error, "الكود غير صحيح أو منتهي الصلاحية. اطلب كوداً جديداً.");
+  });
 });

@@ -296,6 +296,64 @@ describe("Adversarial Security Verification", () => {
       assert.equal(failures, 1, "The other concurrent refresh must be rejected as already used");
     });
 
+    it("REGRESSION: replaying a rotated refresh token revokes the whole session family", async () => {
+      await resetDatabase();
+      const data = await seedTestData();
+
+      const agent = createAgent();
+      const loginRes = await agent
+        .post("/api/v1/auth/login")
+        .set("x-tenant-subdomain", data.tenantA.subdomain)
+        .send({ email: data.studentA.email, password: data.studentA.password });
+      assert.equal(loginRes.status, 200);
+
+      const original = extractCookie(loginRes, "riwaq_refresh");
+      assert.ok(original, "Login should set a refresh cookie");
+
+      // Legitimate rotation.
+      const rotatedRes = await request(app).post("/api/v1/auth/refresh").set("Cookie", original);
+      assert.equal(rotatedRes.status, 200);
+      const rotated = extractCookie(rotatedRes, "riwaq_refresh");
+      assert.ok(rotated, "Rotation should issue a new refresh cookie");
+
+      // Replaying the old token is detected as theft...
+      const replayRes = await request(app).post("/api/v1/auth/refresh").set("Cookie", original);
+      assert.equal(replayRes.status, 401);
+
+      // ...and must also invalidate the freshly rotated token.
+      const afterReplay = await request(app).post("/api/v1/auth/refresh").set("Cookie", rotated);
+      assert.equal(afterReplay.status, 401, "The whole session family must be revoked after reuse detection");
+    });
+
+    it("REGRESSION: x-admin-context cannot switch a regular session to the admin cookie", async () => {
+      await resetDatabase();
+      const data = await seedTestData();
+      await createSuperAdmin(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
+
+      const agent = createAgent();
+      await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+      await loginSuperAdmin(agent, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
+
+      // Both cookies now exist in the same jar. The forged header used to make
+      // the server prefer the admin cookie on non-admin routes.
+      const meRes = await agent.get("/api/v1/auth/me").set("x-admin-context", "true");
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.body.user.role, "STUDENT");
+    });
+
+    it("REGRESSION: a regular login clears lingering admin cookies on the same browser", async () => {
+      await resetDatabase();
+      const data = await seedTestData();
+      await createSuperAdmin(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
+
+      const agent = createAgent();
+      await loginSuperAdmin(agent, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
+      await login(agent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+
+      const metricsRes = await agent.get("/api/v1/admin/metrics");
+      assert.equal(metricsRes.status, 401, "admin cookie must not survive a regular login");
+    });
+
     it("REGRESSION: super admin cannot impersonate a suspended teacher", async () => {
       await resetDatabase();
       const data = await seedTestData();

@@ -1,14 +1,16 @@
+import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import { OAuth2Client } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 import { resolveGoogleUser } from "./google.controller";
-import { setAuthCookie, setRefreshCookie } from "../utils/authCookies";
+import { clearAdminAuthCookie, setAuthCookie, setRefreshCookie } from "../utils/authCookies";
 import { createSession } from "../utils/authTokens";
 import { audit } from "../utils/audit";
 import { createHandoffCode } from "../utils/handoff";
 
 const STATE_TTL_SECONDS = 300; // 5 minutes
+const OAUTH_STATE_COOKIE = "riwaq_oauth_state";
 
 const frontendUrl = (): string => env.FRONTEND_URL || "https://riwaq-academy.org";
 
@@ -43,7 +45,8 @@ export const sanitizeRedirectTo = (raw: string | null | undefined, fallback: str
     if (u.protocol !== "http:" && u.protocol !== "https:") return fallback;
     const host = u.hostname;
     const isLocal = host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
-    if (isLocal) return raw;
+    // Loopback redirects are only ever legitimate in explicit development/test.
+    if (isLocal) return env.IS_EXPLICIT_DEV_OR_TEST ? raw : fallback;
 
     const rootDomain = getPlatformRootDomain();
     if (host === rootDomain || host.endsWith(`.${rootDomain}`)) return raw;
@@ -68,9 +71,15 @@ interface OAuthState {
   t?: string; // tenant subdomain (students)
   s?: string; // academy subdomain (new teacher registration)
   a?: string; // academy name (new teacher registration)
+  n?: string; // state nonce bound to the browser cookie
 }
 
 const getGoogleRedirectUri = (req: Request): string => {
+  // Outside explicit dev/test, never derive the redirect URI from client
+  // headers — only the configured value may be used.
+  if (!env.IS_EXPLICIT_DEV_OR_TEST) {
+    return env.GOOGLE_REDIRECT_URI;
+  }
   if (env.GOOGLE_REDIRECT_URI && !env.GOOGLE_REDIRECT_URI.includes("localhost")) {
     return env.GOOGLE_REDIRECT_URI;
   }
@@ -79,7 +88,7 @@ const getGoogleRedirectUri = (req: Request): string => {
   if (typeof host === "string" && !host.includes("localhost") && !host.includes("127.0.0.1")) {
     return `${proto}://${host}/api/v1/auth/google/callback`;
   }
-  return env.GOOGLE_REDIRECT_URI || "https://api.riwaq-academy.org/api/v1/auth/google/callback";
+  return env.GOOGLE_REDIRECT_URI;
 };
 
 /**
@@ -100,12 +109,23 @@ export const googleOAuthStart = async (req: Request, res: Response, next: NextFu
 
     const state: OAuthState = {
       r: sanitizeRedirectTo(String(req.query.redirect_to || ""), fallback),
+      // Bind the signed state to this browser: an attacker who obtains a state
+      // token cannot replay it from another browser session.
+      n: crypto.randomBytes(24).toString("hex"),
     };
     if (typeof req.query.tenant === "string" && req.query.tenant) state.t = req.query.tenant;
     if (typeof req.query.subdomain === "string" && req.query.subdomain) state.s = req.query.subdomain;
     if (typeof req.query.academyName === "string" && req.query.academyName) state.a = req.query.academyName;
 
-    const signedState = jwt.sign(state, env.JWT_SECRET, { expiresIn: STATE_TTL_SECONDS });
+    const signedState = jwt.sign(state, env.JWT_SECRET, { expiresIn: STATE_TTL_SECONDS, algorithm: "HS256" });
+
+    res.cookie(OAUTH_STATE_COOKIE, state.n, {
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: "lax",
+      path: "/api/v1/auth/google",
+      maxAge: STATE_TTL_SECONDS * 1000,
+    });
 
     const params = new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID,
@@ -146,8 +166,21 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
     let stateData: OAuthState;
     try {
       if (typeof state !== "string" || !state) throw new Error("missing state");
-      stateData = jwt.verify(state, env.JWT_SECRET) as OAuthState;
+      stateData = jwt.verify(state, env.JWT_SECRET, { algorithms: ["HS256"] }) as OAuthState;
     } catch {
+      redirectWithError(res, fallback, "invalid_google_state");
+      return;
+    }
+
+    // The state must be bound to the browser that started the flow.
+    const stateCookie = req.cookies?.[OAUTH_STATE_COOKIE];
+    res.clearCookie(OAUTH_STATE_COOKIE, { path: "/api/v1/auth/google" });
+    if (
+      !stateData.n ||
+      typeof stateCookie !== "string" ||
+      stateCookie.length !== stateData.n.length ||
+      !crypto.timingSafeEqual(Buffer.from(stateCookie), Buffer.from(stateData.n))
+    ) {
       redirectWithError(res, fallback, "invalid_google_state");
       return;
     }
@@ -211,6 +244,7 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
 
       const { user } = result;
       const { accessToken, refreshToken } = await createSession(user);
+      clearAdminAuthCookie(res);
       setAuthCookie(res, accessToken);
       setRefreshCookie(res, refreshToken);
 

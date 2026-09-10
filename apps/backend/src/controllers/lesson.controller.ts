@@ -2,10 +2,12 @@ import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { getParam, getTenantId, isNonEmptyString } from "../utils/request";
+import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength } from "../utils/request";
 import { env } from "../config/env";
+import { getPlanLimits } from "../config/plans";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
+import { verifyUploadedObject } from "../utils/uploadVerification";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
 import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
@@ -32,13 +34,6 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const streamCacheKey = `stream:${userId || "guest"}:${lessonId}`;
-    const cachedStream = cacheGet<{ streamUrl: string }>(streamCacheKey);
-    if (cachedStream) {
-      res.json(cachedStream);
-      return;
-    }
-
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId },
       select: {
@@ -49,7 +44,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         module: {
           select: {
             courseId: true,
-            course: { select: { price: true } },
+            course: { select: { price: true, deletedAt: true } },
           },
         },
       },
@@ -60,10 +55,24 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       return;
     }
 
-    // Check user suspension if logged in
-    if (userId) {
+    // Soft-deleted courses must stop streaming immediately.
+    if (lesson.module.course?.deletedAt) {
+      res.status(404).json({ error: "Lesson not found or no video content available." });
+      return;
+    }
+
+    // SEC: Cross-tenant isolation for authenticated users.
+    // If logged in, verify the user belongs to this tenant before granting
+    // any staff/admin privileges. Cross-tenant users are treated as guests.
+    const userTenantId = req.user?.tenantId;
+    const isCrossTenant = userId && userTenantId && userTenantId !== tenantId;
+    const effectiveRole = isCrossTenant ? undefined : userRole;
+    const effectiveUserId = isCrossTenant ? undefined : userId;
+
+    // Check user suspension if logged in AND belongs to this tenant
+    if (effectiveUserId) {
       const studentUser = await prisma.user.findFirst({
-        where: { id: userId, tenantId },
+        where: { id: effectiveUserId, tenantId },
         select: { isSuspended: true, role: true },
       });
 
@@ -80,15 +89,15 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
 
     // Free preview lessons or free courses (price = 0) are accessible to all non-suspended users
     if (!lesson.isFreePreview && !isCourseFree) {
-      if (!userId || !userRole) {
+      if (!effectiveUserId || !effectiveRole) {
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
         return;
       }
 
-      if (userRole === "STUDENT") {
+      if (effectiveRole === "STUDENT") {
         const enrollment = await prisma.enrollment.findFirst({
           where: {
-            studentId: userId,
+            studentId: effectiveUserId,
             courseId: lesson.module.courseId,
             tenantId,
             status: "ACTIVE",
@@ -99,14 +108,26 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
           res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
           return;
         }
-      } else if (!["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(userRole)) {
+      } else if (!["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(effectiveRole)) {
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
         return;
       }
     }
 
-    // YouTube URLs: return streamUrl directly for the secure player wrapper
+    // YouTube URLs: return streamUrl directly for the secure player wrapper.
+    // The plan gate is enforced here as well, otherwise a tenant that
+    // downgraded keeps streaming YouTube lessons configured on a higher plan.
     if (isYouTubeUrl(lesson.videoUrl)) {
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plan: true },
+      });
+      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
+        res.status(403).json({
+          error: "فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية. يرجى التواصل مع إدارة الأكاديمية.",
+        });
+        return;
+      }
       res.json({ streamUrl: lesson.videoUrl, isYouTube: true });
       return;
     }
@@ -126,6 +147,13 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     const videoValidation = validateVideoUrl(lesson.videoUrl, tenantId);
     if (!videoValidation.valid) {
       res.status(400).json({ error: videoValidation.error });
+      return;
+    }
+
+    const streamCacheKey = `stream:${effectiveUserId || "guest"}:${lessonId}`;
+    const cachedStream = cacheGet<{ streamUrl: string }>(streamCacheKey);
+    if (cachedStream) {
+      res.json(cachedStream);
       return;
     }
 
@@ -161,6 +189,11 @@ export const addAttachment = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
+    if (!isWithinMaxLength(title, 300) || !isWithinMaxLength(fileUrl, 2048)) {
+      res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
     // Only tenant-owned attachment keys (or valid external http(s) URLs) may
     // be stored. This prevents both cross-tenant object keys and leaking
     // other purposes' objects (e.g. receipts) into lesson attachments.
@@ -173,6 +206,15 @@ export const addAttachment = async (req: Request, res: Response, next: NextFunct
     if (isExternalUrl && !isValidHttpUrl(trimmedFileUrl)) {
       res.status(400).json({ error: "Invalid attachment URL." });
       return;
+    }
+
+    // Verify direct-upload size for tenant-hosted objects (50 MB cap).
+    if (!isExternalUrl) {
+      const objectCheck = await verifyUploadedObject(trimmedFileUrl, { maxBytes: 50 * 1024 * 1024 });
+      if (!objectCheck.ok) {
+        res.status(400).json({ error: objectCheck.error });
+        return;
+      }
     }
 
     const lesson = await prisma.lesson.findFirst({
@@ -219,11 +261,34 @@ export const deleteAttachment = async (req: Request, res: Response, next: NextFu
       return;
     }
 
-    // TODO: Consider deleting the file from S3 as well here, if needed.
+    // Best-effort S3 file deletion. Object keys are only ever derived from
+    // stored *keys*, never from an external URL — otherwise a crafted URL like
+    // https://evil/tenants/<tid>/attachments/x would delete arbitrary objects.
+    if (existing.fileUrl) {
+      try {
+        const isExternalUrl = existing.fileUrl.startsWith("http://") || existing.fileUrl.startsWith("https://");
+        const objectKey = isExternalUrl ? null : existing.fileUrl.replace(/^\//, "");
 
-    await prisma.attachment.delete({
-      where: { id: attachmentId },
+        if (objectKey && isTenantObjectKey(objectKey, tenantId, "attachments")) {
+          const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
+          await s3Client.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: objectKey }));
+        }
+      } catch (s3Err) {
+        // Log but don't block the DB deletion — the file may already be gone
+        logger.error("[S3 Attachment Delete] Best-effort cleanup failed", {
+          error: s3Err instanceof Error ? s3Err.message : String(s3Err),
+        });
+      }
+    }
+
+    const { count } = await prisma.attachment.deleteMany({
+      where: { id: attachmentId, tenantId },
     });
+
+    if (count === 0) {
+      res.status(404).json({ error: "Attachment not found." });
+      return;
+    }
 
     res.json({ message: "Attachment deleted" });
   } catch (error) {

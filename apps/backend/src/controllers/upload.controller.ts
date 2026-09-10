@@ -5,12 +5,14 @@ import {
   UploadPartCommand,
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
+  DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { prisma } from "@riwaq/database";
 import crypto from "crypto";
 import { getTenantId, isNonEmptyString } from "../utils/request";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
+import { verifyUploadedObject } from "../utils/uploadVerification";
 import {
   isValidFileSize,
   isValidReceiptUpload,
@@ -42,13 +44,16 @@ interface PresignedUrlRequest {
 
 export const generateUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
-    const { fileName, fileType: rawFileType, fileSize } = req.body as PresignedUrlRequest;
+    const rawFileName = (req.body?.fileName || req.body?.filename) as string;
+    const rawFileType = (req.body?.fileType || req.body?.contentType) as string;
+    const rawFileSize = req.body?.fileSize !== undefined ? req.body?.fileSize : req.body?.filesize !== undefined ? req.body?.filesize : req.body?.size;
 
-    if (!isNonEmptyString(fileName) || !isNonEmptyString(rawFileType)) {
+    if (!isNonEmptyString(rawFileName) || !isNonEmptyString(rawFileType)) {
       res.status(400).json({ error: "fileName and fileType are required." });
       return;
     }
 
+    const fileName = rawFileName;
     const fileType = normalizeMimeType(fileName, rawFileType);
     const validation = isValidReceiptUpload(fileName, fileType);
     if (!validation.valid) {
@@ -56,6 +61,7 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
       return;
     }
 
+    const fileSize = Number(rawFileSize);
     if (!isValidFileSize(fileSize, MAX_RECEIPT_SIZE_BYTES)) {
       res.status(400).json({ error: "Receipt file size is required and must be between 1 byte and 10 MB." });
       return;
@@ -95,33 +101,35 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
 
 export const generateAvatarUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
-    const { fileName, fileType, fileSize } = req.body as PresignedUrlRequest;
+    const rawFileName = (req.body.fileName || req.body.filename) as string | undefined;
+    const rawFileType = (req.body.fileType || req.body.contentType) as string | undefined;
+    const rawFileSize = req.body.fileSize !== undefined ? Number(req.body.fileSize) : undefined;
 
-    if (!isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+    if (!isNonEmptyString(rawFileName) || !isNonEmptyString(rawFileType)) {
       res.status(400).json({ error: "fileName and fileType are required." });
       return;
     }
 
-    if (!ALLOWED_AVATAR_MIME_TYPES.includes(fileType as (typeof ALLOWED_AVATAR_MIME_TYPES)[number])) {
+    if (!ALLOWED_AVATAR_MIME_TYPES.includes(rawFileType as (typeof ALLOWED_AVATAR_MIME_TYPES)[number])) {
       res.status(400).json({ error: "Invalid image type. Only JPG, PNG, and WEBP are allowed." });
       return;
     }
 
-    if (!isValidFileSize(fileSize, MAX_AVATAR_SIZE_BYTES)) {
-      res.status(400).json({ error: "Avatar file size is required and must be between 1 byte and 5 MB." });
+    if (rawFileSize !== undefined && !isValidFileSize(rawFileSize, MAX_AVATAR_SIZE_BYTES)) {
+      res.status(400).json({ error: "Avatar file size must be between 1 byte and 5 MB." });
       return;
     }
 
     const tenantId = req.tenant?.id || req.user?.tenantId;
     const userId = req.user?.id || "unknown";
     const objectKey = tenantId
-      ? `tenants/${tenantId}/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`
-      : `platform/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+      ? `tenants/${tenantId}/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(rawFileName)}`
+      : `platform/avatars/${userId}/${crypto.randomUUID()}-${sanitizeFileName(rawFileName)}`;
 
     const command = new PutObjectCommand({
       Bucket: S3_BUCKET,
       Key: objectKey,
-      ContentType: fileType,
+      ContentType: rawFileType,
       Metadata: {
         ...(tenantId ? { tenantId } : {}),
         uploadedBy: userId,
@@ -221,7 +229,7 @@ export const generateVideoUploadUrl = async (req: Request, res: Response, _next:
     }
 
     const course = await prisma.course.findFirst({
-      where: { id: courseId, tenantId },
+      where: { id: courseId, tenantId, deletedAt: null },
       select: { id: true, tenantId: true },
     });
     if (!course) {
@@ -270,6 +278,19 @@ export const generateAttachmentUploadUrl = async (req: Request, res: Response, _
 
     // Case 1: Lesson attachment (when lessonId is provided)
     if (isNonEmptyString(lessonId)) {
+      // SEC: Only staff with manage_courses permission can upload lesson attachments
+      const role = req.user?.role;
+      if (role === "STUDENT") {
+        res.status(403).json({ error: "ليس لديك صلاحية رفع مرفقات الدروس." });
+        return;
+      }
+      if (role === "INSTRUCTOR") {
+        const perms: string[] = (req.user as any)?.permissions ?? [];
+        if (!perms.includes("manage_courses")) {
+          res.status(403).json({ error: "ليس لديك صلاحية رفع مرفقات الدروس." });
+          return;
+        }
+      }
       const validation = isValidAttachmentUpload(fileName, fileType);
       if (!validation.valid) {
         res.status(400).json({ error: validation.error });
@@ -382,8 +403,8 @@ export const handleLocalDirectUpload = async (req: Request, res: Response): Prom
 
   const maxBytes = Number(maxBytesParam);
 
-  // Prevent directory traversal but allow subdirectories
-  if (!key || key.includes("..") || key.startsWith("/") || key.includes("\\") || !key.startsWith("tenants/")) {
+  // Prevent directory traversal but allow subdirectories under tenants/ and platform/
+  if (!key || key.includes("..") || key.startsWith("/") || key.includes("\\") || (!key.startsWith("tenants/") && !key.startsWith("platform/"))) {
     res.status(400).json({ error: "Invalid key" });
     return;
   }
@@ -468,7 +489,7 @@ export const initiateMultipartUpload = async (req: Request, res: Response, _next
     }
 
     const course = await prisma.course.findFirst({
-      where: { id: courseId, tenantId },
+      where: { id: courseId, tenantId, deletedAt: null },
       select: { id: true, tenantId: true },
     });
     if (!course) {
@@ -583,6 +604,24 @@ export const completeMultipartUpload = async (req: Request, res: Response, _next
     });
 
     await s3Client.send(completeCmd);
+
+    // The presigned parts cannot bound the total size; verify the assembled
+    // object before telling the client the video is ready.
+    const objectCheck = await verifyUploadedObject(key, {
+      maxBytes: MAX_VIDEO_SIZE_BYTES,
+      allowedContentTypes: ["video/*"],
+    });
+    if (!objectCheck.ok) {
+      try {
+        await s3Client.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key }));
+      } catch (cleanupError) {
+        logger.error("[S3 Multipart Complete] Failed to clean up invalid object", {
+          error: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+        });
+      }
+      res.status(400).json({ error: objectCheck.error });
+      return;
+    }
 
     res.json({
       message: "Multipart upload completed successfully.",

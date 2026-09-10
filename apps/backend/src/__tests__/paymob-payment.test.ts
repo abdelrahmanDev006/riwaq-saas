@@ -5,6 +5,55 @@ import crypto from "crypto";
 import { prisma, resetDatabase, seedTestData, createAgent, login } from "./setup";
 import { verifyPaymobHmac } from "../utils/paymob.service";
 
+const paymobHmac = (obj: any, secret: string): string => {
+  const getVal = (v: any) =>
+    v === undefined || v === null ? "" : typeof v === "boolean" ? (v ? "true" : "false") : String(v);
+  const concat =
+    getVal(obj.amount_cents) +
+    getVal(obj.created_at) +
+    getVal(obj.currency) +
+    getVal(obj.error_occured) +
+    getVal(obj.has_parent_transaction) +
+    getVal(obj.id) +
+    getVal(obj.integration_id) +
+    getVal(obj.is_3d_secure) +
+    getVal(obj.is_auth) +
+    getVal(obj.is_capture) +
+    getVal(obj.is_refunded) +
+    getVal(obj.is_standalone_payment) +
+    getVal(obj.is_voided) +
+    getVal(obj.order?.id) +
+    getVal(obj.owner) +
+    getVal(obj.pending) +
+    getVal(obj.source_data?.pan) +
+    getVal(obj.source_data?.sub_type) +
+    getVal(obj.source_data?.type) +
+    getVal(obj.success);
+  return crypto.createHmac("sha512", secret).update(concat).digest("hex");
+};
+
+const buildTransaction = (overrides: Record<string, unknown> = {}) => ({
+  id: 55443322,
+  pending: false,
+  amount_cents: 10000,
+  success: true,
+  is_auth: false,
+  is_capture: false,
+  is_standalone_payment: true,
+  is_voided: false,
+  is_refunded: false,
+  is_3d_secure: true,
+  integration_id: 1234,
+  has_parent_transaction: false,
+  order: { id: "ORDER_DEFAULT" },
+  owner: 1010,
+  created_at: "2026-08-26T20:00:00.000Z",
+  currency: "EGP",
+  error_occured: false,
+  source_data: { pan: "1234", sub_type: "Visa", type: "card" },
+  ...overrides,
+});
+
 describe("Paymob Payment Gateway Integration", () => {
   beforeEach(async () => {
     await resetDatabase();
@@ -249,6 +298,204 @@ describe("Paymob Payment Gateway Integration", () => {
         .send(webhookPayload);
       assert.equal(dupRes.status, 200);
       assert.equal(dupRes.body.status, "already_approved");
+    });
+
+    it("rejects a captured webhook replayed with a swapped receiptId", async () => {
+      const seed = await seedTestData();
+      const hmacSecret = "tenant_hmac_secret_key_12345";
+      await prisma.tenant.update({
+        where: { id: seed.tenantA.id },
+        data: { paymobEnabled: true, paymobHmacSecret: hmacSecret, paymobSecretKey: "test_secret_key" },
+      });
+
+      const receiptA = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "PENDING",
+          paymobOrderId: "ORDER_SWAP_A",
+          idempotencyKey: "swap-a",
+        },
+      });
+
+      const receiptB = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "PENDING",
+          paymobOrderId: "ORDER_SWAP_B",
+          idempotencyKey: "swap-b",
+        },
+      });
+
+      // Attacker has a genuine signed payload for ORDER_SWAP_A and only changes
+      // the unsigned query-string receiptId to target receipt B.
+      const obj = buildTransaction({ order: { id: "ORDER_SWAP_A" } });
+      const hmac = paymobHmac(obj, hmacSecret);
+
+      const res = await createAgent()
+        .post(`/api/v1/payments/paymob/webhook?receiptId=${receiptB.id}&hmac=${hmac}`)
+        .send({ type: "TRANSACTION", obj });
+
+      assert.equal(res.status, 400);
+      const [aAfter, bAfter] = await Promise.all([
+        prisma.paymentReceipt.findUnique({ where: { id: receiptA.id } }),
+        prisma.paymentReceipt.findUnique({ where: { id: receiptB.id } }),
+      ]);
+      assert.equal(aAfter?.status, "PENDING");
+      assert.equal(bAfter?.status, "PENDING");
+    });
+
+    it("rejects a webhook with a missing HMAC signature", async () => {
+      const seed = await seedTestData();
+      await prisma.tenant.update({
+        where: { id: seed.tenantA.id },
+        data: { paymobEnabled: true, paymobHmacSecret: "some_tenant_secret", paymobSecretKey: "test_secret_key" },
+      });
+
+      const receipt = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "PENDING",
+          paymobOrderId: "ORDER_NO_HMAC",
+        },
+      });
+
+      const obj = buildTransaction({ order: { id: "ORDER_NO_HMAC" } });
+      const res = await createAgent()
+        .post("/api/v1/payments/paymob/webhook")
+        .send({ type: "TRANSACTION", obj });
+
+      assert.equal(res.status, 401);
+      const after = await prisma.paymentReceipt.findUnique({ where: { id: receipt.id } });
+      assert.equal(after?.status, "PENDING");
+    });
+
+    it("fails closed when no HMAC secret is configured anywhere", async () => {
+      const seed = await seedTestData();
+      const receipt = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "PENDING",
+          paymobOrderId: "ORDER_NO_SECRET",
+        },
+      });
+
+      const obj = buildTransaction({ order: { id: "ORDER_NO_SECRET" } });
+      const res = await createAgent()
+        .post("/api/v1/payments/paymob/webhook?hmac=deadbeef")
+        .send({ type: "TRANSACTION", obj });
+
+      // 500 when nothing is configured, 401 when only the platform fallback
+      // secret exists — never a 2xx approval.
+      assert.ok([401, 500].includes(res.status), `unexpected status ${res.status}`);
+      const after = await prisma.paymentReceipt.findUnique({ where: { id: receipt.id } });
+      assert.equal(after?.status, "PENDING");
+    });
+
+    it("processes a refund callback: marks receipt REFUNDED and suspends enrollment", async () => {
+      const seed = await seedTestData();
+      const hmacSecret = "tenant_hmac_secret_key_12345";
+      await prisma.tenant.update({
+        where: { id: seed.tenantA.id },
+        data: { paymobEnabled: true, paymobHmacSecret: hmacSecret, paymobSecretKey: "test_secret_key" },
+      });
+
+      await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "PENDING",
+          paymobOrderId: "ORDER_REFUND",
+        },
+      });
+
+      const agent = createAgent();
+
+      // 1) Approve through a genuine success callback.
+      const successObj = buildTransaction({ order: { id: "ORDER_REFUND" } });
+      const successRes = await agent
+        .post(`/api/v1/payments/paymob/webhook?hmac=${paymobHmac(successObj, hmacSecret)}`)
+        .send({ type: "TRANSACTION", obj: successObj });
+      assert.equal(successRes.status, 200);
+      assert.equal(successRes.body.status, "approved");
+
+      // 2) Refund callback must reverse the approval.
+      const refundObj = buildTransaction({
+        order: { id: "ORDER_REFUND" },
+        is_refunded: true,
+        success: true,
+      });
+      const refundRes = await agent
+        .post(`/api/v1/payments/paymob/webhook?hmac=${paymobHmac(refundObj, hmacSecret)}`)
+        .send({ type: "TRANSACTION", obj: refundObj });
+      assert.equal(refundRes.status, 200);
+      assert.equal(refundRes.body.status, "refunded");
+
+      const receipt = await prisma.paymentReceipt.findFirst({ where: { paymobOrderId: "ORDER_REFUND" } });
+      assert.equal(receipt?.status, "REFUNDED");
+
+      const enrollment = await prisma.enrollment.findFirst({
+        where: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id },
+      });
+      assert.equal(enrollment?.status, "SUSPENDED");
+    });
+
+    it("does not let a late decline callback overwrite an approved receipt", async () => {
+      const seed = await seedTestData();
+      const hmacSecret = "tenant_hmac_secret_key_12345";
+      await prisma.tenant.update({
+        where: { id: seed.tenantA.id },
+        data: { paymobEnabled: true, paymobHmacSecret: hmacSecret, paymobSecretKey: "test_secret_key" },
+      });
+
+      const receipt = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          tenantId: seed.tenantA.id,
+          amount: 100,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "APPROVED",
+          paymobOrderId: "ORDER_LATE_DECLINE",
+        },
+      });
+
+      const declineObj = buildTransaction({
+        order: { id: "ORDER_LATE_DECLINE" },
+        success: false,
+      });
+      const res = await createAgent()
+        .post(`/api/v1/payments/paymob/webhook?hmac=${paymobHmac(declineObj, hmacSecret)}`)
+        .send({ type: "TRANSACTION", obj: declineObj });
+
+      assert.equal(res.status, 200);
+      assert.equal(res.body.status, "already_approved");
+      const after = await prisma.paymentReceipt.findUnique({ where: { id: receipt.id } });
+      assert.equal(after?.status, "APPROVED");
     });
 
     it("verifies payment verification endpoint for student callback", async () => {

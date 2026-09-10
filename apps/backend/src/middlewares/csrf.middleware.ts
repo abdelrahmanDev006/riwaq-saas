@@ -1,37 +1,63 @@
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
+import { env } from "../config/env";
 import { getPlatformRootDomain } from "../utils/handoff";
+import { isOriginAllowed } from "../utils/origin";
 
-const CSRF_COOKIE_NAME = "riwaq_csrf";
 const CSRF_HEADER_NAME = "x-csrf-token";
-const TOKEN_LENGTH = 32;
+// The nonce is httpOnly and host-only: client JavaScript never needs to read
+// it, and sibling tenant subdomains cannot read it via document.cookie.
+const CSRF_NONCE_COOKIE_NAME = "riwaq_csrf_nonce";
+const LEGACY_CSRF_COOKIE_NAME = "riwaq_csrf";
+const NONCE_BYTES = 32;
+const NONCE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * SEC-04: Double Submit Cookie CSRF Protection
+ * CSRF protection = signed double-submit + origin allowlist.
  *
- * How it works:
- * 1. On every response, we set a non-httpOnly cookie with a random CSRF token
- * 2. The frontend reads this cookie and sends it back as a header (x-csrf-token)
- * 3. On state-changing requests (POST/PUT/DELETE/PATCH), we verify that the
- *    header value matches the cookie value
+ * 1. Every response ensures an httpOnly, host-only `riwaq_csrf_nonce` cookie.
+ * 2. The client receives `HMAC(nonce)` through the `x-csrf-token` response
+ *    header (also available via GET /auth/csrf).
+ * 3. Unsafe requests must echo the token; the server recomputes the HMAC from
+ *    the cookie and compares in constant time.
  *
- * Why this works:
- * - An attacker on evil.com cannot read cookies from riwaq.com (Same-Origin Policy)
- * - So they can't set the correct x-csrf-token header
- * - Combined with SameSite=lax cookies, this provides defense-in-depth
+ * Because the token is an HMAC and the nonce is httpOnly, a leaked token from
+ * logs or a sibling origin cannot be reused to mint new tokens, and rotating
+ * or clearing the nonce immediately invalidates every issued token.
  */
 
-// Paths exempt from CSRF verification (e.g. OAuth callbacks from external providers)
+// Paths exempt from CSRF verification (OAuth provider callbacks and signed
+// external payment webhooks, which carry their own authentication).
 const EXEMPT_PATHS = new Set([
   "/api/v1/auth/google/callback",
+  "/api/v1/payments/paymob/webhook",
 ]);
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const isTest = process.env.NODE_ENV === "test";
 
-const generateToken = (): string =>
-  crypto.randomBytes(TOKEN_LENGTH).toString("hex");
+// Purpose-bound key derived from the JWT secret so CSRF tokens can never be
+// confused with session tokens even if both are exposed.
+const csrfKey = crypto.createHmac("sha256", env.JWT_SECRET).update("riwaq-csrf-v1").digest();
+
+const deriveToken = (nonce: string): string =>
+  crypto.createHmac("sha256", csrfKey).update(nonce).digest("hex");
+
+const timingSafeEqualString = (a: string, b: string): boolean => {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+};
+
+const clearLegacyCookie = (res: Response): void => {
+  const rootDomain = getPlatformRootDomain();
+  res.clearCookie(LEGACY_CSRF_COOKIE_NAME, { path: "/" });
+  if (rootDomain && !rootDomain.includes("localhost") && !rootDomain.includes("127.0.0.1")) {
+    res.clearCookie(LEGACY_CSRF_COOKIE_NAME, { path: "/", domain: `.${rootDomain}` });
+    res.clearCookie(LEGACY_CSRF_COOKIE_NAME, { path: "/", domain: rootDomain });
+  }
+};
 
 export const csrfProtection = (req: Request, res: Response, next: NextFunction): void => {
   // CSRF protection is a browser-level defense; skip in test environment
@@ -41,30 +67,38 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     return;
   }
 
-  const rootDomain = getPlatformRootDomain();
-  const isLocal = !rootDomain || rootDomain.includes("localhost") || rootDomain.includes("127.0.0.1");
-  const cookieDomain = isLocal ? undefined : `.${rootDomain}`;
-
-  // Always ensure a CSRF cookie is set so the frontend can read it across subdomains
-  let csrfCookie = req.cookies?.[CSRF_COOKIE_NAME];
-  if (!csrfCookie) {
-    csrfCookie = generateToken();
-    res.cookie(CSRF_COOKIE_NAME, csrfCookie, {
-      httpOnly: false,  // Frontend needs to read this
-      secure: process.env.NODE_ENV === "production",
+  let nonce = req.cookies?.[CSRF_NONCE_COOKIE_NAME];
+  if (!nonce || typeof nonce !== "string") {
+    nonce = crypto.randomBytes(NONCE_BYTES).toString("hex");
+    res.cookie(CSRF_NONCE_COOKIE_NAME, nonce, {
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
       sameSite: "lax",
       path: "/",
-      ...(cookieDomain ? { domain: cookieDomain } : {}),
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      // Host-only by default. Only shared when COOKIE_DOMAIN is explicitly set.
+      ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
+      maxAge: NONCE_MAX_AGE_MS,
     });
   }
 
-  // Also expose the CSRF token via response header
-  res.setHeader(CSRF_HEADER_NAME, csrfCookie);
+  const token = deriveToken(nonce);
+  res.setHeader(CSRF_HEADER_NAME, token);
 
-  // Safe methods and exempt paths skip verification
+  // Remove the legacy domain-wide token cookie on sight.
+  if (req.cookies?.[LEGACY_CSRF_COOKIE_NAME]) {
+    clearLegacyCookie(res);
+  }
+
   if (SAFE_METHODS.has(req.method) || EXEMPT_PATHS.has(req.path)) {
     next();
+    return;
+  }
+
+  // Origin allowlist: reject browser requests coming from origins that are not
+  // part of the platform (or the configured CORS list).
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && origin.length > 0 && !isOriginAllowed(origin)) {
+    res.status(403).json({ error: "CSRF token missing or invalid." });
     return;
   }
 
@@ -75,11 +109,7 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     return;
   }
 
-  // SEC-07: Use timing-safe comparison to prevent timing side-channel attacks
-  // that could leak the token value byte-by-byte.
-  const headerBuf = Buffer.from(headerToken);
-  const cookieBuf = Buffer.from(csrfCookie);
-  if (headerBuf.length !== cookieBuf.length || !crypto.timingSafeEqual(headerBuf, cookieBuf)) {
+  if (!timingSafeEqualString(headerToken, token)) {
     res.status(403).json({ error: "CSRF token missing or invalid." });
     return;
   }

@@ -4,10 +4,19 @@ import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength, normalizeEmail, LENGTH_LIMITS } from "../utils/request";
 import { audit } from "../utils/audit";
 import { getPlanLimits } from "../config/plans";
+import { cacheDelete } from "../utils/cache";
 
 const BCRYPT_ROUNDS = 12;
 const MIN_PASSWORD_LENGTH = 8;
 const INSTRUCTOR_PLAN_GATE = "إدارة فريق المعلمين والمحاضرين متاحة ابتداءً من الباقة الأساسية (BASIC). يرجى ترقية باقتك للاستفادة من الميزة.";
+
+export const VALID_INSTRUCTOR_PERMISSIONS = [
+  "manage_courses",
+  "manage_quizzes",
+  "manage_payments",
+  "view_students",
+  "manage_coupons",
+];
 
 export const assertInstructorsAllowed = async (tenantId: string): Promise<boolean> => {
   const tenant = await prisma.tenant.findUnique({
@@ -51,6 +60,7 @@ export const getTenantInstructors = async (req: Request, res: Response, next: Ne
         email: true,
         phone: true,
         avatarUrl: true,
+        permissions: true,
         isSuspended: true,
         createdAt: true,
         updatedAt: true,
@@ -88,7 +98,7 @@ export const createTenantInstructor = async (req: Request, res: Response, next: 
       return;
     }
 
-    const { firstName, lastName, email, password, phone } = req.body;
+    const { firstName, lastName, email, password, phone, permissions } = req.body;
 
     if (!isNonEmptyString(firstName) || !isNonEmptyString(lastName) || !isNonEmptyString(email) || !isNonEmptyString(password)) {
       res.status(400).json({ error: "الاسم الأول، واسم العائلة، والبريد الإلكتروني، وكلمة المرور مطلوبة." });
@@ -128,6 +138,11 @@ export const createTenantInstructor = async (req: Request, res: Response, next: 
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
+    // Filter valid permissions or default to all permissions if not provided
+    const validPermissions = Array.isArray(permissions)
+      ? permissions.filter((p: string) => VALID_INSTRUCTOR_PERMISSIONS.includes(p))
+      : VALID_INSTRUCTOR_PERMISSIONS;
+
     const instructor = await prisma.user.create({
       data: {
         email: cleanEmail,
@@ -136,6 +151,7 @@ export const createTenantInstructor = async (req: Request, res: Response, next: 
         lastName: lastName.trim(),
         phone: phone ? phone.trim() : null,
         role: "INSTRUCTOR",
+        permissions: validPermissions,
         tenantId,
         emailVerifiedAt: new Date(),
       },
@@ -146,6 +162,7 @@ export const createTenantInstructor = async (req: Request, res: Response, next: 
         email: true,
         phone: true,
         avatarUrl: true,
+        permissions: true,
         isSuspended: true,
         createdAt: true,
       },
@@ -159,6 +176,7 @@ export const createTenantInstructor = async (req: Request, res: Response, next: 
     }, {
       instructorId: instructor.id,
       instructorEmail: instructor.email,
+      permissions: validPermissions,
     });
 
     res.status(201).json({
@@ -189,7 +207,7 @@ export const updateTenantInstructor = async (req: Request, res: Response, next: 
       return;
     }
 
-    const { firstName, lastName, phone, isSuspended, password } = req.body;
+    const { firstName, lastName, phone, isSuspended, password, permissions } = req.body;
 
     const dataToUpdate: any = {};
 
@@ -215,6 +233,10 @@ export const updateTenantInstructor = async (req: Request, res: Response, next: 
         return;
       }
       dataToUpdate.phone = phone ? phone.trim() : null;
+    }
+
+    if (Array.isArray(permissions)) {
+      dataToUpdate.permissions = permissions.filter((p: string) => VALID_INSTRUCTOR_PERMISSIONS.includes(p));
     }
 
     if (typeof isSuspended === "boolean") {
@@ -245,11 +267,14 @@ export const updateTenantInstructor = async (req: Request, res: Response, next: 
         email: true,
         phone: true,
         avatarUrl: true,
+        permissions: true,
         isSuspended: true,
         createdAt: true,
         updatedAt: true,
       },
     });
+
+    cacheDelete(`user:${instructorId}`);
 
     audit("INSTRUCTOR_UPDATE", {
       req,
@@ -301,6 +326,8 @@ export const deleteTenantInstructor = async (req: Request, res: Response, next: 
     await prisma.refreshToken.deleteMany({
       where: { userId: instructorId },
     });
+
+    cacheDelete(`user:${instructorId}`);
 
     audit("INSTRUCTOR_DELETE", {
       req,

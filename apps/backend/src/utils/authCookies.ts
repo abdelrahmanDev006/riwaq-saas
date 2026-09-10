@@ -8,7 +8,18 @@ export const REFRESH_COOKIE_NAME = "riwaq_refresh";
 export const ADMIN_REFRESH_COOKIE_NAME = "riwaq_admin_refresh";
 export const IMPERSONATION_REFRESH_JTI_COOKIE_NAME = "riwaq_impersonate_refresh_jti";
 
-const ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes
+// Parse JWT_ACCESS_EXPIRES_IN (e.g. "15m", "4h") into milliseconds for the
+// cookie maxAge so they expire in sync.  Falls back to 15 minutes.
+const parseAccessTokenMaxAge = (): number => {
+  const raw = process.env.JWT_ACCESS_EXPIRES_IN || "15m";
+  const match = raw.trim().match(/^(\d+)\s*([smhd])$/i);
+  if (!match) return 15 * 60 * 1000;
+  const amount = parseInt(match[1], 10);
+  const unit: Record<string, number> = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+  return amount * (unit[match[2].toLowerCase()] || 60_000);
+};
+
+const ACCESS_TOKEN_MAX_AGE_MS = parseAccessTokenMaxAge();
 
 const cookieOptions = (maxAge?: number): CookieOptions => ({
   httpOnly: true,
@@ -34,18 +45,17 @@ export const getRequestToken = (req: Request): string | undefined => {
   const authHeader = req.headers.authorization;
   const bearer = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
 
+  // Credential selection is based purely on the route: the client-controlled
+  // `x-admin-context` header no longer influences which cookie is trusted.
   const isAdminRoute = req.baseUrl.includes("/admin");
-  const isAdminContext = req.headers["x-admin-context"] === "true";
-
   if (isAdminRoute) {
     if (req.path.includes("/login")) return bearer;
     return bearer || getCookie(req, ADMIN_AUTH_COOKIE_NAME);
   }
 
-  if (isAdminContext) {
-    return bearer || getCookie(req, ADMIN_AUTH_COOKIE_NAME) || getCookie(req, AUTH_COOKIE_NAME);
-  }
-
+  // Super-admin fallback exists so the admin panel can read platform-wide
+  // resources (support tickets, uploads, /auth/me). The regular user cookie
+  // always wins when both are present.
   return bearer || getCookie(req, AUTH_COOKIE_NAME) || getCookie(req, ADMIN_AUTH_COOKIE_NAME);
 };
 

@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
-import { getPagination, getParam, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail, paginationMeta } from "../utils/request";
+import { getPagination, getParam, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
+import { withPresignedReceipt } from "../utils/presign";
+import { cacheDelete } from "../utils/cache";
 
 const safeStudentSelect = {
   id: true,
@@ -108,6 +110,8 @@ export const toggleStudentStatus = async (req: Request, res: Response, next: Nex
       return;
     }
 
+    cacheDelete(`user:${studentId}`);
+
     audit("STUDENT_STATUS_TOGGLE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
       studentId,
       newIsSuspended: result.newIsSuspended,
@@ -122,8 +126,7 @@ export const toggleStudentStatus = async (req: Request, res: Response, next: Nex
 export const updateStudent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const studentId = getParam(req, "studentId");
-    const { firstName, lastName } = req.body;
-    const email = req.body.email !== undefined ? normalizeEmail(req.body.email) : undefined;
+    const { firstName, lastName, phone } = req.body;
     const tenantId = getTenantId(req);
 
     if (!studentId || !tenantId) {
@@ -131,27 +134,13 @@ export const updateStudent = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    if ((firstName !== undefined && isNonEmptyString(firstName) && !isWithinMaxLength(firstName, LENGTH_LIMITS.firstName)) ||
-        (lastName !== undefined && isNonEmptyString(lastName) && !isWithinMaxLength(lastName, LENGTH_LIMITS.lastName)) ||
-        (email !== undefined && !isWithinMaxLength(email, LENGTH_LIMITS.email))) {
+    if (
+      (firstName !== undefined && isNonEmptyString(firstName) && !isWithinMaxLength(firstName, LENGTH_LIMITS.firstName)) ||
+      (lastName !== undefined && isNonEmptyString(lastName) && !isWithinMaxLength(lastName, LENGTH_LIMITS.lastName)) ||
+      (phone !== undefined && phone && !isWithinMaxLength(phone, LENGTH_LIMITS.phone))
+    ) {
       res.status(400).json({ error: "Input exceeds the maximum allowed length." });
       return;
-    }
-
-    if (req.body.email !== undefined && !email) {
-      res.status(400).json({ error: "Valid email is required" });
-      return;
-    }
-
-    if (email) {
-      const duplicate = await prisma.user.findFirst({
-        where: { email, tenantId, id: { not: studentId } },
-        select: { id: true },
-      });
-      if (duplicate) {
-        res.status(400).json({ error: "Email is already used by another student in this tenant" });
-        return;
-      }
     }
 
     // Atomic update that verifies ownership and mutates inside the same transaction.
@@ -167,7 +156,7 @@ export const updateStudent = async (req: Request, res: Response, next: NextFunct
         data: {
           ...(isNonEmptyString(firstName) && { firstName: firstName.trim() }),
           ...(isNonEmptyString(lastName) && { lastName: lastName.trim() }),
-          ...(email && { email }),
+          ...(phone !== undefined && { phone: phone ? phone.trim() : null }),
         },
         select: safeStudentSelect,
       });
@@ -180,8 +169,11 @@ export const updateStudent = async (req: Request, res: Response, next: NextFunct
 
     audit("STUDENT_UPDATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
       studentId: updated.id,
-      emailChanged: !!email,
+      firstName: updated.firstName,
+      lastName: updated.lastName,
     });
+
+    cacheDelete(`user:${studentId}`);
 
     res.json({ message: "Student updated successfully", student: updated });
   } catch (error) {
@@ -229,6 +221,8 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
+    cacheDelete(`user:${studentId}`);
+
     audit("STUDENT_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
       studentId,
     });
@@ -260,8 +254,11 @@ export const getMyRequests = async (req: Request, res: Response, next: NextFunct
         include: {
           course: {
             select: {
+              id: true,
               title: true,
               thumbnailUrl: true,
+              price: true,
+              description: true,
             },
           },
         },
@@ -274,7 +271,8 @@ export const getMyRequests = async (req: Request, res: Response, next: NextFunct
       }),
     ]);
 
-    res.json({ requests, meta: paginationMeta(page, limit, total) });
+    const presignedRequests = await Promise.all(requests.map((request) => withPresignedReceipt(request)));
+    res.json({ requests: presignedRequests, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }

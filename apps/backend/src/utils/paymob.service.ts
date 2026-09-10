@@ -1,5 +1,4 @@
 import crypto from "crypto";
-import axios from "axios";
 import { env } from "../config/env";
 import { prisma } from "@riwaq/database";
 import { logger } from "./logger";
@@ -193,15 +192,23 @@ export async function createPaymobCheckoutSession(
         redirection_url: redirectUrl,
       };
 
-      const response = await axios.post(`${PAYMOB_API_BASE}/v1/intention/`, intentionPayload, {
+      const response = await fetch(`${PAYMOB_API_BASE}/v1/intention/`, {
+        method: "POST",
         headers: {
           Authorization: `Token ${credentials.secretKey}`,
           "Content-Type": "application/json",
         },
-        timeout: 15000,
+        body: JSON.stringify(intentionPayload),
+        signal: AbortSignal.timeout(15000),
       });
 
-      const clientSecret = response.data.client_secret;
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(`Paymob Intention API returned ${response.status}: ${JSON.stringify(errorData)}`);
+      }
+
+      const responseData = (await response.json()) as any;
+      const clientSecret = responseData.client_secret;
       const checkoutUrl = `${PAYMOB_API_BASE}/unifiedcheckout/?publicKey=${encodeURIComponent(
         credentials.publicKey
       )}&clientSecret=${encodeURIComponent(clientSecret)}`;
@@ -209,13 +216,12 @@ export async function createPaymobCheckoutSession(
       return {
         checkoutUrl,
         clientSecret,
-        orderId: response.data.id?.toString(),
+        orderId: responseData.id?.toString(),
         paymentMethod: "PAYMOB",
       };
     } catch (apiError: any) {
       logger.error("Paymob Intention API error", {
-        status: apiError?.response?.status,
-        data: apiError?.response?.data,
+        status: apiError?.status,
         message: apiError?.message,
       });
       // Fall through to legacy flow if available
@@ -226,17 +232,21 @@ export async function createPaymobCheckoutSession(
   if (credentials.apiKey) {
     try {
       // Step A: Auth token
-      const authRes = await axios.post(
-        `${PAYMOB_API_BASE}/api/auth/tokens`,
-        { api_key: credentials.apiKey },
-        { timeout: 10000 }
-      );
-      const authToken = authRes.data.token;
+      const authRes = await fetch(`${PAYMOB_API_BASE}/api/auth/tokens`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ api_key: credentials.apiKey }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!authRes.ok) throw new Error(`Paymob Auth API failed: ${authRes.status}`);
+      const authData = (await authRes.json()) as any;
+      const authToken = authData.token;
 
       // Step B: Create Order
-      const orderRes = await axios.post(
-        `${PAYMOB_API_BASE}/api/ecommerce/orders`,
-        {
+      const orderRes = await fetch(`${PAYMOB_API_BASE}/api/ecommerce/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           auth_token: authToken,
           delivery_needed: false,
           amount_cents: amountCents,
@@ -250,10 +260,12 @@ export async function createPaymobCheckoutSession(
               quantity: 1,
             },
           ],
-        },
-        { timeout: 10000 }
-      );
-      const orderId = orderRes.data.id;
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!orderRes.ok) throw new Error(`Paymob Order API failed: ${orderRes.status}`);
+      const orderData = (await orderRes.json()) as any;
+      const orderId = orderData.id;
 
       // Step C: Payment Key Request
       const integrationId = credentials.cardIntegrationId || credentials.walletIntegrationId;
@@ -261,9 +273,10 @@ export async function createPaymobCheckoutSession(
         throw new Error("Missing Paymob Integration ID for payment processing.");
       }
 
-      const keyRes = await axios.post(
-        `${PAYMOB_API_BASE}/api/acceptance/payment_keys`,
-        {
+      const keyRes = await fetch(`${PAYMOB_API_BASE}/api/acceptance/payment_keys`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           auth_token: authToken,
           amount_cents: amountCents,
           expiration: 3600,
@@ -286,11 +299,13 @@ export async function createPaymobCheckoutSession(
           currency,
           integration_id: parseInt(integrationId.toString(), 10),
           lock_order_when_paid: "true",
-        },
-        { timeout: 10000 }
-      );
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!keyRes.ok) throw new Error(`Paymob Payment Key API failed: ${keyRes.status}`);
+      const keyData = (await keyRes.json()) as any;
 
-      const paymentToken = keyRes.data.token;
+      const paymentToken = keyData.token;
       const checkoutUrl = `${PAYMOB_API_BASE}/api/acceptance/iframes/unified?payment_token=${paymentToken}`;
 
       return {
@@ -301,8 +316,6 @@ export async function createPaymobCheckoutSession(
       };
     } catch (legacyError: any) {
       logger.error("Paymob Legacy API Error", {
-        status: legacyError?.response?.status,
-        data: legacyError?.response?.data,
         message: legacyError?.message,
       });
       throw new Error("فشل الاتصال ببوابة Paymob. يرجى مراجعة إعدادات الدفع.");

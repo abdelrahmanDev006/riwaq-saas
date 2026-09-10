@@ -3,9 +3,12 @@ import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
 import { getPagination, getParam, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
 import { validateReceiptImageKey } from "../utils/storage";
+import { verifyUploadedObject } from "../utils/uploadVerification";
+import { withPresignedReceipt } from "../utils/presign";
 import { audit } from "../utils/audit";
 import { notifyTeacherNewReceipt, notifyStudentEnrollmentApproved, notifyStudentEnrollmentRejected } from "../utils/email";
 import { validateAndCalculateCoupon } from "../utils/coupon";
+import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { getPlanLimits } from "../config/plans";
 import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 import {
@@ -15,11 +18,34 @@ import {
 } from "../utils/paymob.service";
 import { logger } from "../utils/logger";
 
-export const PAYMENT_METHODS = ["VODAFONE_CASH", "INSTAPAY", "BANK_TRANSFER", "PAYMOB"] as const;
+// Methods a student may declare on a manually-uploaded receipt. PAYMOB is
+// deliberately excluded: gateway payments are only ever created server-side by
+// the checkout/webhook flow, never from a client-supplied screenshot.
+export const PAYMENT_METHODS = ["VODAFONE_CASH", "INSTAPAY", "BANK_TRANSFER"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 const isValidPaymentMethod = (value: unknown): value is PaymentMethod => {
   return typeof value === "string" && PAYMENT_METHODS.includes(value as PaymentMethod);
+};
+
+const maskSecret = (val: string | null | undefined): string | null => {
+  if (!val) return null;
+  if (val.length <= 8) return "••••••••";
+  return `${val.slice(0, 4)}••••••••${val.slice(-4)}`;
+};
+
+const isMaskedValue = (val: unknown): boolean => {
+  return typeof val === "string" && (val.includes("••••") || val.includes("****"));
+};
+
+const formatPaymentSettingsForResponse = (tenant: any) => {
+  if (!tenant) return tenant;
+  return {
+    ...tenant,
+    ...(tenant.paymobApiKey !== undefined ? { paymobApiKey: maskSecret(tenant.paymobApiKey) } : {}),
+    ...(tenant.paymobSecretKey !== undefined ? { paymobSecretKey: maskSecret(tenant.paymobSecretKey) } : {}),
+    ...(tenant.paymobHmacSecret !== undefined ? { paymobHmacSecret: maskSecret(tenant.paymobHmacSecret) } : {}),
+  };
 };
 
 export const getTenantPaymentSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -52,7 +78,7 @@ export const getTenantPaymentSettings = async (req: Request, res: Response, next
       },
     });
 
-    res.json({ settings: tenant });
+    res.json({ settings: formatPaymentSettingsForResponse(tenant) });
   } catch (error) {
     next(error);
   }
@@ -88,20 +114,29 @@ export const updateTenantPaymentSettings = async (req: Request, res: Response, n
       return;
     }
 
+    const updateData: any = {
+      vodafoneCashNumber: isNonEmptyString(vodafoneCashNumber) ? vodafoneCashNumber.trim() : null,
+      instaPayId: isNonEmptyString(instaPayId) ? instaPayId.trim() : null,
+      paymentInstructions: isNonEmptyString(paymentInstructions) ? paymentInstructions.trim() : null,
+      paymobEnabled: typeof paymobEnabled === "boolean" ? paymobEnabled : false,
+      paymobPublicKey: isNonEmptyString(paymobPublicKey) ? paymobPublicKey.trim() : null,
+      paymobCardIntegrationId: isNonEmptyString(paymobCardIntegrationId) ? paymobCardIntegrationId.trim() : null,
+      paymobWalletIntegrationId: isNonEmptyString(paymobWalletIntegrationId) ? paymobWalletIntegrationId.trim() : null,
+    };
+
+    if (paymobApiKey !== undefined && !isMaskedValue(paymobApiKey)) {
+      updateData.paymobApiKey = isNonEmptyString(paymobApiKey) ? paymobApiKey.trim() : null;
+    }
+    if (paymobSecretKey !== undefined && !isMaskedValue(paymobSecretKey)) {
+      updateData.paymobSecretKey = isNonEmptyString(paymobSecretKey) ? paymobSecretKey.trim() : null;
+    }
+    if (paymobHmacSecret !== undefined && !isMaskedValue(paymobHmacSecret)) {
+      updateData.paymobHmacSecret = isNonEmptyString(paymobHmacSecret) ? paymobHmacSecret.trim() : null;
+    }
+
     const updatedTenant = await prisma.tenant.update({
       where: { id: tenantId },
-      data: {
-        vodafoneCashNumber: isNonEmptyString(vodafoneCashNumber) ? vodafoneCashNumber.trim() : null,
-        instaPayId: isNonEmptyString(instaPayId) ? instaPayId.trim() : null,
-        paymentInstructions: isNonEmptyString(paymentInstructions) ? paymentInstructions.trim() : null,
-        paymobEnabled: typeof paymobEnabled === "boolean" ? paymobEnabled : false,
-        paymobApiKey: isNonEmptyString(paymobApiKey) ? paymobApiKey.trim() : null,
-        paymobSecretKey: isNonEmptyString(paymobSecretKey) ? paymobSecretKey.trim() : null,
-        paymobPublicKey: isNonEmptyString(paymobPublicKey) ? paymobPublicKey.trim() : null,
-        paymobCardIntegrationId: isNonEmptyString(paymobCardIntegrationId) ? paymobCardIntegrationId.trim() : null,
-        paymobWalletIntegrationId: isNonEmptyString(paymobWalletIntegrationId) ? paymobWalletIntegrationId.trim() : null,
-        paymobHmacSecret: isNonEmptyString(paymobHmacSecret) ? paymobHmacSecret.trim() : null,
-      },
+      data: updateData,
       select: {
         vodafoneCashNumber: true,
         instaPayId: true,
@@ -118,7 +153,7 @@ export const updateTenantPaymentSettings = async (req: Request, res: Response, n
 
     audit("PAYMENT_SETTINGS_UPDATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId });
 
-    res.json({ message: "تم حفظ بيانات الدفع بنجاح", settings: updatedTenant });
+    res.json({ message: "تم حفظ بيانات الدفع بنجاح", settings: formatPaymentSettingsForResponse(updatedTenant) });
   } catch (error) {
     next(error);
   }
@@ -153,7 +188,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
         select: { id: true, firstName: true, lastName: true, email: true, phone: true, isSuspended: true },
       }),
       prisma.course.findFirst({
-        where: { id: courseId, tenantId, isPublished: true },
+        where: { id: courseId, tenantId, isPublished: true, deletedAt: null },
         select: { id: true, title: true, price: true },
       }),
       prisma.tenant.findUnique({
@@ -198,10 +233,13 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     if (finalAmount === 0) {
       const result = await prisma.$transaction(async (tx) => {
         if (appliedCouponId) {
-          await tx.coupon.updateMany({
+          const couponUpdate = await tx.coupon.updateMany({
             where: { id: appliedCouponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
             data: { usedCount: { increment: 1 } },
           });
+          if (couponUpdate.count === 0) {
+            throw new Error("COUPON_EXHAUSTED");
+          }
         }
         const receipt = await tx.paymentReceipt.create({
           data: {
@@ -223,7 +261,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
           update: { status: "ACTIVE" },
         });
         return receipt;
-      });
+      }, { isolationLevel: "Serializable" });
 
       res.status(200).json({
         message: "تم التسجيل في الكورس بنجاح ومجاناً عبر الكوبون!",
@@ -233,11 +271,12 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
       return;
     }
 
-    // Verify Paymob availability
+    // Verify Paymob availability (Paymob is temporarily suspended / coming soon)
+    const isPaymobGloballyEnabled = false;
     const credentials = await getPaymobCredentials(tenantId);
-    if (!credentials) {
+    if (!credentials || !isPaymobGloballyEnabled) {
       res.status(400).json({
-        error: "بوابة الدفع الإلكتروني Paymob غير مفعلة حالياً في هذه الأكاديمية. يمكنك استخدام التحويل اليدوي.",
+        error: "خدمة الدفع عبر Paymob غير متوفرة حالياً وستتوفر قريباً. يرجى استخدام التحويل اليدوي لإتمام الاشتراك.",
       });
       return;
     }
@@ -250,6 +289,19 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     let receipt = await prisma.paymentReceipt.findFirst({
       where: { idempotencyKey: uniqueIdempKey, tenantId, studentId, status: "PENDING" },
     });
+
+    // A reused idempotency key must describe the exact same checkout. Otherwise
+    // the stale receipt would be sent to the gateway with a stale amount/course
+    // and the webhook amount guard would reject the real payment.
+    if (
+      receipt &&
+      (receipt.courseId !== courseId ||
+        Math.round(Number(receipt.amount) * 100) !== Math.round(finalAmount * 100) ||
+        (receipt.couponId ?? null) !== appliedCouponId)
+    ) {
+      res.status(409).json({ error: "مفتاح عدم التكرار مستخدم بالفعل لطلب شراء مختلف. يرجى تحديث الصفحة والمحاولة من جديد." });
+      return;
+    }
 
     if (!receipt) {
       receipt = await prisma.paymentReceipt.create({
@@ -306,6 +358,14 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
       amount: finalAmount,
     });
   } catch (error: any) {
+    if (error.message === "COUPON_EXHAUSTED") {
+      res.status(400).json({ error: "هذا الكوبون استنفد الحد الأقصى للاستخدام." });
+      return;
+    }
+    if (error.code === "P2034" || error.message?.includes("could not serialize")) {
+      res.status(409).json({ error: "حدث تعارض أثناء معالجة الطلب. يرجى المحاولة مرة أخرى." });
+      return;
+    }
     logger.error("Error in initiatePaymobCheckout", { error: error.message });
     next(error);
   }
@@ -324,50 +384,129 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    let tenantId = (req.query.tenantId as string) || obj.customer?.extras?.tenantId;
-    let receiptId = (req.query.receiptId as string) || obj.customer?.extras?.receiptId;
+    // SEC-03: Never trust tenantId from query params — derive it solely from
+    // the receipt record found in our database.
+    const receiptId = (req.query.receiptId as string) || obj.customer?.extras?.receiptId;
 
+    // `order.id` is part of the HMAC-signed field list, so it is the only
+    // trustworthy correlation key. The query-string `receiptId` is an unsigned
+    // hint and can be swapped by anyone who replayed a captured webhook.
     const orderId = obj.order?.id?.toString() || obj.order_id?.toString();
     const transactionId = obj.id?.toString();
 
-    let receipt = null;
-    if (receiptId) {
-      receipt = await prisma.paymentReceipt.findUnique({
+    if (!orderId) {
+      logger.warn("Paymob Webhook rejected: payload has no order reference");
+      res.status(400).json({ error: "Missing order reference" });
+      return;
+    }
+
+    const receiptInclude = { coupon: true, course: true, student: true, tenant: true } as const;
+
+    const orderMatches = await prisma.paymentReceipt.findMany({
+      where: { paymobOrderId: orderId },
+      include: receiptInclude,
+      take: 2,
+    });
+
+    if (orderMatches.length > 1) {
+      // paymob order ids are only unique per merchant account; more than one
+      // match means the DB is inconsistent — never guess which one to approve.
+      logger.error("Paymob Webhook: multiple receipts share the same order id", { orderId });
+      res.status(409).json({ error: "Ambiguous order reference" });
+      return;
+    }
+
+    let receipt = orderMatches[0] ?? null;
+
+    if (receiptId && receipt && receipt.id !== receiptId) {
+      logger.warn("Paymob Webhook receiptId does not match the signed order", { receiptId, orderId });
+      res.status(400).json({ error: "Receipt does not match the signed order" });
+      return;
+    }
+
+    // Legacy fallback: a receipt that has no bound order id yet can be adopted
+    // from the hint, but only when the signed order does not match any receipt.
+    if (!receipt && receiptId) {
+      const hinted = await prisma.paymentReceipt.findUnique({
         where: { id: receiptId },
-        include: { coupon: true, course: true, student: true, tenant: true },
+        include: receiptInclude,
       });
-    } else if (orderId) {
-      receipt = await prisma.paymentReceipt.findFirst({
-        where: { paymobOrderId: orderId },
-        include: { coupon: true, course: true, student: true, tenant: true },
-      });
+      if (hinted && !hinted.paymobOrderId) {
+        receipt = hinted;
+      }
     }
 
-    if (receipt && !tenantId) {
-      tenantId = receipt.tenantId;
-    }
+    // Derive tenantId from the trusted database record, not from the request.
+    const tenantId = receipt?.tenantId || null;
 
-    // HMAC Verification
-    const credentials = await getPaymobCredentials(tenantId);
+    // SEC-02: HMAC verification is mandatory in every environment. Accepting an
+    // unsigned webhook in staging/dev would let anyone approve receipts.
+    const credentials = tenantId ? await getPaymobCredentials(tenantId) : null;
     const hmacSecret = credentials?.hmacSecret || env.PAYMOB_HMAC_SECRET;
     const receivedHmac = (req.query.hmac as string) || (req.headers["x-paymob-hmac"] as string) || payload?.hmac;
 
-    if (hmacSecret && receivedHmac) {
-      const isValidHmac = verifyPaymobHmac(payload, hmacSecret, receivedHmac);
-      if (!isValidHmac) {
-        logger.warn("Paymob Webhook HMAC verification failed", { receivedHmac, tenantId });
-        res.status(401).json({ error: "Invalid HMAC signature" });
-        return;
-      }
+    if (!hmacSecret) {
+      logger.error("Paymob HMAC secret is not configured — rejecting webhook");
+      res.status(500).json({ error: "Webhook security misconfiguration" });
+      return;
+    }
+
+    if (!receivedHmac) {
+      logger.warn("Paymob Webhook missing HMAC signature", { tenantId });
+      res.status(401).json({ error: "Missing HMAC signature" });
+      return;
+    }
+    const isValidHmac = verifyPaymobHmac(payload, hmacSecret, receivedHmac);
+    if (!isValidHmac) {
+      logger.warn("Paymob Webhook HMAC verification failed", { tenantId, orderId });
+      res.status(401).json({ error: "Invalid HMAC signature" });
+      return;
     }
 
     const isSuccess = obj.success === true || obj.success === "true";
     const isPending = obj.pending === true || obj.pending === "true";
     const isRefunded = obj.is_refunded === true || obj.is_refunded === "true";
+    const isVoided = obj.is_voided === true || obj.is_voided === "true";
 
     if (!receipt) {
       logger.warn("Paymob Webhook: Receipt not found for transaction", { orderId, transactionId });
       res.status(200).json({ received: true, status: "unmatched" });
+      return;
+    }
+
+    // Refund / void callbacks reverse an already-approved payment. They must be
+    // handled before the "already approved" shortcut below.
+    if (isRefunded || isVoided) {
+      const reversed = await prisma.$transaction(async (tx) => {
+        const { count } = await tx.paymentReceipt.updateMany({
+          where: { id: receipt.id, status: "APPROVED" },
+          data: {
+            status: "REFUNDED",
+            ...(transactionId ? { paymobTransactionId: transactionId } : {}),
+            notes: `Paymob ${isVoided ? "void" : "refund"} — transaction ${transactionId || "n/a"}`,
+          },
+        });
+        if (count === 0) return false;
+
+        if (receipt.couponId) {
+          await tx.coupon.updateMany({
+            where: { id: receipt.couponId, tenantId: receipt.tenantId, usedCount: { gt: 0 } },
+            data: { usedCount: { decrement: 1 } },
+          });
+        }
+
+        if (receipt.courseId) {
+          await tx.enrollment.updateMany({
+            where: { studentId: receipt.studentId, courseId: receipt.courseId, tenantId: receipt.tenantId },
+            data: { status: "SUSPENDED" },
+          });
+        }
+
+        return true;
+      });
+
+      logger.info("Paymob Webhook reversal processed", { receiptId: receipt.id, isVoided, reversed });
+      res.status(200).json({ received: true, status: reversed ? (isVoided ? "voided" : "refunded") : "already_processed" });
       return;
     }
 
@@ -376,17 +515,34 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    if (isSuccess && !isPending && !isRefunded) {
-      await prisma.$transaction(async (tx) => {
-        if (receipt.couponId) {
-          await tx.coupon.updateMany({
-            where: { id: receipt.couponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
-            data: { usedCount: { increment: 1 } },
-          });
-        }
+    if (receipt.status === "REFUNDED") {
+      res.status(200).json({ received: true, status: "already_refunded" });
+      return;
+    }
 
-        await tx.paymentReceipt.update({
-          where: { id: receipt.id },
+    // Verify amount and currency if provided to prevent underpayment exploits
+    if (obj.amount_cents !== undefined && obj.amount_cents !== null) {
+      const expectedCents = Math.round(Number(receipt.amount) * 100);
+      const receivedCents = Number(obj.amount_cents);
+      if (Number.isFinite(expectedCents) && Number.isFinite(receivedCents) && receivedCents !== expectedCents) {
+        logger.warn("Paymob Webhook amount mismatch", { expectedCents, receivedCents, receiptId: receipt.id });
+        res.status(400).json({ error: "Amount mismatch between payment gateway and receipt" });
+        return;
+      }
+    }
+
+    if (obj.currency && receipt.currency && String(obj.currency).toUpperCase() !== String(receipt.currency).toUpperCase()) {
+      logger.warn("Paymob Webhook currency mismatch", { expectedCurrency: receipt.currency, receivedCurrency: obj.currency });
+      res.status(400).json({ error: "Currency mismatch between payment gateway and receipt" });
+      return;
+    }
+
+    if (isSuccess && !isPending && !isRefunded && !isVoided) {
+      let wasApproved = false;
+      await prisma.$transaction(async (tx) => {
+        // Atomic conditional update ensures only one concurrent webhook run approves
+        const updateResult = await tx.paymentReceipt.updateMany({
+          where: { id: receipt.id, status: "PENDING" },
           data: {
             status: "APPROVED",
             paymobTransactionId: transactionId || null,
@@ -394,6 +550,19 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
             notes: `Paymob Transaction ID: ${transactionId} | Source: ${obj.source_data?.type || "Online"} (${obj.source_data?.sub_type || "Card/Wallet"})`,
           },
         });
+
+        if (updateResult.count === 0) {
+          // Already approved concurrently
+          return;
+        }
+        wasApproved = true;
+
+        if (receipt.couponId) {
+          await tx.coupon.updateMany({
+            where: { id: receipt.couponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
+            data: { usedCount: { increment: 1 } },
+          });
+        }
 
         if (receipt.courseId) {
           await tx.enrollment.upsert({
@@ -411,12 +580,39 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
         }
       });
 
+      if (!wasApproved) {
+        res.status(200).json({ received: true, status: "already_approved" });
+        return;
+      }
+
       audit("PAYMOB_PAYMENT_SUCCESS", { req, actorId: receipt.studentId, actorRole: "STUDENT", tenantId: receipt.tenantId }, {
         receiptId: receipt.id,
+        courseId: receipt.courseId,
         transactionId,
-        orderId,
         amount: Number(receipt.amount),
       });
+
+      if (receipt.courseId) {
+        Promise.all([
+          prisma.course.findUnique({ where: { id: receipt.courseId }, select: { title: true } }),
+          prisma.user.findUnique({ where: { id: receipt.studentId }, select: { firstName: true, lastName: true } }),
+        ]).then(([c, st]) => {
+          createNotification({
+            userId: receipt.studentId,
+            tenantId: receipt.tenantId,
+            type: "ENROLLMENT_APPROVED",
+            title: "تم تأكيد الدفع وتفعيل الكورس",
+            message: `تم استلام دفعتك بنجاح وتفعيل اشتراكك في كورس "${c?.title || "الدورة"}".`,
+            link: `/courses/${receipt.courseId}`,
+          });
+          notifyTenantStaff(receipt.tenantId, {
+            type: "PAYMENT_RECEIVED",
+            title: "دفعة جديدة مؤكدة (Paymob)",
+            message: `قام الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} بالدفع الإلكتروني والاشتراك في كورس "${c?.title || "الدورة"}".`,
+            link: "/dashboard",
+          });
+        }).catch(() => {});
+      }
 
       if (receipt.student?.email && receipt.course?.title) {
         notifyStudentEnrollmentApproved(
@@ -435,8 +631,10 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
       res.status(200).json({ received: true, status: "approved" });
       return;
     } else if (!isSuccess && !isPending) {
-      await prisma.paymentReceipt.update({
-        where: { id: receipt.id },
+      // Conditional update: a late decline callback must never overwrite a
+      // receipt that was already approved (or refunded).
+      await prisma.paymentReceipt.updateMany({
+        where: { id: receipt.id, status: "PENDING" },
         data: {
           status: "REJECTED",
           paymobTransactionId: transactionId || null,
@@ -558,6 +756,17 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         res.status(400).json({ error: receiptValidation.error });
         return;
       }
+
+      // The presigned PUT cannot bound the payload; inspect the stored object
+      // before trusting it (missing objects are allowed for legacy keys).
+      const objectCheck = await verifyUploadedObject(receiptImageUrl, {
+        maxBytes: 10 * 1024 * 1024,
+        allowedContentTypes: ["image/jpeg", "image/png", "application/pdf"],
+      });
+      if (!objectCheck.ok) {
+        res.status(400).json({ error: objectCheck.error });
+        return;
+      }
     }
 
     const [studentUser, course] = await Promise.all([
@@ -566,7 +775,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         select: { isSuspended: true },
       }),
       prisma.course.findFirst({
-        where: { id: courseId, tenantId, isPublished: true },
+        where: { id: courseId, tenantId, isPublished: true, deletedAt: null },
         select: { id: true, title: true, price: true },
       }),
     ]);
@@ -594,7 +803,9 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       appliedCouponId = validation.coupon!.id;
     }
 
-    if (Math.abs(finalAmount - parsedAmount) > 0.01) {
+    // Canonical cent-based comparison: never accept an amount that differs from
+    // the server-authoritative price, and never persist a client-rounded value.
+    if (Math.round(finalAmount * 100) !== Math.round(parsedAmount * 100)) {
       res.status(400).json({ error: "Receipt amount does not match the discounted course price" });
       return;
     }
@@ -613,6 +824,17 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
+    // Race-condition guard: reject if the student already has a PENDING receipt
+    // for this course, regardless of the idempotency key (applies only to paid submissions).
+    const existingPendingReceipt = await prisma.paymentReceipt.findFirst({
+      where: { studentId, courseId, tenantId, status: "PENDING" },
+      select: { id: true },
+    });
+    if (finalAmount > 0 && existingPendingReceipt) {
+      res.status(409).json({ error: "لديك بالفعل إيصال قيد المراجعة لهذا الكورس." });
+      return;
+    }
+
     if (finalAmount === 0) {
       try {
         const result = await prisma.$transaction(
@@ -626,19 +848,34 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
                 throw new Error("COUPON_EXHAUSTED");
               }
             }
-            const receipt = await tx.paymentReceipt.create({
-              data: {
-                studentId,
-                courseId,
-                amount: 0,
-                receiptImageUrl: "AUTO_APPROVED_COUPON",
-                tenantId,
-                status: "APPROVED",
-                couponId: appliedCouponId,
-                idempotencyKey: idempotencyKey.trim(),
-                priceAtPurchase: course.price,
-              },
-            });
+
+            let receipt;
+            if (existingPendingReceipt) {
+              receipt = await tx.paymentReceipt.update({
+                where: { id: existingPendingReceipt.id },
+                data: {
+                  amount: 0,
+                  receiptImageUrl: "AUTO_APPROVED_COUPON",
+                  status: "APPROVED",
+                  couponId: appliedCouponId,
+                  priceAtPurchase: course.price,
+                },
+              });
+            } else {
+              receipt = await tx.paymentReceipt.create({
+                data: {
+                  studentId,
+                  courseId,
+                  amount: 0,
+                  receiptImageUrl: "AUTO_APPROVED_COUPON",
+                  tenantId,
+                  status: "APPROVED",
+                  couponId: appliedCouponId,
+                  idempotencyKey: idempotencyKey.trim(),
+                  priceAtPurchase: course.price,
+                },
+              });
+            }
 
             await tx.enrollment.upsert({
               where: {
@@ -664,6 +901,26 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
           couponId: appliedCouponId,
         });
 
+        Promise.all([
+          prisma.user.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true } }),
+          prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }),
+        ]).then(([st, cr]) => {
+          createNotification({
+            userId: studentId,
+            tenantId,
+            type: "ENROLLMENT_APPROVED",
+            title: "تم التسجيل في الكورس بنجاح",
+            message: `تم تفعيل اشتراكك في كورس "${cr?.title || "الدورة"}" بنجاح.`,
+            link: `/courses/${courseId}`,
+          });
+          notifyTenantStaff(tenantId, {
+            type: "PAYMENT_RECEIVED",
+            title: "طالب جديد في الكورس",
+            message: `انضم الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} إلى كورس "${cr?.title || "الدورة"}".`,
+            link: "/dashboard",
+          });
+        }).catch(() => {});
+
         res.status(201).json({ message: "تم تسجيلك في الكورس بنجاح وتفعيل الكوبون!", receipt: result });
         return;
       } catch (err: any) {
@@ -675,27 +932,43 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }
     }
 
-    const receipt = await prisma.paymentReceipt.create({
-      data: {
-        studentId,
-        courseId,
-        amount: parsedAmount,
-        receiptImageUrl,
-        senderPhone: isNonEmptyString(senderPhone) ? senderPhone.trim() : null,
-        paymentMethod: paymentMethod || "VODAFONE_CASH",
-        status: "PENDING",
-        couponId: appliedCouponId,
-        idempotencyKey: idempotencyKey.trim(),
-        referenceNumber: isNonEmptyString(referenceNumber) ? referenceNumber.trim() : null,
-        tenantId,
-        priceAtPurchase: course.price,
+    // Use Serializable isolation to prevent race-condition duplicate PENDING
+    // receipts when two concurrent requests pass the findFirst guard above.
+    const receipt = await prisma.$transaction(
+      async (tx) => {
+        // Re-check inside the serializable transaction to close the race window.
+        const duplicateCheck = await tx.paymentReceipt.findFirst({
+          where: { studentId, courseId, tenantId, status: "PENDING" },
+          select: { id: true },
+        });
+        if (duplicateCheck) {
+          throw new Error("DUPLICATE_PENDING_RECEIPT");
+        }
+
+        return tx.paymentReceipt.create({
+          data: {
+            studentId,
+            courseId,
+            amount: finalAmount,
+            receiptImageUrl,
+            senderPhone: isNonEmptyString(senderPhone) ? senderPhone.trim() : null,
+            paymentMethod: paymentMethod || "VODAFONE_CASH",
+            status: "PENDING",
+            couponId: appliedCouponId,
+            idempotencyKey: idempotencyKey.trim(),
+            referenceNumber: isNonEmptyString(referenceNumber) ? referenceNumber.trim() : null,
+            tenantId,
+            priceAtPurchase: course.price,
+          },
+        });
       },
-    });
+      { isolationLevel: "Serializable" }
+    );
 
     audit("PAYMENT_RECEIPT_SUBMIT", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
       receiptId: receipt.id,
       courseId,
-      amount: parsedAmount,
+      amount: finalAmount,
       couponId: appliedCouponId,
       paymentMethod: receipt.paymentMethod,
     });
@@ -717,12 +990,27 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         select: { name: true },
       }),
     ]).then(([admin, student, tenant]) => {
+      const studentName = student ? `${student.firstName} ${student.lastName}` : "طالب";
       if (admin?.email && student && tenant) {
-        const studentName = `${student.firstName} ${student.lastName}`;
         notifyTeacherNewReceipt(admin.email, tenant.name, studentName, course.title, parsedAmount);
       }
+      notifyTenantStaff(tenantId, {
+        type: "PAYMENT_RECEIVED",
+        title: "طلب اشتراك جديد",
+        message: `قام الطالب ${studentName} بتقديم إيصال اشتراك في كورس "${course.title}".`,
+        link: "/dashboard",
+      });
     }).catch(() => {});
-  } catch (error) {
+  } catch (error: any) {
+    if (error.message === "DUPLICATE_PENDING_RECEIPT") {
+      res.status(409).json({ error: "لديك بالفعل إيصال قيد المراجعة لهذا الكورس." });
+      return;
+    }
+    // Prisma serialization conflict from the Serializable transaction
+    if (error.code === "P2034" || error.message?.includes("could not serialize")) {
+      res.status(409).json({ error: "لديك بالفعل إيصال قيد المراجعة لهذا الكورس." });
+      return;
+    }
     next(error);
   }
 };
@@ -778,24 +1066,23 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           throw new Error("سعر الكورس قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد.");
         }
 
+        // The student already paid the discounted price validated at submission;
+        // approval must never be blocked by a coupon whose limit raced to zero
+        // afterwards. Increment unconditionally so the usage ledger stays truthful.
         if (receipt.couponId) {
-          const couponUpdate = await tx.coupon.updateMany({
-            where: {
-              id: receipt.couponId,
-              tenantId,
-              usedCount: { lt: prisma.coupon.fields.maxUses },
-            },
+          await tx.coupon.updateMany({
+            where: { id: receipt.couponId, tenantId },
             data: { usedCount: { increment: 1 } },
           });
-
-          if (couponUpdate.count === 0) {
-            throw new Error("Coupon has exceeded its maximum allowed uses");
-          }
         }
 
         const { count } = await tx.paymentReceipt.updateMany({
           where: { id, tenantId, status: "PENDING" },
-          data: { status: "APPROVED" },
+          data: {
+            status: "APPROVED",
+            reviewedBy: req.user?.id || null,
+            reviewedAt: new Date(),
+          },
         });
 
         if (count === 0) {
@@ -820,21 +1107,21 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           update: { status: "ACTIVE" },
         });
 
-        return { receipt: updatedReceipt, enrollment };
+        return { updatedReceipt, enrollment };
       },
       { isolationLevel: "Serializable" }
     );
 
     audit("PAYMENT_APPROVE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
-      receiptId: result.receipt.id,
-      studentId: result.receipt.studentId,
-      courseId: result.receipt.courseId,
+      receiptId: result.updatedReceipt.id,
+      studentId: result.updatedReceipt.studentId,
+      courseId: result.updatedReceipt.courseId,
       enrollmentId: result.enrollment.id,
     });
 
     res.json({ message: "Payment approved and student enrolled", data: result });
 
-    const receipt = result.receipt as { studentId: string; courseId: string; tenantId: string };
+    const receipt = result.updatedReceipt as { studentId: string; courseId: string; tenantId: string };
     if (receipt.courseId) {
       Promise.all([
         prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
@@ -842,6 +1129,14 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
         prisma.tenant.findUnique({ where: { id: receipt.tenantId }, select: { name: true } }),
       ]).then(([u, c, t]) => {
         if (u?.email && c) notifyStudentEnrollmentApproved(u.email, t?.name || "الأكاديمية", c.title);
+        createNotification({
+          userId: receipt.studentId,
+          tenantId: receipt.tenantId,
+          type: "ENROLLMENT_APPROVED",
+          title: "تم تفعيل اشتراكك في الكورس",
+          message: `تهانينا! تم اعتماد إيصال الدفع وتفعيل اشتراكك في كورس "${c?.title || "الدورة"}".`,
+          link: `/courses/${receipt.courseId}`,
+        });
       }).catch(() => {});
     }
   } catch (error: any) {
@@ -853,6 +1148,12 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
       error.message === "سعر الكورس قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد."
     ) {
       res.status(404).json({ error: error.message });
+      return;
+    }
+    // Handle Prisma serialization errors from concurrent transactions gracefully
+    // instead of crashing with 500.
+    if (error.code === "P2034" || error.message?.includes("could not serialize")) {
+      res.status(404).json({ error: "Pending receipt is no longer available" });
       return;
     }
     next(error);
@@ -885,7 +1186,8 @@ export const getPendingPayments = async (req: Request, res: Response, next: Next
       prisma.paymentReceipt.count({ where: { tenantId, status: "PENDING" } }),
     ]);
 
-    res.json({ receipts, meta: paginationMeta(page, limit, total) });
+    const presignedReceipts = await Promise.all(receipts.map((receipt) => withPresignedReceipt(receipt)));
+    res.json({ receipts: presignedReceipts, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }
@@ -910,18 +1212,18 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
 
       const { count } = await tx.paymentReceipt.updateMany({
         where: { id, tenantId, status: "PENDING" },
-        data: { status: "REJECTED" },
+        data: {
+          status: "REJECTED",
+          reviewedBy: req.user?.id || null,
+          reviewedAt: new Date(),
+        },
       });
 
       if (count === 0) return null;
 
-      if (receipt.couponId) {
-        await tx.coupon.updateMany({
-          where: { id: receipt.couponId, tenantId, usedCount: { gt: 0 } },
-          data: { usedCount: { decrement: 1 } },
-        });
-      }
-
+      // NOTE: the coupon counter is only incremented on approval, so rejecting a
+      // PENDING receipt must NOT decrement it — doing so let anyone loop
+      // submit -> reject and reset an exhausted coupon back to zero.
       return tx.paymentReceipt.findUniqueOrThrow({ where: { id } });
     });
 
@@ -945,8 +1247,21 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
       prisma.tenant.findUnique({ where: { id: rec.tenantId }, select: { name: true } }),
     ]).then(([u, c, t]) => {
       if (u?.email && c) notifyStudentEnrollmentRejected(u.email, t?.name || "الأكاديمية", c.title);
+      createNotification({
+        userId: rec.studentId,
+        tenantId: rec.tenantId,
+        type: "ENROLLMENT_REJECTED",
+        title: "تم رفض إيصال الاشتراك",
+        message: `تم رفض إيصال التحويل لكورس "${c?.title || "الدورة"}". يرجى مراجعة بيانات التحويل وإعادة المحاولة.`,
+        link: "/requests",
+      });
     }).catch(() => {});
-  } catch (error) {
+  } catch (error: any) {
+    // Handle Prisma serialization errors from concurrent transactions gracefully.
+    if (error.code === "P2034" || error.message?.includes("could not serialize")) {
+      res.status(404).json({ error: "Pending receipt is no longer available" });
+      return;
+    }
     next(error);
   }
 };
@@ -984,19 +1299,31 @@ export const requestRefund = async (req: Request, res: Response, next: NextFunct
       where: { receiptId: id },
     });
 
-    if (existingRefund) {
+    if (existingRefund && existingRefund.status !== "REJECTED") {
       res.status(409).json({ error: "Refund request already exists for this receipt" });
       return;
     }
 
-    const refund = await prisma.refundRequest.create({
-      data: {
-        receiptId: id,
-        tenantId,
-        amount: receipt.amount,
-        reason: isNonEmptyString(reason) ? reason.trim() : null,
-      },
-    });
+    // A rejected request can be re-opened by the student instead of being
+    // permanently stuck.
+    const refund = existingRefund
+      ? await prisma.refundRequest.update({
+          where: { id: existingRefund.id },
+          data: {
+            status: "PENDING",
+            reason: isNonEmptyString(reason) ? reason.trim() : null,
+            reviewedBy: null,
+            reviewedAt: null,
+          },
+        })
+      : await prisma.refundRequest.create({
+          data: {
+            receiptId: id,
+            tenantId,
+            amount: receipt.amount,
+            reason: isNonEmptyString(reason) ? reason.trim() : null,
+          },
+        });
 
     audit("REFUND_REQUEST", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
       refundId: refund.id,
@@ -1030,10 +1357,34 @@ export const approveRefund = async (req: Request, res: Response, next: NextFunct
         throw new Error("Pending refund request not found");
       }
 
-      await tx.refundRequest.update({
-        where: { id: refundId },
-        data: { status: "APPROVED" },
+      const { count } = await tx.refundRequest.updateMany({
+        where: { id: refundId, tenantId, status: "PENDING" },
+        data: {
+          status: "APPROVED",
+          reviewedBy: req.user?.id || null,
+          reviewedAt: new Date(),
+        },
       });
+      if (count === 0) {
+        throw new Error("Pending refund request not found");
+      }
+
+      // Mark the underlying receipt as refunded and release its coupon use.
+      await tx.paymentReceipt.updateMany({
+        where: { id: refund.receiptId, status: "APPROVED" },
+        data: {
+          status: "REFUNDED",
+          reviewedBy: req.user?.id || null,
+          reviewedAt: new Date(),
+        },
+      });
+
+      if (refund.receipt.couponId) {
+        await tx.coupon.updateMany({
+          where: { id: refund.receipt.couponId, tenantId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
 
       if (refund.receipt.courseId) {
         await tx.enrollment.updateMany({
@@ -1061,6 +1412,44 @@ export const approveRefund = async (req: Request, res: Response, next: NextFunct
       res.status(404).json({ error: error.message });
       return;
     }
+    next(error);
+  }
+};
+
+export const rejectRefund = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const refundId = getParam(req, "id");
+    const tenantId = getTenantId(req);
+
+    if (!refundId || !tenantId) {
+      res.status(400).json({ error: "Refund id and tenant context are required" });
+      return;
+    }
+
+    const { count } = await prisma.refundRequest.updateMany({
+      where: { id: refundId, tenantId, status: "PENDING" },
+      data: {
+        status: "REJECTED",
+        reviewedBy: req.user?.id || null,
+        reviewedAt: new Date(),
+      },
+    });
+
+    if (count === 0) {
+      res.status(404).json({ error: "Pending refund request not found" });
+      return;
+    }
+
+    const refund = await prisma.refundRequest.findUniqueOrThrow({ where: { id: refundId } });
+
+    audit("REFUND_REJECT", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
+      refundId: refund.id,
+      receiptId: refund.receiptId,
+      amount: Number(refund.amount),
+    });
+
+    res.json({ message: "Refund request rejected", refund });
+  } catch (error) {
     next(error);
   }
 };

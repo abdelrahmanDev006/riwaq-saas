@@ -58,8 +58,15 @@ const deliver = async (to: string, subject: string, html: string): Promise<boole
     }
   }
 
-  // No provider configured: log so links stay reachable in development.
-  return true;
+  // No provider configured. In explicit development/test we log the message so
+  // links stay reachable; anywhere else this is a misconfiguration and the job
+  // must retry/fail instead of being silently marked as sent.
+  if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+    logger.warn("[EMAIL] No provider configured — logging email in development", { to, subject, html });
+    return true;
+  }
+  logger.error("[EMAIL] No email provider configured; delivery failed", { to, subject });
+  return false;
 };
 
 // Enqueue an email for immediate background delivery + durable retry fallback
@@ -100,10 +107,33 @@ export const processEmailQueue = async (): Promise<number> => {
     for (const job of due) {
       try {
         const sent = await deliver(job.to, job.subject, job.html);
-        await prisma.emailJob.update({
-          where: { id: job.id },
-          data: sent ? { status: "SENT" } : { status: "FAILED", lastError: "No email provider configured" },
-        });
+        if (sent) {
+          await prisma.emailJob.update({
+            where: { id: job.id },
+            data: { status: "SENT" },
+          });
+          continue;
+        }
+
+        // Delivery refused (e.g. no provider configured): retry with backoff
+        // instead of permanently failing the job on the first attempt.
+        const attempts = job.attempts + 1;
+        if (attempts >= job.maxAttempts) {
+          await prisma.emailJob.update({
+            where: { id: job.id },
+            data: { status: "FAILED", attempts, lastError: "Email delivery rejected" },
+          });
+        } else {
+          const backoffMinutes = Math.min(Math.pow(2, attempts), 60);
+          await prisma.emailJob.update({
+            where: { id: job.id },
+            data: {
+              attempts,
+              lastError: "Email delivery rejected",
+              nextAttemptAt: new Date(Date.now() + backoffMinutes * 60 * 1000),
+            },
+          });
+        }
       } catch (error) {
         const attempts = job.attempts + 1;
         const message = error instanceof Error ? error.message : String(error);

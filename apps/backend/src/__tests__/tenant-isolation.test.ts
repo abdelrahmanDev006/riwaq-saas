@@ -82,6 +82,28 @@ describe("Multi-Tenant Isolation", () => {
     assert.equal(res.status, 404);
   });
 
+  it("Tenant A admin cannot stream Tenant B paid lesson even with Tenant B header", async () => {
+    const { prisma } = await import("./setup");
+    const moduleB = await prisma.module.create({
+      data: { title: "Module B Stream", order: 0, courseId: data.courseB.id, tenantId: data.tenantB.id },
+    });
+    const lessonB = await prisma.lesson.create({
+      data: {
+        title: "Paid Lesson B",
+        isFreePreview: false,
+        videoUrl: `tenants/${data.tenantB.id}/videos/test.mp4`,
+        moduleId: moduleB.id,
+        tenantId: data.tenantB.id,
+      },
+    });
+
+    const agent = await asTenantAdminA();
+    const res = await agent
+      .get(`/api/v1/lessons/${lessonB.id}/stream-url`)
+      .set("x-tenant-subdomain", data.tenantB.subdomain);
+    assert.equal(res.status, 403);
+  });
+
   it("Tenant A admin cannot update Tenant B module", async () => {
     const { prisma } = await import("./setup");
     const courseB2 = await prisma.course.create({

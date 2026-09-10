@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { getTenantStudents, toggleStudentStatus, updateStudent, deleteStudent, getMyRequests } from "../controllers/student.controller";
-import { enforceTenantAccess, requireRoles, resolveTenant, enforceActiveSubscription } from "../middlewares/tenant.middleware";
+import { enforceTenantAccess, requireRoles, requireStaffWithPermission, resolveTenant, enforceActiveSubscription } from "../middlewares/tenant.middleware";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 import { studentMutationRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
-const canReadStudents = requireRoles("TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN");
+const canReadStudents = requireStaffWithPermission("view_students");
 const canManageStudents = requireRoles("TENANT_ADMIN", "SUPER_ADMIN");
 const isStudent = requireRoles("STUDENT");
 

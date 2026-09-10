@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { prisma, SubscriptionPlan, BillingCycle } from "@riwaq/database";
 import { getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
+import { withPresignedReceipt } from "../utils/presign";
 import { getPlanLimits, PLAN_PRICES, TRIAL_DAYS, planHierarchy } from "../config/plans";
 import { validateReceiptImageKey } from "../utils/storage";
 import { env } from "../config/env";
@@ -246,6 +247,22 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
       res.status(409).json({ error: "حدث تعارض أثناء معالجة الدفع. يرجى المحاولة مرة أخرى." });
       return;
     }
+    // Idempotency race: a concurrent retry won the unique constraint. Return the
+    // payment it created instead of surfacing a 500 to the client.
+    if (error.code === "P2002") {
+      const requestTenantId = getTenantId(req);
+      const requestIdempotencyKey =
+        typeof req.body?.idempotencyKey === "string" ? req.body.idempotencyKey.trim() : null;
+      if (requestTenantId && requestIdempotencyKey) {
+        const existing = await prisma.subscriptionPayment.findFirst({
+          where: { tenantId: requestTenantId, idempotencyKey: requestIdempotencyKey },
+        });
+        if (existing) {
+          res.status(200).json({ message: "تم إرسال الإيصال بنجاح", payment: existing });
+          return;
+        }
+      }
+    }
     if (error.message === "DUPLICATE_RECEIPT_IMAGE") {
       res.status(409).json({ error: "هذا الإيصال مُستخدم بالفعل في عملية دفع أخرى. يرجى رفع إيصال جديد." });
       return;
@@ -278,7 +295,8 @@ export const getSubscriptionPayments = async (req: Request, res: Response, next:
       prisma.subscriptionPayment.count({ where: { tenantId } }),
     ]);
 
-    res.json({ payments, meta: paginationMeta(page, limit, total) });
+    const presignedPayments = await Promise.all(payments.map((payment) => withPresignedReceipt(payment)));
+    res.json({ payments: presignedPayments, meta: paginationMeta(page, limit, total) });
   } catch (error) {
     next(error);
   }

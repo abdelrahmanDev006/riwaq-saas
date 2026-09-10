@@ -91,7 +91,7 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
     const targetCourseId = courseId || null;
     if (targetCourseId) {
       const ownedCourse = await prisma.course.findFirst({
-        where: { id: targetCourseId, tenantId },
+        where: { id: targetCourseId, tenantId, deletedAt: null },
         select: { id: true },
       });
       if (!ownedCourse) {
@@ -206,7 +206,7 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
     }
 
     const course = await prisma.course.findFirst({
-      where: { id: courseId, tenantId },
+      where: { id: courseId, tenantId, deletedAt: null },
       select: { price: true },
     });
 
@@ -224,10 +224,18 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
 
     res.json({
       valid: true,
+      coupon: {
+        id: validation.coupon.id,
+        code: validation.coupon.code,
+        discountType: validation.coupon.discountType,
+        discountValue: validation.coupon.discountValue,
+      },
       code: validation.coupon.code,
       discountType: validation.coupon.discountType,
       discountValue: validation.coupon.discountValue,
-      originalPrice: course.price,
+      originalPrice: Number(course.price),
+      discountAmount: validation.discountAmount,
+      finalAmount: validation.finalAmount,
       finalPrice: validation.finalAmount,
     });
   } catch (error) {

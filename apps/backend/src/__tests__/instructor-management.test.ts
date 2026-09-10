@@ -188,4 +188,126 @@ describe("Instructor Management & Plan Gating", () => {
 
     assert.equal(settingsRes.status, 403);
   });
+
+  test("Granular permissions: Instructor with only manage_courses cannot manage coupons", async () => {
+    const data = await seedTestData();
+
+    await prisma.tenant.update({
+      where: { id: data.tenantA.id },
+      data: { plan: "BASIC" },
+    });
+
+    const adminAgent = createAgent();
+    await login(adminAgent, data.tenantAdminA.email, TEST_PASSWORD, data.tenantA.subdomain);
+
+    // Create instructor with ONLY manage_courses permission
+    const createRes = await adminAgent
+      .post("/api/v1/tenant/instructors")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        firstName: "كريم",
+        lastName: "مساعد",
+        email: "karim_courses_only@test.com",
+        password: "Password123!",
+        permissions: ["manage_courses"],
+      });
+
+    assert.equal(createRes.status, 201);
+    assert.deepEqual(createRes.body.instructor.permissions, ["manage_courses"]);
+
+    const instructorAgent = createAgent();
+    await login(instructorAgent, "karim_courses_only@test.com", "Password123!");
+
+    // Can create a course
+    const courseRes = await instructorAgent
+      .post("/api/v1/courses")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ title: "كورس جديد بواسطة المساعد", price: 100 });
+
+    assert.equal(courseRes.status, 201);
+
+    // Cannot create a coupon because manage_coupons is missing
+    const couponRes = await instructorAgent
+      .post("/api/v1/coupons")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ code: "DISCOUNT50", discountType: "PERCENTAGE", discountValue: 50 });
+
+    assert.equal(couponRes.status, 403);
+    assert.equal(couponRes.body.code, "INSUFFICIENT_INSTRUCTOR_PERMISSION");
+
+    // Admin updates instructor to grant manage_coupons
+    const updateRes = await adminAgent
+      .put(`/api/v1/tenant/instructors/${createRes.body.instructor.id}`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ permissions: ["manage_courses", "manage_coupons"] });
+
+    assert.equal(updateRes.status, 200);
+    assert.deepEqual(updateRes.body.instructor.permissions, ["manage_courses", "manage_coupons"]);
+
+    // Now instructor can create a coupon
+    const allowedCouponRes = await instructorAgent
+      .post("/api/v1/coupons")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({ code: "DISCOUNT50", discountType: "PERCENTAGE", discountValue: 50 });
+
+    assert.equal(allowedCouponRes.status, 201);
+  });
+
+  test("Instructor cannot change or reset own password; only tenant admin can update it", async () => {
+    const data = await seedTestData();
+
+    await prisma.tenant.update({
+      where: { id: data.tenantA.id },
+      data: { plan: "BASIC" },
+    });
+
+    const adminAgent = createAgent();
+    await login(adminAgent, data.tenantAdminA.email, TEST_PASSWORD, data.tenantA.subdomain);
+
+    const createRes = await adminAgent
+      .post("/api/v1/tenant/instructors")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        firstName: "هاني",
+        lastName: "مساعد",
+        email: "hani_assistant@test.com",
+        password: "InitialPassword123!",
+      });
+
+    assert.equal(createRes.status, 201);
+    const instructorId = createRes.body.instructor.id;
+
+    const instructorAgent = createAgent();
+    await login(instructorAgent, "hani_assistant@test.com", "InitialPassword123!");
+
+    // 1. Instructor attempts to change password via /auth/me/password -> MUST FAIL 403
+    const changeRes = await instructorAgent
+      .post("/api/v1/auth/me/password")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        currentPassword: "InitialPassword123!",
+        newPassword: "NewHackerPassword123!",
+      });
+
+    assert.equal(changeRes.status, 403);
+    assert.equal(changeRes.body.code, "INSTRUCTOR_PASSWORD_CHANGE_FORBIDDEN");
+
+    // 2. Tenant admin updates instructor password via /tenant/instructors/:id -> MUST SUCCEED
+    const adminUpdatePassRes = await adminAgent
+      .put(`/api/v1/tenant/instructors/${instructorId}`)
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        password: "TeacherAssignedPassword999!",
+      });
+
+    assert.equal(adminUpdatePassRes.status, 200);
+
+    // 3. Instructor can now log in with the new password assigned by the teacher
+    const newLoginAgent = createAgent();
+    await login(newLoginAgent, "hani_assistant@test.com", "TeacherAssignedPassword999!");
+    const meRes = await newLoginAgent.get("/api/v1/auth/me");
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.body.user.email, "hani_assistant@test.com");
+  });
 });
+

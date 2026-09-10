@@ -18,15 +18,17 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
 
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId },
-      select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true } } },
-    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string } } | null;
+      select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
+    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
 
-    if (!lesson?.module?.courseId) {
+    if (!lesson?.module?.courseId || lesson.module.course?.deletedAt) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
 
-    if (!lesson.isFreePreview) {
+    const isCourseFree = Number(lesson.module.course?.price) === 0;
+
+    if (!lesson.isFreePreview && !isCourseFree) {
       const enrollment = await prisma.enrollment.findFirst({
         where: { studentId: sid, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
         select: { id: true },
@@ -79,15 +81,23 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
 
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId },
-      select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true } } },
-    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string } } | null;
+      select: {
+        moduleId: true,
+        isFreePreview: true,
+        module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
+      },
+    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
 
-    if (!lesson?.module?.courseId) {
+    if (!lesson?.module?.courseId || lesson.module.course?.deletedAt) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
 
-    if (!lesson.isFreePreview) {
+    // Mirror markLessonComplete: free courses are open to every student of the
+    // tenant, so watch-time tracking must accept them too.
+    const isCourseFree = Number(lesson.module.course?.price) === 0;
+
+    if (!lesson.isFreePreview && !isCourseFree) {
       const enrollment = await prisma.enrollment.findFirst({
         where: { studentId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
         select: { id: true },

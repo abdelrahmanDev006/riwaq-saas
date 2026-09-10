@@ -1,7 +1,54 @@
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
+import crypto from "crypto";
 import { prisma, TicketCategory, TicketPriority, TicketStatus } from "@riwaq/database";
+import { isTenantObjectKey, isValidHttpUrl } from "../utils/storage";
+import { verifyUploadedObject } from "../utils/uploadVerification";
+import { presignStorageKey } from "../utils/presign";
+import { logger } from "../utils/logger";
 
-export const createTicket = async (req: Request, res: Response): Promise<void> => {
+/**
+ * Support attachments may be platform-hosted object keys owned by the caller's
+ * tenant, or plain http(s) URLs. Anything else (cross-tenant keys, javascript:
+ * URLs, protocol-relative values) is rejected.
+ */
+const presignTicketAttachments = async <
+  T extends { attachmentUrl?: string | null; messages?: { attachmentUrl?: string | null }[] }
+>(
+  ticket: T
+): Promise<T> => {
+  const presignedAttachment = await presignStorageKey(ticket.attachmentUrl);
+  const messages = ticket.messages
+    ? await Promise.all(
+        ticket.messages.map(async (message) => ({
+          ...message,
+          attachmentUrl: (await presignStorageKey(message.attachmentUrl)) ?? message.attachmentUrl,
+        }))
+      )
+    : ticket.messages;
+  return {
+    ...ticket,
+    attachmentUrl: presignedAttachment ?? ticket.attachmentUrl,
+    ...(messages ? { messages } : {}),
+  };
+};
+
+const sanitizeSupportAttachment = (
+  value: unknown,
+  tenantId: string | null
+): { ok: true; value: string | null } | { ok: false } => {
+  if (value === undefined || value === null || value === "") return { ok: true, value: null };
+  if (typeof value !== "string" || value.length > 2048) return { ok: false };
+  const trimmed = value.trim();
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return isValidHttpUrl(trimmed) ? { ok: true, value: trimmed } : { ok: false };
+  }
+  if (tenantId && isTenantObjectKey(trimmed, tenantId, "support")) {
+    return { ok: true, value: trimmed };
+  }
+  return { ok: false };
+};
+
+export const createTicket = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = req.user;
     if (!user) {
@@ -9,10 +56,15 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
-    const { subject, description, category, priority, attachmentUrl, targetTenantId } = req.body;
+    const { subject, description, category, priority, attachmentUrl } = req.body;
 
     if (!subject || typeof subject !== "string" || subject.trim().length < 3) {
       res.status(400).json({ error: "يرجى إدخال عنوان واضح للتذكرة (3 أحرف على الأقل)" });
+      return;
+    }
+
+    if (subject.trim().length > 200) {
+      res.status(400).json({ error: "عنوان التذكرة يتجاوز الحد المسموح (200 حرف)" });
       return;
     }
 
@@ -21,11 +73,16 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
+    if (description.trim().length > 5000) {
+      res.status(400).json({ error: "تفاصيل التذكرة تتجاوز الحد المسموح (5000 حرف)" });
+      return;
+    }
+
     const validCategory = Object.values(TicketCategory).includes(category) ? category : TicketCategory.GENERAL;
     const validPriority = Object.values(TicketPriority).includes(priority) ? priority : TicketPriority.MEDIUM;
 
-    // Generate readable Ticket Number
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    // Collision-resistant readable ticket number (8 hex chars ≈ 4 billion).
+    const randomSuffix = crypto.randomBytes(4).toString("hex").toUpperCase();
     const datePrefix = new Date().toISOString().slice(2, 7).replace("-", "");
     const ticketNumber = `TCK-${datePrefix}-${randomSuffix}`;
 
@@ -33,7 +90,24 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
     // If target === "PLATFORM", it is a direct confidential ticket to Super Admin (tenantId is null)
     let tenantId: string | null = null;
     if (req.body.target !== "PLATFORM") {
-      tenantId = user.tenantId || targetTenantId || req.tenant?.id || null;
+      tenantId = req.tenant?.id || user.tenantId || null;
+    }
+
+    const attachment = sanitizeSupportAttachment(attachmentUrl, tenantId);
+    if (!attachment.ok) {
+      res.status(400).json({ error: "مرفق التذكرة غير صالح." });
+      return;
+    }
+
+    if (attachment.value && !attachment.value.startsWith("http")) {
+      const objectCheck = await verifyUploadedObject(attachment.value, {
+        maxBytes: 15 * 1024 * 1024,
+        allowedContentTypes: ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"],
+      });
+      if (!objectCheck.ok) {
+        res.status(400).json({ error: objectCheck.error });
+        return;
+      }
     }
 
     const ticket = await prisma.supportTicket.create({
@@ -44,7 +118,7 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
         category: validCategory,
         priority: validPriority,
         status: TicketStatus.OPEN,
-        attachmentUrl: attachmentUrl || null,
+        attachmentUrl: attachment.value,
         userId: user.id,
         tenantId,
       },
@@ -73,12 +147,12 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
       ticket,
     });
   } catch (error: any) {
-    console.error("Error creating support ticket:", error);
-    res.status(500).json({ error: "حدث خطأ أثناء إنشاء تذكرة الدعم" });
+    logger.error("Error creating support ticket", { error: error instanceof Error ? error.message : String(error) });
+    next(error);
   }
 };
 
-export const getTickets = async (req: Request, res: Response): Promise<void> => {
+export const getTickets = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = req.user;
     if (!user) {
@@ -243,8 +317,9 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
       }),
     ]);
 
+    const presignedTickets = await Promise.all(tickets.map((ticket) => presignTicketAttachments(ticket)));
     res.json({
-      tickets,
+      tickets: presignedTickets,
       meta: {
         page,
         limit,
@@ -257,12 +332,12 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
       },
     });
   } catch (error: any) {
-    console.error("Error fetching support tickets:", error);
-    res.status(500).json({ error: "حدث خطأ أثناء جلب تذاكر الدعم" });
+    logger.error("Error fetching support tickets", { error: error instanceof Error ? error.message : String(error) });
+    next(error);
   }
 };
 
-export const getTicketById = async (req: Request, res: Response): Promise<void> => {
+export const getTicketById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = req.user;
     if (!user) {
@@ -326,21 +401,23 @@ export const getTicketById = async (req: Request, res: Response): Promise<void> 
     // Access authorization check
     const isSuperAdmin = user.role === "SUPER_ADMIN";
     const isAuthor = ticket.userId === user.id;
-    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") && ticket.tenantId === user.tenantId;
+    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") &&
+      Boolean(ticket.tenantId) &&
+      ticket.tenantId === user.tenantId;
 
     if (!isSuperAdmin && !isAuthor && !isTenantStaff) {
       res.status(403).json({ error: "ليس لديك صلاحية لعرض هذه التذكرة" });
       return;
     }
 
-    res.json({ ticket });
+    res.json({ ticket: await presignTicketAttachments(ticket) });
   } catch (error: any) {
-    console.error("Error fetching ticket details:", error);
-    res.status(500).json({ error: "حدث خطأ أثناء جلب تفاصيل التذكرة" });
+    logger.error("Error fetching ticket details", { error: error instanceof Error ? error.message : String(error) });
+    next(error);
   }
 };
 
-export const addMessageToTicket = async (req: Request, res: Response): Promise<void> => {
+export const addMessageToTicket = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = req.user;
     if (!user) {
@@ -356,6 +433,11 @@ export const addMessageToTicket = async (req: Request, res: Response): Promise<v
       return;
     }
 
+    if (typeof message === "string" && message.length > 5000) {
+      res.status(400).json({ error: "نص الرسالة يتجاوز الحد المسموح (5000 حرف)" });
+      return;
+    }
+
     const ticket = await prisma.supportTicket.findUnique({
       where: { id },
     });
@@ -368,7 +450,9 @@ export const addMessageToTicket = async (req: Request, res: Response): Promise<v
     // Authorization
     const isSuperAdmin = user.role === "SUPER_ADMIN";
     const isAuthor = ticket.userId === user.id;
-    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") && ticket.tenantId === user.tenantId;
+    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") &&
+      Boolean(ticket.tenantId) &&
+      ticket.tenantId === user.tenantId;
 
     if (!isSuperAdmin && !isAuthor && !isTenantStaff) {
       res.status(403).json({ error: "ليس لديك صلاحية للرد على هذه التذكرة" });
@@ -377,6 +461,25 @@ export const addMessageToTicket = async (req: Request, res: Response): Promise<v
 
     const isStaff = isSuperAdmin || (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR");
     const isStaffReply = isSuperAdmin ? true : (isStaff && !isAuthor);
+
+    // Validate the attachment against the ticket's own tenant context, never
+    // against a client-supplied value.
+    const attachment = sanitizeSupportAttachment(attachmentUrl, ticket.tenantId ?? null);
+    if (!attachment.ok) {
+      res.status(400).json({ error: "مرفق الرسالة غير صالح." });
+      return;
+    }
+
+    if (attachment.value && !attachment.value.startsWith("http")) {
+      const objectCheck = await verifyUploadedObject(attachment.value, {
+        maxBytes: 15 * 1024 * 1024,
+        allowedContentTypes: ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"],
+      });
+      if (!objectCheck.ok) {
+        res.status(400).json({ error: objectCheck.error });
+        return;
+      }
+    }
 
     // Determine status update on reply
     let nextStatus = ticket.status;
@@ -392,7 +495,7 @@ export const addMessageToTicket = async (req: Request, res: Response): Promise<v
           ticketId: id,
           senderId: user.id,
           message: (message || "").trim(),
-          attachmentUrl: attachmentUrl || null,
+          attachmentUrl: attachment.value,
           isStaffReply,
         },
         include: {
@@ -422,12 +525,12 @@ export const addMessageToTicket = async (req: Request, res: Response): Promise<v
       status: nextStatus,
     });
   } catch (error: any) {
-    console.error("Error adding message to ticket:", error);
-    res.status(500).json({ error: "حدث خطأ أثناء إرسال الرد" });
+    logger.error("Error adding message to ticket", { error: error instanceof Error ? error.message : String(error) });
+    next(error);
   }
 };
 
-export const updateTicketStatus = async (req: Request, res: Response): Promise<void> => {
+export const updateTicketStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = req.user;
     if (!user) {
@@ -449,7 +552,9 @@ export const updateTicketStatus = async (req: Request, res: Response): Promise<v
 
     const isSuperAdmin = user.role === "SUPER_ADMIN";
     const isAuthor = ticket.userId === user.id;
-    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") && ticket.tenantId === user.tenantId;
+    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") &&
+      Boolean(ticket.tenantId) &&
+      ticket.tenantId === user.tenantId;
 
     if (!isSuperAdmin && !isAuthor && !isTenantStaff) {
       res.status(403).json({ error: "غير مصرح بتعديل التذكرة" });
@@ -461,6 +566,12 @@ export const updateTicketStatus = async (req: Request, res: Response): Promise<v
     if (status) {
       if (!Object.values(TicketStatus).includes(status)) {
         res.status(400).json({ error: "حالة التذكرة غير صالحة" });
+        return;
+      }
+      // Workflow transitions belong to staff only — the ticket author must not
+      // be able to resolve/close/advance their own ticket.
+      if (!isSuperAdmin && !isTenantStaff) {
+        res.status(403).json({ error: "غير مصرح لك بتغيير حالة التذكرة" });
         return;
       }
       dataToUpdate.status = status as TicketStatus;
@@ -508,12 +619,12 @@ export const updateTicketStatus = async (req: Request, res: Response): Promise<v
       ticket: updated,
     });
   } catch (error: any) {
-    console.error("Error updating ticket status:", error);
-    res.status(500).json({ error: "حدث خطأ أثناء تحديث التذكرة" });
+    logger.error("Error updating ticket status", { error: error instanceof Error ? error.message : String(error) });
+    next(error);
   }
 };
 
-export const rateTicket = async (req: Request, res: Response): Promise<void> => {
+export const rateTicket = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = req.user;
     if (!user) {
@@ -545,6 +656,22 @@ export const rateTicket = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
+    // Rating is a one-time action on a resolved/closed ticket.
+    if (ticket.rating !== null && ticket.rating !== undefined) {
+      res.status(409).json({ error: "تم تقييم هذه التذكرة مسبقاً" });
+      return;
+    }
+
+    if (ticket.status !== TicketStatus.RESOLVED && ticket.status !== TicketStatus.CLOSED) {
+      res.status(400).json({ error: "يمكن تقييم التذكرة بعد حلها أو إغلاقها فقط" });
+      return;
+    }
+
+    if (feedback !== undefined && feedback !== null && String(feedback).length > 2000) {
+      res.status(400).json({ error: "الملاحظات تتجاوز الحد المسموح (2000 حرف)" });
+      return;
+    }
+
     const updated = await prisma.supportTicket.update({
       where: { id },
       data: {
@@ -558,7 +685,7 @@ export const rateTicket = async (req: Request, res: Response): Promise<void> => 
       ticket: updated,
     });
   } catch (error: any) {
-    console.error("Error rating ticket:", error);
-    res.status(500).json({ error: "حدث خطأ أثناء حفظ التقييم" });
+    logger.error("Error rating ticket", { error: error instanceof Error ? error.message : String(error) });
+    next(error);
   }
 };

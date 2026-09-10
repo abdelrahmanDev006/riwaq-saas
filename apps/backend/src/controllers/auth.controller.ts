@@ -6,9 +6,10 @@ import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail } from "../utils/request";
-import { clearAuthCookie, getCookie, getImpersonationRefreshJtiCookie, REFRESH_COOKIE_NAME, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
+import { clearAdminAuthCookie, clearAuthCookie, getCookie, getImpersonationRefreshJtiCookie, REFRESH_COOKIE_NAME, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
 import { sendEmailVerificationCode, sendResetPasswordEmail } from "../utils/email";
 import { notifyTeacherNewStudent } from "../utils/email";
+import { notifyTenantStaff } from "../utils/notification";
 import {
   BCRYPT_ROUNDS,
   compareRefreshToken,
@@ -37,6 +38,18 @@ const LOGIN_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 const generateEmailVerifyCode = (): string =>
   String(crypto.randomInt(100_000, 1_000_000));
+
+// OTPs are stored as a purpose-bound SHA-256 hash: a database read (or backup
+// leak) cannot be replayed into an account takeover. The email is part of the
+// hash input so the same code for different accounts produces different hashes.
+const hashEmailVerifyCode = (email: string, code: string): string =>
+  crypto.createHash("sha256").update(`email-verify:${email.toLowerCase().trim()}:${code}`).digest("hex");
+
+const timingSafeEqualHex = (a: string, b: string): boolean => {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+};
 
 const isTestEnv = (): boolean => process.env.NODE_ENV === "test";
 
@@ -192,8 +205,10 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       await prisma.user.update({
         where: { id: user.id },
         data: {
-          emailVerifyCode: code,
+          emailVerifyCode: hashEmailVerifyCode(user.email, code),
           emailVerifyExpiry: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+          emailVerifyAttempts: 0,
+          emailVerifyLockedUntil: null,
         },
       });
       sendEmailVerificationCode(user.email, code);
@@ -212,6 +227,9 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       }
 
       const { accessToken, refreshToken } = await createSession(user);
+      // Any regular login supersedes a lingering super-admin session on this
+      // browser, so admin cookies never survive a lower-privileged login.
+      clearAdminAuthCookie(res);
       setAuthCookie(res, accessToken);
       setRefreshCookie(res, refreshToken);
 
@@ -233,7 +251,14 @@ export const register = async (req: Request, res: Response, next: NextFunction):
     }
 
     // Notify teacher of new student (fire-and-forget)
-    if (tenantSubdomain && user.role === "STUDENT") {
+    if (tenantSubdomain && user.role === "STUDENT" && user.tenantId) {
+      notifyTenantStaff(user.tenantId, {
+        type: "STUDENT_REGISTERED",
+        title: "طالب جديد في الأكاديمية",
+        message: `انضم الطالب ${user.firstName} ${user.lastName} إلى منصتك.`,
+        link: "/dashboard/students",
+      }).catch(() => {});
+
       const tenant = await prisma.tenant.findUnique({
         where: { subdomain: tenantSubdomain },
         include: { users: { where: { role: "TENANT_ADMIN" }, select: { email: true, firstName: true }, take: 1 } },
@@ -323,11 +348,12 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     // Google-only users don't have a password — guide them to Google Sign-In
+    // without disclosing that the account exists or how it was created.
     if (!user.passwordHash) {
       audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
         reason: "google_only_account",
       });
-      res.status(401).json({ error: "هذا الحساب مسجل بجوجل. يرجى تسجيل الدخول باستخدام زر جوجل." });
+      res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
       return;
     }
 
@@ -338,7 +364,6 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       res.status(403).json({
         code: "EMAIL_NOT_VERIFIED",
         error: "يرجى تأكيد بريدك الإلكتروني أولاً. أدخل الكود الذي أرسلناه إليك.",
-        email: user.email,
       });
       return;
     }
@@ -377,6 +402,9 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     const { accessToken, refreshToken } = await createSession(user);
+    // Any regular login supersedes a lingering super-admin session on this
+    // browser, so admin cookies never survive a lower-privileged login.
+    clearAdminAuthCookie(res);
     setAuthCookie(res, accessToken);
     setRefreshCookie(res, refreshToken);
 
@@ -389,6 +417,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       message: "Login successful",
       token: accessToken,
       role: user.role,
+      permissions: user.permissions ?? [],
       tenantId: user.tenantId,
       subdomain: user.tenant?.subdomain,
       firstName: user.firstName,
@@ -422,12 +451,8 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
         });
 
     if (!user) {
-      res.status(404).json({ error: "لم نجد حساباً بهذا البريد الإلكتروني." });
-      return;
-    }
-
-    if (user.emailVerifiedAt) {
-      res.status(400).json({ error: "بريدك الإلكتروني مؤكد بالفعل. سجّل دخولك." });
+      // Generic error: avoids revealing whether the address exists.
+      res.status(400).json({ error: "الكود غير صحيح أو منتهي الصلاحية. اطلب كوداً جديداً." });
       return;
     }
 
@@ -439,7 +464,11 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
       return;
     }
 
-    if (!user.emailVerifyCode || !user.emailVerifyExpiry || user.emailVerifyCode !== code) {
+    if (
+      !user.emailVerifyCode ||
+      !user.emailVerifyExpiry ||
+      !timingSafeEqualHex(user.emailVerifyCode, hashEmailVerifyCode(user.email, code))
+    ) {
       // SEC-05: Increment failed attempts and lock if threshold reached
       const newAttempts = (user.emailVerifyAttempts ?? 0) + 1;
       const lockout = newAttempts >= OTP_MAX_ATTEMPTS
@@ -472,6 +501,7 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
     });
 
     const { accessToken, refreshToken } = await createSession(user);
+    clearAdminAuthCookie(res);
     setAuthCookie(res, accessToken);
     setRefreshCookie(res, refreshToken);
 
@@ -509,12 +539,21 @@ export const resendEmailVerification = async (req: Request, res: Response, next:
         });
 
     if (!user) {
-      res.status(404).json({ error: "لم نجد حساباً بهذا البريد الإلكتروني." });
+      // Generic response: do not reveal whether the address is registered.
+      res.json({ message: "إذا كان الحساب موجوداً وغير مؤكد، فقد أرسلنا كوداً جديداً." });
       return;
     }
 
     if (user.emailVerifiedAt) {
-      res.status(400).json({ error: "بريدك الإلكتروني مؤكد بالفعل." });
+      res.json({ message: "إذا كان الحساب موجوداً وغير مؤكد، فقد أرسلنا كوداً جديداً." });
+      return;
+    }
+
+    // OTP lockout survives a resend: otherwise an attacker who exhausted the
+    // attempt budget could clear the lockout by requesting a fresh code.
+    if (user.emailVerifyLockedUntil && new Date() < user.emailVerifyLockedUntil) {
+      const remainingMin = Math.ceil((user.emailVerifyLockedUntil.getTime() - Date.now()) / 60_000);
+      res.status(429).json({ error: `تم تجاوز عدد المحاولات المسموح بها. حاول مرة أخرى بعد ${remainingMin} دقيقة.` });
       return;
     }
 
@@ -522,10 +561,9 @@ export const resendEmailVerification = async (req: Request, res: Response, next:
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        emailVerifyCode: code,
+        emailVerifyCode: hashEmailVerifyCode(user.email, code),
         emailVerifyExpiry: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
-        emailVerifyAttempts: 0,
-        emailVerifyLockedUntil: null,
+        // emailVerifyAttempts/emailVerifyLockedUntil are intentionally preserved.
       },
     });
     sendEmailVerificationCode(user.email, code);
@@ -596,8 +634,25 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     });
 
     if (!tokenRecord || tokenRecord.revokedAt || tokenRecord.expiresAt <= new Date()) {
+      // A token that was consumed by rotation and is being presented again is
+      // proof of theft: revoke the whole family. Tokens revoked by the session
+      // cap / logout / password change have no successor and are merely invalid.
+      const reuseOfRotatedToken = !!tokenRecord?.replacedByJti;
+      if (reuseOfRotatedToken) {
+        await prisma.refreshToken.updateMany({
+          where: { userId: tokenRecord!.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
       audit("AUTH_REFRESH_FAILURE", { req }, {
-        reason: tokenRecord ? (tokenRecord.revokedAt ? "revoked" : "expired") : "jti_not_found",
+        reason: tokenRecord
+          ? tokenRecord.revokedAt
+            ? reuseOfRotatedToken
+              ? "reuse_of_rotated_token"
+              : "revoked"
+            : "expired"
+          : "jti_not_found",
+        familyRevoked: reuseOfRotatedToken,
       });
       res.status(401).json({ error: "Unauthorized: Invalid refresh token" });
       return;
@@ -624,15 +679,15 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     // Rotate the refresh token: only the first concurrent request wins. The
     // conditional update guarantees the token is not already revoked/replayed.
     const rotationResult = await prisma.$transaction(async (tx) => {
+      const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
       const { count } = await tx.refreshToken.updateMany({
         where: { id: tokenRecord.id, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: new Date(), replacedByJti: newJti },
       });
       if (count === 0) {
         return { replayed: true };
       }
 
-      const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
       const newRefreshTokenHash = await hashRefreshToken(newSecret);
 
       await tx.refreshToken.create({
@@ -654,8 +709,16 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     });
 
     if ("replayed" in rotationResult) {
+      // Refresh-token reuse means the token was stolen: revoke the entire
+      // session family so neither the attacker nor the victim keeps access
+      // with a token that may have been issued to the attacker.
+      await prisma.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       audit("AUTH_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
         reason: "concurrent_reuse",
+        familyRevoked: true,
       });
       res.status(401).json({ error: "Unauthorized: Refresh token has already been used" });
       return;
@@ -709,6 +772,7 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
         phone: true,
         avatarUrl: true,
         role: true,
+        permissions: true,
         isSuspended: true,
         tenantId: true,
         passwordHash: true,
@@ -731,7 +795,14 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     const { passwordHash, ...safeUser } = user;
-    res.json({ user: { ...safeUser, hasPassword: !!passwordHash, subdomain: user.tenant?.subdomain ?? null } });
+    res.json({
+      user: {
+        ...safeUser,
+        permissions: user.permissions ?? [],
+        hasPassword: !!passwordHash,
+        subdomain: user.tenant?.subdomain ?? null,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -748,7 +819,13 @@ export const updateMe = async (req: Request, res: Response, next: NextFunction):
     const firstName = isNonEmptyString(req.body.firstName) ? req.body.firstName.trim() : undefined;
     const lastName = isNonEmptyString(req.body.lastName) ? req.body.lastName.trim() : undefined;
     const phone = isNonEmptyString(req.body.phone) ? req.body.phone.trim() : undefined;
-    const avatarUrl = isNonEmptyString(req.body.avatarUrl) ? req.body.avatarUrl.trim() : undefined;
+    
+    let avatarUrlUpdate: string | null | undefined = undefined;
+    if (req.body.avatarUrl === null || req.body.avatarUrl === "") {
+      avatarUrlUpdate = null;
+    } else if (typeof req.body.avatarUrl === "string" && req.body.avatarUrl.trim().length > 0) {
+      avatarUrlUpdate = req.body.avatarUrl.trim();
+    }
 
     if (firstName !== undefined) {
       if (!isWithinMaxLength(firstName, LENGTH_LIMITS.firstName)) {
@@ -771,7 +848,7 @@ export const updateMe = async (req: Request, res: Response, next: NextFunction):
       firstName === undefined &&
       lastName === undefined &&
       phone === undefined &&
-      avatarUrl === undefined
+      avatarUrlUpdate === undefined
     ) {
       res.status(400).json({ error: "لا توجد بيانات صالحة للتحديث." });
       return;
@@ -783,7 +860,7 @@ export const updateMe = async (req: Request, res: Response, next: NextFunction):
         ...(firstName !== undefined ? { firstName } : {}),
         ...(lastName !== undefined ? { lastName } : {}),
         ...(phone !== undefined ? { phone } : {}),
-        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+        ...(avatarUrlUpdate !== undefined ? { avatarUrl: avatarUrlUpdate } : {}),
       },
       select: {
         id: true,
@@ -811,6 +888,14 @@ export const changeMyPassword = async (req: Request, res: Response, next: NextFu
     const userId = req.user?.id;
     if (!userId) {
       res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    if (req.user?.role === "INSTRUCTOR") {
+      res.status(403).json({
+        error: "غير مصرح للمدرس المساعد بتغيير كلمة المرور. يتم تعيين كلمة المرور حصراً بواسطة إدارة الأكاديمية.",
+        code: "INSTRUCTOR_PASSWORD_CHANGE_FORBIDDEN",
+      });
       return;
     }
 
@@ -849,10 +934,17 @@ export const changeMyPassword = async (req: Request, res: Response, next: NextFu
     }
 
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-    await prisma.user.update({
-      where: { id: userId },
-      data: { passwordHash },
-    });
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      }),
+      // Invalidate all existing sessions for security
+      prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
 
     audit("PROFILE_PASSWORD_CHANGE", { req, actorId: userId, actorRole: req.user?.role, tenantId: req.user?.tenantId }, {});
 
@@ -887,6 +979,7 @@ export const forgotPassword = async (req: Request, res: Response, next: NextFunc
       user = await prisma.user.findFirst({
         where: {
           email,
+          role: { not: "INSTRUCTOR" },
           tenant: { subdomain: tenantSubdomain, status: "ACTIVE" },
         },
         include: { tenant: true },
@@ -897,7 +990,7 @@ export const forgotPassword = async (req: Request, res: Response, next: NextFunc
         where: {
           email,
           OR: [
-            { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+            { role: "TENANT_ADMIN", tenant: { status: "ACTIVE" } },
             { role: "SUPER_ADMIN" },
           ],
         },
@@ -970,7 +1063,7 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
 
     let payload: { userId: string; purpose: string; jti?: string };
     try {
-      payload = jwt.verify(token, env.JWT_SECRET) as { userId: string; purpose: string; jti?: string };
+      payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] }) as { userId: string; purpose: string; jti?: string };
     } catch {
       res.status(400).json({ error: "انتهت صلاحية الرابط أو الرمز غير صالح." });
       return;
@@ -978,6 +1071,19 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
 
     if (payload.purpose !== "password-reset" || !payload.userId || !payload.jti) {
       res.status(400).json({ error: "رمز إعادة التعيين غير صالح." });
+      return;
+    }
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { role: true },
+    });
+
+    if (targetUser?.role === "INSTRUCTOR") {
+      res.status(403).json({
+        error: "غير مصرح للمدرس المساعد بإعادة تعيين كلمة المرور. يرجى مراجعة إدارة الأكاديمية.",
+        code: "INSTRUCTOR_PASSWORD_RESET_FORBIDDEN",
+      });
       return;
     }
 
@@ -1037,6 +1143,7 @@ export const redeemHandoff = async (req: Request, res: Response, next: NextFunct
     }
 
     // Set tokens as httpOnly cookies
+    clearAdminAuthCookie(res);
     setAuthCookie(res, entry.accessToken);
     setRefreshCookie(res, entry.refreshToken);
 

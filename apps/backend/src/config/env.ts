@@ -58,13 +58,30 @@ const allowSuperAdminBootstrap = parseBooleanEnv(process.env.ALLOW_SUPER_ADMIN_B
 // server never starts without a configured database connection.
 getRequiredEnv("DATABASE_URL");
 
-if (nodeEnv === "production" && !cookieSecure) {
-  throw new Error("COOKIE_SECURE must be true in production");
+// Security guards are keyed off *explicit* dev/test, not the NODE_ENV default,
+// so a production box with NODE_ENV unset fails closed instead of silently
+// running with insecure development settings.
+if (!isExplicitDevOrTest && !cookieSecure) {
+  throw new Error("COOKIE_SECURE must be true outside an explicit development/test environment");
 }
 if (cookieSameSite === "none" && !cookieSecure) {
   throw new Error("COOKIE_SAME_SITE=none requires COOKIE_SECURE=true");
 }
 // ALLOW_SUPER_ADMIN_BOOTSTRAP is permitted temporarily in production to allow initial deploy.sh bootstrap
+
+const jwtSecret = getRequiredEnv("JWT_SECRET", "dev_only_change_this_secret");
+if (!isExplicitDevOrTest && jwtSecret.length < 32) {
+  throw new Error("JWT_SECRET must be at least 32 characters outside an explicit development/test environment");
+}
+
+// Multi-instance deployments need a shared rate-limit store. Fail closed
+// outside dev/test unless the operator explicitly accepts the per-process
+// in-memory fallback for a documented single-instance deployment.
+if (!isExplicitDevOrTest && !process.env.REDIS_URL && process.env.ALLOW_MEMORY_RATE_LIMIT !== "true") {
+  throw new Error(
+    "REDIS_URL is required outside development/test. Set ALLOW_MEMORY_RATE_LIMIT=true only for a single-instance deployment."
+  );
+}
 
 const parseIntEnv = (value: string | undefined, fallback: number): number => {
   const parsed = value ? parseInt(value, 10) : NaN;
@@ -75,11 +92,12 @@ const parseIntEnv = (value: string | undefined, fallback: number): number => {
 
 export const env = {
   PORT: process.env.PORT || 4000,
-  JWT_SECRET: getRequiredEnv("JWT_SECRET", "dev_only_change_this_secret"),
+  JWT_SECRET: jwtSecret,
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || "15m",
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
   REFRESH_TOKEN_COOKIE_MAX_AGE_MS: parseIntEnv(process.env.REFRESH_TOKEN_COOKIE_MAX_AGE_MS, 7 * 24 * 60 * 60 * 1000),
   NODE_ENV: nodeEnv,
+  IS_EXPLICIT_DEV_OR_TEST: isExplicitDevOrTest,
   CORS_ORIGIN: getCorsOrigin(),
   ROOT_DOMAIN: process.env.ROOT_DOMAIN?.trim().toLowerCase(),
   COOKIE_DOMAIN: getCookieDomain(),

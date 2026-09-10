@@ -96,7 +96,7 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
     }));
 
     const totalCourses = await prisma.course.count({
-      where: { tenantId: tenant.id, ...where },
+      where: { tenantId: tenant.id, deletedAt: null, ...where },
     });
 
     const teacher = tenant.users?.[0] || null;
@@ -343,7 +343,7 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
 
       const avgRating = totalRatingReviews > 0
         ? Number((totalRatingScore / totalRatingReviews).toFixed(1))
-        : 4.9;
+        : null;
 
       const featuredCourses = tenant.courses.map((c) => c.title);
 
@@ -371,10 +371,12 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
       };
     });
 
+    const ratingRank = (value: number | null): number => (value === null ? -1 : value);
+
     teachersList.sort((a, b) => {
       if (a.totalCourses > 0 && b.totalCourses === 0) return -1;
       if (a.totalCourses === 0 && b.totalCourses > 0) return 1;
-      if (b.avgRating !== a.avgRating) return b.avgRating - a.avgRating;
+      if (ratingRank(b.avgRating) !== ratingRank(a.avgRating)) return ratingRank(b.avgRating) - ratingRank(a.avgRating);
       if (b.totalStudents !== a.totalStudents) return b.totalStudents - a.totalStudents;
       return b.totalCourses - a.totalCourses;
     });

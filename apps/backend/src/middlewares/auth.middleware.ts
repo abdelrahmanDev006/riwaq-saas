@@ -14,6 +14,7 @@ type CachedUser = {
   role: string;
   tenantId: string | null;
   isSuspended: boolean;
+  permissions: string[];
 };
 
 export const authenticateJWT = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -37,7 +38,7 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
   if (!user) {
     const found = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { id: true, role: true, tenantId: true, isSuspended: true },
+      select: { id: true, role: true, tenantId: true, isSuspended: true, permissions: true },
     });
 
     if (!found) {
@@ -45,7 +46,13 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    user = { id: found.id, role: found.role, tenantId: found.tenantId, isSuspended: found.isSuspended };
+    user = {
+      id: found.id,
+      role: found.role,
+      tenantId: found.tenantId,
+      isSuspended: found.isSuspended,
+      permissions: found.permissions ?? [],
+    };
     cacheSet(cacheKey, user, USER_CACHE_TTL_MS);
   }
 
@@ -64,6 +71,7 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
     id: user.id,
     role: user.role as "STUDENT" | "TENANT_ADMIN" | "INSTRUCTOR" | "SUPER_ADMIN",
     tenantId: user.tenantId ?? null,
+    permissions: user.permissions ?? [],
   };
 
   next();
@@ -82,11 +90,17 @@ export const optionalAuthenticateJWT = async (req: Request, res: Response, next:
   if (!user) {
     const found = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { id: true, role: true, tenantId: true, isSuspended: true },
+      select: { id: true, role: true, tenantId: true, isSuspended: true, permissions: true },
     });
 
     if (found) {
-      user = { id: found.id, role: found.role, tenantId: found.tenantId, isSuspended: found.isSuspended };
+      user = {
+        id: found.id,
+        role: found.role,
+        tenantId: found.tenantId,
+        isSuspended: found.isSuspended,
+        permissions: found.permissions ?? [],
+      };
       cacheSet(cacheKey, user, USER_CACHE_TTL_MS);
     }
   }
@@ -96,6 +110,7 @@ export const optionalAuthenticateJWT = async (req: Request, res: Response, next:
       id: user.id,
       role: user.role as "STUDENT" | "TENANT_ADMIN" | "INSTRUCTOR" | "SUPER_ADMIN",
       tenantId: user.tenantId ?? null,
+      permissions: user.permissions ?? [],
     };
   }
 

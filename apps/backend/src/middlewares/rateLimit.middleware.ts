@@ -97,6 +97,13 @@ type CreateRateLimiterOptions = {
   authenticatedMax?: number;
   /** Fail closed (reject with 500) instead of silently disabling when the store errors. */
   failClosed?: boolean;
+  /**
+   * "identity" keys the bucket by user id when the request carries a valid
+   * token. "ip" always keys by IP — required for credential endpoints so an
+   * attacker cannot attach any valid token (e.g. their own) to escape the IP
+   * bucket.
+   */
+  keyBy?: "identity" | "ip";
 };
 
 const createRateLimiter = (
@@ -107,14 +114,14 @@ const createRateLimiter = (
   options: CreateRateLimiterOptions = {},
 ) => {
   const storeName = requestPropertyName || 'default';
-  const { authenticatedMax, failClosed } = options;
+  const { authenticatedMax, failClosed, keyBy = "identity" } = options;
 
   return rateLimit({
     requestPropertyName: storeName,
     windowMs,
     max: async (req: Request) => {
       if (isDev) return Math.max(max, authenticatedMax ?? 0) * 10;
-      if (authenticatedMax && (await getUserIdFromRequest(req))) return authenticatedMax;
+      if (keyBy === "identity" && authenticatedMax && (await getUserIdFromRequest(req))) return authenticatedMax;
       return max;
     },
     standardHeaders: true,
@@ -122,20 +129,26 @@ const createRateLimiter = (
     store: getStoreForLimiter(storeName),
     passOnStoreError: failClosed !== true,
     keyGenerator: async (req: Request) => {
+      // Only honour x-test-client-id in the test environment to avoid
+      // attackers bypassing rate limits in production by rotating headers.
+      const testKey = (): string | null => {
+        if (!isTest) return null;
+        const testClientId = req.headers["x-test-client-id"];
+        return typeof testClientId === "string" && testClientId ? testClientId : null;
+      };
+
+      const ipKey = ipKeyGenerator(req.ip || "unknown");
+
+      if (keyBy === "ip") {
+        const testClientId = testKey();
+        return testClientId ? `${ipKey}:${testClientId}` : ipKey;
+      }
+
       const userId = await getUserIdFromRequest(req);
       if (userId) return `u:${userId}`;
 
-      const ip = req.ip || "unknown";
-      const ipKey = ipKeyGenerator(ip);
-      // Only honour x-test-client-id in the test environment to avoid
-      // attackers bypassing rate limits in production by rotating headers.
-      if (isTest) {
-        const testClientId = req.headers["x-test-client-id"];
-        if (typeof testClientId === "string" && testClientId) {
-          return `${ipKey}:${testClientId}`;
-        }
-      }
-      return ipKey;
+      const testClientId = testKey();
+      return testClientId ? `${ipKey}:${testClientId}` : ipKey;
     },
     handler: (_req: Request, res: Response) => {
       res.status(429).json({ error: message });
@@ -150,7 +163,7 @@ export const authRateLimiter = createRateLimiter(
   10, // 10 attempts per window
   "Too many authentication attempts. Please try again later.",
   "authRateLimit",
-  { failClosed: true },
+  { failClosed: true, keyBy: "ip" },
 );
 
 // OAuth and token handoff limiter: higher threshold to allow normal login/navigation flows
@@ -159,6 +172,7 @@ export const oauthRateLimiter = createRateLimiter(
   100,
   "Too many authentication attempts. Please try again later.",
   "oauthRateLimit",
+  { keyBy: "ip" },
 );
 
 // Refresh token rotation endpoint: moderate limit to prevent brute-force guessing
@@ -237,6 +251,7 @@ export const publicRateLimiter = createRateLimiter(
   100,
   "Too many public requests. Please try again later.",
   "publicRateLimit",
+  { keyBy: "ip" },
 );
 
 // Public coupon validation: prevents brute-force guessing of coupon codes.
@@ -245,6 +260,7 @@ export const couponValidateRateLimiter = createRateLimiter(
   30,
   "Too many coupon validation attempts. Please try again later.",
   "couponValidateRateLimit",
+  { keyBy: "ip" },
 );
 
 // SEC-03: Strict limit for academy/tenant creation to prevent mass spam signups.
@@ -253,7 +269,7 @@ export const tenantCreationRateLimiter = createRateLimiter(
   3, // 3 academies per hour per IP
   "Too many academy creation attempts. Please try again later.",
   "tenantCreationRateLimit",
-  { failClosed: true },
+  { failClosed: true, keyBy: "ip" },
 );
 
 // SEC-05: Strict limit for email verification OTP to prevent brute-force
@@ -263,7 +279,7 @@ export const otpVerificationRateLimiter = createRateLimiter(
   5, // 5 attempts per window
   "Too many verification attempts. Please try again later.",
   "otpVerificationRateLimit",
-  { failClosed: true },
+  { failClosed: true, keyBy: "ip" },
 );
 
 if (isProduction && !process.env.REDIS_URL) {
