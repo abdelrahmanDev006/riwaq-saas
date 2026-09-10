@@ -646,7 +646,7 @@ export default function SubscriptionPage() {
             className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shadow-lg shadow-amber-500/20 transition-all shrink-0 active:scale-95"
           >
             <span>تواصل لطلب منصة مستقلة</span>
-            <span>💬</span>
+            <span></span>
           </a>
         </div>
       </div>

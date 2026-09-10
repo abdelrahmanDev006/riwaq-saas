@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import api, { clearLocalSession } from "@/lib/api";
+import api, { clearLocalSession, isAuthenticated } from "@/lib/api";
 import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
+import NotificationBell from "./NotificationBell";
 import ProfileCompletionBanner from "./ProfileCompletionBanner";
 import { ArrowLeft, BookOpen, GraduationCap, Menu, ShieldAlert, User, LogOut, X, LayoutDashboard, Clock, Headphones } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
@@ -38,39 +39,58 @@ export default function TenantHeader({
       }
     }
 
-    api.get("/auth/me")
-      .then((res) => {
-        const user = res.data?.user;
-        if (!user || user.role === "SUPER_ADMIN") return;
-
-        // Multi-tenant isolation: If user belongs to another academy, treat as guest here
-        if (user.subdomain && currentSubdomain && user.subdomain !== currentSubdomain) {
-          setIsLoggedIn(false);
-          setRole(null);
-          setName(null);
-          setStudentCode(null);
-          setAvatarUrl(null);
-          setIsSuspended(false);
-          return;
-        }
-
-        setIsLoggedIn(true);
-        setRole(user.role);
-        setName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.firstName || null);
-        setStudentCode(user.studentCode || null);
-        setAvatarUrl(user.avatarUrl || null);
-        setIsSuspended(!!user.isSuspended);
-        localStorage.setItem("riwaq_role", user.role);
-        localStorage.setItem("riwaq_name", user.firstName || "");
-      })
-      .catch(() => {
+    const loadUser = () => {
+      if (!isAuthenticated()) {
         setIsLoggedIn(false);
         setRole(null);
         setName(null);
         setStudentCode(null);
         setAvatarUrl(null);
         setIsSuspended(false);
-      });
+        return;
+      }
+
+      api.get("/auth/me")
+        .then((res) => {
+          const user = res.data?.user;
+          if (!user || user.role === "SUPER_ADMIN") return;
+
+          // Multi-tenant isolation: If user belongs to another academy, treat as guest here
+          if (user.subdomain && currentSubdomain && user.subdomain !== currentSubdomain) {
+            setIsLoggedIn(false);
+            setRole(null);
+            setName(null);
+            setStudentCode(null);
+            setAvatarUrl(null);
+            setIsSuspended(false);
+            return;
+          }
+
+          setIsLoggedIn(true);
+          setRole(user.role);
+          setName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.firstName || null);
+          setStudentCode(user.studentCode || null);
+          setAvatarUrl(user.avatarUrl || null);
+          setIsSuspended(!!user.isSuspended);
+          localStorage.setItem("riwaq_role", user.role);
+          localStorage.setItem("riwaq_name", user.firstName || "");
+        })
+        .catch(() => {
+          setIsLoggedIn(false);
+          setRole(null);
+          setName(null);
+          setStudentCode(null);
+          setAvatarUrl(null);
+          setIsSuspended(false);
+        });
+    };
+
+    loadUser();
+
+    window.addEventListener("riwaq_profile_updated", loadUser);
+    return () => {
+      window.removeEventListener("riwaq_profile_updated", loadUser);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -138,6 +158,7 @@ export default function TenantHeader({
           {/* User Auth Actions & Mobile Toggle */}
           <nav className="flex items-center gap-2 sm:gap-3">
             <ThemeToggle />
+            {isLoggedIn && <NotificationBell align="end" />}
 
             {/* Desktop Auth Actions */}
             {isLoggedIn ? (
@@ -357,7 +378,7 @@ export default function TenantHeader({
         )}
       </div>
 
-      <ProfileCompletionBanner href="/account" />
+      {isLoggedIn && <ProfileCompletionBanner href="/account" />}
 
       {isSuspended && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-3">

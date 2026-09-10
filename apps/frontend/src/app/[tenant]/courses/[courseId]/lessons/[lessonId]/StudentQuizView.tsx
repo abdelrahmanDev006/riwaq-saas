@@ -15,7 +15,6 @@ import {
   FileQuestion,
   HelpCircle,
   Play,
-  RotateCcw,
   Send,
   Sparkles,
   Target,
@@ -81,12 +80,14 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
 
   useEffect(() => {
     fetchQuiz();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 
   useEffect(() => {
     if (autoOpenModal && quiz) {
       handleOpenModal();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpenModal, quiz]);
 
   const fetchQuiz = async () => {
@@ -178,27 +179,30 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
     setConfirmSubmitModalOpen(true);
   };
 
-  // Timer Tick Effect
+  // Timer Tick Effect: a single interval with no side effects inside the state
+  // updater (StrictMode can invoke updaters twice).
+  const hasTimeLimit = secondsRemaining !== null;
   useEffect(() => {
-    if (isModalOpen && !result && !lastResult && secondsRemaining !== null && secondsRemaining > 0) {
-      timerRef.current = setInterval(() => {
-        setSecondsRemaining((prev) => {
-          if (prev === null || prev <= 1) {
-            clearInterval(timerRef.current!);
-            executeSubmission(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
+    if (!isModalOpen || result || lastResult || !hasTimeLimit) return;
+    timerRef.current = setInterval(() => {
+      setSecondsRemaining((prev) => (prev === null || prev <= 0 ? 0 : prev - 1));
+    }, 1000);
 
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
       }
     };
-  }, [isModalOpen, result, lastResult, secondsRemaining, executeSubmission]);
+  }, [isModalOpen, result, lastResult, hasTimeLimit]);
+
+  // Auto-submit exactly once when the clock reaches zero.
+  const autoSubmittedRef = useRef(false);
+  useEffect(() => {
+    if (secondsRemaining === 0 && isModalOpen && !result && !lastResult && !autoSubmittedRef.current) {
+      autoSubmittedRef.current = true;
+      executeSubmission(true);
+    }
+  }, [secondsRemaining, isModalOpen, result, lastResult, executeSubmission]);
 
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -217,7 +221,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
   if (!quiz || !quiz.questions || quiz.questions.length === 0) {
     return (
       <div className="p-8 text-center bg-surface border border-border-ui rounded-3xl space-y-2">
-        <span className="text-3xl">📝</span>
+        <span className="text-3xl"></span>
         <h4 className="text-sm font-black text-foreground">لا يوجد اختبار مرفق بهذا الدرس</h4>
         <p className="text-xs text-muted font-medium">لم يقم المعلم بإنشاء اختبار قصير لهذا الدرس بعد.</p>
       </div>
@@ -300,12 +304,12 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
             {lastResult ? (
               <>
                 <Eye className="w-4 h-4" />
-                <span>عرض نتيجتي ومراجعة الإجابات 📊</span>
+                <span>عرض نتيجتي ومراجعة الإجابات </span>
               </>
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>بدء الاختبار في وضع التركيز 🚀</span>
+                <span>بدء الاختبار في وضع التركيز </span>
               </>
             )}
           </button>
@@ -429,12 +433,12 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                           : "bg-amber-500 text-white border-amber-200 dark:border-amber-700 shadow-amber-500/20"
                       }`}
                     >
-                      {result.passed ? "🏆" : "🎯"}
+                      {result.passed ? "" : ""}
                     </div>
 
                     <div className="space-y-2">
                       <h3 className="text-2xl sm:text-3xl font-black text-foreground">
-                        {result.passed ? "تهانينا! لقد اجتزت الاختبار بنجاح 🎉" : "تم إنهاء الاختبار وتسجيل النتيجة"}
+                        {result.passed ? "تهانينا! لقد اجتزت الاختبار بنجاح " : "تم إنهاء الاختبار وتسجيل النتيجة"}
                       </h3>
                       <p className="text-sm font-medium text-muted max-w-lg mx-auto leading-relaxed">
                         {result.passed
@@ -470,13 +474,13 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                             result.passed ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                           }`}
                         >
-                          {result.passed ? "ناجح ومكتمل ✓" : "لم يتم الاجتياز"}
+                          {result.passed ? "ناجح ومكتمل " : "لم يتم الاجتياز"}
                         </p>
                       </div>
                     </div>
 
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-border-ui text-[11px] font-bold text-muted mx-auto">
-                      <span>🔒 تم تسجيل محاولتك النهائية بنجاح (مسموح بمحاولة واحدة فقط)</span>
+                      <span> تم تسجيل محاولتك النهائية بنجاح (مسموح بمحاولة واحدة فقط)</span>
                     </div>
 
                     {/* Actions */}
@@ -726,7 +730,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                               className="w-full sm:w-auto px-8 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md shadow-emerald-600/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                             >
                               <Send className="w-4 h-4" />
-                              <span>{submitting ? "جاري التصحيح..." : "تسليم إجابات الاختبار الآن 🚀"}</span>
+                              <span>{submitting ? "جاري التصحيح..." : "تسليم إجابات الاختبار الآن "}</span>
                             </button>
                           )}
                         </div>
@@ -754,7 +758,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                     <strong className="text-foreground font-mono text-sm">{totalQuestions}</strong> أسئلة.
                   </p>
                   <p className="text-xs font-semibold text-rose-500 bg-rose-500/10 py-2.5 px-3 rounded-2xl border border-rose-500/20">
-                    ⚠️ تنبيه: مسموح بمحاولة واحدة فقط، ولن تتمكن من تعديل إجاباتك بعد التسليم.
+                    ️ تنبيه: مسموح بمحاولة واحدة فقط، ولن تتمكن من تعديل إجاباتك بعد التسليم.
                   </p>
                 </div>
 
@@ -766,7 +770,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                     className="w-full py-3.5 px-4 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-2xl shadow-lg shadow-primary-600/25 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
                   >
                     <Send className="w-4 h-4" />
-                    <span>{submitting ? "جاري التسليم..." : "نعم، تسليم الاختبار 🚀"}</span>
+                    <span>{submitting ? "جاري التسليم..." : "نعم، تسليم الاختبار "}</span>
                   </button>
 
                   <button
@@ -775,7 +779,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                     disabled={submitting}
                     className="w-full py-3.5 px-4 bg-surface-hover hover:bg-border-ui text-foreground font-black text-xs rounded-2xl border border-border-ui transition-all"
                   >
-                    متابعة الإجابة ✏️
+                    متابعة الإجابة ️
                   </button>
                 </div>
               </div>

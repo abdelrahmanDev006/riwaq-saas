@@ -57,6 +57,11 @@ export default function AccountPage() {
           window.location.href = "/login";
           return;
         }
+        // Instructors have their accounts managed by academy admin.
+        if (user.role === "INSTRUCTOR") {
+          window.location.href = "/dashboard";
+          return;
+        }
         // Teachers/admins manage their profile from the merged dashboard
         // settings page; /account now exists for students only.
         if (user.role !== "STUDENT") {

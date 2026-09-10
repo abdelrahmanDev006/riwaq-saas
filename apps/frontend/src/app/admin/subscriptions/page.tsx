@@ -7,9 +7,9 @@ import { resolveStorageUrl } from "@/lib/storage";
 import { getTenantHost } from "@/lib/tenantUrl";
 
 const PLANS = {
-  FREE: { name: "تجربة مجانية 🎁" },
-  BASIC: { name: "الباقة الأساسية ⚡" },
-  PRO: { name: "الباقة الاحترافية PRO 💎" },
+  FREE: { name: "تجربة مجانية " },
+  BASIC: { name: "الباقة الأساسية " },
+  PRO: { name: "الباقة الاحترافية PRO " },
   ENTERPRISE: { name: "الباقة الشاملة" }
 };
 
@@ -103,12 +103,12 @@ export default function AdminSubscriptionsPage() {
               {subscriptions.length}
             </span>
           </div>
-          <p className="text-xs text-muted font-medium">مراجعة الإيصال وقبول أو رفض الطلب ⏳</p>
+          <p className="text-xs text-muted font-medium">مراجعة الإيصال وقبول أو رفض الطلب </p>
         </div>
 
         <div className="overflow-x-auto">
           {subscriptions.length === 0 ? (
-            <p className="text-center text-muted font-bold py-14 text-sm">لا توجد طلبات اشتراك معلقة حالياً ✅</p>
+            <p className="text-center text-muted font-bold py-14 text-sm">لا توجد طلبات اشتراك معلقة حالياً </p>
           ) : (
             <table className="w-full text-start">
               <thead>
@@ -196,7 +196,7 @@ export default function AdminSubscriptionsPage() {
             <div className="flex items-center justify-between border-b border-border-ui/50 pb-4">
               <h3 className="text-lg font-black text-foreground">رفض الاشتراك</h3>
               <button onClick={() => setRejectModalId(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm">
-                ✕
+                
               </button>
             </div>
             <p className="text-sm font-bold text-muted">يرجى كتابة سبب الرفض ليظهر للأكاديمية:</p>
@@ -237,7 +237,7 @@ export default function AdminSubscriptionsPage() {
             <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui/50 pb-3 shrink-0">
               <h3 className="text-base font-black text-foreground">معاينة إيصال التحويل البنكي</h3>
               <button onClick={() => setSelectedImage(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm">
-                ✕
+                
               </button>
             </div>
             <div className="flex-1 overflow-y-auto flex items-center justify-center rounded-xl bg-background border border-border-ui mt-4 p-2 min-h-[300px]">

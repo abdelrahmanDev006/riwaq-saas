@@ -5,10 +5,8 @@ import api from "@/lib/api";
 import StudentQuizView from "./StudentQuizView";
 import {
   BookOpen,
-  CheckCircle2,
   FileText,
   Heart,
-  HelpCircle,
   MessageSquare,
   Paperclip,
   Reply,
@@ -35,6 +33,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
   useEffect(() => {
     fetchInteractions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 
   const fetchInteractions = async () => {

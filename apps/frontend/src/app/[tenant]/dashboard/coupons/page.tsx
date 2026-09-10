@@ -7,6 +7,7 @@ import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import PaginationBar from "@/components/PaginationBar";
 import PlanLockScreen from "@/components/PlanLockScreen";
+import { Copy, Check, RefreshCw, Sparkles } from "lucide-react";
 
 interface Coupon {
   id: string;
@@ -20,6 +21,18 @@ interface Coupon {
   course?: { id: string; title: string } | null;
   createdAt: string;
 }
+
+const generateRandomCouponCode = (): string => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  // Cryptographically-random so discount codes cannot be guessed.
+  const random = new Uint32Array(12);
+  crypto.getRandomValues(random);
+  let result = "";
+  for (let i = 0; i < 12; i++) {
+    result += chars.charAt(random[i] % chars.length);
+  }
+  return result;
+};
 
 export default function CouponsPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -36,11 +49,20 @@ export default function CouponsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [code, setCode] = useState("");
+  const [copiedCode, setCopiedCode] = useState(false);
   const [discountType, setDiscountType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
   const [discountValue, setDiscountValue] = useState("");
   const [maxUses, setMaxUses] = useState("100");
   const [expiresAt, setExpiresAt] = useState("");
   const [courseId, setCourseId] = useState("");
+
+  const handleOpenModal = () => {
+    setError("");
+    setSuccess("");
+    setCode(generateRandomCouponCode());
+    setCopiedCode(false);
+    setIsModalOpen(true);
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -180,11 +202,7 @@ export default function CouponsPage() {
           <p className="text-sm text-muted font-medium mt-1.5">أنشئ كودات خصم لطلابك، وفعّلها أو أوقفها مؤقتاً في أي وقت.</p>
         </div>
         <button
-          onClick={() => {
-            setError("");
-            setSuccess("");
-            setIsModalOpen(true);
-          }}
+          onClick={handleOpenModal}
           className="inline-flex items-center gap-2 px-5 py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-black text-sm shadow-md shadow-primary-600/20 transition-all shrink-0"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" /></svg>
@@ -198,7 +216,7 @@ export default function CouponsPage() {
             <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
             <span>{success}</span>
           </div>
-          <button onClick={() => setSuccess("")} className="text-muted hover:text-foreground text-xs font-black">✕</button>
+          <button onClick={() => setSuccess("")} className="text-muted hover:text-foreground text-xs font-black"></button>
         </div>
       )}
 
@@ -235,7 +253,7 @@ export default function CouponsPage() {
             أنشئ أول كود خصم لأكاديميتك لتشجيع الطلاب على الاشتراك فوراً.
           </p>
           <button
-            onClick={() => setIsModalOpen(true)}
+            onClick={handleOpenModal}
             className="mt-5 px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-black shadow-md shadow-primary-600/20 transition-all"
           >
             إنشاء كود خصم الآن
@@ -376,17 +394,75 @@ export default function CouponsPage() {
               )}
 
               <form onSubmit={handleCreateCoupon} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-muted ms-1">كود الخصم *</label>
-                  <input
-                    type="text"
-                    required
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="مثال: RAMADAN20"
-                    className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm font-black text-foreground uppercase tracking-widest font-mono focus:outline-none focus:border-primary-500"
-                    dir="ltr"
-                  />
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-black text-foreground">
+                      كود الخصم (تلقائي وعشوائي) *
+                    </label>
+                    <span className="text-[10px] font-bold text-muted bg-surface-hover px-2 py-0.5 rounded-md border border-border-ui">
+                      12 حرف ورقم
+                    </span>
+                  </div>
+
+                  {/* Input with dedicated action buttons on side */}
+                  <div className="flex items-stretch gap-2">
+                    <div className="flex-1">
+                      <input
+                        type="text"
+                        required
+                        value={code}
+                        onChange={(e) => setCode(e.target.value.toUpperCase())}
+                        placeholder="7X9K2M4P8Q1W"
+                        className="w-full h-full bg-surface border border-border-ui focus:border-primary-500 rounded-xl px-4 py-3 text-sm md:text-base font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest font-mono text-center focus:outline-none transition-all shadow-sm"
+                        dir="ltr"
+                      />
+                    </div>
+
+                    {/* Copy Button */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!code) return;
+                        navigator.clipboard.writeText(code);
+                        setCopiedCode(true);
+                        setTimeout(() => setCopiedCode(false), 2000);
+                      }}
+                      className={`px-3.5 py-3 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 border ${
+                        copiedCode
+                          ? "bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20"
+                          : "bg-surface hover:bg-surface-hover text-foreground border-border-ui shadow-sm hover:border-primary-500/40 active:scale-95"
+                      }`}
+                      title="نسخ الكود"
+                    >
+                      {copiedCode ? (
+                        <>
+                          <Check className="w-4 h-4 text-white" />
+                          <span>تم النسخ</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4 text-muted" />
+                          <span>نسخ</span>
+                        </>
+                      )}
+                    </button>
+
+                    {/* Re-generate Button */}
+                    <button
+                      type="button"
+                      onClick={() => setCode(generateRandomCouponCode())}
+                      className="px-3.5 py-3 rounded-xl bg-surface hover:bg-surface-hover text-foreground border border-border-ui shadow-sm hover:border-primary-500/40 font-black text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 active:scale-95"
+                      title="توليد كود عشوائي جديد"
+                    >
+                      <RefreshCw className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                      <span className="hidden sm:inline">كود جديد</span>
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] font-bold text-muted flex items-center gap-1.5 mt-1">
+                    <Sparkles className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                    <span>تم توليد الكود تلقائياً، ويمكنك نسخه للطلاب أو إعادة توليده أو تعديله.</span>
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

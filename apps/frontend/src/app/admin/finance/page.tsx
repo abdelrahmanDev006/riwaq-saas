@@ -160,7 +160,7 @@ export default function AdminFinancePage() {
             receipts.length === 0 ? (
               <p className="text-center text-muted font-bold py-12 text-sm">لا توجد عمليات تحويل للطلاب مسجلة حالياً.</p>
             ) : (
-              <table className="w-full text-start">
+              <table className="w-full text-start min-w-[700px]">
                 <thead>
                   <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
                     <th className="py-3 px-4 text-start">الطالب</th>
@@ -242,7 +242,7 @@ export default function AdminFinancePage() {
             academiesPayments.length === 0 ? (
               <p className="text-center text-muted font-bold py-12 text-sm">لا توجد اشتراكات أكاديميات مسجلة حالياً.</p>
             ) : (
-              <table className="w-full text-start">
+              <table className="w-full text-start min-w-[750px]">
                 <thead>
                   <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
                     <th className="py-3 px-4 text-start">الأكاديمية</th>
@@ -329,7 +329,7 @@ export default function AdminFinancePage() {
             <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui/50 pb-3">
               <h3 className="text-base font-black text-foreground">معاينة إيصال التحويل البنكي</h3>
               <button onClick={() => setSelectedImage(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm">
-                ✕
+                
               </button>
             </div>
             <div className="max-h-[75vh] overflow-y-auto flex items-center justify-center rounded-xl bg-background border border-border-ui p-2">

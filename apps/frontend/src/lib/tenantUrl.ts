@@ -3,6 +3,8 @@
  * Dynamically resolves whether running on localhost vs production domain.
  */
 
+const DEFAULT_ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0];
+
 export const getRootDomain = (): string => {
   if (typeof window !== "undefined") {
     const hostname = window.location.hostname;
@@ -12,10 +14,9 @@ export const getRootDomain = (): string => {
       return `localhost${port}`;
     }
 
-    // 2. Production domain (use window.location.hostname or strip subdomains)
-    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "").split(":")[0];
-    if (envRoot && !envRoot.includes("localhost")) {
-      return envRoot;
+    // 2. Production domain
+    if (DEFAULT_ROOT_DOMAIN && !DEFAULT_ROOT_DOMAIN.includes("localhost")) {
+      return DEFAULT_ROOT_DOMAIN;
     }
 
     const parts = hostname.split(".");
@@ -25,15 +26,13 @@ export const getRootDomain = (): string => {
     return hostname;
   }
 
-  const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0];
-  return envRoot;
+  return DEFAULT_ROOT_DOMAIN;
 };
 
 export const getTenantUrl = (subdomain: string, path = ""): string => {
   if (typeof window === "undefined") {
-    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0];
-    const isLocal = envRoot.includes("localhost");
-    return `${isLocal ? "http" : "https"}://${subdomain}.${envRoot}${path}`;
+    const isLocal = DEFAULT_ROOT_DOMAIN.includes("localhost");
+    return `${isLocal ? "http" : "https"}://${subdomain}.${DEFAULT_ROOT_DOMAIN}${path}`;
   }
 
   const proto = window.location.protocol;
@@ -46,8 +45,7 @@ export const getTenantUrl = (subdomain: string, path = ""): string => {
   }
 
   // 2. Production or custom domain
-  const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "").split(":")[0];
-  let rootDomain = envRoot && !envRoot.includes("localhost") ? envRoot : "";
+  let rootDomain = DEFAULT_ROOT_DOMAIN && !DEFAULT_ROOT_DOMAIN.includes("localhost") ? DEFAULT_ROOT_DOMAIN : "";
 
   if (!rootDomain) {
     const parts = hostname.split(".");
@@ -64,9 +62,8 @@ export const getTenantUrl = (subdomain: string, path = ""): string => {
 
 export const getTenantHost = (subdomain: string): string => {
   if (typeof window === "undefined") {
-    const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0];
-    const isLocal = envRoot.includes("localhost");
-    return `${subdomain}.${isLocal ? "localhost:3000" : envRoot}`;
+    const isLocal = DEFAULT_ROOT_DOMAIN.includes("localhost");
+    return `${subdomain}.${isLocal ? "localhost:3000" : DEFAULT_ROOT_DOMAIN}`;
   }
 
   const hostname = window.location.hostname;
@@ -76,8 +73,7 @@ export const getTenantHost = (subdomain: string): string => {
     return `${subdomain}.localhost${port}`;
   }
 
-  const envRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "").split(":")[0];
-  let rootDomain = envRoot && !envRoot.includes("localhost") ? envRoot : "";
+  let rootDomain = DEFAULT_ROOT_DOMAIN && !DEFAULT_ROOT_DOMAIN.includes("localhost") ? DEFAULT_ROOT_DOMAIN : "";
 
   if (!rootDomain) {
     const parts = hostname.split(".");

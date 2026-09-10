@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Search, X, Filter } from "lucide-react";
-import api from "@/lib/api";
+import api, { isAuthenticated } from "@/lib/api";
 import CourseCard from "./CourseCard";
 
 type PublicCourse = {
@@ -42,6 +42,7 @@ export default function CourseCatalogue({ subdomain, initialCourses, initialTota
   const [isSuspended, setIsSuspended] = useState(false);
 
   useEffect(() => {
+    if (!isAuthenticated()) return;
     api.get("/auth/me")
       .then((res) => {
         if (res.data?.user?.isSuspended) setIsSuspended(true);

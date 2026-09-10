@@ -71,6 +71,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     if (isOpen && lessonId) {
       fetchQuiz();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, lessonId]);
 
   const fetchQuiz = async () => {
@@ -520,7 +521,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
 
                             {opt.isCorrect && (
                               <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-500/20 px-2 py-0.5 rounded-md shrink-0">
-                                صحيحة ✓
+                                صحيحة 
                               </span>
                             )}
 

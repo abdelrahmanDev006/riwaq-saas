@@ -40,6 +40,7 @@ export default function SecureVideoPlayer({
   const ytContainerRef = useRef<HTMLDivElement>(null);
   const ytPlayerRef = useRef<any>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const watermarkRef = useRef<HTMLDivElement>(null);
   const [watermarkPos, setWatermarkPos] = useState({ top: "35%", left: "40%" });
   const [isScreenProtected, setIsScreenProtected] = useState(false);
   const [protectionReason, setProtectionReason] = useState<string>("");
@@ -53,6 +54,8 @@ export default function SecureVideoPlayer({
   const [showControls, setShowControls] = useState(true);
   const hideTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastProgressReported = useRef(0);
+  const currentTimeRef = useRef(0);
+  const onProgressRef = useRef(onProgress);
   const ytIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState<boolean>(false);
@@ -112,21 +115,30 @@ export default function SecureVideoPlayer({
   }, [currentTime, onProgress]);
 
   const handleTimeUpdate = useCallback((t: number) => {
+    currentTimeRef.current = t;
     setCurrentTime(t);
+    // Report at most every 15 seconds.
     if (onProgress && t - lastProgressReported.current >= 15) {
       lastProgressReported.current = t;
       onProgress(Math.floor(t));
     }
   }, [onProgress]);
 
-  // Flush progress when leaving or unmounting
+  // Keep the latest callback in a ref so the unmount cleanup below can run
+  // exactly once instead of re-running (and re-reporting) on every timeupdate.
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
+
+  // Flush progress once when the player unmounts.
   useEffect(() => {
     return () => {
-      if (onProgress && currentTime > lastProgressReported.current) {
-        onProgress(Math.floor(currentTime));
+      const t = currentTimeRef.current;
+      if (onProgressRef.current && t > lastProgressReported.current) {
+        onProgressRef.current(Math.floor(t));
       }
     };
-  }, [currentTime, onProgress]);
+  }, []);
 
   // Dynamic Moving Watermark Engine (Smooth Slow-Motion Float every 8 seconds)
   useEffect(() => {
@@ -185,6 +197,7 @@ export default function SecureVideoPlayer({
       window.removeEventListener("focus", handleWindowFocus);
       document.removeEventListener("fullscreenchange", handleFsChange);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // YouTube IFrame API Initialization with Total Controls Containment
@@ -316,6 +329,7 @@ export default function SecureVideoPlayer({
         }
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isYouTube, youTubeId, handleTimeUpdate, onEnded]);
 
   const triggerSecurityShield = (reason: string) => {
@@ -327,6 +341,55 @@ export default function SecureVideoPlayer({
     setProtectionReason(reason);
     setIsScreenProtected(true);
   };
+
+  // Anti-tamper MutationObserver to ensure watermark cannot be hidden or removed via DevTools
+  useEffect(() => {
+    const watermarkEl = watermarkRef.current;
+    const containerEl = containerRef.current;
+    if (!watermarkEl || !containerEl || typeof MutationObserver === "undefined") return;
+
+    const verifyWatermark = () => {
+      if (!watermarkEl.isConnected) {
+        triggerSecurityShield("تم رصد إزالة العلامة المائية. تم إيقاف العرض لحماية المحتوى.");
+        return;
+      }
+      const style = window.getComputedStyle(watermarkEl);
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        parseFloat(style.opacity || "1") < 0.05
+      ) {
+        triggerSecurityShield("تم رصد محاولة إخفاء العلامة المائية. تم إيقاف العرض لحماية المحتوى.");
+        return;
+      }
+      const rect = watermarkEl.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) {
+        triggerSecurityShield("تم رصد محاولة إخفاء العلامة المائية. تم إيقاف العرض لحماية المحتوى.");
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      verifyWatermark();
+    });
+
+    observer.observe(watermarkEl, {
+      attributes: true,
+      attributeFilter: ["style", "class", "hidden"],
+    });
+
+    observer.observe(containerEl, {
+      childList: true,
+      subtree: true,
+    });
+
+    const interval = setInterval(verifyWatermark, 2500);
+
+    return () => {
+      observer.disconnect();
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toggleContainerFullscreen = () => {
     if (!containerRef.current) return;
@@ -512,6 +575,7 @@ export default function SecureVideoPlayer({
 
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, muted, volume, isFullscreen, isYouTube, duration, currentTime]);
 
   return (
@@ -541,6 +605,8 @@ export default function SecureVideoPlayer({
         <video
           ref={videoRef}
           src={src}
+          disablePictureInPicture
+          controlsList="nodownload nofullscreen noremoteplayback"
           onContextMenu={(e) => e.preventDefault()}
           onEnded={() => {
             if (videoRef.current) flushProgress(videoRef.current.currentTime);
@@ -605,6 +671,7 @@ export default function SecureVideoPlayer({
       <div
         className={`absolute bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-16 pb-4 px-5 transition-all duration-300 ${showControls || !isPlaying ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"
           }`}
+        dir="ltr"
       >
         {/* Sleek Progress Bar */}
         <div
@@ -622,69 +689,70 @@ export default function SecureVideoPlayer({
           />
         </div>
 
-        {/* Controls Row */}
+        {/* Controls Row: Left controls (Play/Pause, Seek, Volume, Time) & Right controls (Speed, Fullscreen) */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {/* Back 5s */}
+          {/* Left Controls: Play/Pause, Seek (-10s, -5s, +5s, +10s), Volume, Time */}
+          <div className="flex items-center gap-1">
+            {/* Play / Pause */}
             <button
               type="button"
-              onClick={() => skipTime(-5)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
-              title="رجوع 5 ثوان"
+              onClick={togglePlay}
+              className="p-3 me-1 bg-gradient-to-br from-primary-500 to-primary-600 hover:from-primary-400 hover:to-primary-500 text-white rounded-full transition-all hover:scale-110 active:scale-95 shadow-lg shadow-primary-500/40 cursor-pointer shrink-0"
+              title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7" /></svg>
-              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[9px] font-black text-white pointer-events-none">5</span>
+              {isPlaying ? (
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+              ) : (
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+              )}
             </button>
 
-            {/* Back 10s badge */}
+            {/* Back 10s */}
             <button
               type="button"
               onClick={() => skipTime(-10)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
+              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer shrink-0"
               title="رجوع 10 ثوان"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7" /></svg>
               <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-black text-white pointer-events-none border border-white/60 rounded-md px-0.5 leading-none">10</span>
             </button>
 
-            {/* Play / Pause */}
+            {/* Back 5s */}
             <button
               type="button"
-              onClick={togglePlay}
-              className="p-3.5 mx-1 bg-gradient-to-br from-primary-500 to-primary-600 hover:from-primary-400 hover:to-primary-500 text-white rounded-full transition-all hover:scale-110 active:scale-95 shadow-lg shadow-primary-500/40 cursor-pointer"
-              title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+              onClick={() => skipTime(-5)}
+              className="relative p-2 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer shrink-0"
+              title="رجوع 5 ثوان"
             >
-              {isPlaying ? (
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
-              ) : (
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-              )}
-            </button>
-
-            {/* Forward 10s badge */}
-            <button
-              type="button"
-              onClick={() => skipTime(10)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
-              title="تقديم 10 ثوان"
-            >
-              <svg className="w-6 h-6 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7" /></svg>
-              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-black text-white pointer-events-none border border-white/60 rounded-md px-0.5 leading-none">10</span>
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7" /></svg>
+              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[9px] font-black text-white pointer-events-none">5</span>
             </button>
 
             {/* Forward 5s */}
             <button
               type="button"
               onClick={() => skipTime(5)}
-              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
+              className="relative p-2 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer shrink-0"
               title="تقديم 5 ثوان"
             >
-              <svg className="w-5 h-5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7" /></svg>
+              <svg className="w-5 h-5 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7" /></svg>
               <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[9px] font-black text-white pointer-events-none">5</span>
             </button>
 
+            {/* Forward 10s */}
+            <button
+              type="button"
+              onClick={() => skipTime(10)}
+              className="relative p-2.5 hover:bg-white/15 text-white/90 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 cursor-pointer shrink-0"
+              title="تقديم 10 ثوان"
+            >
+              <svg className="w-6 h-6 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7" /></svg>
+              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-black text-white pointer-events-none border border-white/60 rounded-md px-0.5 leading-none">10</span>
+            </button>
+
             {/* Volume */}
-            <div className="flex items-center gap-1.5 ms-2 group/vol">
+            <div className="flex items-center gap-1.5 ms-1 group/vol">
               <button
                 type="button"
                 onClick={toggleMute}
@@ -711,7 +779,7 @@ export default function SecureVideoPlayer({
             </div>
 
             {/* Time */}
-            <span className="text-white/85 text-xs font-mono font-bold tracking-wider ms-1" dir="ltr">
+            <span className="text-white/85 text-xs font-mono font-bold tracking-wider ms-1 select-none" dir="ltr">
               {formatTime(currentTime)} <span className="text-white/40">/</span> {formatTime(duration)}
             </span>
           </div>
@@ -721,8 +789,9 @@ export default function SecureVideoPlayer({
             {/* Speed Popover Menu */}
             {isSpeedMenuOpen && (
               <div
-                className="absolute bottom-12 left-0 sm:left-auto sm:right-0 w-48 bg-slate-900/95 backdrop-blur-2xl text-white rounded-2xl border border-white/15 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200 select-none"
+                className="absolute bottom-12 right-0 w-48 bg-slate-900/95 backdrop-blur-2xl text-white rounded-2xl border border-white/15 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200 select-none"
                 onClick={(e) => e.stopPropagation()}
+                dir="rtl"
               >
                 <div className="px-3 py-2 text-[11px] font-bold text-white/50 border-b border-white/10 flex items-center justify-between mb-1">
                   <span>سرعة التشغيل</span>
@@ -790,6 +859,7 @@ export default function SecureVideoPlayer({
 
       {/* Primary Floating Dynamic Watermark (Clean, Semi-Transparent, Inline Name & Phone, Slow-Motion Float) */}
       <div
+        ref={watermarkRef}
         className="absolute z-20 pointer-events-none select-none whitespace-nowrap text-white/40 text-[11px] sm:text-xs font-bold font-mono tracking-wide flex items-center gap-2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
         style={{
           top: watermarkPos.top,
@@ -798,10 +868,10 @@ export default function SecureVideoPlayer({
         }}
       >
         <span>{studentName}</span>
-        {studentPhone && (
+        {(studentPhone || studentEmail) && (
           <>
             <span className="opacity-60">•</span>
-            <span dir="ltr">{studentPhone}</span>
+            <span dir="ltr">{studentPhone || studentEmail}</span>
           </>
         )}
       </div>
@@ -810,7 +880,7 @@ export default function SecureVideoPlayer({
       {isScreenProtected && (
         <div className="absolute inset-0 z-40 bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-center p-8 text-center space-y-4 animate-in fade-in duration-200">
           <div className="w-16 h-16 rounded-full bg-rose-500/20 text-rose-500 flex items-center justify-center text-3xl font-black border border-rose-500/30 animate-bounce">
-            🛡️
+            ️
           </div>
           <h3 className="text-xl font-black text-white">نظام حماية المحتوى مفعل</h3>
           <p className="text-xs font-bold text-rose-300 max-w-md leading-relaxed">
@@ -827,7 +897,7 @@ export default function SecureVideoPlayer({
             }}
             className="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl shadow-lg transition-transform hover:scale-105 cursor-pointer"
           >
-            العودة لمتابعة الشرح ⚡
+            العودة لمتابعة الشرح 
           </button>
         </div>
       )}

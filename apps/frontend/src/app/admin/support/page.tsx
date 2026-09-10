@@ -21,7 +21,6 @@ import {
   XCircle,
   Mail,
   Filter,
-  Layers,
   ChevronDown,
 } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
@@ -266,7 +265,7 @@ export default function SuperAdminSupportPage() {
               مركز الدعم الفني العام لمنصة رِواق
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-              إدارة تذاكر وشكاوى المعلمين والطلاب 🛡️
+              إدارة تذاكر وشكاوى المعلمين والطلاب ️
             </h1>
             <p className="text-xs md:text-sm text-white/80 max-w-2xl font-medium leading-relaxed">
               مركز موحد للرد على استفسارات وشكاوى المعلمين الموجهة للمنصة ومتابعة تذاكر الطلاب في الأكاديميات.
@@ -298,7 +297,7 @@ export default function SuperAdminSupportPage() {
         >
           <div className="flex items-center justify-between">
             <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-lg group-hover:scale-105 transition-transform">
-              👨‍🏫
+              ‍
             </div>
             <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
               موجهة للمنصة
@@ -393,10 +392,10 @@ export default function SuperAdminSupportPage() {
         {/* Row 1: Main Scope Tabs */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-surface-hover/60 p-1.5 rounded-2xl border border-border-ui">
           {[
-            { key: "all", label: "كل التذاكر العامة", icon: "📑", count: stats.totalAllCount },
-            { key: "teachers", label: "شكاوى المعلمين (المنصة)", icon: "👨‍🏫", count: stats.teachersCount },
-            { key: "students", label: "شكاوى الطلاب (الأكاديميات)", icon: "🎓", count: stats.studentsCount },
-            { key: "urgent", label: "تذاكر عاجلة وحرجة", icon: "⚡", count: stats.urgentCount },
+            { key: "all", label: "كل التذاكر العامة", icon: "", count: stats.totalAllCount },
+            { key: "teachers", label: "شكاوى المعلمين (المنصة)", icon: "‍", count: stats.teachersCount },
+            { key: "students", label: "شكاوى الطلاب (الأكاديميات)", icon: "", count: stats.studentsCount },
+            { key: "urgent", label: "تذاكر عاجلة وحرجة", icon: "", count: stats.urgentCount },
           ].map((tab) => {
             const isActive = scopeFilter === tab.key;
             return (
@@ -467,10 +466,10 @@ export default function SuperAdminSupportPage() {
               className="field-input h-10 text-xs px-3 pe-8 rounded-xl font-bold w-full bg-surface-hover/50 border-border-ui appearance-none cursor-pointer"
             >
               <option value="ALL">كافة التصنيفات</option>
-              <option value="TECHNICAL">مشاكل تقنية ⚙️</option>
-              <option value="FINANCIAL">مالية واشتراكات 💳</option>
-              <option value="ACADEMIC">أكاديمية 📚</option>
-              <option value="GENERAL">عام ومقترحات 💡</option>
+              <option value="TECHNICAL">مشاكل تقنية ️</option>
+              <option value="FINANCIAL">مالية واشتراكات </option>
+              <option value="ACADEMIC">أكاديمية </option>
+              <option value="GENERAL">عام ومقترحات </option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-muted absolute end-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -538,8 +537,8 @@ export default function SuperAdminSupportPage() {
             )}
           </div>
         ) : (
-          <div className="w-full">
-            <table className="w-full text-start border-collapse text-xs">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-start border-collapse text-xs min-w-[720px]">
               <thead>
                 <tr className="border-b border-border-ui bg-surface-hover/70 text-muted font-black text-[11px]">
                   <th className="py-3.5 px-4 text-start w-[40%]">التذكرة والموضوع</th>
@@ -567,12 +566,12 @@ export default function SuperAdminSupportPage() {
                             </span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-surface-hover text-muted border border-border-ui whitespace-nowrap">
                               {ticket.category === "TECHNICAL"
-                                ? "مشكلة تقنية ⚙️"
+                                ? "مشكلة تقنية ️"
                                 : ticket.category === "FINANCIAL"
-                                ? "مالية 💳"
+                                ? "مالية "
                                 : ticket.category === "ACADEMIC"
-                                ? "أكاديمية 📚"
-                                : "عام 💡"}
+                                ? "أكاديمية "
+                                : "عام "}
                             </span>
                             {getPriorityBadge(ticket.priority)}
                             {ticket._count?.messages ? (
@@ -583,7 +582,7 @@ export default function SuperAdminSupportPage() {
                             ) : null}
                             {ticket.attachmentUrl && (
                               <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold bg-teal-500/10 px-1.5 py-0.5 rounded whitespace-nowrap">
-                                📎 مرفق
+                                 مرفق
                               </span>
                             )}
                           </div>
@@ -626,11 +625,11 @@ export default function SuperAdminSupportPage() {
                               </p>
                               {isTeacher ? (
                                 <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 whitespace-nowrap">
-                                  معلم 👨‍🏫
+                                  معلم ‍
                                 </span>
                               ) : (
                                 <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 whitespace-nowrap">
-                                  طالب 🎓
+                                  طالب 
                                 </span>
                               )}
                             </div>
@@ -649,7 +648,7 @@ export default function SuperAdminSupportPage() {
                               </div>
                             ) : (
                               <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 font-black text-[9px] border border-purple-500/20 whitespace-nowrap">
-                                <span>🔒 إدارة المنصة (سرية) 🛡️</span>
+                                <span> إدارة المنصة (سرية) ️</span>
                               </div>
                             )}
                           </div>

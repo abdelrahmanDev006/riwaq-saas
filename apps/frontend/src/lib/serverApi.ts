@@ -13,6 +13,8 @@ export async function serverApiGet<T>(path: string): Promise<T | null> {
       const cleanBase = baseUrl.replace(/\/$/, "");
       const res = await fetch(`${cleanBase}${cleanPath}`, {
         cache: "no-store",
+        // Bound server-side rendering so a hung backend cannot block the page.
+        signal: AbortSignal.timeout(8000),
       });
 
       if (res.status === 404) return null;

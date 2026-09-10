@@ -1,7 +1,8 @@
 // Service Worker for Riwaq SaaS (PWA)
-const CACHE_NAME = 'riwaq-cache-v1';
+// v2: only static assets are cached; HTML navigations are never cached so a
+// shared device can never serve another session's page from Cache Storage.
+const CACHE_NAME = 'riwaq-cache-v2';
 const STATIC_ASSETS = [
-  '/',
   '/manifest.webmanifest',
   '/favicon.ico',
   '/icon-192.png',
@@ -35,38 +36,49 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+const isCacheableAsset = (request, url) => {
+  if (request.method !== 'GET') return false;
+  if (request.mode === 'navigate') return false;
+  if (url.origin !== self.location.origin) return false;
+  if (url.pathname.startsWith('/_next/static/')) return true;
+  return /\.(?:css|js|mjs|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|mp4|webm|pdf)$/i.test(url.pathname);
+};
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  
-  // Skip API requests and non-GET requests to prevent caching issues
-  if (request.method !== 'GET' || request.url.includes('/api/') || request.url.includes('/stream-url')) {
+  const url = new URL(request.url);
+
+  // API and signed stream URLs are always network-only.
+  if (request.method !== 'GET' || url.pathname.includes('/api/') || url.pathname.includes('/stream-url')) {
     return;
   }
 
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        // Clone response and cache static assets if successful
-        if (response && response.status === 200 && response.type === 'basic') {
-          const responseClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            if (request.url.startsWith('http') && !request.url.includes('api')) {
-              cache.put(request, responseClone);
+  if (isCacheableAsset(request, url)) {
+    // Stale-while-revalidate for immutable static assets only.
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const network = fetch(request)
+          .then((response) => {
+            if (response && response.status === 200 && response.type === 'basic') {
+              const responseClone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
             }
-          });
-        }
-        return response;
+            return response;
+          })
+          .catch(() => cached || new Response('Resource unavailable offline', { status: 503 }));
+        return cached || network;
       })
-      .catch(() => {
-        return caches.match(request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          if (request.mode === 'navigate') {
-            return caches.match('/');
-          }
-          return new Response('Network error occurred', { status: 503, statusText: 'Service Unavailable' });
-        });
-      })
+    );
+    return;
+  }
+
+  // Navigations and all other requests: network only. The offline fallback is
+  // the cached root shell, never a previously-authenticated page.
+  event.respondWith(
+    fetch(request).catch(() =>
+      request.mode === 'navigate'
+        ? caches.match('/').then((cached) => cached || new Response('Offline', { status: 503 }))
+        : new Response('Network error occurred', { status: 503, statusText: 'Service Unavailable' })
+    )
   );
 });

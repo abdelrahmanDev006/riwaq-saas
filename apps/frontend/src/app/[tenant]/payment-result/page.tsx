@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSearchParams, useRouter, useParams } from "next/navigation";
+import { useEffect, useState, Suspense } from "react";
+import { useSearchParams, useParams } from "next/navigation";
 import api from "@/lib/api";
 import Link from "next/link";
 import { CheckCircle2, XCircle, Clock, ArrowRight, RefreshCw, BookOpen } from "lucide-react";
 
-export default function PaymentResultPage() {
+function PaymentResultContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const params = useParams();
   const receiptId = searchParams.get("receiptId") || searchParams.get("id");
   const tenant = params?.tenant as string;
@@ -17,7 +16,7 @@ export default function PaymentResultPage() {
   const [status, setStatus] = useState<"APPROVED" | "PENDING" | "REJECTED" | "ERROR">("PENDING");
   const [course, setCourse] = useState<{ id: string; title: string } | null>(null);
   const [transactionId, setTransactionId] = useState<string | null>(null);
-  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [, setIsEnrolled] = useState(false);
   const [pollCount, setPollCount] = useState(0);
 
   useEffect(() => {
@@ -48,7 +47,7 @@ export default function PaymentResultPage() {
         } else {
           setLoading(false);
         }
-      } catch (err) {
+      } catch {
         if (!isMounted) return;
         setStatus("ERROR");
         setLoading(false);
@@ -82,7 +81,7 @@ export default function PaymentResultPage() {
 
             <div className="space-y-2">
               <span className="px-3.5 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-black">
-                عملية دفع ناجحة 🎉
+                عملية دفع ناجحة 
               </span>
               <h1 className="text-2xl font-black text-foreground pt-2">تم الدفع وتفعيل الكورس بنجاح!</h1>
               {course?.title && (
@@ -161,5 +160,13 @@ export default function PaymentResultPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function PaymentResultPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center text-muted font-bold text-sm">جاري التحميل...</div>}>
+      <PaymentResultContent />
+    </Suspense>
   );
 }

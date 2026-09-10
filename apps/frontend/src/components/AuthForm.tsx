@@ -108,6 +108,16 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
   const tenantUrl = (subdomain: string, path: string) => getTenantUrl(subdomain, path);
 
+  // Only same-origin relative paths may be used as post-login redirect targets
+  // (prevents open redirects via ?redirect=https://evil.example).
+  const getSafeRedirect = (): string | null => {
+    if (typeof window === "undefined") return null;
+    const raw = new URLSearchParams(window.location.search).get("redirect");
+    if (!raw) return null;
+    if (!raw.startsWith("/") || raw.startsWith("//")) return null;
+    return raw;
+  };
+
   const handoffPath = (handoffCode?: string) => {
     if (!handoffCode) return `/dashboard`;
     return `/dashboard?handoffCode=${handoffCode}`;
@@ -120,6 +130,14 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       window.location.href = "/admin";
       return;
     }
+
+    // Return the user to the page that asked them to log in (e.g. checkout).
+    const safeRedirect = getSafeRedirect();
+    if (safeRedirect) {
+      window.location.href = safeRedirect;
+      return;
+    }
+
     if (!isTenantDomain) {
       if (data.subdomain) {
         window.location.href = tenantUrl(data.subdomain, handoffPath(data.handoffCode));
@@ -288,7 +306,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   if (verifyStep) {
     return (
       <AuthShell
-        title="تأكيد البريد الإلكتروني 📩"
+        title="تأكيد البريد الإلكتروني "
         subtitle={`أدخل الكود المكوّن من 6 أرقام الذي أرسلناه إلى ${verifyEmail}`}
       >
         {error && (
@@ -630,7 +648,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
       <div className="mt-7 text-center text-muted font-bold text-xs pt-5 border-t border-border-ui">
         {mode === "LOGIN" ? (
-          <p>ليس لديك حساب؟ <Link href="/register" className="text-primary-600 hover:text-primary-500 font-black underline ms-1">سجل الآن 🚀</Link></p>
+          <p>ليس لديك حساب؟ <Link href="/register" className="text-primary-600 hover:text-primary-500 font-black underline ms-1">سجل الآن </Link></p>
         ) : (
           <p>لديك حساب بالفعل؟ <Link href="/login" className="text-primary-600 hover:text-primary-500 font-black underline ms-1">تسجيل الدخول</Link></p>
         )}

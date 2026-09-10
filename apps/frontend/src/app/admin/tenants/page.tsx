@@ -27,7 +27,7 @@ export default function AdminTenantsPage() {
   const hostSuffix = `.${getRootDomain()}`;
 
   const tenantHost = (subdomainStr: string) => getTenantHost(subdomainStr);
-  const tenantUrl = (tenantSubdomain: string, path = "") => getTenantUrl(tenantSubdomain, path);
+
 
   useEffect(() => {
     fetchData();
@@ -146,8 +146,8 @@ export default function AdminTenantsPage() {
 
       {errorMessage && (
         <div className="p-4 rounded-xl bg-danger-500/10 border border-danger-500/30 text-danger-600 text-xs font-bold flex items-center justify-between">
-          <span>⚠️ {errorMessage}</span>
-          <button onClick={() => setErrorMessage("")} className="text-danger-600 hover:underline">✕</button>
+          <span>️ {errorMessage}</span>
+          <button onClick={() => setErrorMessage("")} className="text-danger-600 hover:underline"></button>
         </div>
       )}
 
@@ -173,7 +173,7 @@ export default function AdminTenantsPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-start">
+          <table className="w-full text-start min-w-[720px]">
             <thead>
               <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
                 <th className="py-3 px-4 text-start">الأكاديمية</th>
@@ -285,7 +285,7 @@ export default function AdminTenantsPage() {
               ) : (
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
-                    <p className="text-muted font-bold text-sm">لا يوجد أكاديميات مطابقة للبحث 🔍</p>
+                    <p className="text-muted font-bold text-sm">لا يوجد أكاديميات مطابقة للبحث </p>
                   </td>
                 </tr>
               )}
@@ -299,12 +299,12 @@ export default function AdminTenantsPage() {
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
           <div className="bg-surface border border-border-ui rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl space-y-5 text-foreground relative overflow-hidden">
             <div className="flex items-center justify-between border-b border-border-ui/50 pb-4">
-              <h3 className="text-lg font-black text-foreground">إضافة أكاديمية جديدة 🚀</h3>
+              <h3 className="text-lg font-black text-foreground">إضافة أكاديمية جديدة </h3>
               <button
                 onClick={() => setShowCreateModal(false)}
                 className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm"
               >
-                ✕
+                
               </button>
             </div>
 
@@ -397,7 +397,7 @@ export default function AdminTenantsPage() {
                   disabled={creating}
                   className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-black rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
                 >
-                  {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية 🚀"}
+                  {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية "}
                 </button>
               </div>
             </form>
@@ -407,7 +407,7 @@ export default function AdminTenantsPage() {
       {/* Custom Confirm Modal for Delete */}
       <ConfirmModal
         isOpen={!!deleteConfirm}
-        title="تأكيد حذف الأكاديمية ⚠️"
+        title="تأكيد حذف الأكاديمية ️"
         message={deleteConfirm ? `هل أنت متأكد بجدية من حذف أكاديمية "${deleteConfirm.name}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!` : ""}
         confirmText="نعم، احذف الأكاديمية"
         cancelText="تراجع"

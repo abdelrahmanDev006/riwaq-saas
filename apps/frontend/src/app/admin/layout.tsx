@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut, Headphones } from "lucide-react";
+import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut, Headphones, Menu, X } from "lucide-react";
 import api from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
@@ -20,6 +20,11 @@ export default function SuperAdminLayout({
   const [password, setPassword] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     checkAuth();
@@ -210,72 +215,115 @@ export default function SuperAdminLayout({
         : "text-muted hover:bg-surface-hover hover:text-foreground"
     }`;
 
+  const sidebarNav = (
+    <>
+      <div className="p-6 border-b border-border-ui flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-3">
+          <RiwaqLogo className="w-9 h-9 shadow-sm" />
+          <div>
+            <h2 className="text-base font-black text-foreground tracking-tight leading-tight">منصة رِواق</h2>
+            <p className="text-[10px] text-muted font-bold mt-0.5">الإدارة العليا العامة</p>
+          </div>
+        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden p-1.5 text-muted hover:text-foreground rounded-lg hover:bg-surface-hover"
+            aria-label="إغلاق القائمة"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      <nav className="flex-1 p-4 flex flex-col gap-1 overflow-y-auto sidebar-scroll">
+        <Link href="/admin" className={linkCls(pathname === "/admin")}>
+          <LayoutDashboard className="w-4 h-4 shrink-0" />
+          <span>لوحة القيادة والمؤشرات</span>
+        </Link>
+        <Link href="/admin/tenants" className={linkCls(pathname === "/admin/tenants")}>
+          <Building2 className="w-4 h-4 shrink-0" />
+          <span>إدارة الأكاديميات</span>
+        </Link>
+        <Link href="/admin/finance" className={linkCls(pathname === "/admin/finance")}>
+          <Wallet className="w-4 h-4 shrink-0" />
+          <span>المالية والتحويلات</span>
+        </Link>
+        <Link href="/admin/subscriptions" className={linkCls(pathname === "/admin/subscriptions")}>
+          <CreditCard className="w-4 h-4 shrink-0" />
+          <span>الاشتراكات والباقات</span>
+        </Link>
+        <Link href="/admin/reports" className={linkCls(pathname === "/admin/reports")}>
+          <BarChart3 className="w-4 h-4 shrink-0" />
+          <span>التقارير والإحصائيات</span>
+        </Link>
+        <Link href="/admin/support" className={linkCls(pathname === "/admin/support")}>
+          <Headphones className="w-4 h-4 shrink-0" />
+          <span>تذاكر الدعم الفني</span>
+        </Link>
+        <Link href="/admin/settings" className={linkCls(pathname === "/admin/settings")}>
+          <Settings className="w-4 h-4 shrink-0" />
+          <span>إعدادات النظام</span>
+        </Link>
+      </nav>
+
+      {/* Admin Profile Footer */}
+      <div className="p-4 border-t border-border-ui bg-surface">
+        <div className="flex items-center justify-between bg-surface-hover p-3 rounded-xl border border-border-ui">
+          <div className="overflow-hidden min-w-0 flex-1">
+            <p className="text-xs font-bold text-foreground truncate">{user.name || "مدير النظام"}</p>
+            <p className="text-[10px] text-muted truncate font-mono" dir="ltr">{user.email}</p>
+          </div>
+          <button
+            onClick={handleLogout}
+            title="تسجيل الخروج"
+            className="p-1.5 text-danger-600 dark:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-500/10 rounded-lg transition-colors shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <div className="flex h-screen bg-background overflow-hidden relative text-foreground font-sans" dir="rtl">
-      {/* Super Admin Sidebar */}
-      <aside className="w-72 bg-surface border-e border-border-ui shadow-sm flex flex-col z-20 transition-all">
-        <div className="p-6 border-b border-border-ui flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <RiwaqLogo className="w-9 h-9 shadow-sm" />
-            <div>
-              <h2 className="text-base font-black text-foreground tracking-tight leading-tight">منصة رِواق</h2>
-              <p className="text-[10px] text-muted font-bold mt-0.5">الإدارة العليا العامة</p>
-            </div>
-          </Link>
+      {/* Mobile Top Header */}
+      <header className="lg:hidden fixed top-0 inset-x-0 z-40 flex items-center justify-between px-4 py-3 bg-surface/90 backdrop-blur-2xl border-b border-border-ui">
+        <div className="flex items-center gap-3">
+          <RiwaqLogo className="w-8 h-8 shadow-sm" />
+          <span className="font-bold text-sm text-foreground">لوحة الإدارة العليا</span>
+        </div>
+        <div className="flex items-center gap-2">
           <ThemeToggle />
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="w-9 h-9 rounded-xl bg-surface-hover border border-border-ui text-foreground flex items-center justify-center active:scale-95 transition-all"
+            aria-label="فتح القائمة"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
         </div>
+      </header>
 
-        <nav className="flex-1 p-4 flex flex-col gap-1 overflow-y-auto sidebar-scroll">
-          <Link href="/admin" className={linkCls(pathname === "/admin")}>
-            <LayoutDashboard className="w-4 h-4 shrink-0" />
-            <span>لوحة القيادة والمؤشرات</span>
-          </Link>
-          <Link href="/admin/tenants" className={linkCls(pathname === "/admin/tenants")}>
-            <Building2 className="w-4 h-4 shrink-0" />
-            <span>إدارة الأكاديميات</span>
-          </Link>
-          <Link href="/admin/finance" className={linkCls(pathname === "/admin/finance")}>
-            <Wallet className="w-4 h-4 shrink-0" />
-            <span>المالية والتحويلات</span>
-          </Link>
-          <Link href="/admin/subscriptions" className={linkCls(pathname === "/admin/subscriptions")}>
-            <CreditCard className="w-4 h-4 shrink-0" />
-            <span>الاشتراكات والباقات</span>
-          </Link>
-          <Link href="/admin/reports" className={linkCls(pathname === "/admin/reports")}>
-            <BarChart3 className="w-4 h-4 shrink-0" />
-            <span>التقارير والإحصائيات</span>
-          </Link>
-          <Link href="/admin/support" className={linkCls(pathname === "/admin/support")}>
-            <Headphones className="w-4 h-4 shrink-0" />
-            <span>تذاكر الدعم الفني</span>
-          </Link>
-          <Link href="/admin/settings" className={linkCls(pathname === "/admin/settings")}>
-            <Settings className="w-4 h-4 shrink-0" />
-            <span>إعدادات النظام</span>
-          </Link>
-        </nav>
-
-        {/* Admin Profile Footer */}
-        <div className="p-4 border-t border-border-ui bg-surface">
-          <div className="flex items-center justify-between bg-surface-hover p-3 rounded-xl border border-border-ui">
-            <div className="overflow-hidden min-w-0 flex-1">
-              <p className="text-xs font-bold text-foreground truncate">{user.name || "مدير النظام"}</p>
-              <p className="text-[10px] text-muted truncate font-mono" dir="ltr">{user.email}</p>
-            </div>
-            <button
-              onClick={handleLogout}
-              title="تسجيل الخروج"
-              className="p-1.5 text-danger-600 dark:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-500/10 rounded-lg transition-colors shrink-0"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 start-0 w-80 max-w-[85vw] bg-surface border-e border-border-ui shadow-2xl flex flex-col overflow-y-auto">
+            {sidebarNav}
+          </aside>
         </div>
+      )}
+
+      {/* Super Admin Desktop Sidebar */}
+      <aside className="hidden lg:flex w-72 bg-surface border-e border-border-ui shadow-sm flex-col z-20 transition-all">
+        {sidebarNav}
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 relative overflow-y-auto">
+      <main className="flex-1 relative overflow-y-auto pt-16 lg:pt-0">
         <div className="relative z-10 p-6 md:p-8 max-w-7xl mx-auto">
           {children}
         </div>

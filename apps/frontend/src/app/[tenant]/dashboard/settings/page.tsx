@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getRootDomain } from "@/lib/tenantUrl";
-import { Lock, CreditCard, ShieldCheck, Eye, EyeOff, Sparkles, HelpCircle } from "lucide-react";
+import { Lock, CreditCard } from "lucide-react";
 
 export default function TeacherSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -28,7 +27,6 @@ export default function TeacherSettingsPage() {
   const [paymobCardIntegrationId, setPaymobCardIntegrationId] = useState("");
   const [paymobWalletIntegrationId, setPaymobWalletIntegrationId] = useState("");
   const [paymobHmacSecret, setPaymobHmacSecret] = useState("");
-  const [showPaymobSecrets, setShowPaymobSecrets] = useState(false);
 
   // Profile Form State
   const [firstName, setFirstName] = useState("");
@@ -38,6 +36,10 @@ export default function TeacherSettingsPage() {
   const [avatarKey, setAvatarKey] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+  }, []);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -53,6 +55,12 @@ export default function TeacherSettingsPage() {
   const fetchSettings = async () => {
     setLoading(true);
     try {
+      const meRes = await api.get("/auth/me").catch(() => null);
+      if (meRes?.data?.user?.role === "INSTRUCTOR") {
+        window.location.href = "/dashboard";
+        return;
+      }
+
       const res = await api.get("/tenant/settings");
       if (res.data.tenant) {
         setAcademyName(res.data.tenant.name || "");
@@ -96,15 +104,17 @@ export default function TeacherSettingsPage() {
       return;
     }
 
-    const previewUrl = URL.createObjectURL(file);
-    setAvatarPreview(previewUrl);
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = URL.createObjectURL(file);
+    setAvatarPreview(previewUrlRef.current);
     setUploadingAvatar(true);
     setError("");
 
     try {
-      const presignRes = await api.post("/uploads/avatar", {
-        filename: file.name,
-        contentType: file.type,
+      const presignRes = await api.post("/uploads/presigned-avatar-url", {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
       });
       const { uploadUrl, key } = presignRes.data;
 
@@ -121,7 +131,16 @@ export default function TeacherSettingsPage() {
       });
 
       setAvatarKey(key);
-      setSuccess("تم رفع صورة الملف الشخصي بنجاح. اضغط 'حفظ التغييرات' لتطبيقها.");
+      setAvatarUrl(key);
+
+      // Persist directly so avatar updates immediately everywhere
+      await api.put("/auth/me", { avatarUrl: key });
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("riwaq_profile_updated"));
+      }
+
+      setSuccess("تم تحديث صورة الملف الشخصي بنجاح!");
     } catch (err: any) {
       console.error("Avatar upload failed:", err);
       setError(err?.response?.data?.error || "فشل رفع الصورة. يرجى المحاولة مرة أخرى.");
@@ -131,11 +150,21 @@ export default function TeacherSettingsPage() {
     }
   };
 
-  const handleRemoveAvatar = () => {
+  const handleRemoveAvatar = async () => {
     setAvatarKey(null);
     setAvatarPreview(null);
     setAvatarUrl(null);
     if (avatarInputRef.current) avatarInputRef.current.value = "";
+
+    try {
+      await api.put("/auth/me", { avatarUrl: null });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("riwaq_profile_updated"));
+      }
+      setSuccess("تم حذف صورة الملف الشخصي بنجاح.");
+    } catch {
+      // Ignored
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -170,7 +199,7 @@ export default function TeacherSettingsPage() {
         firstName,
         lastName,
         phone,
-        ...(avatarKey !== null || avatarUrl === null ? { avatarUrl: avatarKey || "" } : {}),
+        avatarUrl: avatarKey !== null ? (avatarKey || "") : (avatarUrl || ""),
         ...(newPassword && { currentPassword, newPassword }),
       });
 
@@ -181,6 +210,7 @@ export default function TeacherSettingsPage() {
 
       if (typeof window !== "undefined") {
         localStorage.setItem("riwaq_name", firstName.trim());
+        window.dispatchEvent(new Event("riwaq_profile_updated"));
       }
     } catch (err: any) {
       setError(err.response?.data?.error || "حدث خطأ أثناء حفظ التغييرات.");
@@ -251,15 +281,16 @@ export default function TeacherSettingsPage() {
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-black text-muted ms-1">رابط الأكاديمية (Subdomain)</label>
-                <div className="relative flex items-center">
-                  <input
-                    type="text"
-                    disabled
-                    value={subdomain}
-                    className="w-full bg-surface-hover/50 border border-border-ui rounded-xl ps-4 pe-44 py-3 text-sm font-mono font-black text-muted cursor-not-allowed opacity-80 select-all"
-                  />
-                  <span className="absolute right-3.5 text-xs font-mono font-bold text-muted pointer-events-none select-none">
-                    .{getRootDomain()}
+                <div
+                  className="flex items-center justify-between bg-surface-hover/60 border border-border-ui rounded-xl px-4 py-3 cursor-not-allowed select-all"
+                  dir="ltr"
+                >
+                  <div className="flex items-center gap-0.5 font-mono text-sm font-black min-w-0 truncate">
+                    <span className="text-foreground">{subdomain || "academy"}</span>
+                    <span className="text-muted text-xs font-bold shrink-0">.{getRootDomain()}</span>
+                  </div>
+                  <span className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-surface border border-border-ui text-muted shrink-0 shadow-sm" dir="rtl">
+                    نطاق الأكاديمية
                   </span>
                 </div>
               </div>
@@ -326,107 +357,23 @@ export default function TeacherSettingsPage() {
                 </div>
               </div>
 
-              {/* Paymob Toggle Switch */}
-              <label className="relative inline-flex items-center cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={paymobEnabled}
-                  onChange={(e) => setPaymobEnabled(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-12 h-6 bg-surface-hover peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border-ui after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
-                <span className="ms-3 text-xs font-black text-foreground">
-                  {paymobEnabled ? "مفعلة ✓" : "معطلة"}
-                </span>
-              </label>
+              {/* Paymob Locked / Coming Soon Badge */}
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs font-black select-none">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>ستتوفر قريباً</span>
+              </div>
             </div>
 
-            {paymobEnabled && (
-              <div className="space-y-5 animate-in fade-in duration-300">
-                <div className="p-4 rounded-xl bg-surface-hover/50 border border-border-ui text-xs font-bold text-muted leading-relaxed flex items-start gap-2.5">
-                  <Sparkles className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <span>
-                    عند تفعيل Paymob، سيتمكن طلابك من الدفع فورياً عبر البطاقات البنكية (Visa / Mastercard / Meeza) أو المحافظ الإلكترونية وتفعيل اشتراكهم آلياً دون الحاجة لمراجعة الإيصالات اليدوية.
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-foreground">بيانات الربط مع Paymob Accept:</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowPaymobSecrets(!showPaymobSecrets)}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400"
-                  >
-                    {showPaymobSecrets ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{showPaymobSecrets ? "إخفاء المفاتيح السرية" : "إظهار المفاتيح السرية"}</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-black text-muted ms-1">المفتاح العام (Public Key)</label>
-                    <input
-                      type="text"
-                      value={paymobPublicKey}
-                      onChange={(e) => setPaymobPublicKey(e.target.value)}
-                      placeholder="e.g. PKG_..."
-                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
-                      dir="ltr"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-black text-muted ms-1">المفتاح السري (Secret Key)</label>
-                    <input
-                      type={showPaymobSecrets ? "text" : "password"}
-                      value={paymobSecretKey}
-                      onChange={(e) => setPaymobSecretKey(e.target.value)}
-                      placeholder="e.g. SEC_..."
-                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
-                      dir="ltr"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-black text-muted ms-1">معرّف دمج البطاقات (Cards ID)</label>
-                    <input
-                      type="text"
-                      value={paymobCardIntegrationId}
-                      onChange={(e) => setPaymobCardIntegrationId(e.target.value)}
-                      placeholder="e.g. 123456"
-                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
-                      dir="ltr"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-black text-muted ms-1">معرّف دمج المحافظ (Wallets ID)</label>
-                    <input
-                      type="text"
-                      value={paymobWalletIntegrationId}
-                      onChange={(e) => setPaymobWalletIntegrationId(e.target.value)}
-                      placeholder="e.g. 654321"
-                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
-                      dir="ltr"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-black text-muted ms-1">رمز التحقق الأمني (HMAC Secret)</label>
-                    <input
-                      type={showPaymobSecrets ? "text" : "password"}
-                      value={paymobHmacSecret}
-                      onChange={(e) => setPaymobHmacSecret(e.target.value)}
-                      placeholder="e.g. A6B7C8..."
-                      className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
-                      dir="ltr"
-                    />
-                  </div>
-                </div>
+            {/* Paymob Coming Soon Notice */}
+            <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs font-bold text-muted leading-relaxed flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-black text-foreground">بوابة الدفع الإلكتروني (Paymob) قيد التجهيز 🔒</p>
+                <p>
+                  يتم حالياً تجهيز الربط والاعتماد الرسمي لبوابة Paymob وستتوفر قريباً لجميع الأكاديميات والمعلمين لإتاحة الدفع بالفيزا والمحافظ الإلكترونية. حالياً يعتمد النظام على التحويل اليدوي وأكواد الخصم لتفعيل الاشتراكات.
+                </p>
               </div>
-            )}
+            </div>
           </div>
         </div>
 

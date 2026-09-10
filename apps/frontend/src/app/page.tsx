@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import api, { clearLocalSession } from "@/lib/api";
-import { getTenantUrl } from "@/lib/tenantUrl";
+import { getTenantUrl, getTenantHost } from "@/lib/tenantUrl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import Reveal from "@/components/Reveal";
 import RiwaqLogo from "@/components/RiwaqLogo";
@@ -194,7 +194,7 @@ const plans = [
       "لوحة تحكم إدارية خاصة وتعديلات برمجية مخصصة",
       "فريق دعم فني وتطوير مخصص لمشروعك",
     ],
-    cta: "تواصل لطلب منصتك الخاصة 💬",
+    cta: "تواصل لطلب منصتك الخاصة ",
     href: "https://wa.me/201026449249?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A8%D9%86%D8%A7%D8%A1%20%D9%85%D9%86%D8%B5%D8%A9%20%D8%AA%D8%B9%D9%84%D9%8A%D9%85%D9%8A%D8%A9%20%D8%AE%D8%A7%D8%B5%D8%A9%20%D9%88%D9%85%D8%B3%D8%AA%D9%82%D9%84%D8%A9",
     featured: false,
     badge: "خدمة مخصصة",
@@ -336,7 +336,7 @@ export default function SaaSLandingPage() {
   const handleLogout = async () => {
     try {
       await api.post("/auth/logout");
-    } catch (_err) {
+    } catch {
       // Ignore logout errors and proceed to clear session
     }
     clearLocalSession();
@@ -425,7 +425,7 @@ export default function SaaSLandingPage() {
                         <p className="text-sm font-black text-foreground truncate">{currentUser.firstName}</p>
                         {currentUser.subdomain && (
                           <p className="text-[11px] font-mono text-primary-600 dark:text-primary-400 mt-0.5 truncate dir-ltr text-right">
-                            {currentUser.subdomain}.riwaq-academy.org
+                            {getTenantHost(currentUser.subdomain)}
                           </p>
                         )}
                       </div>
@@ -527,7 +527,7 @@ export default function SaaSLandingPage() {
                     <p className="text-xs font-black text-foreground truncate">{currentUser.firstName}</p>
                     {currentUser.subdomain && (
                       <p className="text-[10px] text-primary-600 dark:text-primary-400 font-mono truncate">
-                        {currentUser.subdomain}.riwaq-academy.org
+                        {getTenantHost(currentUser.subdomain)}
                       </p>
                     )}
                   </div>
@@ -696,7 +696,7 @@ export default function SaaSLandingPage() {
                       <span className="text-[11px] font-bold">https://</span>
                     </div>
                     <span className="font-mono font-bold tracking-tight text-foreground text-xs dir-ltr">
-                      elmaaly.riwaq-academy.org
+                      {getTenantHost("elmaaly")}
                     </span>
                     <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 rounded-md">
                       SSL
@@ -808,7 +808,7 @@ export default function SaaSLandingPage() {
           <Reveal>
             <SectionHeading
               eyebrow="نخبة المعلمين والأكاديميات"
-              title="الأعلى تقييماً وإقبالاً على منصة رِواق ⭐"
+              title="الأعلى تقييماً وإقبالاً على منصة رِواق "
               subtitle="انضم إلى آلاف الطلاب الذين يتعلمون يومياً مع نخبة من أفضل المعلمين والمحاضرين في مختلف التخصصات."
             />
           </Reveal>
@@ -832,63 +832,17 @@ export default function SaaSLandingPage() {
           ) : (
             /* Teacher Showcase Cards Grid */
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {(topTeachers.length > 0
-                ? topTeachers
-                : [
-                    {
-                      tenantId: "sample-1",
-                      academyName: "أكاديمية Future التعليمية",
-                      subdomain: "future-academy",
-                      teacher: { firstName: "أحمد", lastName: "السيد", avatarUrl: null },
-                      teacherName: "أ. أحمد السيد",
-                      totalCourses: 8,
-                      totalStudents: 340,
-                      avgRating: 4.9,
-                      totalReviews: 85,
-                      featuredCourses: ["فيزياء 3 ثانوي", "المراجعة النهائية"],
-                    },
-                    {
-                      tenantId: "sample-2",
-                      academyName: "منصة The Eagle للغات",
-                      subdomain: "the-eagle",
-                      teacher: { firstName: "محمود", lastName: "علي", avatarUrl: null },
-                      teacherName: "مستر محمود علي",
-                      totalCourses: 5,
-                      totalStudents: 220,
-                      avgRating: 4.9,
-                      totalReviews: 64,
-                      featuredCourses: ["اللغة الإنجليزية الشاملة", "كورس القواعد"],
-                    },
-                    {
-                      tenantId: "sample-3",
-                      academyName: "أكاديمية القمة للرياضيات",
-                      subdomain: "al-qemma",
-                      teacher: { firstName: "محمد", lastName: "إبراهيم", avatarUrl: null },
-                      teacherName: "أ. محمد إبراهيم",
-                      totalCourses: 6,
-                      totalStudents: 190,
-                      avgRating: 4.8,
-                      totalReviews: 42,
-                      featuredCourses: ["تفاضل وتكامل 3 ثانوي", "جبر وهندسة فراغية"],
-                    },
-                    {
-                      tenantId: "sample-4",
-                      academyName: "منصة الكيمياء الحديثة",
-                      subdomain: "chem-modern",
-                      teacher: { firstName: "خالد", lastName: "الشناوي", avatarUrl: null },
-                      teacherName: "د. خالد الشناوي",
-                      totalCourses: 4,
-                      totalStudents: 160,
-                      avgRating: 4.9,
-                      totalReviews: 38,
-                      featuredCourses: ["كيمياء عضوية متقدمة", "مراجعة ليلة الامتحان"],
-                    },
-                  ]
-              ).map((t, idx) => {
+              {topTeachers.length === 0 && (
+                <div className="col-span-full text-center py-16 px-6 bg-surface border border-dashed border-border-ui rounded-3xl">
+                  <p className="text-sm font-black text-foreground mb-1">لا توجد أكاديميات منشورة بعد</p>
+                  <p className="text-xs text-muted font-medium">كن أول من يطلق أكاديميته على رِواق.</p>
+                </div>
+              )}
+              {topTeachers.map((t, idx) => {
                 const avatar = resolveAvatarSrc(t.teacher?.avatarUrl);
                 const academyUrl =
                   typeof window !== "undefined" && !window.location.hostname.includes("localhost")
-                    ? `https://${t.subdomain}.riwaq-academy.org`
+                    ? getTenantUrl(t.subdomain)
                     : `/${t.subdomain}`;
 
                 return (
@@ -897,13 +851,13 @@ export default function SaaSLandingPage() {
                       {/* Top Ribbon Badge */}
                       <div className="flex items-center justify-between gap-2 mb-4">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-black">
-                          <span>⭐</span>
-                          <span>{t.avgRating.toFixed(1)}</span>
-                          <span className="opacity-60 font-medium">({t.totalReviews > 0 ? `${t.totalReviews} تقييم` : "ممتاز"})</span>
+                          <span></span>
+                          <span>{t.avgRating != null ? Number(t.avgRating).toFixed(1) : "جديد"}</span>
+                          <span className="opacity-60 font-medium">({t.totalReviews > 0 ? `${t.totalReviews} تقييم` : "أكاديمية جديدة"})</span>
                         </span>
 
                         <span className="text-[10px] font-black text-muted bg-surface-hover px-2.5 py-1 rounded-full border border-border-ui">
-                          {t.totalStudents > 0 ? `👥 +${t.totalStudents} طالب` : "🎓 أكاديمية نشطة"}
+                          {t.totalStudents > 0 ? ` +${t.totalStudents} طالب` : " أكاديمية نشطة"}
                         </span>
                       </div>
 
@@ -925,7 +879,7 @@ export default function SaaSLandingPage() {
                             className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-surface flex items-center justify-center text-white text-[9px] font-bold shadow-sm"
                             title="معلم معتمد وموثق"
                           >
-                            ✓
+                            
                           </span>
                         </div>
 
@@ -938,7 +892,7 @@ export default function SaaSLandingPage() {
                           </p>
                           <div className="flex items-center gap-1.5 text-[10px] font-bold text-primary-600 dark:text-primary-400 mt-1 font-mono">
                             <Globe className="w-3 h-3" />
-                            <span dir="ltr">{t.subdomain}.riwaq-academy.org</span>
+                            <span dir="ltr">{getTenantHost(t.subdomain)}</span>
                           </div>
                         </div>
                       </div>
@@ -947,7 +901,7 @@ export default function SaaSLandingPage() {
                       <div className="space-y-2 mb-6 pt-3 border-t border-border-ui/60">
                         <div className="flex items-center justify-between text-[11px] text-muted font-bold">
                           <span>المحاضرات والكورسات:</span>
-                          <span className="text-foreground font-black font-mono">📚 {t.totalCourses} كورس</span>
+                          <span className="text-foreground font-black font-mono"> {t.totalCourses} كورس</span>
                         </div>
                         {t.featuredCourses && t.featuredCourses.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">

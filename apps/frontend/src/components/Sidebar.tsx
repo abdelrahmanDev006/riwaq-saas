@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
+import NotificationBell from "./NotificationBell";
 import api, { clearLocalSession } from "@/lib/api";
 import {
   LayoutDashboard,
   BookOpen,
   Users,
+  GraduationCap,
   FileQuestion,
   Tag,
   BarChart3,
@@ -53,7 +55,13 @@ export default function Sidebar() {
     allowAdvancedAnalytics: false,
     allowInstructors: false,
   });
-  const [profile, setProfile] = useState<{ firstName: string; lastName: string; avatarUrl: string | null; role?: string } | null>(null);
+  const [profile, setProfile] = useState<{
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+    role?: string;
+    permissions?: string[];
+  } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
 
@@ -65,6 +73,13 @@ export default function Sidebar() {
     }
     clearLocalSession();
     window.location.href = "/login";
+  };
+
+  const hasPermission = (perm: string) => {
+    if (!profile) return true;
+    if (profile.role !== "INSTRUCTOR") return true;
+    const perms = profile.permissions || [];
+    return perms.includes(perm);
   };
 
   useEffect(() => {
@@ -81,29 +96,42 @@ export default function Sidebar() {
       }
     }
 
-    api.get("/auth/me").then((res) => {
-      const u = res.data?.user;
-      if (u && u.role !== "SUPER_ADMIN") {
-        if (u.subdomain && currentSubdomain && u.subdomain !== currentSubdomain) {
-          return;
+    const loadUserProfile = () => {
+      api.get("/auth/me").then((res) => {
+        const u = res.data?.user;
+        if (u && u.role !== "SUPER_ADMIN") {
+          if (u.subdomain && currentSubdomain && u.subdomain !== currentSubdomain) {
+            return;
+          }
+          setProfile({
+            firstName: u.firstName || "",
+            lastName: u.lastName || "",
+            avatarUrl: u.avatarUrl || null,
+            role: u.role,
+            permissions: u.permissions || [],
+          });
+          fetchTenantPlan();
         }
-        setProfile({ firstName: u.firstName || "", lastName: u.lastName || "", avatarUrl: u.avatarUrl || null, role: u.role });
-        fetchTenantPlan();
-      }
-    }).catch(() => {});
+      }).catch(() => {});
+    };
+
+    loadUserProfile();
 
     const interval = setInterval(() => {
       fetchTenantPlan();
     }, 60000);
     const onPlanUpdated = () => fetchTenantPlan();
+    const onProfileUpdated = () => loadUserProfile();
     const onVisible = () => {
       if (document.visibilityState === "visible") fetchTenantPlan();
     };
     window.addEventListener("riwaq:planUpdated", onPlanUpdated);
+    window.addEventListener("riwaq_profile_updated", onProfileUpdated);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(interval);
       window.removeEventListener("riwaq:planUpdated", onPlanUpdated);
+      window.removeEventListener("riwaq_profile_updated", onProfileUpdated);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
@@ -186,28 +214,29 @@ export default function Sidebar() {
 
   const navContent = (
     <div className="flex flex-col justify-between h-full">
-      <div className="flex-1 overflow-y-auto sidebar-scroll">
-        {/* Brand Header */}
-        <div className="px-5 pt-5 pb-4 border-b border-border-ui flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <RiwaqLogo className="w-9 h-9 shrink-0 shadow-sm" />
-            <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-black text-foreground tracking-tight leading-tight truncate">منصة رِواق</h2>
-              <p className="text-[10px] font-bold text-muted truncate">بوابة إدارة المعلم</p>
-            </div>
-          </Link>
-          <div className="flex items-center gap-1.5">
-            <ThemeToggle />
-            <button
-              onClick={() => setMobileOpen(false)}
-              className="lg:hidden w-8 h-8 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover flex items-center justify-center transition-all"
-              aria-label="إغلاق القائمة"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      {/* Brand Header */}
+      <div className="px-5 pt-5 pb-4 border-b border-border-ui flex items-center justify-between shrink-0 relative z-30">
+        <Link href="/" className="flex items-center gap-3">
+          <RiwaqLogo className="w-9 h-9 shrink-0 shadow-sm" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-black text-foreground tracking-tight leading-tight truncate">منصة رِواق</h2>
+            <p className="text-[10px] font-bold text-muted truncate">بوابة إدارة المعلم</p>
           </div>
+        </Link>
+        <div className="flex items-center gap-1.5">
+          <NotificationBell align="start" />
+          <ThemeToggle />
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden w-8 h-8 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover flex items-center justify-center transition-all"
+            aria-label="إغلاق القائمة"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
+      </div>
 
+      <div className="flex-1 overflow-y-auto sidebar-scroll">
         {/* Navigation Menu */}
         <nav className="px-3 py-2 space-y-1">
           {sectionLabel("الرئيسية")}
@@ -219,27 +248,43 @@ export default function Sidebar() {
 
           {sectionLabel("المحتوى والطلاب")}
 
-          <Link href="/dashboard/courses" className={linkCls(isCoursesActive)}>
-            <BookOpen className="w-4 h-4 shrink-0" />
-            <span className="truncate">المحاضرات والدورات</span>
-          </Link>
+          {hasPermission("manage_courses") && (
+            <Link href="/dashboard/courses" className={linkCls(isCoursesActive)}>
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span className="truncate">المحاضرات والدورات</span>
+            </Link>
+          )}
 
-          <Link href="/dashboard/students" className={linkCls(isStudentsActive)}>
-            <Users className="w-4 h-4 shrink-0" />
-            <span className="truncate">شؤون الطلاب</span>
-          </Link>
+          {hasPermission("view_students") && (
+            <Link href="/dashboard/students" className={linkCls(isStudentsActive)}>
+              <Users className="w-4 h-4 shrink-0" />
+              <span className="truncate">شؤون الطلاب</span>
+            </Link>
+          )}
 
-          <Link href="/dashboard/quizzes" className={linkCls(isQuizzesActive)}>
-            <FileQuestion className="w-4 h-4 shrink-0" />
-            <span className="truncate">الاختبارات التفاعلية</span>
-            {planInfo?.allowQuizzes === false && lockBadge("PRO")}
-          </Link>
+          {profile?.role !== "INSTRUCTOR" && (
+            <Link href="/dashboard/instructors" className={linkCls(isInstructorsActive)}>
+              <GraduationCap className="w-4 h-4 shrink-0" />
+              <span className="truncate">المدرسين المساعدين</span>
+              {planInfo?.allowInstructors === false && lockBadge("BASIC")}
+            </Link>
+          )}
 
-          <Link href="/dashboard/coupons" className={linkCls(isCouponsActive)}>
-            <Tag className="w-4 h-4 shrink-0" />
-            <span className="truncate">كوبونات الخصم</span>
-            {planInfo?.allowCoupons === false && lockBadge("BASIC")}
-          </Link>
+          {hasPermission("manage_quizzes") && (
+            <Link href="/dashboard/quizzes" className={linkCls(isQuizzesActive)}>
+              <FileQuestion className="w-4 h-4 shrink-0" />
+              <span className="truncate">الاختبارات التفاعلية</span>
+              {planInfo?.allowQuizzes === false && lockBadge("PRO")}
+            </Link>
+          )}
+
+          {hasPermission("manage_coupons") && (
+            <Link href="/dashboard/coupons" className={linkCls(isCouponsActive)}>
+              <Tag className="w-4 h-4 shrink-0" />
+              <span className="truncate">كوبونات الخصم</span>
+              {planInfo?.allowCoupons === false && lockBadge("BASIC")}
+            </Link>
+          )}
 
           {sectionLabel("التقارير والاشتراك")}
 
@@ -261,10 +306,12 @@ export default function Sidebar() {
             <span className="truncate">الدعم الفني</span>
           </Link>
 
-          <Link href="/dashboard/settings" className={linkCls(isSettingsActive)}>
-            <Settings className="w-4 h-4 shrink-0" />
-            <span className="truncate">إعدادات الأكاديمية</span>
-          </Link>
+          {profile?.role !== "INSTRUCTOR" && (
+            <Link href="/dashboard/settings" className={linkCls(isSettingsActive)}>
+              <Settings className="w-4 h-4 shrink-0" />
+              <span className="truncate">إعدادات الأكاديمية</span>
+            </Link>
+          )}
 
           <button
             onClick={handleLogout}
@@ -279,30 +326,50 @@ export default function Sidebar() {
       {/* Plan Usage & Upgrade Footer */}
       <div className="p-3 space-y-2 border-t border-border-ui bg-surface">
         {profile && (
-          <Link
-            href="/dashboard/settings"
-            className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-surface-hover transition-colors group"
-          >
-            {profile.avatarUrl ? (
-              <img
-                src={resolveStorageUrl(profile.avatarUrl)!}
-                alt={`${profile.firstName} ${profile.lastName}`}
-                className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
-              />
-            ) : (
-              <span className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
-                {`${profile.firstName} ${profile.lastName}`.trim().charAt(0) || "م"}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-foreground truncate">{`${profile.firstName} ${profile.lastName}`.trim() || "المعلم"}</p>
-              <p className="text-[10px] text-muted group-hover:text-primary-600 transition-colors">إعدادات الحساب</p>
+          profile.role === "INSTRUCTOR" ? (
+            <div className="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-surface-hover/30">
+              {profile.avatarUrl ? (
+                <img
+                  src={resolveStorageUrl(profile.avatarUrl)!}
+                  alt={`${profile.firstName} ${profile.lastName}`}
+                  className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
+                />
+              ) : (
+                <span className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
+                  {`${profile.firstName} ${profile.lastName}`.trim().charAt(0) || "م"}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-foreground truncate">{`${profile.firstName} ${profile.lastName}`.trim() || "المساعد"}</p>
+                <p className="text-[10px] text-primary-600 dark:text-primary-400 font-bold">مدرس مساعد</p>
+              </div>
             </div>
-            <ChevronLeft className="w-3.5 h-3.5 text-muted shrink-0" />
-          </Link>
+          ) : (
+            <Link
+              href="/dashboard/settings"
+              className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-surface-hover transition-colors group"
+            >
+              {profile.avatarUrl ? (
+                <img
+                  src={resolveStorageUrl(profile.avatarUrl)!}
+                  alt={`${profile.firstName} ${profile.lastName}`}
+                  className="w-8 h-8 rounded-full object-cover border border-border-ui shrink-0 shadow-sm"
+                />
+              ) : (
+                <span className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
+                  {`${profile.firstName} ${profile.lastName}`.trim().charAt(0) || "م"}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-foreground truncate">{`${profile.firstName} ${profile.lastName}`.trim() || "المعلم"}</p>
+                <p className="text-[10px] text-muted group-hover:text-primary-600 transition-colors">إعدادات الحساب</p>
+              </div>
+              <ChevronLeft className="w-3.5 h-3.5 text-muted shrink-0" />
+            </Link>
+          )
         )}
 
-        {planInfo && (
+        {planInfo && profile?.role !== "INSTRUCTOR" && (
           <div className="p-3 bg-surface-hover rounded-xl border border-border-ui space-y-2">
             <div className="flex items-center justify-between">
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge.color}`}>
@@ -362,6 +429,7 @@ export default function Sidebar() {
           <span className="font-bold text-sm text-foreground">منصة رِواق</span>
         </div>
         <div className="flex items-center gap-2">
+          <NotificationBell align="end" />
           <ThemeToggle />
           <button
             onClick={() => setMobileOpen(true)}

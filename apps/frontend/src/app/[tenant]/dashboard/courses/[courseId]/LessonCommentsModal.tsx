@@ -14,6 +14,7 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
 
   useEffect(() => {
     fetchComments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 
   const fetchComments = async () => {
@@ -34,7 +35,7 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
       setReplyContent("");
       setReplyingTo(null);
       fetchComments(); // refresh
-    } catch (_error) {
+    } catch {
       alert("فشل إضافة الرد");
     }
   };

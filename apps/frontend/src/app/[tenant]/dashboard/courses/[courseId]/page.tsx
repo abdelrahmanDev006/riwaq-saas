@@ -56,6 +56,10 @@ export default function CourseBuilderPage() {
   const [mounted, setMounted] = useState(false);
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+  }, []);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<"CONTENT" | "ANALYTICS">("CONTENT");
   
@@ -314,7 +318,9 @@ export default function CourseBuilderPage() {
       }
 
       setCourse((prev: any) => ({ ...prev, thumbnailUrl: key }));
-      setThumbnailPreview(URL.createObjectURL(file));
+            if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = URL.createObjectURL(file);
+      setThumbnailPreview(previewUrlRef.current);
 
       // Auto save thumbnail to DB
       await api.put(`/courses/${course.id}`, { thumbnailUrl: key });
@@ -720,7 +726,7 @@ export default function CourseBuilderPage() {
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
                                           <span className="text-xs font-black text-red-700 dark:text-red-300">فيديو يوتيوب</span>
-                                          <span className="text-[10px] font-black bg-red-500/20 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full">محمي بدرع رِواق 🛡️</span>
+                                          <span className="text-[10px] font-black bg-red-500/20 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full">محمي بدرع رِواق ️</span>
                                         </div>
                                         <p className="text-[11px] text-muted font-medium truncate max-w-[240px] mt-0.5" dir="ltr">{lesson.videoUrl}</p>
                                       </div>
@@ -843,7 +849,7 @@ export default function CourseBuilderPage() {
                                   <YouTubeIcon className="w-4 h-4" />
                                 </div>
                                 <span className="text-xs font-black text-foreground">رابط يوتيوب (محمي)</span>
-                                <span className="text-[10px] text-muted font-medium mt-0.5">درع حظر الروابط 🛡️</span>
+                                <span className="text-[10px] text-muted font-medium mt-0.5">درع حظر الروابط ️</span>
                               </button>
                             </div>
                           )}
@@ -1013,26 +1019,29 @@ export default function CourseBuilderPage() {
                 }}
                 className="p-2 hover:bg-surface-hover rounded-xl text-muted hover:text-foreground transition-colors"
               >
-                ✕
+                
               </button>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-black text-foreground mb-1.5">
-                  رابط الفيديو من اليوتيوب (Unlisted / Public):
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-black text-foreground">
+                    رابط الفيديو من اليوتيوب (Unlisted / Public):
+                  </label>
+                  <span className="text-[10px] text-muted font-bold">يدعم youtube.com و youtu.be</span>
+                </div>
                 <div className="relative">
                   <input
                     type="url"
                     value={youTubeInputUrl}
                     onChange={(e) => setYouTubeInputUrl(e.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/..."
-                    className="w-full text-xs font-medium text-foreground bg-surface-hover/50 border border-border-ui rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 placeholder:text-muted shadow-xs transition-all"
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full text-xs font-mono font-medium text-foreground bg-surface-hover/50 border border-border-ui rounded-xl pl-10 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 placeholder:text-muted placeholder:font-sans shadow-xs transition-all"
                     dir="ltr"
                     autoFocus
                   />
-                  <Link2 className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Link2 className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
 
@@ -1071,7 +1080,7 @@ export default function CourseBuilderPage() {
               {/* Security Shield Explanation Banner */}
               <div className="p-4 bg-primary-50/50 dark:bg-primary-950/20 border border-primary-200/60 dark:border-primary-800/40 rounded-2xl text-xs space-y-2">
                 <span className="font-black text-primary-700 dark:text-primary-300 block flex items-center gap-1.5">
-                  🛡️ مميزات درع حماية رِواق لليوتيوب:
+                  ️ مميزات درع حماية رِواق لليوتيوب:
                 </span>
                 <ul className="text-muted space-y-1 text-[11px] list-disc list-inside">
                   <li>حظر الضغط على عنوان الفيديو وشعار يوتيوب لمنع فتح الفيديو خارج المنصة.</li>
@@ -1098,7 +1107,7 @@ export default function CourseBuilderPage() {
                 disabled={!extractYouTubeVideoId(youTubeInputUrl)}
                 className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-red-600/20"
               >
-                حفظ وتفعيل الفيديو المحمي 🛡️
+                حفظ وتفعيل الفيديو المحمي ️
               </button>
             </div>
           </div>

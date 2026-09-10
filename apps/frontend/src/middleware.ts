@@ -7,10 +7,23 @@ export const config = {
   ],
 };
 
+const ROOT_PATHS = new Set([
+  "",
+  "admin",
+  "login",
+  "register",
+  "pricing",
+  "forgot-password",
+  "reset-password",
+  "payment-result",
+]);
+
 export default function middleware(req: NextRequest) {
   const url = req.nextUrl;
-  const host = (req.headers.get("host") || req.headers.get("x-forwarded-host") || "").toLowerCase();
+  const rawHost = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").toLowerCase();
+  const host = rawHost.split(",")[0].trim();
   const hostname = host.split(":")[0];
+  const port = host.split(":")[1];
   const envDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").toLowerCase();
   const rootHostname = envDomain.split(":")[0];
 
@@ -49,8 +62,24 @@ export default function middleware(req: NextRequest) {
     }
   }
 
+  // If on a tenant subdomain, rewrite internally to /[subdomain]/...
   if (subdomain && subdomain !== "www" && subdomain !== "admin" && subdomain !== "api") {
+    if (url.pathname.startsWith(`/${subdomain}`)) {
+      return NextResponse.next();
+    }
     return NextResponse.rewrite(new URL(`/${subdomain}${url.pathname}${url.search}`, req.url));
+  }
+
+  // If on root domain, redirect any direct tenant path access to dedicated subdomain to preserve isolation
+  const firstSegment = url.pathname.split("/")[1] || "";
+  if (firstSegment && !ROOT_PATHS.has(firstSegment)) {
+    const restOfPath = url.pathname.replace(`/${firstSegment}`, "") || "/";
+    const protocol = isLocal ? "http" : "https";
+    const targetHost = isLocal
+      ? `${firstSegment}.localhost${port ? `:${port}` : ""}`
+      : `${firstSegment}.${rootHostname}`;
+    const targetUrl = new URL(`${protocol}://${targetHost}${restOfPath}${url.search}`);
+    return NextResponse.redirect(targetUrl, 301);
   }
 
   return NextResponse.next();

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { serverApiGet } from "../../../../lib/serverApi";
 import { resolveStorageUrl } from "../../../../lib/storage";
 import { safeJsonLd } from "@/lib/jsonLd";
+import { getTenantHost, getRootDomain } from "@/lib/tenantUrl";
 
 type PublicCourseResponse = {
   tenant: {
@@ -57,7 +58,7 @@ export async function generateMetadata({
   const title = `كورس ${course.title} | ${tenant.name} - منصة رِواق`;
   const description = course.description || `سجل الآن في كورس ${course.title} في أكاديمية ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
   const thumbnail = resolveStorageUrl(course.thumbnailUrl);
-  const canonicalUrl = `https://${subdomain}.riwaq-academy.org/courses/${courseId}`;
+  const canonicalUrl = `https://${getTenantHost(subdomain)}/courses/${courseId}`;
 
   const dynamicKeywords = Array.from(
     new Set([
@@ -100,13 +101,13 @@ export async function generateMetadata({
       type: "website",
       images: thumbnail
         ? [{ url: thumbnail, width: 1200, height: 630, alt: course.title }]
-        : [{ url: "https://riwaq-academy.org/og-image.png", width: 1200, height: 630, alt: course.title }],
+        : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: course.title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: thumbnail ? [thumbnail] : ["https://riwaq-academy.org/og-image.png"],
+      images: thumbnail ? [thumbnail] : [`https://${getRootDomain()}/og-image.png`],
     },
   };
 }
@@ -128,7 +129,7 @@ export default async function CourseDetailsPage({
   const totalLessons = course.modules.reduce((acc, moduleItem) => acc + (moduleItem.lessons?.length || 0), 0);
   const totalModules = course.modules.length;
   const thumbnail = resolveStorageUrl(course.thumbnailUrl);
-  const tenantUrl = `https://${tenant.subdomain}.riwaq-academy.org`;
+  const tenantUrl = `https://${getTenantHost(tenant.subdomain)}`;
   const courseUrl = `${tenantUrl}/courses/${course.id}`;
   const hasRating = !!(course.ratingCount && Number(course.ratingCount) > 0 && course.avgRating);
 

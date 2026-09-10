@@ -105,7 +105,8 @@ export default function StudentTicketDetailPage({
 
     fetchTicket();
     api.get("/auth/me").then((res) => setCurrentUser(res.data.user)).catch(() => {});
-  }, [ticketId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticketId, resolvedParams.tenant]);
 
   useEffect(() => {
     scrollToBottom();
@@ -297,11 +298,11 @@ export default function StudentTicketDetailPage({
                 </span>
                 {ticket.tenant ? (
                   <span className="text-[10px] font-black px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                    موجهة للأكاديمية 🏫
+                    موجهة للأكاديمية 
                   </span>
                 ) : (
                   <span className="text-[10px] font-black px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                    موجهة لإدارة المنصة (سرية) 🛡️
+                    موجهة لإدارة المنصة (سرية) ️
                   </span>
                 )}
                 <span className="text-xs text-muted font-bold">
@@ -403,12 +404,12 @@ export default function StudentTicketDetailPage({
 
               const getSenderTitle = () => {
                 if (senderRole === "SUPER_ADMIN") {
-                  return "فريق الدعم الفني - منصة رِواق 🛡️";
+                  return "فريق الدعم الفني - منصة رِواق ️";
                 }
                 if (senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR") {
-                  return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} 👨‍🏫`;
+                  return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} ‍`;
                 }
-                return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} 🎓`;
+                return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} `;
               };
 
               return (
@@ -627,14 +628,14 @@ export default function StudentTicketDetailPage({
                   ))}
                   <span className="text-xs font-bold text-foreground ms-2">
                     {selectedRating === 5
-                      ? "ممتاز جداً ⭐⭐⭐⭐⭐"
+                      ? "ممتاز جداً "
                       : selectedRating === 4
-                      ? "جيد جداً ⭐⭐⭐⭐"
+                      ? "جيد جداً "
                       : selectedRating === 3
-                      ? "متوسط ⭐⭐⭐"
+                      ? "متوسط "
                       : selectedRating === 2
-                      ? "يحتاج تحسين ⭐⭐"
-                      : "غير راضٍ ⭐"}
+                      ? "يحتاج تحسين "
+                      : "غير راضٍ "}
                   </span>
                 </div>
 

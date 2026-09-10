@@ -28,7 +28,7 @@ function ResetForm() {
     } catch (err: any) {
       const msg = err.response?.data?.error || "";
       if (msg.includes("انتهت") || msg.includes("صلاحية") || msg.includes("expired") || msg.includes("منتهي")) {
-        setError("⚠️ انتهت صلاحية رابط إعادة التعيين (15 دقيقة). اطلب رابطاً جديداً.");
+        setError("️ انتهت صلاحية رابط إعادة التعيين (15 دقيقة). اطلب رابطاً جديداً.");
       } else {
         setError(msg || "حدث خطأ. تأكد من صحة الرابط.");
       }

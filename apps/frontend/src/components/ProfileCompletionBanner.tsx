@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import api from "@/lib/api";
+import api, { isAuthenticated } from "@/lib/api";
 
 type MeUser = {
   id: string;
@@ -18,6 +18,10 @@ export default function ProfileCompletionBanner({ href }: { href: string }) {
   const pathname = usePathname();
 
   const loadUser = () => {
+    if (!isAuthenticated()) {
+      setUser(null);
+      return;
+    }
     api
       .get("/auth/me")
       .then((res) => {

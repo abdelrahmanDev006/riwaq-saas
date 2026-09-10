@@ -7,6 +7,7 @@ import Reveal from "../../components/Reveal";
 import { serverApiGet } from "../../lib/serverApi";
 import { resolveStorageUrl } from "../../lib/storage";
 import { safeJsonLd } from "@/lib/jsonLd";
+import { getTenantHost, getRootDomain } from "@/lib/tenantUrl";
 
 type PublicCourse = {
   id: string;
@@ -46,7 +47,7 @@ export async function generateMetadata({
   const title = `${tenant.name} | أكاديمية ${teacherName} التعليمية - منصة رِواق`;
   const description = `انضم إلى أكاديمية ${tenant.name} للمعلّم ${teacherName} على منصة رِواق التعليمية. تصفح الكورسات والمحاضرات التعليمية، واختبارات MCQ ومتابعة الدروس أونلاين.`;
   const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
-  const canonicalUrl = `https://${subdomain}.riwaq-academy.org`;
+  const canonicalUrl = `https://${getTenantHost(subdomain)}`;
 
   const dynamicKeywords = Array.from(
     new Set([
@@ -98,13 +99,13 @@ export async function generateMetadata({
       type: "website",
       images: avatar
         ? [{ url: avatar, width: 800, height: 800, alt: teacherName }]
-        : [{ url: "https://riwaq-academy.org/og-image.png", width: 1200, height: 630, alt: tenant.name }],
+        : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: tenant.name }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: avatar ? [avatar] : ["https://riwaq-academy.org/og-image.png"],
+      images: avatar ? [avatar] : [`https://${getRootDomain()}/og-image.png`],
     },
   };
 }
@@ -131,7 +132,7 @@ export default async function TenantLandingPage({
   const { tenant } = data;
   const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : tenant.name;
   const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
-  const tenantUrl = `https://${tenant.subdomain}.riwaq-academy.org`;
+  const tenantUrl = `https://${getTenantHost(tenant.subdomain)}`;
 
   const structuredData = [
     {
@@ -189,7 +190,7 @@ export default async function TenantLandingPage({
           "@type": "ListItem",
           position: 1,
           name: "منصة رِواق",
-          item: "https://riwaq-academy.org",
+          item: `https://${getRootDomain()}`,
         },
         {
           "@type": "ListItem",
@@ -233,7 +234,7 @@ export default async function TenantLandingPage({
                     className="absolute bottom-1 right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-surface flex items-center justify-center text-white text-[10px] shadow-sm font-bold"
                     title="معلم موثق"
                   >
-                    ✓
+                    
                   </span>
                 </div>
               ) : (

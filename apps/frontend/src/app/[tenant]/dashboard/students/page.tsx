@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import PaginationBar from "@/components/PaginationBar";
@@ -17,13 +17,11 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  BookOpen,
   GraduationCap,
   Check,
   X,
   Copy,
   Layers,
-  Sparkles,
 } from "lucide-react";
 
 export default function StudentsPage() {
@@ -36,6 +34,7 @@ export default function StudentsPage() {
   // Filter & Search
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED">("ALL");
+  const [userRole, setUserRole] = useState("");
 
   // Edit Modal State
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
@@ -46,20 +45,28 @@ export default function StudentsPage() {
   const [modalState, setModalState] = useState<{ title: string; message: string; type: "success" | "error" | "info" } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; actionText?: string; onConfirm: () => void } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verifiedRoleRef = useRef<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
     fetchStudents(1, "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchStudents = async (p = 1, query = searchQuery) => {
     try {
-      const meRes = await api.get("/auth/me");
-      const role = meRes.data?.user?.role;
+      // Verify the role once per page load instead of on every request.
+      if (!verifiedRoleRef.current) {
+        const meRes = await api.get("/auth/me");
+        const role = meRes.data?.user?.role;
 
-      if (role !== "TENANT_ADMIN" && role !== "INSTRUCTOR") {
-        window.location.href = "/login";
-        return;
+        if (role !== "TENANT_ADMIN" && role !== "INSTRUCTOR") {
+          window.location.href = "/login";
+          return;
+        }
+        verifiedRoleRef.current = role;
+        setUserRole(role || "");
       }
 
       const qParam = query.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
@@ -131,9 +138,22 @@ export default function StudentsPage() {
     if (!editingStudent) return;
     setSaveLoading(true);
     try {
-      await api.put(`/students/${editingStudent.id}`, editForm);
+      await api.put(`/students/${editingStudent.id}`, {
+        firstName: editForm.firstName.trim(),
+        lastName: editForm.lastName.trim(),
+        phone: editForm.phone.trim() || null,
+      });
       setStudents((prev) =>
-        prev.map((s) => (s.id === editingStudent.id ? { ...s, ...editForm } : s))
+        prev.map((s) =>
+          s.id === editingStudent.id
+            ? {
+                ...s,
+                firstName: editForm.firstName.trim(),
+                lastName: editForm.lastName.trim(),
+                phone: editForm.phone.trim() || null,
+              }
+            : s
+        )
       );
       setEditingStudent(null);
       setModalState({
@@ -339,8 +359,13 @@ export default function StudentsPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => {
-                setSearchQuery(e.target.value);
-                fetchStudents(1, e.target.value);
+                const value = e.target.value;
+                setSearchQuery(value);
+                // Debounce so each keystroke does not fire a request.
+                if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                searchDebounceRef.current = setTimeout(() => {
+                  fetchStudents(1, value);
+                }, 350);
               }}
               placeholder="ابحث بالاسم، الكود (STU-)، البريد، أو الهاتف..."
               className="w-full bg-background border border-border-ui rounded-xl pr-10 pl-8 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500 transition-colors shadow-2xs"
@@ -370,7 +395,7 @@ export default function StudentsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border-ui/80">
-            <table className="w-full text-start border-collapse text-xs">
+            <table className="w-full text-start border-collapse text-xs min-w-[720px]">
               <thead>
                 <tr className="bg-surface-hover/80 border-b border-border-ui text-muted font-bold">
                   <th className="py-3 px-3.5 text-start whitespace-nowrap">الطالب</th>
@@ -479,41 +504,47 @@ export default function StudentsPage() {
 
                       {/* Actions */}
                       <td className="py-3.5 px-3.5 text-end whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Toggle Status Button */}
-                          <button
-                            onClick={() => toggleStudentStatus(student.id)}
-                            disabled={processingId === student.id}
-                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border ${
-                              isSuspended
-                                ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
-                                : "bg-surface-hover hover:bg-rose-50 dark:hover:bg-rose-950/20 text-muted hover:text-rose-600 border-border-ui"
-                            }`}
-                            title={isSuspended ? "تنشيط الحساب" : "إيقاف الحساب مؤقتاً"}
-                          >
-                            {processingId === student.id ? "جاري..." : isSuspended ? "تنشيط" : "إيقاف"}
-                          </button>
+                        {userRole === "INSTRUCTOR" ? (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-surface-hover text-muted border border-border-ui">
+                            عرض ومتابعة
+                          </span>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1.5">
+                            {/* Toggle Status Button */}
+                            <button
+                              onClick={() => toggleStudentStatus(student.id)}
+                              disabled={processingId === student.id}
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                                isSuspended
+                                  ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                                  : "bg-surface-hover hover:bg-rose-50 dark:hover:bg-rose-950/20 text-muted hover:text-rose-600 border-border-ui"
+                              }`}
+                              title={isSuspended ? "تنشيط الحساب" : "إيقاف الحساب مؤقتاً"}
+                            >
+                              {processingId === student.id ? "جاري..." : isSuspended ? "تنشيط" : "إيقاف"}
+                            </button>
 
-                          {/* Edit Button */}
-                          <button
-                            onClick={() => handleStartEdit(student)}
-                            disabled={processingId === student.id}
-                            className="p-1.5 rounded-lg bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground border border-border-ui transition-colors"
-                            title="تعديل البيانات"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
+                            {/* Edit Button */}
+                            <button
+                              onClick={() => handleStartEdit(student)}
+                              disabled={processingId === student.id}
+                              className="p-1.5 rounded-lg bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground border border-border-ui transition-colors"
+                              title="تعديل البيانات"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
 
-                          {/* Delete Button */}
-                          <button
-                            onClick={() => handleDeleteStudent(student.id, `${student.firstName} ${student.lastName}`)}
-                            disabled={processingId === student.id}
-                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-colors"
-                            title="حذف الطالب نهائياً"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                            {/* Delete Button */}
+                            <button
+                              onClick={() => handleDeleteStudent(student.id, `${student.firstName} ${student.lastName}`)}
+                              disabled={processingId === student.id}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-colors"
+                              title="حذف الطالب نهائياً"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -566,12 +597,18 @@ export default function StudentsPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted mb-1 block">البريد الإلكتروني *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-muted block">البريد الإلكتروني</label>
+                  <span className="text-[10px] font-bold text-muted/80 bg-surface-hover px-2 py-0.5 rounded-md border border-border-ui">
+                    🔒 غير قابل للتعديل (هوية الدخول)
+                  </span>
+                </div>
                 <input
                   type="email"
                   value={editForm.email}
-                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                  className="w-full bg-background border border-border-ui rounded-xl px-3.5 py-2 text-xs font-medium focus:outline-none focus:border-primary-500"
+                  disabled
+                  readOnly
+                  className="w-full bg-surface-hover/70 border border-border-ui/80 rounded-xl px-3.5 py-2 text-xs font-medium text-muted cursor-not-allowed select-all"
                   dir="ltr"
                 />
               </div>

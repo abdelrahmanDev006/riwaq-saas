@@ -19,7 +19,6 @@ import {
   ChevronLeft,
   LifeBuoy,
   Flame,
-  User,
   ShieldCheck,
   GraduationCap,
 } from "lucide-react";
@@ -88,6 +87,10 @@ export default function SupportTicketsPage() {
   const [priority, setPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "URGENT">("MEDIUM");
   const [attachmentKey, setAttachmentKey] = useState<string | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+  }, []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -115,6 +118,7 @@ export default function SupportTicketsPage() {
 
   useEffect(() => {
     fetchTickets(1, scope);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, categoryFilter, scope]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -157,7 +161,9 @@ export default function SupportTicketsPage() {
 
       setAttachmentKey(key);
       if (file.type.startsWith("image/")) {
-        setAttachmentPreview(URL.createObjectURL(file));
+                if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = URL.createObjectURL(file);
+        setAttachmentPreview(previewUrlRef.current);
       } else {
         setAttachmentPreview("FILE");
       }
@@ -589,7 +595,7 @@ export default function SupportTicketsPage() {
                             {ticket.user.firstName} {ticket.user.lastName}
                           </p>
                           <span className="text-[10px] text-muted font-medium">
-                            {ticket.user.role === "STUDENT" ? "🎓 طالب" : "👨‍🏫 أنت (المعلم)"}
+                            {ticket.user.role === "STUDENT" ? " طالب" : "‍ أنت (المعلم)"}
                           </span>
                         </div>
                       </div>

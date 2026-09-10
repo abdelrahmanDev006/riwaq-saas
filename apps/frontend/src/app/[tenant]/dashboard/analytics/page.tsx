@@ -13,13 +13,9 @@ import {
   Award,
   Star,
   RefreshCw,
-  BookOpen,
-  Layers,
   ChevronLeft,
   ArrowUpRight,
   ArrowDownRight,
-  CheckCircle2,
-  AlertCircle,
   BarChart3,
   Flame,
 } from "lucide-react";

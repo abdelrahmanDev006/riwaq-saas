@@ -19,6 +19,7 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
 
   useEffect(() => {
     fetchInteractions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 
   const fetchInteractions = async () => {

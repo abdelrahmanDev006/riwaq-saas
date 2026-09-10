@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
+import { getTenantUrl } from "@/lib/tenantUrl";
 import {
   Users,
   Wallet,
@@ -18,17 +19,11 @@ import {
   TrendingUp,
   AlertCircle,
   ExternalLink,
-  Layers,
-  PlayCircle,
   GraduationCap,
   Check,
   X,
-  Phone,
   Receipt,
   ChevronLeft,
-  ChevronRight,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 
 interface DashboardStats {
@@ -52,6 +47,8 @@ export default function TeacherDashboardPage() {
   const [recentReviews, setRecentReviews] = useState<any[]>([]);
   const [teacherName, setTeacherName] = useState("");
   const [academySubdomain, setAcademySubdomain] = useState("");
+  const [userRole, setUserRole] = useState("");
+  const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [now, setNow] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -75,6 +72,8 @@ export default function TeacherDashboardPage() {
         window.location.href = "/login";
         return;
       }
+      setUserRole(role || "");
+      setUserPermissions(me?.permissions || []);
       setTeacherName(`${me.firstName || ""} ${me.lastName || ""}`.trim());
       if (me.subdomain) setAcademySubdomain(me.subdomain);
 
@@ -257,59 +256,75 @@ export default function TeacherDashboardPage() {
   }
 
   const kpiCards = [
-    {
-      label: "طلبات الانضمام المعلقة",
-      value: enrollments.length,
-      suffix: "",
-      badge: enrollments.length > 0 ? `${enrollments.length} بانتظار الاعتماد` : "مكتمل",
-      badgeClass:
-        enrollments.length > 0
-          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
-          : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
-      icon: Clock,
-      iconBg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
-      href: enrollments.length > 0 ? "#pending" : undefined,
-      linkText: "مراجعة الإيصالات",
-      progress: null,
-    },
-    {
-      label: "الإيرادات المحققة",
-      value: stats.totalRevenue.toLocaleString(),
-      suffix: "ج.م",
-      badge: "دفع مباشر 100%",
-      badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
-      icon: Wallet,
-      iconBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
-      href: "/dashboard/subscription",
-      linkText: "تفاصيل الباقة",
-      progress: null,
-    },
-    {
-      label: "إجمالي الطلاب",
-      value: stats.totalStudents,
-      suffix: usage && usage.studentsLimit < 999999 ? `/${usage.studentsLimit}` : "",
-      badge: usage && usage.studentsLimit < 999999 ? `مستخدم ${usage.studentsUsed}` : "غير محدود",
-      badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20",
-      icon: Users,
-      iconBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20",
-      href: "/dashboard/students",
-      linkText: "إدارة الطلاب",
-      progress: usage && usage.studentsLimit < 999999 ? Math.min(100, (usage.studentsUsed / usage.studentsLimit) * 100) : null,
-      isMaxed: usage ? usage.studentsUsed >= usage.studentsLimit && usage.studentsLimit < 999999 : false,
-    },
-    {
-      label: "المحاضرات والكورسات",
-      value: usage ? usage.coursesUsed : courses.length,
-      suffix: usage && usage.coursesLimit < 999999 ? `/${usage.coursesLimit}` : "",
-      badge: usage && usage.coursesLimit < 999999 ? `متبقي ${Math.max(0, usage.coursesLimit - usage.coursesUsed)}` : "نشطة",
-      badgeClass: "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20",
-      icon: BookOpen,
-      iconBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20",
-      href: "/dashboard/courses",
-      linkText: "إدارة الكورسات",
-      progress: usage && usage.coursesLimit < 999999 ? Math.min(100, (usage.coursesUsed / (usage.coursesLimit || 1)) * 100) : null,
-      isMaxed: usage ? usage.coursesUsed >= usage.coursesLimit && usage.coursesLimit < 999999 : false,
-    },
+    ...(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_payments")
+      ? [
+          {
+            label: "طلبات الانضمام المعلقة",
+            value: enrollments.length,
+            suffix: "",
+            badge: enrollments.length > 0 ? `${enrollments.length} بانتظار الاعتماد` : "مكتمل",
+            badgeClass:
+              enrollments.length > 0
+                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+                : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+            icon: Clock,
+            iconBg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+            href: enrollments.length > 0 ? "#pending" : undefined,
+            linkText: "مراجعة الإيصالات",
+            progress: null,
+          },
+        ]
+      : []),
+    ...(userRole !== "INSTRUCTOR"
+      ? [
+          {
+            label: "الإيرادات المحققة",
+            value: stats.totalRevenue.toLocaleString(),
+            suffix: "ج.م",
+            badge: "دفع مباشر 100%",
+            badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+            icon: Wallet,
+            iconBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
+            href: "/dashboard/subscription",
+            linkText: "تفاصيل الباقة",
+            progress: null,
+          },
+        ]
+      : []),
+    ...(userRole !== "INSTRUCTOR" || userPermissions.includes("view_students")
+      ? [
+          {
+            label: "إجمالي الطلاب",
+            value: stats.totalStudents,
+            suffix: usage && usage.studentsLimit < 999999 ? `/${usage.studentsLimit}` : "",
+            badge: usage && usage.studentsLimit < 999999 ? `مستخدم ${usage.studentsUsed}` : "غير محدود",
+            badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20",
+            icon: Users,
+            iconBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20",
+            href: "/dashboard/students",
+            linkText: "إدارة الطلاب",
+            progress: usage && usage.studentsLimit < 999999 ? Math.min(100, (usage.studentsUsed / usage.studentsLimit) * 100) : null,
+            isMaxed: usage ? usage.studentsUsed >= usage.studentsLimit && usage.studentsLimit < 999999 : false,
+          },
+        ]
+      : []),
+    ...(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")
+      ? [
+          {
+            label: "المحاضرات والكورسات",
+            value: usage ? usage.coursesUsed : courses.length,
+            suffix: usage && usage.coursesLimit < 999999 ? `/${usage.coursesLimit}` : "",
+            badge: usage && usage.coursesLimit < 999999 ? `متبقي ${Math.max(0, usage.coursesLimit - usage.coursesUsed)}` : "نشطة",
+            badgeClass: "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20",
+            icon: BookOpen,
+            iconBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20",
+            href: "/dashboard/courses",
+            linkText: "إدارة الكورسات",
+            progress: usage && usage.coursesLimit < 999999 ? Math.min(100, (usage.coursesUsed / (usage.coursesLimit || 1)) * 100) : null,
+            isMaxed: usage ? usage.coursesUsed >= usage.coursesLimit && usage.coursesLimit < 999999 : false,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -332,13 +347,15 @@ export default function TeacherDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <Link
-            href="/dashboard/courses"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 active:scale-95 text-white text-xs font-black shadow-xs transition-all"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>إضافة كورس</span>
-          </Link>
+          {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")) && (
+            <Link
+              href="/dashboard/courses"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 active:scale-95 text-white text-xs font-black shadow-xs transition-all"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>إضافة كورس</span>
+            </Link>
+          )}
 
           <Link
             href="/dashboard/analytics"
@@ -350,7 +367,7 @@ export default function TeacherDashboardPage() {
 
           {academySubdomain && (
             <a
-              href={`https://${academySubdomain}.riwaq-academy.org`}
+              href={getTenantUrl(academySubdomain)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground text-xs font-bold transition-all border border-border-ui"
@@ -442,25 +459,34 @@ export default function TeacherDashboardPage() {
       </div>
 
       {/* ===== 4. PENDING ENROLLMENTS TABLE (IF ANY) ===== */}
-      {enrollments.length > 0 && (
-        <div className="p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
-            <div className="flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-amber-600" />
-              <h2 className="text-base font-black text-foreground">طلبات الانضمام المعلقة ({enrollments.length})</h2>
+      {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_payments")) && enrollments.length > 0 && (
+        <div className="p-5 sm:p-6 rounded-3xl bg-surface border border-border-ui shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border-ui/60 pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center border border-amber-500/20">
+                <Receipt className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-black text-foreground">طلبات الانضمام وتفعيل الإيصالات</h2>
+                  <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                    {enrollments.length} معلق
+                  </span>
+                </div>
+                <p className="text-xs text-muted font-medium mt-0.5">تحقق من بيانات الإيصال والمبلغ قبل قبول الطالب وتفعيل الكورس.</p>
+              </div>
             </div>
-            <span className="text-xs text-muted font-medium">تحقق من بيانات الإيصال قبل القبول</span>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-border-ui/80">
+          <div className="overflow-x-auto rounded-2xl border border-border-ui/80">
             <table className="w-full text-start border-collapse text-xs">
               <thead>
-                <tr className="bg-surface-hover/80 border-b border-border-ui text-muted font-bold">
-                  <th className="py-3 px-3 text-start whitespace-nowrap">الطالب</th>
-                  <th className="py-3 px-3 text-start whitespace-nowrap">الدورة</th>
-                  <th className="py-3 px-3 text-start whitespace-nowrap">المبلغ وطريقة التحويل</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap">الإيصال</th>
-                  <th className="py-3 px-3 text-end whitespace-nowrap">الإجراء</th>
+                <tr className="bg-surface-hover/80 border-b border-border-ui text-muted font-black text-[11px]">
+                  <th className="py-3.5 px-4 text-start whitespace-nowrap">الطالب</th>
+                  <th className="py-3.5 px-4 text-start whitespace-nowrap">الدورة</th>
+                  <th className="py-3.5 px-4 text-start whitespace-nowrap">المبلغ وطريقة التحويل</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap">الإيصال المرفق</th>
+                  <th className="py-3.5 px-4 text-end whitespace-nowrap">الإجراء</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui/60">
@@ -468,63 +494,90 @@ export default function TeacherDashboardPage() {
                   const receiptUrl = getStorageUrl(req.receiptImageUrl || req.receiptUrl);
                   return (
                     <tr key={req.id} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-primary-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                      {/* Student info */}
+                      <td className="py-4 px-4 align-middle whitespace-nowrap">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 font-black text-xs flex items-center justify-center shrink-0 border border-primary-500/20 shadow-xs">
                             {req.student?.firstName ? req.student.firstName[0] : "ط"}
                           </div>
-                          <div>
-                            <p className="font-bold text-foreground">{req.student ? `${req.student.firstName} ${req.student.lastName}` : "طالب"}</p>
-                            <p className="text-[11px] text-muted" dir="ltr">{req.student?.email || "—"}</p>
+                          <div className="space-y-0.5">
+                            <p className="font-black text-foreground text-xs">
+                              {req.student ? `${req.student.firstName} ${req.student.lastName}` : "طالب"}
+                            </p>
+                            <p className="text-[11px] text-muted font-mono" dir="ltr">
+                              {req.student?.email || "—"}
+                            </p>
                             {req.student?.phone && (
-                              <p className="text-[11px] text-primary-600 font-bold" dir="ltr">{req.student.phone}</p>
+                              <p className="text-[11px] text-primary-600 dark:text-primary-400 font-bold font-mono" dir="ltr">
+                                {req.student.phone}
+                              </p>
                             )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="font-bold text-foreground px-2 py-1 bg-surface-hover rounded-md border border-border-ui">
-                          {req.course?.title || "دورة"}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="space-y-0.5">
-                          <p className="font-black text-emerald-600 dark:text-emerald-400 text-sm">{req.amount} ج.م</p>
-                          <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border ${
-                            req.paymentMethod === "INSTAPAY"
-                              ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
-                              : req.paymentMethod === "BANK_TRANSFER"
-                              ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20"
-                              : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
-                          }`}>
-                            {req.paymentMethod === "INSTAPAY" ? "إنستا باي" : req.paymentMethod === "BANK_TRANSFER" ? "تحويل بنكي" : "فودافون كاش"}
-                          </span>
-                          {req.senderPhone && <p className="text-[10px] text-muted" dir="ltr">من: {req.senderPhone}</p>}
+                      {/* Course */}
+                      <td className="py-4 px-4 align-middle whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-hover rounded-xl border border-border-ui">
+                          <BookOpen className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                          <span className="font-bold text-foreground text-xs">{req.course?.title || "دورة"}</span>
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      {/* Amount & Method */}
+                      <td className="py-4 px-4 align-middle whitespace-nowrap">
+                        <div className="space-y-1.5">
+                          <div className="flex items-baseline gap-1">
+                            <span className="font-black text-emerald-600 dark:text-emerald-400 text-base">{req.amount}</span>
+                            <span className="text-[11px] font-bold text-muted">ج.م</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${
+                                req.paymentMethod === "INSTAPAY"
+                                  ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
+                                  : req.paymentMethod === "BANK_TRANSFER"
+                                  ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20"
+                                  : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                              }`}
+                            >
+                              {req.paymentMethod === "INSTAPAY"
+                                ? "إنستا باي"
+                                : req.paymentMethod === "BANK_TRANSFER"
+                                ? "تحويل بنكي"
+                                : "فودافون كاش"}
+                            </span>
+                            {req.senderPhone && (
+                              <span className="text-[10px] font-bold text-muted bg-surface px-1.5 py-0.5 rounded border border-border-ui font-mono" dir="ltr">
+                                {req.senderPhone}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Receipt Preview */}
+                      <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
                         {receiptUrl ? (
                           <button
                             onClick={() => setSelectedImage(receiptUrl)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-500/10 text-primary-700 dark:text-primary-300 hover:bg-primary-500/20 border border-primary-500/20 text-xs font-bold transition-all"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-500/10 text-primary-700 dark:text-primary-300 hover:bg-primary-500/20 border border-primary-500/20 text-xs font-bold transition-all shadow-xs"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            <span>معاينة</span>
+                            <span>معاينة الإيصال</span>
                           </button>
                         ) : (
-                          <span className="text-muted text-[11px]">بدون مرفق</span>
+                          <span className="text-muted text-[11px] font-medium">بدون إيصال مرفق</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-3 text-end whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
+                      {/* Actions */}
+                      <td className="py-4 px-4 align-middle text-end whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleApprove(req.id)}
                             disabled={processingId === req.id}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 transition-all disabled:opacity-50"
+                            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shadow-emerald-600/20 disabled:opacity-50"
                             title="قبول"
                           >
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
@@ -533,7 +586,7 @@ export default function TeacherDashboardPage() {
                           <button
                             onClick={() => handleReject(req.id)}
                             disabled={processingId === req.id}
-                            className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs flex items-center gap-1 transition-all disabled:opacity-50"
+                            className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-black text-xs flex items-center gap-1.5 transition-all disabled:opacity-50"
                             title="رفض"
                           >
                             <X className="w-3.5 h-3.5 stroke-[3]" />
@@ -551,106 +604,113 @@ export default function TeacherDashboardPage() {
       )}
 
       {/* ===== 5. RECENT STUDENTS & RECENT REVIEWS (COMPACT SPLIT) ===== */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Recent Students Card */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-3">
-          <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
-            <div className="flex items-center gap-2">
-              <GraduationCap className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-sm font-black text-foreground">أحدث الطلاب المنضمين</h2>
-            </div>
-            <Link
-              href="/dashboard/students"
-              className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-0.5"
-            >
-              <span>عرض الكل</span>
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {recentStudents.length === 0 ? (
-            <p className="text-xs text-muted py-4 text-center">لا يوجد طلاب مسجلون بعد.</p>
-          ) : (
-            <div className="space-y-2">
-              {recentStudents.slice(0, 5).map((student: any) => (
-                <div
-                  key={student.id}
-                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface-hover/50 border border-border-ui/50 text-xs"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold text-xs flex items-center justify-center shrink-0 border border-indigo-500/20">
-                      {(student.firstName || "ط")[0]}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-foreground truncate">{student.firstName} {student.lastName}</p>
-                      <p className="text-[11px] text-muted truncate" dir="ltr">{student.email}</p>
-                    </div>
-                  </div>
-
-                  <span className="text-[10px] text-muted bg-surface px-2 py-0.5 rounded-md border border-border-ui shrink-0">
-                    {timeAgo(student.createdAt, now)}
-                  </span>
+      {((userRole !== "INSTRUCTOR" || userPermissions.includes("view_students")) || (userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses"))) && (
+        <div className={`grid grid-cols-1 ${(userRole !== "INSTRUCTOR" || userPermissions.includes("view_students")) && (userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")) ? "lg:grid-cols-2" : ""} gap-4`}>
+          {/* Recent Students Card */}
+          {(userRole !== "INSTRUCTOR" || userPermissions.includes("view_students")) && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-3">
+              <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="w-4 h-4 text-indigo-600" />
+                  <h2 className="text-sm font-black text-foreground">أحدث الطلاب المنضمين</h2>
                 </div>
-              ))}
+                <Link
+                  href="/dashboard/students"
+                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-0.5"
+                >
+                  <span>عرض الكل</span>
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {recentStudents.length === 0 ? (
+                <p className="text-xs text-muted py-4 text-center">لا يوجد طلاب مسجلون بعد.</p>
+              ) : (
+                <div className="space-y-2">
+                  {recentStudents.slice(0, 5).map((student: any) => (
+                    <div
+                      key={student.id}
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface-hover/50 border border-border-ui/50 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold text-xs flex items-center justify-center shrink-0 border border-indigo-500/20">
+                          {(student.firstName || "ط")[0]}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-foreground truncate">{student.firstName} {student.lastName}</p>
+                          <p className="text-[11px] text-muted truncate" dir="ltr">{student.email}</p>
+                        </div>
+                      </div>
+
+                      <span className="text-[10px] text-muted bg-surface px-2 py-0.5 rounded-md border border-border-ui shrink-0">
+                        {timeAgo(student.createdAt, now)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Recent Reviews Card */}
+          {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")) && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-3">
+              <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                  <h2 className="text-sm font-black text-foreground">تقييمات وآراء الطلاب</h2>
+                </div>
+                <Link
+                  href="/dashboard/analytics"
+                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-0.5"
+                >
+                  <span>التحليلات</span>
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {recentReviews.length === 0 ? (
+                <p className="text-xs text-muted py-4 text-center">لا توجد تقييمات مضافة بعد.</p>
+              ) : (
+                <div className="space-y-2">
+                  {recentReviews.slice(0, 4).map((rev: any) => (
+                    <div
+                      key={rev.id}
+                      className="p-2.5 rounded-xl bg-surface-hover/50 border border-border-ui/50 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-foreground truncate">
+                          {rev.studentName || (rev.student ? `${rev.student.firstName} ${rev.student.lastName}` : "طالب")}
+                          <span className="text-muted font-normal text-[11px] mr-1.5">({rev.course?.title || "دورة"})</span>
+                        </p>
+
+                        <div className="flex items-center gap-0.5 text-amber-500 shrink-0">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3 h-3 ${s <= rev.rating ? "fill-amber-500 text-amber-500" : "text-border-ui"}`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      {rev.comment && (
+                        <p className="text-[11px] text-muted italic line-clamp-1 bg-surface p-1.5 rounded-md border border-border-ui/40">
+                          «{rev.comment}»
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
-
-        {/* Recent Reviews Card */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-ui shadow-2xs space-y-3">
-          <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
-            <div className="flex items-center gap-2">
-              <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-              <h2 className="text-sm font-black text-foreground">تقييمات وآراء الطلاب</h2>
-            </div>
-            <Link
-              href="/dashboard/analytics"
-              className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-0.5"
-            >
-              <span>التحليلات</span>
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {recentReviews.length === 0 ? (
-            <p className="text-xs text-muted py-4 text-center">لا توجد تقييمات مضافة بعد.</p>
-          ) : (
-            <div className="space-y-2">
-              {recentReviews.slice(0, 4).map((rev: any) => (
-                <div
-                  key={rev.id}
-                  className="p-2.5 rounded-xl bg-surface-hover/50 border border-border-ui/50 text-xs space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold text-foreground truncate">
-                      {rev.studentName || (rev.student ? `${rev.student.firstName} ${rev.student.lastName}` : "طالب")}
-                      <span className="text-muted font-normal text-[11px] mr-1.5">({rev.course?.title || "دورة"})</span>
-                    </p>
-
-                    <div className="flex items-center gap-0.5 text-amber-500 shrink-0">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star
-                          key={s}
-                          className={`w-3 h-3 ${s <= rev.rating ? "fill-amber-500 text-amber-500" : "text-border-ui"}`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {rev.comment && (
-                    <p className="text-[11px] text-muted italic line-clamp-1 bg-surface p-1.5 rounded-md border border-border-ui/40">
-                      «{rev.comment}»
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* ===== 6. COURSES GRID (COMPACT) ===== */}
-      <div className="p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
+      {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")) && (
+        <div className="p-5 rounded-2xl bg-surface border border-border-ui shadow-xs space-y-4">
         <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-purple-600" />
@@ -733,6 +793,7 @@ export default function TeacherDashboardPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Modal */}
       <Modal />

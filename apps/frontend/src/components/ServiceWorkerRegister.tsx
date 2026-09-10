@@ -8,7 +8,7 @@ export default function ServiceWorkerRegister() {
       window.addEventListener("load", () => {
         navigator.serviceWorker
           .register("/sw.js")
-          .then((registration) => {
+          .then(() => {
             // Service worker successfully registered
           })
           .catch((error) => {

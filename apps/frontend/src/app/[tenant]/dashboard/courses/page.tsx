@@ -22,9 +22,7 @@ import {
   AlertCircle,
   Camera,
   Image as ImageIcon,
-  ChevronLeft,
   X,
-  Check,
   Zap,
 } from "lucide-react";
 
@@ -53,6 +51,10 @@ export default function CoursesListPage() {
   const [newPrice, setNewPrice] = useState("");
   const [newThumbnailUrl, setNewThumbnailUrl] = useState<string | null>(null);
   const [newThumbnailPreview, setNewThumbnailPreview] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+  }, []);
   const [uploadingNewThumbnail, setUploadingNewThumbnail] = useState(false);
   const newThumbnailInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -150,7 +152,9 @@ export default function CoursesListPage() {
       }
 
       setNewThumbnailUrl(key);
-      setNewThumbnailPreview(URL.createObjectURL(file));
+            if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = URL.createObjectURL(file);
+      setNewThumbnailPreview(previewUrlRef.current);
     } catch (err: any) {
       console.error("Thumbnail upload failed", err);
       alert(err.response?.data?.error || err.message || "فشل رفع صورة غلاف المحاضرة.");

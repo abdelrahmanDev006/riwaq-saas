@@ -18,10 +18,8 @@ import {
   Check,
   Flame,
   Building2,
-  Mail,
   User,
   GraduationCap,
-  Sparkles,
   Zap,
   Tag,
   Calendar,
@@ -99,6 +97,7 @@ export default function AdminTicketDetailPage({
   useEffect(() => {
     fetchTicket();
     api.get("/auth/me").then((res) => setCurrentUser(res.data.user)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketId]);
 
   useEffect(() => {
@@ -294,7 +293,6 @@ export default function AdminTicketDetailPage({
   }
 
   const isTeacher = ticket.user.role === "TENANT_ADMIN" || ticket.user.role === "INSTRUCTOR";
-  const isStudent = ticket.user.role === "STUDENT";
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-in fade-in duration-300">
@@ -317,12 +315,12 @@ export default function AdminTicketDetailPage({
               {getPriorityBadge(ticket.priority)}
               {isTeacher ? (
                 <span className="text-xs font-black px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 flex items-center gap-1">
-                  👨‍🏫 تذكرة من معلم
+                  ‍ تذكرة من معلم
                 </span>
               ) : (
                 <span className="text-xs font-black px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 flex items-center gap-1">
                   <GraduationCap className="w-3.5 h-3.5" />
-                  🎓 تذكرة من طالب
+                   تذكرة من طالب
                 </span>
               )}
               {ticket.tenant && (
@@ -419,7 +417,7 @@ export default function AdminTicketDetailPage({
                     </div>
                   </div>
                   <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 font-black border border-primary-500/20">
-                    منشئ التذكرة ✍️
+                    منشئ التذكرة ️
                   </span>
                 </div>
 
@@ -472,12 +470,12 @@ export default function AdminTicketDetailPage({
 
                 const getSenderTitle = () => {
                   if (senderRole === "SUPER_ADMIN" || isStaffReply) {
-                    return "فريق الدعم الفني - منصة رِواق 🛡️";
+                    return "فريق الدعم الفني - منصة رِواق ️";
                   }
                   if (senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR") {
-                    return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} 👨‍🏫`;
+                    return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} ‍`;
                   }
-                  return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} 🎓`;
+                  return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} `;
                 };
 
                 return (
@@ -604,7 +602,7 @@ export default function AdminTicketDetailPage({
                     <strong className="text-foreground">
                       {currentUser.firstName} {currentUser.lastName}
                     </strong>{" "}
-                    (فريق الدعم الفني للإدارة العامة للمنصة 🛡️)
+                    (فريق الدعم الفني للإدارة العامة للمنصة ️)
                   </span>
                 </div>
               )}
@@ -703,11 +701,11 @@ export default function AdminTicketDetailPage({
                 <div className="flex items-center gap-1.5 mt-0.5">
                   {isTeacher ? (
                     <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
-                      معلم / صاحب أكاديمية 👨‍🏫
+                      معلم / صاحب أكاديمية ‍
                     </span>
                   ) : (
                     <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30">
-                      طالب مسجل 🎓
+                      طالب مسجل 
                     </span>
                   )}
                 </div>
@@ -784,8 +782,8 @@ export default function AdminTicketDetailPage({
                 >
                   <option value="LOW">منخفضة</option>
                   <option value="MEDIUM">متوسطة</option>
-                  <option value="HIGH">عاجلة ⚡</option>
-                  <option value="URGENT">حرجة / فورية 🔥</option>
+                  <option value="HIGH">عاجلة </option>
+                  <option value="URGENT">حرجة / فورية </option>
                 </select>
               </div>
 
@@ -798,10 +796,10 @@ export default function AdminTicketDetailPage({
                   onChange={(e) => handleAttributeChange({ category: e.target.value })}
                   className="field-input text-xs py-2 px-3 rounded-xl font-bold w-full bg-surface-hover border-border-ui"
                 >
-                  <option value="TECHNICAL">مشاكل تقنية ⚙️</option>
-                  <option value="FINANCIAL">مالية واشتراكات 💳</option>
-                  <option value="ACADEMIC">أكاديمية 📚</option>
-                  <option value="GENERAL">عام ومقترحات 💡</option>
+                  <option value="TECHNICAL">مشاكل تقنية ️</option>
+                  <option value="FINANCIAL">مالية واشتراكات </option>
+                  <option value="ACADEMIC">أكاديمية </option>
+                  <option value="GENERAL">عام ومقترحات </option>
                 </select>
               </div>
             </div>

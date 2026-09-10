@@ -6,7 +6,6 @@ import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import {
   ArrowRight,
-  Headphones,
   Send,
   Paperclip,
   Clock,
@@ -15,7 +14,6 @@ import {
   Flame,
   MessageSquare,
   ShieldCheck,
-  User,
   Star,
   Check,
   CheckCircle,
@@ -99,6 +97,7 @@ export default function TicketDetailPage() {
   useEffect(() => {
     fetchTicket();
     api.get("/auth/me").then((res) => setCurrentUser(res.data.user)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketId]);
 
   useEffect(() => {
@@ -489,17 +488,16 @@ export default function TicketDetailPage() {
           {/* Chronological Message Thread */}
           {ticket.messages.map((msg) => {
             const isMe = currentUser?.id === msg.senderId;
-            const isStaffReply = msg.isStaffReply;
             const senderRole = msg.sender.role;
 
             const getSenderTitle = () => {
               if (senderRole === "SUPER_ADMIN") {
-                return "فريق الدعم الفني - منصة رِواق 🛡️";
+                return "فريق الدعم الفني - منصة رِواق ️";
               }
               if (senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR") {
-                return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} 👨‍🏫`;
+                return `المعلم: ${msg.sender.firstName} ${msg.sender.lastName} ‍`;
               }
-              return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} 🎓`;
+              return `الطالب: ${msg.sender.firstName} ${msg.sender.lastName} `;
             };
 
             return (
@@ -719,14 +717,14 @@ export default function TicketDetailPage() {
                 ))}
                 <span className="text-xs font-bold text-foreground ms-2">
                   {selectedRating === 5
-                    ? "ممتاز جداً ⭐⭐⭐⭐⭐"
+                    ? "ممتاز جداً "
                     : selectedRating === 4
-                    ? "جيد جداً ⭐⭐⭐⭐"
+                    ? "جيد جداً "
                     : selectedRating === 3
-                    ? "متوسط ⭐⭐⭐"
+                    ? "متوسط "
                     : selectedRating === 2
-                    ? "يحتاج تحسين ⭐⭐"
-                    : "غير راضٍ ⭐"}
+                    ? "يحتاج تحسين "
+                    : "غير راضٍ "}
                 </span>
               </div>
 

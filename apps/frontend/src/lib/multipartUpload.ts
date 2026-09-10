@@ -141,11 +141,12 @@ export async function uploadVideoMultipart({
 
     await Promise.all(workers);
 
-    // 6. Complete Multipart Upload on S3
+    // 6. Complete Multipart Upload on S3 (parts MUST be sorted in ascending order by PartNumber)
+    const sortedParts = [...completedParts].sort((a, b) => a.PartNumber - b.PartNumber);
     await api.post("/uploads/multipart/complete", {
       key,
       uploadId,
-      parts: completedParts,
+      parts: sortedParts,
     });
 
     if (onProgress) {

@@ -60,7 +60,7 @@ export default function SubscriptionLifecycleBanner() {
         >
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-10 h-10 shrink-0 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg">
-              ⏳
+              
             </span>
             <div className="text-xs md:text-sm font-bold leading-relaxed">
               <span className="font-black text-amber-700 dark:text-amber-300">تنبيه مسبق: </span>
@@ -80,7 +80,7 @@ export default function SubscriptionLifecycleBanner() {
               className="w-8 h-8 rounded-lg hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center transition-colors"
               aria-label="إغلاق التنبيه"
             >
-              ✕
+              
             </button>
           </div>
         </div>
@@ -101,7 +101,7 @@ export default function SubscriptionLifecycleBanner() {
         >
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-10 h-10 shrink-0 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg">
-              ⚠️
+              ️
             </span>
             <div className="text-xs md:text-sm font-bold leading-relaxed">
               <span className="font-black text-rose-700 dark:text-rose-300">مهلة سماح عاجلة: </span>
@@ -114,7 +114,7 @@ export default function SubscriptionLifecycleBanner() {
             href="/dashboard/subscription"
             className="shrink-0 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl shadow-md transition-all whitespace-nowrap"
           >
-            تجديد الباقة فوراً 🚀
+            تجديد الباقة فوراً 
           </Link>
         </div>
       </div>
@@ -131,7 +131,7 @@ export default function SubscriptionLifecycleBanner() {
         >
           <div className="flex items-center gap-3.5 min-w-0">
             <span className="w-11 h-11 shrink-0 rounded-xl bg-white/20 text-white flex items-center justify-center text-xl">
-              🚫
+              
             </span>
             <div className="text-xs md:text-sm font-bold leading-relaxed">
               <span className="font-black text-white text-sm md:text-base block mb-0.5">

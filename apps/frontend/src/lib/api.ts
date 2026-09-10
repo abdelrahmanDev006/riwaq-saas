@@ -15,6 +15,8 @@ export const getApiBaseUrl = (): string => {
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "https://api.riwaq-academy.org/api/v1" : "http://localhost:4000/api/v1"),
   withCredentials: true,
+  // Never leave the UI spinning forever on a hung backend.
+  timeout: 20000,
   headers: {
     "Content-Type": "application/json",
     // Bypass browser HTTP cache so late GET responses always return full
@@ -43,17 +45,9 @@ export const clearLocalSession = (admin = false): void => {
     localStorage.removeItem("riwaq_admin_role");
     localStorage.removeItem("riwaq_admin_token");
   }
-  if (typeof document !== "undefined") {
-    document.cookie = "riwaq_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
-    document.cookie = "riwaq_refresh=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
-    const host = window.location.hostname;
-    const parts = host.split(".");
-    if (parts.length >= 2) {
-      const root = parts.slice(-2).join(".");
-      document.cookie = `riwaq_token=; path=/; domain=.${root}; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
-      document.cookie = `riwaq_refresh=; path=/; domain=.${root}; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
-    }
-  }
+  // Auth cookies are httpOnly and can only be cleared by the server (logout).
+  // JS-side document.cookie writes for them were a no-op at best and could
+  // destroy a non-httpOnly cookie that happened to share the name.
 };
 
 // --- Cross-Subdomain Token Handoff (secure code exchange) ---
@@ -101,7 +95,7 @@ if (typeof window !== 'undefined') {
         return res.data;
       })
       .catch((err) => {
-        console.error("Handoff exchange failed:", err);
+        console.error("Handoff exchange failed:", err?.response?.status || err?.message);
         clearLocalSession();
         return null;
       });
@@ -158,9 +152,6 @@ api.interceptors.request.use(async (config) => {
     }
 
     const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
-    if (isAdminPath) {
-      config.headers['x-admin-context'] = 'true';
-    }
 
     // SEC-04: Attach CSRF token for state-changing requests
     const method = (config.method || 'get').toUpperCase();
@@ -245,6 +236,8 @@ api.interceptors.response.use(
 
     // Only attempt refresh once per request on 401 and avoid refreshing the refresh, login, or logout endpoints
     if (status === 401 && !originalRequest._retry && !url.includes('/refresh') && !url.includes('/login') && !url.includes('/logout')) {
+      originalRequest._retry = true;
+
       if (isRefreshing) {
         try {
           await new Promise((resolve, reject) => {
@@ -256,15 +249,29 @@ api.interceptors.response.use(
         }
       }
 
-      originalRequest._retry = true;
       isRefreshing = true;
 
       const refreshUrl = url.startsWith('/admin') ? '/admin/refresh' : '/auth/refresh';
 
       try {
-        // The refresh token is sent automatically via httpOnly cookie; the new
-        // access token is set as an httpOnly cookie by the backend response.
-        await api.post(refreshUrl, {}, { _retry: true } as unknown as InternalAxiosRequestConfig);
+        // Coordinate refresh across tabs via Web Locks if available
+        if (typeof navigator !== 'undefined' && navigator.locks) {
+          await navigator.locks.request('riwaq_refresh_lock', async () => {
+            const lastRefresh = Number(localStorage.getItem('riwaq_last_refresh_time') || 0);
+            if (Date.now() - lastRefresh < 5000) {
+              // Another tab has just refreshed the tokens within the last 5 seconds.
+              // Skip calling /refresh again to avoid revoking the newly issued token.
+              return;
+            }
+            await api.post(refreshUrl, {}, { _retry: true } as unknown as InternalAxiosRequestConfig);
+            localStorage.setItem('riwaq_last_refresh_time', String(Date.now()));
+          });
+        } else {
+          await api.post(refreshUrl, {}, { _retry: true } as unknown as InternalAxiosRequestConfig);
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('riwaq_last_refresh_time', String(Date.now()));
+          }
+        }
         processQueue(null);
         return api(originalRequest);
       } catch (refreshError) {

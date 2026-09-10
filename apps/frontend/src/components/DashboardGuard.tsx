@@ -98,7 +98,7 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
     return (
       <div className="w-full max-w-2xl mx-auto my-12 p-8 md:p-12 rounded-[2.5rem] bg-surface glass-panel border border-border-ui shadow-2xl text-center flex flex-col items-center">
         <div className="w-20 h-20 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center text-3xl mb-6 shadow-inner">
-          🔒
+          
         </div>
         <h1 className="text-2xl md:text-3xl font-black text-foreground mb-3">
           أنت لست مسؤولاً عن هذه الأكاديمية
@@ -130,7 +130,7 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
 
           {/* Animated Lock Icon */}
           <div className="w-24 h-24 rounded-full bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center justify-center text-4xl mb-6 shadow-inner animate-bounce">
-            🔒
+            
           </div>
 
           <h1 className="text-3xl md:text-4xl font-black text-foreground tracking-tight mb-3">
@@ -145,25 +145,25 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
           {/* Status grid */}
           <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mb-8 text-right">
             <div className="p-4 rounded-2xl bg-red-500/5 border border-red-500/20 flex items-center gap-3">
-              <span className="text-red-500 font-bold text-lg">🚫</span>
+              <span className="text-red-500 font-bold text-lg"></span>
               <div className="text-xs md:text-sm font-bold text-foreground">
                 إضافة أو تعديل الكورسات والدروس (معطل)
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-red-500/5 border border-red-500/20 flex items-center gap-3">
-              <span className="text-red-500 font-bold text-lg">🚫</span>
+              <span className="text-red-500 font-bold text-lg"></span>
               <div className="text-xs md:text-sm font-bold text-foreground">
                 بث ومشاهدة الفيديوهات للطلاب (معطل)
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-red-500/5 border border-red-500/20 flex items-center gap-3">
-              <span className="text-red-500 font-bold text-lg">🚫</span>
+              <span className="text-red-500 font-bold text-lg"></span>
               <div className="text-xs md:text-sm font-bold text-foreground">
                 استقبال إيصالات شراء الطلاب الجدد (معطل)
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-3">
-              <span className="text-emerald-500 font-bold text-lg">✅</span>
+              <span className="text-emerald-500 font-bold text-lg"></span>
               <div className="text-xs md:text-sm font-bold text-emerald-700 dark:text-emerald-300">
                 جميع بياناتك وكورساتك وطلابك محفوظة 100%
               </div>
@@ -176,7 +176,7 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
             className="px-8 py-4 bg-red-600 hover:bg-red-700 text-white font-black text-sm md:text-base rounded-2xl shadow-xl shadow-red-600/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
           >
             <span>تجديد الاشتراك وفك التجميد الآن</span>
-            <span>🚀</span>
+            <span></span>
           </Link>
         </div>
       </div>

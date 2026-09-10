@@ -94,7 +94,7 @@ export default function CourseCurriculum({
 
                             {lesson.isFreePreview && !isEnrolled && (
                               <span className="text-[10px] font-black text-success-600 dark:text-success-400 bg-success-500/10 px-2.5 py-1 rounded-full border border-success-500/20 w-fit">
-                                مجاني ✨
+                                مجاني 
                               </span>
                             )}
                           </div>

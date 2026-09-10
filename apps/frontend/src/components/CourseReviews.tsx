@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { MessageSquare, Star } from "lucide-react";
-import api from "@/lib/api";
+import api, { isAuthenticated } from "@/lib/api";
 import StarRating from "./ui/StarRating";
 
 type Review = {
@@ -50,6 +50,8 @@ export default function CourseReviews({ subdomain, courseId }: CourseReviewsProp
 
   useEffect(() => {
     loadReviews();
+
+    if (!isAuthenticated()) return;
 
     api
       .get("/auth/me")

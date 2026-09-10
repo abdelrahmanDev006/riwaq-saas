@@ -12,7 +12,7 @@ const cairo = Cairo({
   display: "swap",
 });
 
-const siteUrl = "https://riwaq-academy.org";
+const siteUrl = `https://${(process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0]}`;
 
 export const viewport: Viewport = {
   width: "device-width",

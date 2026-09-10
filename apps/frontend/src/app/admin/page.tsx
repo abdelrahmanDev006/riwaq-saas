@@ -73,7 +73,7 @@ export default function SuperAdminPage() {
         setLoading(false);
         return;
       } catch (error: any) {
-        console.error(`[AdminDashboard] Attempt ${attempt} failed:`, error?.response?.status, error?.response?.data, error?.message);
+        console.error(`[AdminDashboard] Attempt ${attempt} failed:`, error?.response?.status, error?.message);
         if (error?.response?.status === 429) {
           console.warn("Admin metrics requests are rate limited. Preserving current dashboard state.");
           setLoading(false);
@@ -95,8 +95,8 @@ export default function SuperAdminPage() {
     try {
       await api.post(`/admin/tenants/${id}/toggle-status`, { status: newStatus });
       setTenants(prev => prev.map(t => t.id === id ? { ...t, status: newStatus } : t));
-    } catch (error) {
-      console.error("Failed to toggle status", error);
+    } catch (error: any) {
+      console.error("Failed to toggle status", error?.response?.status || error?.message);
     } finally {
       setProcessingId(null);
     }
@@ -114,7 +114,7 @@ export default function SuperAdminPage() {
       setMetrics(metricsRes.data.metrics);
       setDeleteConfirm(null);
     } catch (error: any) {
-      console.error("Failed to delete tenant", error);
+      console.error("Failed to delete tenant", error?.response?.status || error?.message);
     } finally {
       setProcessingId(null);
     }
@@ -367,7 +367,7 @@ export default function SuperAdminPage() {
               ) : (
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
-                    <p className="text-muted font-bold text-sm">لا يوجد أكاديميات مطابقة للبحث 🔍</p>
+                    <p className="text-muted font-bold text-sm">لا يوجد أكاديميات مطابقة للبحث </p>
                   </td>
                 </tr>
               )}
@@ -381,12 +381,12 @@ export default function SuperAdminPage() {
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
           <div className="bg-surface border border-border-ui rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl space-y-5 text-foreground relative overflow-hidden">
             <div className="flex items-center justify-between border-b border-border-ui/50 pb-4 relative z-10">
-              <h3 className="text-lg font-black text-foreground">إنشاء أكاديمية جديدة 🚀</h3>
+              <h3 className="text-lg font-black text-foreground">إنشاء أكاديمية جديدة </h3>
               <button
                 onClick={() => setShowCreateModal(false)}
                 className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm"
               >
-                ✕
+                
               </button>
             </div>
 
@@ -476,7 +476,7 @@ export default function SuperAdminPage() {
                   disabled={creating}
                   className="flex-1 py-3.5 gradient-primary hover:gradient-primary-hover text-white font-black rounded-2xl text-sm transition-all shadow-lg shadow-primary-600/30 disabled:opacity-50"
                 >
-                  {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية 🚀"}
+                  {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية "}
                 </button>
               </div>
             </form>
@@ -486,7 +486,7 @@ export default function SuperAdminPage() {
       {/* Custom Confirm Modal for Delete */}
       <ConfirmModal
         isOpen={!!deleteConfirm}
-        title="تأكيد حذف الأكاديمية ⚠️"
+        title="تأكيد حذف الأكاديمية ️"
         message={deleteConfirm ? `هل أنت متأكد بجدية من حذف أكاديمية "${deleteConfirm.name}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!` : ""}
         confirmText="نعم، احذف الأكاديمية"
         cancelText="تراجع"

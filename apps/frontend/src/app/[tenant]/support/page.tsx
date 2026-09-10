@@ -79,6 +79,10 @@ export default function StudentSupportPage({
   const [priority, setPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "URGENT">("MEDIUM");
   const [attachmentKey, setAttachmentKey] = useState<string | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+  }, []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -91,10 +95,11 @@ export default function StudentSupportPage({
         .then((res) => setTenantName(res.data.tenant.name))
         .catch(() => {});
     }
-  }, []);
+  }, [resolvedParams.tenant]);
 
   useEffect(() => {
     fetchTickets(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
   const fetchTickets = async (page = 1) => {
@@ -148,7 +153,9 @@ export default function StudentSupportPage({
 
       setAttachmentKey(key);
       if (file.type.startsWith("image/")) {
-        setAttachmentPreview(URL.createObjectURL(file));
+                if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = URL.createObjectURL(file);
+        setAttachmentPreview(previewUrlRef.current);
       } else {
         setAttachmentPreview("FILE");
       }
@@ -360,11 +367,11 @@ export default function StudentSupportPage({
                       <span className="text-[11px] text-muted font-bold">•</span>
                       {ticket.tenant ? (
                         <span className="text-[10px] font-black px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                          موجهة للأكاديمية 🏫
+                          موجهة للأكاديمية 
                         </span>
                       ) : (
                         <span className="text-[10px] font-black px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                          موجهة لإدارة المنصة 🛡️
+                          موجهة لإدارة المنصة ️
                         </span>
                       )}
                     </div>
@@ -457,7 +464,7 @@ export default function StudentSupportPage({
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-base">👨‍🏫</span>
+                        <span className="text-base">‍</span>
                         <span className="font-black text-xs text-foreground">إدارة الأكاديمية (المعلم)</span>
                       </div>
                       <p className="text-[10px] text-muted font-medium mt-1 leading-relaxed">
@@ -475,7 +482,7 @@ export default function StudentSupportPage({
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-base">🛡️</span>
+                        <span className="text-base">️</span>
                         <span className="font-black text-xs text-foreground">إدارة منصة رِواق العامة</span>
                       </div>
                       <p className="text-[10px] text-muted font-medium mt-1 leading-relaxed">
@@ -522,7 +529,7 @@ export default function StudentSupportPage({
                       <option value="LOW">عادية</option>
                       <option value="MEDIUM">متوسطة</option>
                       <option value="HIGH">عاجلة</option>
-                      <option value="URGENT">حرجة / لا أستطيع المتابعة 🔴</option>
+                      <option value="URGENT">حرجة / لا أستطيع المتابعة </option>
                     </select>
                   </div>
                 </div>

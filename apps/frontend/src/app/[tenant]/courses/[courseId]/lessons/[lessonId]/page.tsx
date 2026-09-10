@@ -144,7 +144,7 @@ export default function LessonViewerPage() {
 
     api.post(`/progress/lessons/${currentLessonId}/complete`, { watchedSeconds: 0 }).catch(() => {});
 
-    setToastMessage("🎉 أحسنت! أكملت تصفح هذا الدرس بنجاح وتم حفظ التقدم.");
+    setToastMessage(" أحسنت! أكملت تصفح هذا الدرس بنجاح وتم حفظ التقدم.");
     setTimeout(() => setToastMessage(null), 4000);
   };
 
@@ -198,7 +198,7 @@ export default function LessonViewerPage() {
       setRatingSubmitted(true);
       setShowRatingModal(false);
 
-      setToastMessage(`شكراً لك! تم إرسال تقييمك ⭐ ${userRating}/5 بنجاح للمعلم.`);
+      setToastMessage(`شكراً لك! تم إرسال تقييمك  ${userRating}/5 بنجاح للمعلم.`);
       setTimeout(() => setToastMessage(null), 4000);
     } catch (err: any) {
       console.error("Failed to submit rating", err);
@@ -427,14 +427,14 @@ export default function LessonViewerPage() {
              
             <div className="flex justify-between items-center border-b border-border-ui/50 pb-6 relative z-10">
               <div>
-                <h3 className="text-2xl font-black text-foreground">تقييم الدورة ⭐</h3>
+                <h3 className="text-2xl font-black text-foreground">تقييم الدورة </h3>
                 <p className="text-xs text-muted mt-2 font-medium">شاركنا رأيك وانطباعك لمساعدة الطلاب والمعلم</p>
               </div>
               <button
                 onClick={() => setShowRatingModal(false)}
                 className="w-10 h-10 rounded-full bg-surface hover:bg-surface-hover text-muted hover:text-foreground flex items-center justify-center font-bold transition-all shadow-sm"
               >
-                ✕
+                
               </button>
             </div>
 

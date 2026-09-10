@@ -6,17 +6,12 @@ import {
   GraduationCap,
   Plus,
   Search,
-  Mail,
-  Phone,
   ShieldCheck,
   ShieldAlert,
   Edit2,
   Trash2,
-  Lock,
   X,
-  CheckCircle2,
   AlertCircle,
-  KeyRound,
   UserCheck,
   UserX,
 } from "lucide-react";
@@ -30,9 +25,43 @@ interface Instructor {
   email: string;
   phone: string | null;
   avatarUrl: string | null;
+  permissions?: string[];
   isSuspended: boolean;
   createdAt: string;
 }
+
+const PERMISSION_OPTIONS = [
+  {
+    key: "manage_courses",
+    label: "إدارة الكورسات والمحاضرات",
+    tag: "الكورسات",
+    description: "إضافة وتعديل وحذف الكورسات، الفصول، الدروس، رفع الفيديوهات والمذكرات",
+  },
+  {
+    key: "manage_quizzes",
+    label: "الاختبارات والتصحيح",
+    tag: "الاختبارات",
+    description: "إعداد الكويزات، مراجعة إجابات الطلاب، وتصحيح الأسئلة المقالية",
+  },
+  {
+    key: "manage_payments",
+    label: "مراجعة واعتماد الاشتراكات",
+    tag: "المدفوعات",
+    description: "فحص إيصالات فودافون كاش وإنستاباي وقبول أو رفض طلبات الانضمام",
+  },
+  {
+    key: "view_students",
+    label: "شؤون الطلاب",
+    tag: "الطلاب",
+    description: "استعراض قائمة الطلاب المسجلين، بيانات التواصل، ومتابعة تقدمهم",
+  },
+  {
+    key: "manage_coupons",
+    label: "كوبونات الخصم",
+    tag: "الكوبونات",
+    description: "إنشاء وتوليد أكواد الخصم وتفعيلها أو إيقافها",
+  },
+];
 
 export default function InstructorsPage() {
   const [instructors, setInstructors] = useState<Instructor[]>([]);
@@ -49,6 +78,7 @@ export default function InstructorsPage() {
     email: "",
     password: "",
     phone: "",
+    permissions: PERMISSION_OPTIONS.map((p) => p.key) as string[],
   });
   const [addLoading, setAddLoading] = useState(false);
   const [addError, setAddError] = useState("");
@@ -61,6 +91,7 @@ export default function InstructorsPage() {
     phone: "",
     password: "",
     isSuspended: false,
+    permissions: [] as string[],
   });
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
@@ -72,11 +103,17 @@ export default function InstructorsPage() {
   useEffect(() => {
     setMounted(true);
     init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const init = async () => {
     try {
       setLoading(true);
+      const meRes = await api.get("/auth/me").catch(() => null);
+      if (meRes?.data?.user?.role === "INSTRUCTOR") {
+        window.location.href = "/dashboard";
+        return;
+      }
       const statsRes = await api.get("/tenant/stats").catch(() => null);
       if (statsRes?.data?.planLimits && statsRes.data.planLimits.allowInstructors === false) {
         setPlanLocked(true);
@@ -116,7 +153,14 @@ export default function InstructorsPage() {
       const res = await api.post("/tenant/instructors", addForm);
       setInstructors((prev) => [res.data.instructor, ...prev]);
       setShowAddModal(false);
-      setAddForm({ firstName: "", lastName: "", email: "", password: "", phone: "" });
+      setAddForm({
+        firstName: "",
+        lastName: "",
+        email: "",
+        password: "",
+        phone: "",
+        permissions: PERMISSION_OPTIONS.map((p) => p.key),
+      });
     } catch (err: any) {
       setAddError(err?.response?.data?.error || "حدث خطأ أثناء إضافة المحاضر.");
     } finally {
@@ -132,6 +176,10 @@ export default function InstructorsPage() {
       phone: inst.phone || "",
       password: "",
       isSuspended: inst.isSuspended,
+      permissions:
+        Array.isArray(inst.permissions)
+          ? inst.permissions
+          : PERMISSION_OPTIONS.map((p) => p.key),
     });
     setEditError("");
   };
@@ -148,6 +196,7 @@ export default function InstructorsPage() {
         lastName: editForm.lastName,
         phone: editForm.phone || null,
         isSuspended: editForm.isSuspended,
+        permissions: editForm.permissions,
       };
       if (editForm.password.trim()) {
         payload.password = editForm.password;
@@ -321,12 +370,13 @@ export default function InstructorsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start border-collapse text-xs min-w-[720px]">
               <thead className="bg-surface-hover/50 text-muted font-black border-b border-border-ui">
                 <tr>
                   <th className="py-3.5 px-4">المحاضر</th>
                   <th className="py-3.5 px-4">البريد الإلكتروني</th>
                   <th className="py-3.5 px-4">رقم الهاتف</th>
+                  <th className="py-3.5 px-4">الصلاحيات</th>
                   <th className="py-3.5 px-4">الحالة</th>
                   <th className="py-3.5 px-4">تاريخ الانضمام</th>
                   <th className="py-3.5 px-4 text-center">الإجراءات</th>
@@ -344,7 +394,7 @@ export default function InstructorsPage() {
                           <p className="text-foreground font-black text-xs">
                             {inst.firstName} {inst.lastName}
                           </p>
-                          <span className="text-[10px] text-primary-600 dark:text-primary-400">محاضر معتمد</span>
+                          <span className="text-[10px] text-primary-600 dark:text-primary-400">مدرس مساعد</span>
                         </div>
                       </div>
                     </td>
@@ -353,6 +403,32 @@ export default function InstructorsPage() {
                     </td>
                     <td className="py-3.5 px-4 text-foreground/80 font-mono" dir="ltr">
                       {inst.phone || "—"}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      {inst.permissions && inst.permissions.length === PERMISSION_OPTIONS.length ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          كامل الصلاحيات ({PERMISSION_OPTIONS.length})
+                        </span>
+                      ) : !inst.permissions || inst.permissions.length === 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                          لا توجد صلاحيات (0)
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1 max-w-[200px]">
+                          {inst.permissions.map((permKey) => {
+                            const p = PERMISSION_OPTIONS.find((opt) => opt.key === permKey);
+                            if (!p) return null;
+                            return (
+                              <span
+                                key={permKey}
+                                className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface-hover text-foreground/80 border border-border-ui"
+                              >
+                                {p.tag}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       {inst.isSuspended ? (
@@ -405,13 +481,13 @@ export default function InstructorsPage() {
         showAddModal &&
         createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-surface border border-border-ui rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-              <div className="p-5 border-b border-border-ui flex items-center justify-between">
+            <div className="bg-surface border border-border-ui rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+              <div className="p-5 border-b border-border-ui flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center">
                     <Plus className="w-4 h-4" />
                   </div>
-                  <h3 className="text-base font-black text-foreground">إضافة محاضر جديد للأكاديمية</h3>
+                  <h3 className="text-base font-black text-foreground">إضافة مدرس مساعد جديد للأكاديمية</h3>
                 </div>
                 <button
                   onClick={() => setShowAddModal(false)}
@@ -421,7 +497,7 @@ export default function InstructorsPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+              <form onSubmit={handleAddSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
                 {addError && (
                   <div className="p-3.5 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -491,7 +567,82 @@ export default function InstructorsPage() {
                     dir="ltr"
                     className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
                   />
-                  <p className="text-[10px] text-muted font-bold">يجب ألا تقل عن 8 أحرف. يمكن للمحاضر تغييرها لاحقاً من حسابه.</p>
+                  <p className="text-[10px] text-muted font-bold">
+                    يجب ألا تقل عن 8 أحرف. (يتم التحكم في كلمة المرور وتغييرها حصراً من قبلك كمعلم، ولا يملك المساعد صلاحية تغييرها بنفسه).
+                  </p>
+                </div>
+
+                {/* Granular Permissions Section */}
+                <div className="space-y-2.5 pt-3 border-t border-border-ui">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-black text-foreground">
+                      صلاحيات المساعد ({addForm.permissions.length}/{PERMISSION_OPTIONS.length})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAddForm((prev) => ({
+                            ...prev,
+                            permissions: PERMISSION_OPTIONS.map((p) => p.key),
+                          }))
+                        }
+                        className="text-[11px] font-black text-primary-600 dark:text-primary-400 hover:underline"
+                      >
+                        تحديد الكل
+                      </button>
+                      <span className="text-muted text-[10px]">•</span>
+                      <button
+                        type="button"
+                        onClick={() => setAddForm((prev) => ({ ...prev, permissions: [] }))}
+                        className="text-[11px] font-black text-muted hover:text-foreground transition-colors"
+                      >
+                        إلغاء الكل
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted font-bold">
+                    حدد المهام والأقسام المسموح للمساعد بالوصول إليها وإدارتها في المنصة
+                  </p>
+
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
+                    {PERMISSION_OPTIONS.map((opt) => {
+                      const isChecked = addForm.permissions.includes(opt.key);
+                      return (
+                        <label
+                          key={opt.key}
+                          className={`flex items-start gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                            isChecked
+                              ? "bg-primary-50/40 dark:bg-primary-500/10 border-primary-500/40 text-foreground"
+                              : "bg-surface-hover/50 border-border-ui text-muted hover:border-border-ui/80"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setAddForm((prev) => ({
+                                ...prev,
+                                permissions: checked
+                                  ? [...prev.permissions, opt.key]
+                                  : prev.permissions.filter((k) => k !== opt.key),
+                              }));
+                            }}
+                            className="mt-0.5 rounded border-border-ui text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
+                          />
+                          <div className="space-y-0.5 flex-1">
+                            <span className="text-xs font-black block text-foreground">
+                              {opt.label}
+                            </span>
+                            <span className="text-[10px] font-normal block text-muted leading-tight">
+                              {opt.description}
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="pt-3 border-t border-border-ui flex items-center justify-end gap-3">
@@ -521,8 +672,8 @@ export default function InstructorsPage() {
         editingInstructor &&
         createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-surface border border-border-ui rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-              <div className="p-5 border-b border-border-ui flex items-center justify-between">
+            <div className="bg-surface border border-border-ui rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+              <div className="p-5 border-b border-border-ui flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center">
                     <Edit2 className="w-4 h-4" />
@@ -537,7 +688,7 @@ export default function InstructorsPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+              <form onSubmit={handleEditSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
                 {editError && (
                   <div className="p-3.5 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -580,7 +731,7 @@ export default function InstructorsPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted">تعيين كلمة مرور جديدة (اختياري)</label>
+                  <label className="block text-xs font-bold text-muted">تعيين كلمة مرور جديدة للمساعد (اختياري)</label>
                   <input
                     type="password"
                     minLength={8}
@@ -590,13 +741,16 @@ export default function InstructorsPage() {
                     dir="ltr"
                     className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
                   />
+                  <p className="text-[10px] text-muted font-bold">
+                    يمكنك تغيير كلمة المرور للمساعد في أي وقت من هنا. لا يملك المساعد خيار تغييرها بنفسه.
+                  </p>
                 </div>
 
                 <div className="p-4 bg-surface-hover/50 border border-border-ui rounded-xl flex items-center justify-between">
                   <div className="space-y-0.5">
                     <p className="text-xs font-black text-foreground">حالة الحساب</p>
                     <p className="text-[11px] text-muted font-bold">
-                      {editForm.isSuspended ? "الحساب موقوف ولا يمكنه تسجيل الدخول" : "الحساب نشط ويمتلك كامل الصلاحيات"}
+                      {editForm.isSuspended ? "الحساب موقوف ولا يمكنه تسجيل الدخول" : "الحساب نشط ويمتلك الصلاحيات المحددة"}
                     </p>
                   </div>
                   <button
@@ -610,6 +764,79 @@ export default function InstructorsPage() {
                   >
                     {editForm.isSuspended ? "موقوف (اضغط للتفعيل)" : "نشط (اضغط للإيقاف)"}
                   </button>
+                </div>
+
+                {/* Granular Permissions Section */}
+                <div className="space-y-2.5 pt-3 border-t border-border-ui">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-black text-foreground">
+                      صلاحيات المساعد ({editForm.permissions.length}/{PERMISSION_OPTIONS.length})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            permissions: PERMISSION_OPTIONS.map((p) => p.key),
+                          }))
+                        }
+                        className="text-[11px] font-black text-primary-600 dark:text-primary-400 hover:underline"
+                      >
+                        تحديد الكل
+                      </button>
+                      <span className="text-muted text-[10px]">•</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditForm((prev) => ({ ...prev, permissions: [] }))}
+                        className="text-[11px] font-black text-muted hover:text-foreground transition-colors"
+                      >
+                        إلغاء الكل
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted font-bold">
+                    حدد المهام والأقسام المسموح للمساعد بالوصول إليها وإدارتها في المنصة
+                  </p>
+
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
+                    {PERMISSION_OPTIONS.map((opt) => {
+                      const isChecked = editForm.permissions.includes(opt.key);
+                      return (
+                        <label
+                          key={opt.key}
+                          className={`flex items-start gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                            isChecked
+                              ? "bg-primary-50/40 dark:bg-primary-500/10 border-primary-500/40 text-foreground"
+                              : "bg-surface-hover/50 border-border-ui text-muted hover:border-border-ui/80"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setEditForm((prev) => ({
+                                ...prev,
+                                permissions: checked
+                                  ? [...prev.permissions, opt.key]
+                                  : prev.permissions.filter((k) => k !== opt.key),
+                              }));
+                            }}
+                            className="mt-0.5 rounded border-border-ui text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
+                          />
+                          <div className="space-y-0.5 flex-1">
+                            <span className="text-xs font-black block text-foreground">
+                              {opt.label}
+                            </span>
+                            <span className="text-[10px] font-normal block text-muted leading-tight">
+                              {opt.description}
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="pt-3 border-t border-border-ui flex items-center justify-end gap-3">

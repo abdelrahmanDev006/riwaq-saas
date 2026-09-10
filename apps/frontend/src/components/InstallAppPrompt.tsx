@@ -127,7 +127,7 @@ export default function InstallAppPrompt() {
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-slate-900 border border-slate-700 rounded-3xl p-6 max-w-sm w-full text-white shadow-2xl space-y-4 text-center">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-primary-500/20 text-primary-400 flex items-center justify-center text-2xl font-bold">
-              📱
+              
             </div>
             <h3 className="text-lg font-black">تثبيت التطبيق على iPhone / iPad</h3>
             <div className="space-y-3 text-xs text-slate-300 text-right bg-slate-800/60 p-4 rounded-2xl border border-slate-700/60">
@@ -141,7 +141,7 @@ export default function InstallAppPrompt() {
                 <span className="w-6 h-6 rounded-full bg-primary-500/30 text-primary-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
                   2
                 </span>
-                <span>انزل للأسفل واختر <strong>"إضافة إلى الصفحة الرئيسية" (Add to Home Screen ➕)</strong>.</span>
+                <span>انزل للأسفل واختر <strong>"إضافة إلى الصفحة الرئيسية" (Add to Home Screen )</strong>.</span>
               </div>
               <div className="flex items-center gap-3">
                 <span className="w-6 h-6 rounded-full bg-primary-500/30 text-primary-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
