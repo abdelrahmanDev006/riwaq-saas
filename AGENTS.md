@@ -7,9 +7,13 @@
 | Install | `npm install` |
 | Dev (all) | `npm run dev` |
 | Backend tests | `npm run test:backend` |
+| E2E journey (production-mode HTTPS) | `npm run test:e2e` |
 | Typecheck (backend) | `npm run typecheck:backend` |
 | Lint (frontend) | `npm run lint` |
 | Build (frontend) | `npm run build:frontend` |
+| Build (backend) | `npm run build:backend` |
+| Production preflight | `bash scripts/preflight.sh` |
+| Restore a backup | `bash scripts/restore.sh /opt/riwaq/backups/riwaq_*.dump` |
 | Prisma generate | `npm run generate:database` |
 | Prisma db push | `npm run db:push -w @riwaq/database` |
 | Migrate (dev) | `npm run migrate:dev -w @riwaq/database` |
@@ -28,8 +32,23 @@
 Backend tests use Node's built-in test runner (`node:test`) with `tsx` and `supertest`.
 Tests hit a real PostgreSQL database and reset between each test via `resetDatabase()`.
 A `--test-force-exit` flag ensures the runner exits after Prisma connections close.
+`pretest:backend` applies pending migrations to the test DB automatically.
 
-Test env is configured in `apps/backend/src/__tests__/env.ts` (loads `DATABASE_URL`, `JWT_SECRET`, sets `NODE_ENV=test`).
+Test env is configured in `apps/backend/src/__tests__/env.ts` (uses `TEST_DATABASE_URL` or the local
+`riwaq_test` database, sets `NODE_ENV=test`). `DATABASE_URL` is intentionally ignored so the
+destructive reset can never hit a developer database.
+
+**E2E (`npm run test:e2e`)**: boots the real app over HTTPS with `NODE_ENV=production`,
+secure cookies, CSRF and Redis rate limits, against the `riwaq_e2e` database. Requires local
+PostgreSQL + Redis; self-signed certs are generated under `/tmp/opencode` automatically.
+
+## Production Runbook
+
+- `bash scripts/preflight.sh` — read-only env/DB/migrations/Redis/email/TLS/backup checks.
+  `deploy.sh` runs it before building and again after the backend starts.
+- `scripts/restore.sh <dump>` — guided, verified restore from a `backup.sh` archive.
+- Fresh deployments must use `migrate deploy`; if a legacy DB was created with `db push`,
+  baseline it with `npm run migrate:resolve -w @riwaq/database -- --applied <name>`.
 
 ## Required Services
 
@@ -69,6 +88,8 @@ Optional but recommended:
 | Rate limit tests fail randomly | Ensure `NODE_ENV=test` (limiter multiplies `max` by 10 only in `development`). |
 | Port 3000/4000 already in use | `lsof -i :3000` / `:4000` to find stale processes, then `kill <pid>`. |
 | `prisma migrate` fails with drift | `npm run migrate:resolve -w @riwaq/database -- --applied <name>` to baseline an existing DB. |
+| Backend refuses to boot in production | Preflight will list it: `JWT_SECRET` < 32 chars, `COOKIE_SECURE!=true`, missing `REDIS_URL` (or set `ALLOW_MEMORY_RATE_LIMIT=true` for single-instance), or missing `CORS_ORIGIN`. |
+| E2E fails with 401/403 on every call | Secure cookies require HTTPS — the E2E script handles this; don't run it over plain HTTP. |
 | Frontend theme toggle missing | `ThemeProvider` wraps the app in `layout.tsx`; `ThemeToggle` imported per-page. |
 
 ## CI

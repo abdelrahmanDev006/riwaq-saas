@@ -1,0 +1,33 @@
+# Build context hygiene: never ship secrets, local state, or VCS metadata.
+**/node_modules
+**/.next
+**/dist
+**/build
+**/out
+
+# Secrets — environment files must never enter an image layer.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!.env.example
+.deployment-credentials
+
+.git
+.github
+.gitignore
+
+# Local runtime state
+**/uploads
+certs/
+backups/
+logs/
+*.log
+cookies.txt
+
+# Test/CI artifacts
+coverage/
+.vercel
+.idea
+.vscode

@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -eo pipefail
 
 # ============================================================================
 # Riwaq Production Deploy Script for Single VPS
@@ -211,13 +211,32 @@ echo "[3/8] Setting up SSL certificate..."
 mkdir -p "$APP_DIR/certs"
 
 if [ "$USE_LETSENCRYPT" = true ]; then
-  # For a real domain we request certificates for the root and api subdomains.
-  # Wildcard DNS would require DNS-01 challenge; this script uses HTTP-01 for
-  # the two main hostnames. Tenant subdomains will only work with a wildcard cert.
-  certbot certonly --nginx -d "$ROOT_DOMAIN" -d "www.$ROOT_DOMAIN" -d "$API_DOMAIN" --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
-    echo "Let's Encrypt certificate request failed. Falling back to self-signed."
-    USE_LETSENCRYPT=false
-  }
+  # Tenant subdomains (*.ROOT_DOMAIN) require a WILDCARD certificate, which can
+  # only be issued via the DNS-01 challenge. When CLOUDFLARE_API_TOKEN is set we
+  # request the wildcard automatically; otherwise we fall back to HTTP-01 for
+  # the root/www/api hosts only and warn that tenants will not have TLS.
+  if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    CF_INI="$APP_DIR/certs/cloudflare.ini"
+    printf 'dns_cloudflare_api_token = %s\n' "$CLOUDFLARE_API_TOKEN" > "$CF_INI"
+    chmod 600 "$CF_INI"
+    echo "Requesting wildcard certificate via DNS-01 (Cloudflare)..."
+    certbot certonly --dns-cloudflare --dns-cloudflare-credentials "$CF_INI" \
+      --cert-name "$ROOT_DOMAIN" \
+      -d "$ROOT_DOMAIN" -d "*.$ROOT_DOMAIN" \
+      --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
+      echo "Wildcard certificate request failed. Falling back to self-signed."
+      USE_LETSENCRYPT=false
+    }
+  else
+    echo "CLOUDFLARE_API_TOKEN not set — requesting HTTP-01 certificate for $ROOT_DOMAIN, www, and $API_DOMAIN."
+    echo "WARNING: tenant subdomains (*.$ROOT_DOMAIN) will NOT have a valid certificate without a wildcard cert."
+    certbot certonly --nginx --cert-name "$ROOT_DOMAIN" \
+      -d "$ROOT_DOMAIN" -d "www.$ROOT_DOMAIN" -d "$API_DOMAIN" \
+      --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
+      echo "Let's Encrypt certificate request failed. Falling back to self-signed."
+      USE_LETSENCRYPT=false
+    }
+  fi
 fi
 
 if [ "$USE_LETSENCRYPT" = false ]; then
@@ -381,7 +400,14 @@ ufw allow 443/tcp
 ufw --force enable
 
 # ---------------------------- DOCKER COMPOSE ----------------------------------
-echo "[6/8] Building and starting services..."
+echo "[6/8] Preflight + Building and starting services..."
+
+# Fail fast on configuration problems before the (expensive) image build.
+if ! PREFLIGHT_SKIP_MIGRATIONS=true bash scripts/preflight.sh; then
+  echo "Preflight checks failed. Fix the [FAIL] items above and re-run."
+  exit 1
+fi
+
 docker compose down || true
 docker compose build --no-cache
 docker compose up -d
@@ -393,13 +419,23 @@ sleep 15
 BACKEND_LOGS=$(docker compose logs riwaq-backend 2>&1 || true)
 if echo "$BACKEND_LOGS" | grep -q "Enterprise Backend securely running"; then
   echo "Backend started successfully."
+
+  # Post-start verification: migrations must now be applied and the live health
+  # endpoint must report healthy. Failures are surfaced but do not roll back.
+  echo ""
+  HEALTH_URL="https://$API_DOMAIN/health" bash scripts/preflight.sh || {
+    echo "WARNING: post-start preflight found issues (see above). Review before serving traffic."
+  }
 else
   echo "WARNING: Backend may not have started correctly. Check logs:"
   echo "  docker compose logs riwaq-backend"
 fi
 
-# (Bootstrap is secure because it requires knowing the auto-generated 24-character SUPER_ADMIN_PASSWORD)
-echo "[8/8] Deployment finished. Bootstrap remains enabled."
+BOOTSTRAP_ENABLED="${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}"
+echo "[8/8] Deployment finished. Super-admin bootstrap enabled: $BOOTSTRAP_ENABLED"
+if [ "$BOOTSTRAP_ENABLED" != "true" ]; then
+  echo "      Bootstrap is disabled (recommended). The super-admin account was created on first boot."
+fi
 
 # ---------------------------- PRINT CREDENTIALS -------------------------------
 echo ""

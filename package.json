@@ -4,7 +4,11 @@
   "packageManager": "npm@10.8.2",
   "scripts": {
     "test": "npm run test:backend",
+    "pretest:backend": "bash -c 'cd packages/database && DATABASE_URL=\"${TEST_DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/riwaq_test?schema=public}\" npx prisma migrate deploy'",
     "test:backend": "bash -O globstar -c 'tsx --test --test-force-exit --test-concurrency=1 apps/backend/src/**/*.test.ts'",
+    "test:smoke": "node scripts/load-test.mjs --mode smoke",
+    "test:e2e": "tsx scripts/e2e-journey.mts",
+    "test:load": "node scripts/load-test.mjs --concurrency 50 --duration 10",
     "dev": "turbo run dev",
     "lint": "npm run lint -w frontend",
     "generate:database": "npm run generate -w @riwaq/database",

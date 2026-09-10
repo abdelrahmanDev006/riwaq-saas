@@ -29,8 +29,26 @@ dist/
 
 # Local Uploads & Temp Files
 apps/backend/uploads/
+uploads/
 cookies.txt
-scripts/
+
+# Dev scratch scripts stay out of the repo; only curated tooling is tracked.
+scripts/*
+!scripts/e2e-journey.mts
+!scripts/load-test.mjs
+!scripts/preflight.sh
+!scripts/restore.sh
+
+# Local agent tooling (skills, lockfiles, IDE assistants)
+.agents/
+.claude/
+agent/
+skills-lock.json
+
+# Deployment secrets written by deploy.sh — must never be committed
+.deployment-credentials
+certs/
+backups/
 
 # Vercel
 .vercel

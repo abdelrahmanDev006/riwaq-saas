@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   postgres-db:
     image: postgres:15-alpine
@@ -34,7 +32,7 @@ services:
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       - REFRESH_TOKEN_COOKIE_MAX_AGE_MS=${REFRESH_TOKEN_COOKIE_MAX_AGE_MS:-604800000}
-      - CORS_ORIGIN=${CORS_ORIGIN:-https://riwaq-academy.org,https://api.riwaq-academy.org,http://localhost:3000,http://127.0.0.1:3000}
+      - CORS_ORIGIN=${CORS_ORIGIN:-https://riwaq-academy.org,https://api.riwaq-academy.org}
       - ROOT_DOMAIN=${ROOT_DOMAIN:-riwaq-academy.org}
       - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
       - COOKIE_SECURE=${COOKIE_SECURE:-true}
@@ -115,6 +113,12 @@ services:
         limits:
           cpus: '2.0'
           memory: 1024M
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       - riwaq-backend
 
@@ -160,10 +164,9 @@ services:
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/public || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/avatars || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/thumbnails || true;
-      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/attachments || true;
-      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/support || true;
-      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/platform/support || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/platform/avatars || true;
+      # NOTE: receipts, lesson attachments and support files are private and are
+      # served exclusively through short-lived presigned URLs from the API.
       exit 0;
       "
 

@@ -6,12 +6,15 @@ on:
   pull_request:
     branches: [main, master]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: 20
+  NODE_VERSION: 22
   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_test?schema=public
   JWT_SECRET: ci-test-jwt-secret
   NODE_ENV: test
@@ -47,8 +50,15 @@ jobs:
       - name: Lint (Frontend)
         run: npm run lint
 
+      - name: Build (Backend)
+        run: npm run build:backend
+
       - name: Build (Frontend)
         run: npm run build:frontend
+
+      - name: Dependency audit (informational)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
 
   test:
     name: Backend Tests
@@ -93,3 +103,58 @@ jobs:
         run: npm run test:backend
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_test?schema=public
+
+  e2e:
+    name: E2E Journey (production mode)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: riwaq_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run generate:database
+
+      - name: Apply migrations to the e2e database
+        run: cd packages/database && npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_e2e?schema=public
+
+      - name: Run the production-mode E2E journey
+        run: npm run test:e2e
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_e2e?schema=public
+          REDIS_URL: redis://localhost:6379
