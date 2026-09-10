@@ -40,6 +40,7 @@ enum PaymentStatus {
   PENDING
   APPROVED
   REJECTED
+  REFUNDED
 }
 
 enum SubscriptionStatus {
@@ -86,6 +87,17 @@ enum TicketStatus {
   CLOSED
 }
 
+enum NotificationType {
+  ENROLLMENT_APPROVED
+  ENROLLMENT_REJECTED
+  PAYMENT_RECEIVED
+  COMMENT_REPLY
+  NEW_COMMENT
+  QUIZ_GRADED
+  STUDENT_REGISTERED
+  SYSTEM
+}
+
 // --- MODELS ---
 
 model Tenant {
@@ -128,8 +140,11 @@ model Tenant {
   refundRequests      RefundRequest[]
   lessonProgress      LessonProgress[]
   supportTickets      SupportTicket[]
+  notifications       Notification[]
+  subscriptionPayments SubscriptionPayment[]
+  emailJobs           EmailJob[]
 
-  @@index([subdomain])
+  // subdomain is already indexed by its @unique constraint.
 }
 
 model User {
@@ -143,6 +158,7 @@ model User {
   googleId     String?
   avatarUrl    String?
   role         UserRole       @default(STUDENT)
+  permissions  String[]       @default([])
   isSuspended  Boolean        @default(false)
   deletedAt    DateTime?
 
@@ -178,6 +194,7 @@ model User {
   createdTickets SupportTicket[]  @relation("CreatedTickets")
   assignedTickets SupportTicket[] @relation("AssignedTickets")
   supportMessages SupportMessage[]
+  notifications   Notification[]
 
   @@unique([email, tenantId])
   @@index([tenantId])
@@ -192,6 +209,10 @@ model RefreshToken {
   jti         String    @unique
   // Hash of the secret portion of the refresh token.
   tokenHash   String
+  // Set only when this token was consumed by rotation, pointing at its
+  // successor. Re-presenting a token that has a successor is proof of theft
+  // (as opposed to a cap/logout revocation, which does not).
+  replacedByJti String?
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt   DateTime
@@ -228,6 +249,9 @@ model Course {
   thumbnailUrl String?  // Direct S3/R2 reference
   price        Decimal  @db.Decimal(10, 2)
   isPublished  Boolean  @default(false)
+  // Soft delete: preserves enrollments, progress, quiz results and payment
+  // attribution. Deleted courses are filtered out of every read path.
+  deletedAt    DateTime?
 
   // Denormalized rating aggregates (updated on review create/delete)
   ratingAvg    Decimal  @default(0) @db.Decimal(3, 1)
@@ -251,6 +275,7 @@ model Course {
   @@index([tenantId, createdAt])
   @@index([tenantId, isPublished, ratingAvg])
   @@index([tenantId, isPublished, price])
+  @@index([tenantId, deletedAt])
 }
 
 model Module {
@@ -350,6 +375,7 @@ model LessonComment {
   @@index([lessonId])
   @@index([tenantId])
   @@index([parentId])
+  @@index([userId])
 }
 
 model LessonLike {
@@ -370,6 +396,7 @@ model LessonLike {
   @@unique([lessonId, userId])
   @@index([lessonId])
   @@index([tenantId])
+  @@index([userId])
 }
 
 model LessonProgress {
@@ -396,6 +423,8 @@ model LessonProgress {
   @@index([studentId])
   @@index([lessonId])
   @@index([tenantId])
+  @@index([tenantId, completed])
+  @@index([tenantId, lessonId, completed])
 }
 
 model Enrollment {
@@ -417,8 +446,10 @@ model Enrollment {
 
   @@unique([studentId, courseId])
   @@index([tenantId])
+  @@index([tenantId, status])
   @@index([tenantId, studentId, status])
   @@index([tenantId, courseId])
+  @@index([tenantId, courseId, status, createdAt])
 }
 
 model PaymentReceipt {
@@ -447,6 +478,9 @@ model PaymentReceipt {
   paymobOrderId   String?
   paymobTransactionId String?
 
+  reviewedBy      String?
+  reviewedAt      DateTime?
+
   refundRequest   RefundRequest?
 
   // Strict Tenant Isolation
@@ -462,7 +496,13 @@ model PaymentReceipt {
   @@index([tenantId, createdAt])
   @@index([status])
   @@index([createdAt])
+  @@index([courseId])
+  @@index([couponId])
   @@unique([tenantId, idempotencyKey])
+  // Paymob identifiers must be unique per tenant: the webhook resolves receipts
+  // by order id and duplicates would allow cross-receipt confusion.
+  @@unique([tenantId, paymobOrderId])
+  @@unique([tenantId, paymobTransactionId])
 }
 
 model CourseReview {
@@ -529,6 +569,7 @@ model SubscriptionPayment {
   subscription    TenantSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
   tenantId        String
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   reviewedAt      DateTime?
   reviewedBy      String?
@@ -583,6 +624,7 @@ model Coupon {
 
   @@unique([tenantId, code])
   @@index([tenantId])
+  @@index([courseId])
 }
 
 model Quiz {
@@ -662,6 +704,8 @@ model QuizResult {
   @@index([tenantId])
   @@index([studentId])
   @@index([quizId])
+  @@index([tenantId, createdAt])
+  @@unique([tenantId, studentId, quizId])
 }
 
 model RefundRequest {
@@ -676,10 +720,14 @@ model RefundRequest {
   tenantId        String
   tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  reviewedBy      String?
+  reviewedAt      DateTime?
+
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
   @@index([tenantId])
+  @@index([tenantId, status])
 }
 
 enum RefundStatus {
@@ -700,6 +748,9 @@ model EmailJob {
   subject       String
   html          String         @db.Text
 
+  tenantId      String?
+  tenant        Tenant?        @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
   status        EmailJobStatus @default(PENDING)
   attempts      Int            @default(0)
   maxAttempts   Int            @default(5)
@@ -710,6 +761,7 @@ model EmailJob {
   updatedAt     DateTime       @updatedAt
 
   @@index([status, nextAttemptAt])
+  @@index([tenantId])
 }
 
 model SupportTicket {
@@ -745,6 +797,9 @@ model SupportTicket {
   @@index([status])
   @@index([category])
   @@index([priority])
+  @@index([assignedToId])
+  @@index([tenantId, updatedAt])
+  @@index([userId, updatedAt])
 }
 
 model SupportMessage {
@@ -763,4 +818,44 @@ model SupportMessage {
 
   @@index([ticketId])
   @@index([senderId])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  type      NotificationType @default(SYSTEM)
+  title     String
+  message   String           @db.Text
+  link      String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead])
+  @@index([tenantId])
+  @@index([createdAt])
+  @@index([tenantId, userId, createdAt])
+}
+
+// Durable, append-only audit trail. actorId/tenantId are intentionally plain
+// strings (no FK) so the record survives user or tenant deletion, which is the
+// whole point of an audit log.
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  actorId   String?
+  actorRole String?
+  tenantId  String?
+  entityId  String?
+  metadata  Json?
+  ip        String?
+  userAgent String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
 }

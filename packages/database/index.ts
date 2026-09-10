@@ -56,17 +56,9 @@ if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
 
-// Graceful shutdown: disconnect from the database when the process exits.
-// This prevents open connections from lingering during test/dev restarts.
-const shutdown = async (signal: string) => {
-  // eslint-disable-next-line no-console
-  console.log(`[prisma] Received ${signal}, disconnecting...`);
-  await prisma.$disconnect();
-  process.exit(0);
-};
-
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+// Lifecycle note: this package intentionally registers NO process signal
+// handlers. The application owns graceful shutdown (see apps/backend app.ts)
+// so an immediate process.exit here can never race an in-flight drain.
 
 export default prisma;
 
