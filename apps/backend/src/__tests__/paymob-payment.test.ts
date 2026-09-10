@@ -180,6 +180,35 @@ describe("Paymob Payment Gateway Integration", () => {
       assert.ok(enrollment);
     });
 
+    it("keeps Paymob hidden and unavailable while the gateway is globally disabled", async () => {
+      const seed = await seedTestData();
+      await prisma.tenant.update({
+        where: { id: seed.tenantA.id },
+        data: { paymobEnabled: true, paymobSecretKey: "test_secret_key", paymobHmacSecret: "test_hmac" },
+      });
+
+      const adminAgent = createAgent();
+      await login(adminAgent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+      const settings = await adminAgent
+        .get("/api/v1/payments/settings")
+        .set("x-tenant-subdomain", seed.tenantA.subdomain);
+      assert.equal(settings.status, 200);
+      assert.equal(
+        settings.body.settings.paymobEnabled,
+        false,
+        "a globally disabled gateway must never be advertised as enabled"
+      );
+
+      const studentAgent = createAgent();
+      await login(studentAgent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
+      const res = await studentAgent
+        .post("/api/v1/payments/paymob/initiate")
+        .set("x-tenant-subdomain", seed.tenantA.subdomain)
+        .send({ courseId: seed.courseA.id, idempotencyKey: "paymob-disabled-check" });
+      assert.equal(res.status, 400);
+      assert.ok(String(res.body.error).includes("Paymob"));
+    });
+
     it("processes Paymob Webhook, verifies HMAC, and activates student enrollment", async () => {
       const seed = await seedTestData();
       const hmacSecret = "tenant_hmac_secret_key_12345";

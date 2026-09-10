@@ -10,6 +10,7 @@ import { notifyTeacherNewReceipt, notifyStudentEnrollmentApproved, notifyStudent
 import { validateAndCalculateCoupon } from "../utils/coupon";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { getPlanLimits } from "../config/plans";
+import { isPaymobGloballyEnabled } from "../config/features";
 import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 import {
   createPaymobCheckoutSession,
@@ -42,6 +43,11 @@ const formatPaymentSettingsForResponse = (tenant: any) => {
   if (!tenant) return tenant;
   return {
     ...tenant,
+    // While the gateway is globally disabled the UI must never present it as
+    // available, even if a tenant stored paymobEnabled=true previously.
+    ...(tenant.paymobEnabled !== undefined
+      ? { paymobEnabled: Boolean(tenant.paymobEnabled) && isPaymobGloballyEnabled }
+      : {}),
     ...(tenant.paymobApiKey !== undefined ? { paymobApiKey: maskSecret(tenant.paymobApiKey) } : {}),
     ...(tenant.paymobSecretKey !== undefined ? { paymobSecretKey: maskSecret(tenant.paymobSecretKey) } : {}),
     ...(tenant.paymobHmacSecret !== undefined ? { paymobHmacSecret: maskSecret(tenant.paymobHmacSecret) } : {}),
@@ -271,8 +277,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
       return;
     }
 
-    // Verify Paymob availability (Paymob is temporarily suspended / coming soon)
-    const isPaymobGloballyEnabled = false;
+    // Verify Paymob availability (controlled by the global feature switch)
     const credentials = await getPaymobCredentials(tenantId);
     if (!credentials || !isPaymobGloballyEnabled) {
       res.status(400).json({
