@@ -39,6 +39,11 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   const [verifyStep, setVerifyStep] = useState(false);
   const [twoFactorChallenge, setTwoFactorChallenge] = useState<string | null>(null);
   const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [twoFactorMaskedEmail, setTwoFactorMaskedEmail] = useState("");
+  const [twoFactorCooldown, setTwoFactorCooldown] = useState(0);
+  const [resendingTwoFactor, setResendingTwoFactor] = useState(false);
+  const [twoFactorBackupCodes, setTwoFactorBackupCodes] = useState<string[]>([]);
+  const [pendingTwoFactorAuth, setPendingTwoFactorAuth] = useState<any>(null);
   const [verifyEmail, setVerifyEmail] = useState("");
   const [verifyCode, setVerifyCode] = useState("");
   const [verifying, setVerifying] = useState(false);
@@ -54,6 +59,12 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     setVerifyCode("");
     setError("");
   }, [verifyStep]);
+
+  useEffect(() => {
+    if (!twoFactorChallenge || twoFactorCooldown <= 0) return;
+    const t = setInterval(() => setTwoFactorCooldown(c => c - 1), 1000);
+    return () => clearInterval(t);
+  }, [twoFactorChallenge, twoFactorCooldown]);
 
   // Google flow: root REGISTER needs academy fields before opening OAuth
   const [googleStep, setGoogleStep] = useState<"idle" | "needs_academy">("idle");
@@ -295,12 +306,9 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         if (res.data.requires2FA) {
           setTwoFactorChallenge(res.data.challengeToken);
+          setTwoFactorMaskedEmail(res.data.emailMasked || "");
+          setTwoFactorCooldown(res.data.cooldownSeconds ?? 60);
           setTwoFactorCode("");
-          return;
-        }
-
-        if (res.data.requires2FASetup) {
-          setError("هذا الحساب يتطلب تفعيل التحقق بخطوتين. يرجى الدخول من بوابة الإدارة /admin لإكمال الإعداد.");
           return;
         }
 
@@ -331,6 +339,13 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         challengeToken: twoFactorChallenge,
         code: twoFactorCode,
       });
+
+      if (res.data.backupCodes?.length) {
+        setPendingTwoFactorAuth(res.data);
+        setTwoFactorBackupCodes(res.data.backupCodes);
+        return;
+      }
+
       finishAuth(res.data);
     } catch (err: any) {
       setError(err.response?.data?.error || "كود التحقق غير صحيح.");
@@ -339,18 +354,78 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     }
   };
 
-  // --- Two-Factor Authentication Step UI ---
+  const handleTwoFactorResend = async () => {
+    if (!twoFactorChallenge || twoFactorCooldown > 0) return;
+    setResendingTwoFactor(true);
+    setError("");
+    try {
+      const res = await api.post("/auth/2fa/resend", { challengeToken: twoFactorChallenge });
+      setTwoFactorMaskedEmail(res.data.emailMasked || twoFactorMaskedEmail);
+      setTwoFactorCooldown(res.data.cooldownSeconds ?? 60);
+      setTwoFactorCode("");
+    } catch (err: any) {
+      if (err.response?.status === 429 && err.response?.data?.retryAfterSeconds) {
+        setTwoFactorCooldown(err.response.data.retryAfterSeconds);
+        setError(err.response?.data?.error || "");
+      } else {
+        setError(err.response?.data?.error || "تعذر إرسال الكود. حاول مرة أخرى.");
+      }
+    } finally {
+      setResendingTwoFactor(false);
+    }
+  };
+
+  const finishTwoFactorWithBackupCodes = () => {
+    if (!pendingTwoFactorAuth) return;
+    finishAuth(pendingTwoFactorAuth);
+  };
+
+  // --- Email Login Code (second factor) Step UI ---
+  if (twoFactorBackupCodes.length > 0) {
+    return (
+      <AuthShell
+        title="احفظ أكواد الاسترداد"
+        subtitle="هذه الأكواد تظهر مرة واحدة فقط. استخدمها للدخول لو تعذّر وصول كود البريد."
+      >
+        <div className="grid grid-cols-2 gap-2 mb-5">
+          {twoFactorBackupCodes.map((backupCode) => (
+            <code
+              key={backupCode}
+              className="text-center font-mono font-bold text-sm bg-surface-hover border border-border-ui rounded-xl py-2 tracking-wider"
+              dir="ltr"
+            >
+              {backupCode}
+            </code>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={finishTwoFactorWithBackupCodes}
+          className="w-full py-3.5 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-base shadow-lg shadow-primary-600/30 hover:scale-[1.01] active:scale-95 transition-all"
+        >
+          لقد حفظتها — متابعة
+        </button>
+      </AuthShell>
+    );
+  }
+
   if (twoFactorChallenge) {
     return (
       <AuthShell
-        title="التحقق بخطوتين"
-        subtitle="أدخل الكود المكوّن من 6 أرقام من تطبيق المصادقة، أو استخدم أحد الأكواد الاحتياطية."
+        title="تأكيد الدخول بكود البريد"
+        subtitle="أرسلنا كود تحقق مكوّن من 6 أرقام إلى بريدك الإلكتروني، أو استخدم أحد الأكواد الاحتياطية."
       >
         {error && (
           <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
             {error}
           </div>
         )}
+
+        <div className="mb-5 p-3.5 bg-primary-50 dark:bg-primary-500/10 border border-primary-200 dark:border-primary-500/20 rounded-xl text-xs font-bold text-primary-700 dark:text-primary-300 leading-relaxed text-center">
+          بعتنا الكود إلى
+          <span className="block font-mono mt-1" dir="ltr">{twoFactorMaskedEmail || "بريدك الإلكتروني"}</span>
+        </div>
 
         <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
           <div className="space-y-1.5">
@@ -378,12 +453,24 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
             {loading ? "جاري التحقق..." : "تحقق ودخول"}
           </button>
 
-          <div className="text-center">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={handleTwoFactorResend}
+              disabled={resendingTwoFactor || twoFactorCooldown > 0}
+              className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-50 disabled:no-underline"
+            >
+              {twoFactorCooldown > 0 ? `إعادة الإرسال بعد ${twoFactorCooldown} ث` : "إرسال كود جديد"}
+            </button>
             <button
               type="button"
               onClick={() => {
                 setTwoFactorChallenge(null);
                 setTwoFactorCode("");
+                setTwoFactorMaskedEmail("");
+                setTwoFactorCooldown(0);
+                setTwoFactorBackupCodes([]);
+                setPendingTwoFactorAuth(null);
                 setError("");
               }}
               className="text-xs font-bold text-muted hover:text-primary-600 dark:hover:text-primary-400 transition-colors"

@@ -19,7 +19,6 @@ import {
 } from "../utils/authCookies";
 import {
   BCRYPT_ROUNDS,
-  buildSuperAdminTwoFactorGate,
   compareRefreshToken,
   createSession,
   generateRefreshToken,
@@ -29,6 +28,7 @@ import {
   signAccessToken,
 } from "../utils/authTokens";
 import { audit } from "../utils/audit";
+import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
 import { withPresignedReceipt } from "../utils/presign";
 import { notifyTeacherSubscriptionApproved, notifyTeacherSubscriptionRejected } from "../utils/email";
 
@@ -155,12 +155,10 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       });
     }
 
-    // Privileged accounts must clear the second factor before a session exists.
-    const twoFactorGate = buildSuperAdminTwoFactorGate(admin, "admin");
+    // Privileged accounts must clear the email second factor before a session exists.
+    const twoFactorGate = await issueSuperAdminLoginChallenge(admin, "admin");
     if (twoFactorGate) {
-      audit("AUTH_2FA_CHALLENGE_ISSUED", { req, actorId: admin.id, actorRole: admin.role }, {
-        mode: twoFactorGate.requires2FA ? "verify" : "forced_setup",
-      });
+      audit("AUTH_2FA_CODE_SENT", { req, actorId: admin.id, actorRole: admin.role }, { method: "email" });
       res.json(twoFactorGate);
       return;
     }

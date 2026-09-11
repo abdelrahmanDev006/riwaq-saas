@@ -119,10 +119,7 @@ export const env = {
     ? parseBooleanEnv(process.env.ALLOW_EXTERNAL_VIDEO_URLS)
     : false,
   ALLOW_SUPER_ADMIN_BOOTSTRAP: allowSuperAdminBootstrap,
-  // Optional dedicated key for encrypting TOTP seeds and hashing backup codes.
-  // Falls back to JWT_SECRET when unset (documented in the runbook).
-  TOTP_ENCRYPTION_KEY: process.env.TOTP_ENCRYPTION_KEY?.trim() || "",
-  // When true, SUPER_ADMIN accounts without 2FA are forced through setup at login.
+  // When true, SUPER_ADMIN logins require a 6-digit code sent to the account email.
   REQUIRE_2FA_FOR_SUPER_ADMIN: parseBooleanEnv(process.env.REQUIRE_2FA_FOR_SUPER_ADMIN),
   SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase(),
   SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD,

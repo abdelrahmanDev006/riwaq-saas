@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import bcrypt from "bcrypt";
-import QRCode from "qrcode";
 import { prisma } from "@riwaq/database";
-import { TwoFactorAudience, createSession, verifyTwoFactorChallenge } from "../utils/authTokens";
+import { env } from "../config/env";
+import { TwoFactorAudience, createSession, verifyLoginChallenge } from "../utils/authTokens";
 import { audit } from "../utils/audit";
 import {
   clearAdminAuthCookie,
@@ -12,22 +12,22 @@ import {
   setRefreshCookie,
 } from "../utils/authCookies";
 import { createHandoffCode } from "../utils/handoff";
+import { sendLoginOtpEmail } from "../utils/email";
 import {
-  buildOtpauthUrl,
+  LOGIN_OTP_MAX_ATTEMPTS,
+  LOGIN_OTP_RESEND_COOLDOWN_MS,
+  LOGIN_OTP_TTL_MS,
   generateBackupCodes,
-  generateTotpSecret,
-  verifyTotp,
-} from "../utils/totp";
-import {
-  decryptSecret,
-  encryptSecret,
+  generateLoginOtp,
   hashBackupCode,
+  hashLoginOtp,
+  maskEmail,
   verifyAndConsumeBackupCode,
-} from "../utils/twoFactorSecrets";
+  verifyLoginOtpHash,
+} from "../utils/loginOtp";
 
-const TWO_FACTOR_ISSUER = "Riwaq";
-const MAX_2FA_ATTEMPTS = 10;
-const TWO_FACTOR_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
+const MAX_2FA_ACCOUNT_ATTEMPTS = 10;
+const ACCOUNT_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 const findSuperAdmin = (userId: string) =>
   prisma.user.findFirst({
@@ -35,39 +35,7 @@ const findSuperAdmin = (userId: string) =>
     include: { tenant: true },
   });
 
-interface TwoFactorActor {
-  user: NonNullable<Awaited<ReturnType<typeof findSuperAdmin>>>;
-  audience: TwoFactorAudience;
-  /** True when the request authenticated with a short-lived challenge token. */
-  fromToken: boolean;
-}
-
-/**
- * Resolves the account performing a setup/enable action. Accepts either an
- * authenticated SUPER_ADMIN session (settings page) or a setup-purpose
- * challenge token issued by a forced setup at login.
- */
-const resolveSetupActor = async (req: Request): Promise<TwoFactorActor | null> => {
-  const rawToken = typeof req.body?.setupToken === "string" ? req.body.setupToken.trim() : "";
-
-  if (rawToken) {
-    const payload = verifyTwoFactorChallenge(rawToken);
-    if (!payload || payload.purpose !== "setup") return null;
-
-    const user = await findSuperAdmin(payload.userId);
-    if (!user || user.isSuspended) return null;
-
-    return { user, audience: payload.audience, fromToken: true };
-  }
-
-  if (req.user?.role === "SUPER_ADMIN") {
-    const user = await findSuperAdmin(req.user.id);
-    if (!user) return null;
-    return { user, audience: "admin", fromToken: false };
-  }
-
-  return null;
-};
+type SessionUser = NonNullable<Awaited<ReturnType<typeof findSuperAdmin>>>;
 
 const issueSession = async (
   res: Response,
@@ -87,8 +55,6 @@ const issueSession = async (
 
   return { accessToken, refreshToken };
 };
-
-type SessionUser = NonNullable<Awaited<ReturnType<typeof findSuperAdmin>>>;
 
 const buildAdminLoginPayload = (accessToken: string, user: SessionUser) => ({
   message: "تم تسجيل الدخول كمدير للنظام بنجاح",
@@ -127,38 +93,9 @@ const buildLoginPayload = (
     ? buildAdminLoginPayload(accessToken, user)
     : buildAppLoginPayload(accessToken, refreshToken, user);
 
-const verifySecondFactor = (
-  user: { totpSecret: string | null; totpBackupCodes: string[]; totpLastUsedStep: number | null },
-  code: string,
-): { valid: boolean; step: number | null; remainingBackupCodes: string[] | null } => {
-  if (user.totpSecret) {
-    try {
-      const secret = decryptSecret(user.totpSecret);
-      const result = verifyTotp(secret, code, { lastUsedStep: user.totpLastUsedStep });
-      if (result.valid) {
-        return { valid: true, step: result.step, remainingBackupCodes: null };
-      }
-    } catch {
-      // A corrupted secret must fall through to the backup-code path instead
-      // of throwing a 500 — the account owner may still recover.
-    }
-  }
-
-  const backup = verifyAndConsumeBackupCode(user.totpBackupCodes, code);
-  if (backup.matched) {
-    return { valid: true, step: null, remainingBackupCodes: backup.remainingHashes };
-  }
-
-  return { valid: false, step: null, remainingBackupCodes: null };
-};
-
-const verifyPassword = async (passwordHash: string | null, password: string): Promise<boolean> => {
-  if (!passwordHash || typeof password !== "string" || !password) return false;
-  return bcrypt.compare(password, passwordHash);
-};
-
 /**
- * Completes a login that was paused for the second factor (or a forced setup).
+ * Completes a login that was paused for the email second factor. Accepts the
+ * emailed 6-digit code or a saved backup code (single use).
  */
 export const verifyTwoFactorLogin = async (
   req: Request,
@@ -174,8 +111,8 @@ export const verifyTwoFactorLogin = async (
       return;
     }
 
-    const payload = verifyTwoFactorChallenge(challengeToken);
-    if (!payload || payload.purpose !== "verify") {
+    const payload = verifyLoginChallenge(challengeToken);
+    if (!payload) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -194,126 +131,161 @@ export const verifyTwoFactorLogin = async (
       return;
     }
 
-    if (!user.totpEnabled || !user.totpSecret) {
-      res.status(409).json({ error: "لم يتم إعداد التحقق بخطوتين لهذا الحساب بعد." });
-      return;
+    const codeUsable =
+      Boolean(user.loginOtpCodeHash) &&
+      Boolean(user.loginOtpExpiresAt) &&
+      user.loginOtpExpiresAt! > new Date();
+
+    const codeOk = codeUsable && verifyLoginOtpHash(user.id, user.loginOtpCodeHash, code);
+
+    let consumedBackupCodes: string[] | null = null;
+    if (!codeOk) {
+      const backup = verifyAndConsumeBackupCode(user.loginOtpBackupCodes, code);
+      if (backup.matched) consumedBackupCodes = backup.remainingHashes;
     }
 
-    const result = verifySecondFactor(user, code);
+    if (!codeOk && !consumedBackupCodes) {
+      const otpAttempts = (user.loginOtpAttempts || 0) + 1;
+      const accountAttempts = (user.loginFailedAttempts || 0) + 1;
+      const invalidateCode = otpAttempts >= LOGIN_OTP_MAX_ATTEMPTS;
 
-    if (!result.valid) {
-      const newAttempts = (user.loginFailedAttempts || 0) + 1;
       const updateData: Record<string, unknown> = {
-        loginFailedAttempts: newAttempts,
+        loginOtpAttempts: invalidateCode ? 0 : otpAttempts,
+        loginFailedAttempts: accountAttempts,
         lastLoginAttempt: new Date(),
+        ...(invalidateCode ? { loginOtpCodeHash: null, loginOtpExpiresAt: null } : {}),
       };
 
-      if (newAttempts >= MAX_2FA_ATTEMPTS) {
-        updateData.loginLockedUntil = new Date(Date.now() + TWO_FACTOR_LOCKOUT_MS);
-        audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-          reason: "account_locked_threshold",
-          attempts: newAttempts,
-        });
-      } else {
-        audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-          reason: "invalid_code",
-          attempts: newAttempts,
-        });
+      if (accountAttempts >= MAX_2FA_ACCOUNT_ATTEMPTS) {
+        updateData.loginLockedUntil = new Date(Date.now() + ACCOUNT_LOCKOUT_MS);
       }
 
       await prisma.user.update({ where: { id: user.id }, data: updateData });
-      res.status(401).json({ error: "كود التحقق غير صحيح. حاول مرة أخرى أو استخدم كوداً احتياطياً." });
+
+      audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: invalidateCode ? "code_invalidated_after_attempts" : "invalid_code",
+        attempts: accountAttempts,
+      });
+
+      res.status(401).json({
+        error: "الكود غير صحيح أو منتهي الصلاحية. يمكنك طلب كود جديد.",
+        code: "LOGIN_OTP_INVALID",
+      });
       return;
+    }
+
+    let backupCodes = consumedBackupCodes ?? user.loginOtpBackupCodes;
+    let newBackupCodes: string[] | null = null;
+
+    if (backupCodes.length === 0) {
+      newBackupCodes = generateBackupCodes();
+      backupCodes = newBackupCodes.map(hashBackupCode);
     }
 
     await prisma.user.update({
       where: { id: user.id },
       data: {
+        loginOtpCodeHash: null,
+        loginOtpExpiresAt: null,
+        loginOtpAttempts: 0,
+        loginOtpBackupCodes: backupCodes,
         loginFailedAttempts: 0,
         loginLockedUntil: null,
         lastLoginAttempt: null,
-        ...(result.remainingBackupCodes
-          ? { totpBackupCodes: result.remainingBackupCodes }
-          : {}),
-        ...(result.step !== null ? { totpLastUsedStep: result.step } : {}),
       },
     });
 
+    if (newBackupCodes) {
+      audit("AUTH_2FA_BACKUP_CODES_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        count: newBackupCodes.length,
+      });
+    }
+
     audit("AUTH_2FA_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      method: result.remainingBackupCodes ? "backup_code" : "totp",
+      method: consumedBackupCodes ? "backup_code" : "email",
     });
 
     const { accessToken, refreshToken } = await issueSession(res, user, payload.audience);
-    res.json(buildLoginPayload(payload.audience, accessToken, refreshToken, user));
+
+    res.json({
+      ...buildLoginPayload(payload.audience, accessToken, refreshToken, user),
+      ...(newBackupCodes ? { backupCodes: newBackupCodes } : {}),
+    });
   } catch (error) {
     next(error);
   }
 };
 
 /**
- * Starts (or restarts) TOTP enrollment. The secret is stored encrypted and
- * 2FA stays disabled until the first valid code is confirmed.
+ * Sends a fresh login code to the account email. Enforces the per-account
+ * cooldown (the route adds a per-IP rate limit on top).
  */
-export const setupTwoFactor = async (
+export const resendLoginOtp = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const actor = await resolveSetupActor(req);
-    if (!actor) {
-      res.status(401).json({ error: "جلسة الإعداد غير صالحة أو منتهية. يرجى تسجيل الدخول من جديد." });
+    const challengeToken = typeof req.body?.challengeToken === "string" ? req.body.challengeToken.trim() : "";
+
+    if (!challengeToken) {
+      res.status(400).json({ error: "رمز التحدي مطلوب." });
       return;
     }
 
-    const { user, fromToken } = actor;
-
-    if (user.totpEnabled) {
-      res.status(409).json({ error: "التحقق بخطوتين مفعّل بالفعل. قم بتعطيله أولاً لإعادة الإعداد." });
+    const payload = verifyLoginChallenge(challengeToken);
+    if (!payload) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
 
-    // Starting enrollment from an existing session requires the account
-    // password, so a stolen session alone cannot bind a new authenticator.
-    // The forced-setup login flow already proved the password via setupToken.
-    if (!fromToken) {
-      const password = typeof req.body?.password === "string" ? req.body.password : "";
-      const passwordOk = password ? await verifyPassword(user.passwordHash, password) : false;
-
-      if (!passwordOk) {
-        audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-          reason: "invalid_password_setup",
-        });
-        res.status(401).json({ error: "كلمة المرور غير صحيحة." });
-        return;
-      }
+    const user = await findSuperAdmin(payload.userId);
+    if (!user || user.isSuspended) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
+      return;
     }
 
-    const secret = generateTotpSecret();
-    const otpauthUrl = buildOtpauthUrl(secret, user.email, TWO_FACTOR_ISSUER);
-    const qrDataUrl = await QRCode.toDataURL(otpauthUrl, { margin: 1, width: 240 });
+    if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
+      const remainingMin = Math.ceil((user.loginLockedUntil.getTime() - Date.now()) / 60_000);
+      res.status(429).json({
+        error: `تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة. يرجى المحاولة بعد ${remainingMin} دقيقة.`,
+      });
+      return;
+    }
+
+    const lastSentAt = user.loginOtpLastSentAt?.getTime() ?? 0;
+    const elapsed = Date.now() - lastSentAt;
+
+    if (elapsed < LOGIN_OTP_RESEND_COOLDOWN_MS) {
+      res.status(429).json({
+        error: "انتظر قليلاً قبل طلب كود جديد.",
+        retryAfterSeconds: Math.ceil((LOGIN_OTP_RESEND_COOLDOWN_MS - elapsed) / 1000),
+      });
+      return;
+    }
+
+    const code = generateLoginOtp();
 
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        totpSecret: encryptSecret(secret),
-        totpEnabled: false,
-        totpEnabledAt: null,
-        totpBackupCodes: [],
-        totpLastUsedStep: null,
+        loginOtpCodeHash: hashLoginOtp(user.id, code),
+        loginOtpExpiresAt: new Date(Date.now() + LOGIN_OTP_TTL_MS),
+        loginOtpAttempts: 0,
+        loginOtpLastSentAt: new Date(),
       },
     });
 
-    audit("AUTH_2FA_SETUP_STARTED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      method: actor.fromToken ? "login_setup_token" : "session",
+    await sendLoginOtpEmail(user.email, code, user.firstName ?? undefined);
+
+    audit("AUTH_2FA_CODE_RESENT", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+      method: "email",
     });
 
     res.json({
-      secret,
-      otpauthUrl,
-      qrDataUrl,
-      issuer: TWO_FACTOR_ISSUER,
-      account: user.email,
+      message: "تم إرسال كود جديد إلى بريدك الإلكتروني.",
+      emailMasked: maskEmail(user.email),
+      cooldownSeconds: Math.ceil(LOGIN_OTP_RESEND_COOLDOWN_MS / 1000),
     });
   } catch (error) {
     next(error);
@@ -321,92 +293,57 @@ export const setupTwoFactor = async (
 };
 
 /**
- * Confirms the pending secret and turns 2FA on. When called with a setup
- * token (forced setup at login) it also completes the login and returns a
- * fresh set of backup codes.
+ * Generates a fresh set of one-time backup codes for the authenticated admin.
+ * Requires the account password, so a hijacked session alone cannot replace
+ * (or invalidate) the recovery codes.
  */
-export const enableTwoFactor = async (
+export const generateBackupCodesForSession = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
-    if (!code) {
-      res.status(400).json({ error: "أدخل كود التحقق المكوّن من 6 أرقام." });
+    if (!password) {
+      res.status(400).json({ error: "كلمة المرور مطلوبة." });
       return;
     }
 
-    const actor = await resolveSetupActor(req);
-    if (!actor) {
-      res.status(401).json({ error: "جلسة الإعداد غير صالحة أو منتهية. يرجى تسجيل الدخول من جديد." });
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      select: { id: true, role: true, tenantId: true, passwordHash: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: "المستخدم غير موجود." });
       return;
     }
 
-    const { user, audience, fromToken } = actor;
+    const passwordOk = user.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
 
-    if (user.totpEnabled) {
-      res.status(409).json({ error: "التحقق بخطوتين مفعّل بالفعل." });
-      return;
-    }
-
-    if (!user.totpSecret) {
-      res.status(400).json({ error: "لا توجد عملية إعداد جارية. ابدأ الإعداد أولاً." });
-      return;
-    }
-
-    let secret: string;
-    try {
-      secret = decryptSecret(user.totpSecret);
-    } catch {
-      res.status(400).json({ error: "تعذّر قراءة مفتاح الإعداد. أعد بدء الإعداد من جديد." });
-      return;
-    }
-
-    const result = verifyTotp(secret, code, { lastUsedStep: null });
-    if (!result.valid) {
+    if (!passwordOk) {
       audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        reason: "invalid_setup_code",
+        reason: "invalid_password_backup_codes",
       });
-      res.status(401).json({ error: "كود التحقق غير صحيح. تأكد من ضبط الساعة ثم جرّب الكود الجديد." });
+      res.status(401).json({ error: "كلمة المرور غير صحيحة." });
       return;
     }
 
     const backupCodes = generateBackupCodes();
-    const hashes = backupCodes.map(hashBackupCode);
 
     await prisma.user.update({
       where: { id: user.id },
-      data: {
-        totpEnabled: true,
-        totpEnabledAt: new Date(),
-        totpBackupCodes: hashes,
-      },
+      data: { loginOtpBackupCodes: backupCodes.map(hashBackupCode) },
     });
 
-    audit("AUTH_2FA_ENABLED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      method: fromToken ? "forced_login_setup" : "settings",
+    audit("AUTH_2FA_BACKUP_CODES_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+      count: backupCodes.length,
+      context: "settings",
     });
 
-    if (!fromToken) {
-      res.json({
-        message: "تم تفعيل التحقق بخطوتين بنجاح. احتفظ بالأكواد الاحتياطية في مكان آمن.",
-        enabled: true,
-        backupCodes,
-      });
-      return;
-    }
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
-    });
-
-    const { accessToken, refreshToken } = await issueSession(res, user, audience);
     res.json({
-      ...buildLoginPayload(audience, accessToken, refreshToken, user),
-      enabled: true,
+      message: "تم توليد أكواد احتياطية جديدة. الأكواد السابقة لم تعد صالحة.",
       backupCodes,
     });
   } catch (error) {
@@ -422,7 +359,7 @@ export const getTwoFactorStatus = async (
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
-      select: { totpEnabled: true, totpEnabledAt: true, totpBackupCodes: true },
+      select: { email: true, loginOtpBackupCodes: true },
     });
 
     if (!user) {
@@ -431,115 +368,10 @@ export const getTwoFactorStatus = async (
     }
 
     res.json({
-      enabled: user.totpEnabled,
-      enabledAt: user.totpEnabledAt,
-      backupCodesRemaining: user.totpBackupCodes.length,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/**
- * Verifies the account password plus a current TOTP code or a backup code.
- * Used by the sensitive management actions (disable / regenerate codes).
- */
-const authorizeSensitiveAction = async (
-  req: Request,
-  res: Response,
-): Promise<boolean> => {
-  const password = typeof req.body?.password === "string" ? req.body.password : "";
-  const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
-
-  if (!password || !code) {
-    res.status(400).json({ error: "كلمة المرور وكود التحقق مطلوبان." });
-    return false;
-  }
-
-  const user = await findSuperAdmin(req.user!.id);
-  if (!user) {
-    res.status(401).json({ error: "جلسة غير صالحة." });
-    return false;
-  }
-
-  if (!user.totpEnabled || !user.totpSecret) {
-    res.status(409).json({ error: "التحقق بخطوتين غير مفعّل على هذا الحساب." });
-    return false;
-  }
-
-  const passwordOk = await verifyPassword(user.passwordHash, password);
-  if (!passwordOk) {
-    audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      reason: "invalid_password_management_action",
-    });
-    res.status(401).json({ error: "كلمة المرور غير صحيحة." });
-    return false;
-  }
-
-  const result = verifySecondFactor(
-    { totpSecret: user.totpSecret, totpBackupCodes: user.totpBackupCodes, totpLastUsedStep: null },
-    code,
-  );
-
-  if (!result.valid) {
-    audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      reason: "invalid_code_management_action",
-    });
-    res.status(401).json({ error: "كود التحقق غير صحيح." });
-    return false;
-  }
-
-  return true;
-};
-
-export const disableTwoFactor = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  try {
-    if (!(await authorizeSensitiveAction(req, res))) return;
-
-    await prisma.user.update({
-      where: { id: req.user!.id },
-      data: {
-        totpSecret: null,
-        totpEnabled: false,
-        totpEnabledAt: null,
-        totpBackupCodes: [],
-        totpLastUsedStep: null,
-      },
-    });
-
-    audit("AUTH_2FA_DISABLED", { req, actorId: req.user!.id, actorRole: req.user!.role, tenantId: req.user!.tenantId }, {});
-
-    res.json({ message: "تم تعطيل التحقق بخطوتين.", enabled: false });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const regenerateBackupCodes = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  try {
-    if (!(await authorizeSensitiveAction(req, res))) return;
-
-    const backupCodes = generateBackupCodes();
-    const hashes = backupCodes.map(hashBackupCode);
-
-    await prisma.user.update({
-      where: { id: req.user!.id },
-      data: { totpBackupCodes: hashes },
-    });
-
-    audit("AUTH_2FA_BACKUP_CODES_REGENERATED", { req, actorId: req.user!.id, actorRole: req.user!.role, tenantId: req.user!.tenantId }, {});
-
-    res.json({
-      message: "تم توليد أكواد احتياطية جديدة. الأكواد السابقة لم تعد صالحة.",
-      backupCodes,
+      enabled: env.REQUIRE_2FA_FOR_SUPER_ADMIN,
+      method: "email",
+      email: user.email,
+      backupCodesRemaining: user.loginOtpBackupCodes.length,
     });
   } catch (error) {
     next(error);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut, Headphones, Menu, X, Smartphone, KeyRound, Copy, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut, Headphones, Menu, X, Mail, CheckCircle2, RefreshCw } from "lucide-react";
 import api from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
@@ -21,11 +21,12 @@ export default function SuperAdminLayout({
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [loginStep, setLoginStep] = useState<"credentials" | "verify" | "setup" | "codes">("credentials");
+  const [loginStep, setLoginStep] = useState<"credentials" | "verify" | "codes">("credentials");
   const [challengeToken, setChallengeToken] = useState("");
-  const [setupToken, setSetupToken] = useState("");
   const [twoFactorCode, setTwoFactorCode] = useState("");
-  const [setupData, setSetupData] = useState<{ secret: string; qrDataUrl: string; account: string } | null>(null);
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [pendingUser, setPendingUser] = useState<any>(null);
   const [copied, setCopied] = useState("");
@@ -37,6 +38,12 @@ export default function SuperAdminLayout({
   useEffect(() => {
     checkAuth();
   }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((seconds) => (seconds > 0 ? seconds - 1 : 0)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const checkAuth = async () => {
     try {
@@ -80,17 +87,10 @@ export default function SuperAdminLayout({
 
       if (res.data.requires2FA) {
         setChallengeToken(res.data.challengeToken);
+        setMaskedEmail(res.data.emailMasked || "");
+        setResendCooldown(res.data.cooldownSeconds ?? 60);
         setTwoFactorCode("");
         setLoginStep("verify");
-        return;
-      }
-
-      if (res.data.requires2FASetup) {
-        setSetupToken(res.data.setupToken);
-        const setupRes = await api.post("/auth/2fa/setup", { setupToken: res.data.setupToken });
-        setSetupData(setupRes.data);
-        setTwoFactorCode("");
-        setLoginStep("setup");
         return;
       }
 
@@ -107,9 +107,10 @@ export default function SuperAdminLayout({
   const resetLoginFlow = () => {
     setLoginStep("credentials");
     setChallengeToken("");
-    setSetupToken("");
     setTwoFactorCode("");
-    setSetupData(null);
+    setMaskedEmail("");
+    setResendCooldown(0);
+    setResending(false);
     setBackupCodes([]);
     setPendingUser(null);
     setLoginError("");
@@ -132,6 +133,14 @@ export default function SuperAdminLayout({
     setLoginError("");
     try {
       const res = await api.post("/auth/2fa/verify", { challengeToken, code: twoFactorCode });
+
+      if (res.data.backupCodes?.length) {
+        setPendingUser(res.data.user);
+        setBackupCodes(res.data.backupCodes);
+        setLoginStep("codes");
+        return;
+      }
+
       localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
       setUser(res.data.user);
       window.location.reload();
@@ -142,19 +151,24 @@ export default function SuperAdminLayout({
     }
   };
 
-  const handleConfirmSetup = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setLoggingIn(true);
+  const handleResendCode = async () => {
+    if (!challengeToken || resendCooldown > 0) return;
+    setResending(true);
     setLoginError("");
     try {
-      const res = await api.post("/auth/2fa/enable", { setupToken, code: twoFactorCode });
-      setPendingUser(res.data.user);
-      setBackupCodes(res.data.backupCodes || []);
-      setLoginStep("codes");
+      const res = await api.post("/auth/2fa/resend", { challengeToken });
+      setMaskedEmail(res.data.emailMasked || maskedEmail);
+      setResendCooldown(res.data.cooldownSeconds ?? 60);
+      setTwoFactorCode("");
     } catch (err: any) {
-      setLoginError(err.response?.data?.error || "كود التحقق غير صحيح.");
+      if (err.response?.status === 429 && err.response?.data?.retryAfterSeconds) {
+        setResendCooldown(err.response.data.retryAfterSeconds);
+        setLoginError(err.response?.data?.error || "");
+      } else {
+        setLoginError(err.response?.data?.error || "تعذر إرسال الكود. حاول مرة أخرى.");
+      }
     } finally {
-      setLoggingIn(false);
+      setResending(false);
     }
   };
 
@@ -244,9 +258,7 @@ export default function SuperAdminLayout({
                   {loginStep === "credentials" ? (
                     <ShieldCheck className="w-7 h-7" />
                   ) : loginStep === "verify" ? (
-                    <Smartphone className="w-7 h-7" />
-                  ) : loginStep === "setup" ? (
-                    <KeyRound className="w-7 h-7" />
+                    <Mail className="w-7 h-7" />
                   ) : (
                     <CheckCircle2 className="w-7 h-7" />
                   )}
@@ -255,18 +267,14 @@ export default function SuperAdminLayout({
                   {loginStep === "credentials"
                     ? "بوابة الإدارة العليا"
                     : loginStep === "verify"
-                    ? "التحقق بخطوتين"
-                    : loginStep === "setup"
-                    ? "تفعيل التحقق بخطوتين"
+                    ? "تأكيد الدخول بكود البريد"
                     : "احفظ أكواد الاسترداد"}
                 </h1>
                 <p className="mt-1.5 text-sm text-muted font-medium leading-relaxed">
                   {loginStep === "credentials"
                     ? "يرجى تسجيل الدخول للوصول إلى لوحة التحكم"
                     : loginStep === "verify"
-                    ? "أدخل الكود من تطبيق المصادقة لإكمال الدخول"
-                    : loginStep === "setup"
-                    ? "التحقق بخطوتين إلزامي لحماية لوحة الإدارة"
+                    ? "أرسلنا كود تحقق إلى بريدك الإلكتروني"
                     : "هذه الأكواد تظهر مرة واحدة فقط"}
                 </p>
               </div>
@@ -315,6 +323,11 @@ export default function SuperAdminLayout({
 
               {loginStep === "verify" && (
                 <form onSubmit={handleVerifyCode} className="space-y-4">
+                  <div className="p-3.5 bg-primary-50 dark:bg-primary-500/10 border border-primary-200 dark:border-primary-500/20 rounded-xl text-xs font-bold text-primary-700 dark:text-primary-300 leading-relaxed text-center">
+                    بعتنا كود مكوّن من 6 أرقام إلى
+                    <span className="block font-mono mt-1" dir="ltr">{maskedEmail || "بريدك الإلكتروني"}</span>
+                  </div>
+
                   <div className="space-y-1.5">
                     <label className="block text-xs font-bold text-muted ms-1">كود التحقق أو الكود الاحتياطي</label>
                     <input
@@ -338,72 +351,22 @@ export default function SuperAdminLayout({
                     {loggingIn ? "جاري التحقق..." : "تحقق ودخول"}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={resetLoginFlow}
-                    className="w-full py-2.5 text-xs font-bold text-muted hover:text-foreground transition-colors"
-                  >
-                    العودة لتسجيل الدخول
-                  </button>
-                </form>
-              )}
-
-              {loginStep === "setup" && setupData && (
-                <form onSubmit={handleConfirmSetup} className="space-y-4">
-                  <div className="mx-auto bg-white p-2.5 rounded-2xl w-fit border border-border-ui">
-                        <img src={setupData.qrDataUrl} alt="QR code for two-factor authentication" className="w-40 h-40" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-muted text-center">أو أدخل المفتاح يدوياً في تطبيق المصادقة</p>
-                    <div className="flex items-center gap-2">
-                      <code
-                        className="flex-1 text-[11px] font-mono font-bold bg-surface-hover border border-border-ui rounded-xl px-3 py-2 break-all text-center"
-                        dir="ltr"
-                      >
-                        {setupData.secret}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => copyLoginText(setupData.secret, "secret")}
-                        className="p-2.5 rounded-xl border border-border-ui bg-surface hover:bg-surface-hover transition-colors"
-                        aria-label="نسخ المفتاح"
-                      >
-                        <Copy className="w-4 h-4" />
-                      </button>
-                    </div>
-                    {copied === "secret" && <p className="text-[11px] font-bold text-success-600 text-center">تم نسخ المفتاح</p>}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-muted ms-1">أدخل الكود الظاهر في التطبيق</label>
-                    <input
-                      type="text"
-                      value={twoFactorCode}
-                      onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      required
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      placeholder="000000"
-                      className="field-input font-mono text-center text-lg tracking-[0.4em]"
-                      dir="ltr"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      type="button"
+                      onClick={handleResendCode}
+                      disabled={resending || resendCooldown > 0}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-50 disabled:no-underline"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`} />
+                      {resendCooldown > 0 ? `إعادة الإرسال بعد ${resendCooldown} ث` : "إرسال كود جديد"}
+                    </button>
                     <button
                       type="button"
                       onClick={resetLoginFlow}
-                      className="flex-1 py-3 rounded-xl text-sm font-bold border border-border-ui bg-surface hover:bg-surface-hover transition-colors"
+                      className="text-xs font-bold text-muted hover:text-foreground transition-colors"
                     >
-                      إلغاء
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={loggingIn || twoFactorCode.length !== 6}
-                      className="flex-1 py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
-                    >
-                      {loggingIn ? "جاري التفعيل..." : "تفعيل ودخول"}
+                      العودة لتسجيل الدخول
                     </button>
                   </div>
                 </form>
@@ -412,7 +375,7 @@ export default function SuperAdminLayout({
               {loginStep === "codes" && (
                 <div className="space-y-4">
                   <div className="p-3.5 bg-warning-50 dark:bg-warning-500/10 border border-warning-200 dark:border-warning-500/20 rounded-xl text-warning-700 dark:text-warning-300 font-bold text-xs leading-relaxed">
-                    اكتب هذه الأكواد واحفظها في مكان آمن الآن. كل كود يُستخدم مرة واحدة عند فقدان الهاتف، ولن تظهر مرة أخرى.
+                    اكتب هذه الأكواد واحفظها في مكان آمن الآن. كل كود يُستخدم مرة واحدة لو الإيميل مش متاح، ولن تظهر مرة أخرى.
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">

@@ -166,6 +166,15 @@ export const authRateLimiter = createRateLimiter(
   { failClosed: true, keyBy: "ip" },
 );
 
+// Login-code resends: tightly limited per IP on top of the 60s per-account cooldown.
+export const loginOtpSendRateLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  10,
+  "Too many code requests. Please try again later.",
+  "loginOtpSendRateLimit",
+  { failClosed: true, keyBy: "ip" },
+);
+
 // Second-factor verification: credential-bearing, so key by IP and fail closed.
 export const twoFactorRateLimiter = createRateLimiter(
   15 * 60 * 1000,

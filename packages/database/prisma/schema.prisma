@@ -175,13 +175,13 @@ model User {
   loginLockedUntil     DateTime?
   lastLoginAttempt     DateTime?
 
-  // Two-factor authentication (TOTP). The secret is AES-256-GCM encrypted at
-  // rest; backup codes are stored as keyed HMAC-SHA256 digests only.
-  totpSecret       String?
-  totpEnabled      Boolean   @default(false)
-  totpEnabledAt    DateTime?
-  totpBackupCodes  String[]  @default([])
-  totpLastUsedStep Int?
+  // Email-delivered login codes (second factor for privileged accounts).
+  // Only a keyed HMAC hash of the code is stored; backup codes are hashed too.
+  loginOtpCodeHash     String?
+  loginOtpExpiresAt    DateTime?
+  loginOtpAttempts     Int       @default(0)
+  loginOtpLastSentAt   DateTime?
+  loginOtpBackupCodes  String[]  @default([])
 
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?

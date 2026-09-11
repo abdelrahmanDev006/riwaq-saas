@@ -69,24 +69,27 @@ const deliver = async (to: string, subject: string, html: string): Promise<boole
   return false;
 };
 
-// Enqueue an email for immediate background delivery + durable retry fallback
-export const notify = (to: string, subject: string, html: string): void => {
-  prisma.emailJob
-    .create({
-      data: { to, subject, html },
-    })
-    .then(() => {
-      // Trigger delivery immediately in background (zero lag!)
-      setImmediate(() => {
-        processEmailQueue().catch((err) => {
-          logger.error("[EMAIL] Immediate delivery trigger failed:", { error: err instanceof Error ? err.message : String(err) });
-        });
-      });
-    })
-    .catch((error) => {
-      logger.error("[EMAIL] Failed to enqueue email job, attempting direct delivery:", { error: error instanceof Error ? error.message : String(error) });
-      deliver(to, subject, html).catch(() => {});
+// Enqueue an email and await persistence. Callers that need the job to exist
+// before responding (e.g. OTP flows and tests) can await this directly.
+export const enqueueEmail = async (to: string, subject: string, html: string): Promise<void> => {
+  await prisma.emailJob.create({
+    data: { to, subject, html },
+  });
+
+  // Trigger delivery immediately in background (zero lag!)
+  setImmediate(() => {
+    processEmailQueue().catch((err) => {
+      logger.error("[EMAIL] Immediate delivery trigger failed:", { error: err instanceof Error ? err.message : String(err) });
     });
+  });
+};
+
+// Fire-and-forget enqueue with a direct-delivery fallback.
+export const notify = (to: string, subject: string, html: string): void => {
+  enqueueEmail(to, subject, html).catch((error) => {
+    logger.error("[EMAIL] Failed to enqueue email job, attempting direct delivery:", { error: error instanceof Error ? error.message : String(error) });
+    deliver(to, subject, html).catch(() => {});
+  });
 };
 
 const BATCH_SIZE = 10;
@@ -357,6 +360,48 @@ export const sendEmailVerificationCode = (to: string, code: string): void => {
       `,
       "إذا لم تقم بطلب هذا الكود، يمكنك تجاهل هذه الرسالة بأمان.",
       "🔐 التحقق من الحساب"
+    )
+  );
+};
+
+export const sendLoginOtpEmail = async (to: string, code: string, firstName?: string): Promise<void> => {
+  const safeCode = escapeHtml(code);
+  const safeName = escapeHtml(firstName || "");
+  const greeting = safeName ? `مرحباً ${safeName}،` : "مرحباً،";
+
+  await enqueueEmail(
+    to,
+    "🔐 كود الدخول للوحة إدارة رِواق",
+    wrap(
+      "كود تسجيل الدخول",
+      "منصة رِواق",
+      `
+      <p style="color:#334155;font-size:15px;line-height:1.8;margin:0 0 20px;">
+        ${greeting} تم طلب تسجيل الدخول إلى لوحة الإدارة العليا. استخدم الرمز التالي لإكمال الدخول:
+      </p>
+
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+        <tr>
+          <td align="center">
+            <div style="display:inline-block;background:linear-gradient(145deg,#eff6ff 0%,#dbeafe 100%);border:2px dashed #3b82f6;border-radius:18px;padding:18px 36px;text-align:center;box-shadow:inset 0 2px 4px rgba(0,0,0,0.02);">
+              <span style="display:block;color:#1e40af;font-size:36px;font-weight:900;letter-spacing:10px;font-family:'Courier New', monospace;direction:ltr;">${safeCode}</span>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fffbeb;border:1px solid #fef3c7;border-radius:14px;margin-top:16px;">
+        <tr>
+          <td style="padding:16px 20px;">
+            <p style="color:#92400e;font-size:13px;line-height:1.7;margin:0;">
+              ⏱️ <strong>ملاحظة أمان:</strong> هذا الكود صالح لمدة <strong>10 دقائق</strong> ولمرة واحدة فقط. لا تشارك هذا الرمز مع أي شخص.
+            </p>
+          </td>
+        </tr>
+      </table>
+      `,
+      "إذا لم تطلب هذا الكود، فمعنى ذلك أن شخصاً يعرف كلمة مرورك — غيّرها فوراً من لوحة الإدارة.",
+      "🔐 حماية الحساب"
     )
   );
 };

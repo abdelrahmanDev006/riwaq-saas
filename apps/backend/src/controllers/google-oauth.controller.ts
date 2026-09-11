@@ -244,7 +244,7 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
 
       const { user } = result;
 
-      // Super admin sessions must always pass password + TOTP; OAuth would
+      // Super admin sessions must always pass password + the email login code; OAuth would
       // silently bypass the platform's second factor.
       if (user.role === "SUPER_ADMIN") {
         audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role }, {

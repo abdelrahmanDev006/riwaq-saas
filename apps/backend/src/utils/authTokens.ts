@@ -52,32 +52,26 @@ export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
 };
 
 export type TwoFactorAudience = "admin" | "app";
-export type TwoFactorPurpose = "verify" | "setup";
 
-export interface TwoFactorChallengePayload {
+export interface LoginChallengePayload {
   userId: string;
   audience: TwoFactorAudience;
-  purpose: TwoFactorPurpose;
 }
 
-const TWO_FACTOR_CHALLENGE_TTL = "5m";
+const LOGIN_CHALLENGE_TTL = "10m";
 
 /**
- * Short-lived token issued after a correct password when the account has 2FA
- * enabled. It can only be used to verify the second factor (or to finish a
- * forced setup) — never as a session.
+ * Short-lived token issued after a correct password when the email second
+ * factor is enforced. It can only be used to verify/resend the login code —
+ * never as a session.
  */
-export const signTwoFactorChallenge = (
-  userId: string,
-  audience: TwoFactorAudience,
-  purpose: TwoFactorPurpose,
-): string =>
-  jwt.sign({ sub: userId, aud: `2fa:${audience}`, purpose }, env.JWT_SECRET, {
-    expiresIn: TWO_FACTOR_CHALLENGE_TTL,
+export const signLoginChallenge = (userId: string, audience: TwoFactorAudience): string =>
+  jwt.sign({ sub: userId, aud: `2fa:${audience}` }, env.JWT_SECRET, {
+    expiresIn: LOGIN_CHALLENGE_TTL,
     algorithm: "HS256",
   });
 
-export const verifyTwoFactorChallenge = (token: string): TwoFactorChallengePayload | null => {
+export const verifyLoginChallenge = (token: string): LoginChallengePayload | null => {
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] }) as jwt.JwtPayload;
     const audience =
@@ -86,47 +80,11 @@ export const verifyTwoFactorChallenge = (token: string): TwoFactorChallengePaylo
         : null;
 
     if (!decoded.sub || !audience || (audience !== "admin" && audience !== "app")) return null;
-    if (decoded.purpose !== "verify" && decoded.purpose !== "setup") return null;
 
-    return { userId: decoded.sub, audience, purpose: decoded.purpose };
+    return { userId: decoded.sub, audience };
   } catch {
     return null;
   }
-};
-
-export interface TwoFactorGate {
-  requires2FA?: true;
-  challengeToken?: string;
-  requires2FASetup?: true;
-  setupToken?: string;
-  message?: string;
-}
-
-/**
- * Single decision point for SUPER_ADMIN logins: either return a challenge
- * (when 2FA is on, or required by policy but not yet configured) or null to
- * continue with normal session creation.
- */
-export const buildSuperAdminTwoFactorGate = (
-  user: { id: string; totpEnabled: boolean },
-  audience: TwoFactorAudience,
-): TwoFactorGate | null => {
-  if (user.totpEnabled) {
-    return {
-      requires2FA: true,
-      challengeToken: signTwoFactorChallenge(user.id, audience, "verify"),
-    };
-  }
-
-  if (env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
-    return {
-      requires2FASetup: true,
-      setupToken: signTwoFactorChallenge(user.id, audience, "setup"),
-      message: "التحقق بخطوتين إلزامي لحساب مدير النظام. يرجى إعداده الآن لإكمال الدخول.",
-    };
-  }
-
-  return null;
 };
 
 export type RefreshTokenParts = {

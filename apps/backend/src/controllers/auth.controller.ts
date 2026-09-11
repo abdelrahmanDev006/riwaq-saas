@@ -13,7 +13,6 @@ import { notifyTenantStaff } from "../utils/notification";
 import {
   BCRYPT_ROUNDS,
   compareRefreshToken,
-  buildSuperAdminTwoFactorGate,
   createSession,
   generateRefreshToken,
   getRefreshTokenExpiryDate,
@@ -23,6 +22,7 @@ import {
 } from "../utils/authTokens";
 import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
+import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
 
@@ -402,12 +402,12 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       });
     }
 
-    // Privileged accounts must clear the second factor before a session exists.
+    // Privileged accounts must clear the email second factor before a session exists.
     if (user.role === "SUPER_ADMIN") {
-      const gate = buildSuperAdminTwoFactorGate(user, "app");
+      const gate = await issueSuperAdminLoginChallenge(user, "app");
       if (gate) {
-        audit("AUTH_2FA_CHALLENGE_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-          mode: gate.requires2FA ? "verify" : "forced_setup",
+        audit("AUTH_2FA_CODE_SENT", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+          method: "email",
         });
         res.json(gate);
         return;
