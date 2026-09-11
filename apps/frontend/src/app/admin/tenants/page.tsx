@@ -238,8 +238,9 @@ export default function AdminTenantsPage() {
                           className="bg-background border border-border-ui text-foreground font-bold text-[11px] px-2.5 py-1.5 rounded-lg focus:outline-none focus:border-primary-500 cursor-pointer disabled:opacity-50"
                         >
                           <option value="FREE">FREE (1 كورس / 50 طالب)</option>
-                          <option value="BASIC">BASIC (5 / 500)</option>
-                          <option value="PRO">PRO (25 / 3000)</option>
+                          <option value="BASIC">BASIC (3 / 150)</option>
+                          <option value="PRO">PRO (10 / 500)</option>
+                          <option value="ULTRA">ULTRA (20 / 1000)</option>
                         </select>
                       </td>
                       <td className="py-3.5 px-4 text-center">

@@ -697,9 +697,9 @@ export const createTenantByAdmin = async (req: Request, res: Response, next: Nex
     const { name, subdomain, teacherEmail, teacherPassword, teacherName, teacherPhone, plan } = req.body;
     const cleanSubdomain = isNonEmptyString(subdomain) ? subdomain.trim().toLowerCase() : undefined;
     const email = normalizeEmail(teacherEmail);
-    const validPlans = ["FREE", "BASIC", "PRO"];
+    const validPlans = ["FREE", "BASIC", "PRO", "ULTRA"];
     if (plan && !validPlans.includes(plan)) {
-      res.status(400).json({ error: "الخطة المحددة غير صالحة. الخطط المتاحة: FREE, BASIC, PRO" });
+      res.status(400).json({ error: "الخطة المحددة غير صالحة. الخطط المتاحة: FREE, BASIC, PRO, ULTRA" });
       return;
     }
     const selectedPlan = plan || "FREE";
@@ -834,7 +834,7 @@ export const updateTenantPlan = async (req: Request, res: Response, next: NextFu
     const id = getParam(req, "id");
     const { plan } = req.body;
 
-    const validPlans = ["FREE", "BASIC", "PRO"];
+    const validPlans = ["FREE", "BASIC", "PRO", "ULTRA"];
     if (!id || !validPlans.includes(plan)) {
       res.status(400).json({ error: "Invalid tenant id or plan provided." });
       return;

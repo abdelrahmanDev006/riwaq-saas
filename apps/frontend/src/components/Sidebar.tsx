@@ -180,6 +180,8 @@ export default function Sidebar() {
         return { label: "باقة PRO الاحترافية", color: "bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-500/20" };
       case "BASIC":
         return { label: "الباقة الأساسية", color: "bg-secondary-100 dark:bg-secondary-800 text-secondary-800 dark:text-secondary-200 border-secondary-200" };
+      case "ULTRA":
+        return { label: "باقة ULTRA", color: "bg-warning-50 dark:bg-warning-500/10 text-warning-700 dark:text-warning-300 border-warning-200 dark:border-warning-500/20" };
       default:
         return { label: "الباقة التجريبية", color: "bg-surface-hover text-muted border-border-ui" };
     }
@@ -289,7 +291,7 @@ export default function Sidebar() {
           <Link href="/dashboard/analytics" className={linkCls(isAnalyticsActive)}>
             <BarChart3 className="w-4 h-4 shrink-0" />
             <span className="truncate">التقارير المتقدمة</span>
-            {planInfo?.allowAdvancedAnalytics === false && lockBadge("PRO")}
+            {planInfo?.allowAdvancedAnalytics === false && lockBadge("ULTRA")}
           </Link>
 
           {profile?.role !== "INSTRUCTOR" && (

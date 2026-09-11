@@ -150,7 +150,7 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
         <div className="space-y-3 max-w-xl mx-auto">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>ميزة حصرية في باقة PRO فما فوق</span>
+            <span>ميزة حصرية في باقة ULTRA</span>
           </div>
           <h2 className="text-2xl md:text-4xl font-black text-foreground tracking-tight leading-tight">
             تحليلات المشاهدة وتفاعل الطلاب المتقدمة
@@ -199,7 +199,7 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
             href="/dashboard/subscription"
             className="inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-500 hover:to-indigo-500 text-white font-black text-sm shadow-xl shadow-primary-500/25 hover:shadow-2xl hover:shadow-primary-500/35 hover:-translate-y-0.5 transition-all"
           >
-            <span>ترقية باقتي إلى PRO وتفعيل الإحصائيات الآن</span>
+            <span>ترقية باقتي إلى ULTRA وتفعيل الإحصائيات الآن</span>
             <ArrowLeft className="w-4 h-4 rtl:rotate-0" />
           </Link>
         </div>

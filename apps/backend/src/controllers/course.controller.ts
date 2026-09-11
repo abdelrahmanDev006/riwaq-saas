@@ -255,7 +255,7 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
       });
       if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
         res.status(403).json({
-          error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في الباقة الاحترافية (PRO). يرجى ترقية باقتك للاستفادة منها.",
+          error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
           code: "PLAN_UPGRADE_REQUIRED",
         });
         return;
@@ -521,7 +521,7 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
         });
         if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
           res.status(403).json({
-            error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في الباقة الاحترافية (PRO). يرجى ترقية باقتك للاستفادة منها.",
+            error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
             code: "PLAN_UPGRADE_REQUIRED",
           });
           return;

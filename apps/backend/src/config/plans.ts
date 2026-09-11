@@ -14,6 +14,7 @@ export const planHierarchy: Record<string, number> = {
   FREE: 0,
   BASIC: 1,
   PRO: 2,
+  ULTRA: 3,
 };
 
 export const PLAN_LIMITS: Record<string, PlanLimit> = {
@@ -29,8 +30,8 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
     allowYouTubeVideos: false,
   },
   BASIC: {
-    maxCourses: 5,
-    maxStudents: 500,
+    maxCourses: 3,
+    maxStudents: 150,
     allowInstructors: true,
     customDomainAllowed: false,
     allowCoupons: true,
@@ -40,8 +41,19 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
     allowYouTubeVideos: false,
   },
   PRO: {
-    maxCourses: 25,
-    maxStudents: 3000,
+    maxCourses: 10,
+    maxStudents: 500,
+    allowInstructors: true,
+    customDomainAllowed: false,
+    allowCoupons: true,
+    allowQuizzes: true,
+    allowAdvancedAnalytics: false,
+    allowRefunds: true,
+    allowYouTubeVideos: false,
+  },
+  ULTRA: {
+    maxCourses: 20,
+    maxStudents: 1000,
     allowInstructors: true,
     customDomainAllowed: false,
     allowCoupons: true,
@@ -60,6 +72,7 @@ export const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = 
   FREE:       { monthly: 0,    yearly: 0 },
   BASIC:      { monthly: 499,  yearly: 4990 },
   PRO:        { monthly: 999,  yearly: 9990 },
+  ULTRA:      { monthly: 1500, yearly: 15000 },
 };
 
 export const TRIAL_DAYS = 7;

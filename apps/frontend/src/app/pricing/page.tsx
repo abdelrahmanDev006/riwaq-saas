@@ -38,11 +38,11 @@ const plans = [
     priceYearly: "4,990",
     desc: "الانطلاقة المثالية لبناء مكتبة دوراتك وإدارة مبيعاتك وأرباحك.",
     features: [
-      "حتى 5 كورسات تعليمية كاملة",
-      "حتى 500 طالب نشط",
+      "حتى 3 كورسات تعليمية كاملة",
+      "حتى 150 طالباً نشط",
+      "إدارة مدرسين مساعدين بصلاحيات محددة",
       "نظام كوبونات خصم ترويجية بنسب وحدود مخصصة",
-      "إدارة واعتماد أو رفض إيصالات الدفع وطلبات الانضمام",
-      "إدارة حسابات الطلاب مع صلاحية تعليق أو تفعيل الوصول",
+      "إدارة واعتماد إيصالات الدفع وطلبات الانضمام",
       "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
       "تخصيص كامل لبيانات وهوية الأكاديمية وأرقام التحويل",
       "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
@@ -57,18 +57,39 @@ const plans = [
     priceYearly: "9,990",
     desc: "الخيار الأكثر شمولاً للأكاديميات المتنامية والمحتوى المكثف والتحليلات.",
     features: [
-      "حتى 25 كورساً تعليمياً كاملاً",
-      "حتى 3,000 طالب نشط",
-      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
+      "حتى 10 كورسات تعليمية كاملة",
+      "حتى 500 طالب نشط",
       "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
-      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",
+      "إدارة مدرسين مساعدين بصلاحيات محددة",
       "كوبونات خصم وقسائم شراء غير محدودة",
-      "لوحة تحليلات وتقارير الأداء المالي والمبيعات",
-      "كل مميزات وأدوات الباقة الأساسية بالكامل",
+      "إدارة واعتماد إيصالات الدفع وطلبات الانضمام",
+      "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
+      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
     ],
     cta: "احصل على الاحترافية",
     href: "/register?plan=PRO",
     highlight: true,
+  },
+  {
+    name: "باقة ULTRA",
+    priceMonthly: "1,500",
+    priceYearly: "15,000",
+    desc: "كل مميزات المنصة لأكبر الأكاديميات: تحليلات متقدمة ويوتيوب وحدود قصوى.",
+    features: [
+      "حتى 20 كورساً تعليمياً كاملاً",
+      "حتى 1,000 طالب نشط",
+      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
+      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",
+      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
+      "كوبونات خصم وقسائم شراء غير محدودة",
+      "إدارة مدرسين مساعدين بصلاحيات محددة",
+      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
+    ],
+    cta: "احصل على ULTRA",
+    href: "/register?plan=ULTRA",
+    highlight: false,
+    ultra: true,
+    badge: "كل المميزات",
   },
   {
     name: "منصة خاصة ومستقلة",
@@ -211,7 +232,7 @@ export default function PricingPage() {
 
       {/* ===== PLANS GRID ===== */}
       <section className="max-w-7xl mx-auto px-5 pb-24">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 items-stretch">
           {plans.map((plan: any, i) => {
             const isCustom = !!plan.isCustomService;
             const price =
@@ -231,12 +252,20 @@ export default function PricingPage() {
                       ? "bg-secondary-900 text-white shadow-xl border-2 border-primary-500 lg:-translate-y-3"
                       : isCustom
                       ? "border-2 border-amber-500/40 bg-amber-500/5 dark:bg-amber-500/10 hover:border-amber-500 shadow-md"
+                      : plan.ultra
+                      ? "border-2 border-warning-500/50 bg-warning-50/40 dark:bg-warning-500/5 hover:border-warning-500 shadow-md"
                       : "border border-border-ui bg-surface hover:border-primary-400"
                   }`}
                 >
                   {plan.highlight && (
                     <span className="absolute -top-3.5 right-6 bg-primary-600 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-md">
                       الأكثر طلباً
+                    </span>
+                  )}
+
+                  {plan.ultra && (
+                    <span className="absolute -top-3.5 right-6 bg-warning-500 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-md">
+                      {plan.badge || "كل المميزات"}
                     </span>
                   )}
 
@@ -249,7 +278,7 @@ export default function PricingPage() {
                   <h3 className="font-black text-lg">{plan.name}</h3>
                   <div className="mt-3.5 mb-1.5 flex items-baseline gap-1.5">
                     <span className={`${isCustom ? "text-2xl" : "text-4xl"} font-black tracking-tight`}>{price}</span>
-                    <span className={`text-xs font-bold ${plan.highlight ? "text-white/70" : isCustom ? "text-amber-700 dark:text-amber-300" : "text-muted"}`}>
+                    <span className={`text-xs font-bold ${plan.highlight ? "text-white/70" : isCustom ? "text-amber-700 dark:text-amber-300" : plan.ultra ? "text-warning-600 dark:text-warning-400" : "text-muted"}`}>
                       {isCustom ? "حسب المتطلبات" : "price" in plan ? "مجاناً" : "ج.م / " + (billingCycle === "monthly" ? "شهرياً" : "سنوياً")}
                     </span>
                   </div>
@@ -266,6 +295,8 @@ export default function PricingPage() {
                               ? "bg-primary-600 text-white"
                               : isCustom
                               ? "bg-amber-500 text-white"
+                              : plan.ultra
+                              ? "bg-warning-500 text-white"
                               : "bg-primary-50 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
                           }`}
                         >
@@ -295,6 +326,8 @@ export default function PricingPage() {
                       className={`block text-center py-3 rounded-xl font-bold text-sm transition-all ${
                         plan.highlight
                           ? "bg-primary-600 hover:bg-primary-500 text-white shadow-md"
+                          : plan.ultra
+                          ? "bg-warning-500 hover:bg-warning-600 text-white shadow-md"
                           : "border border-border-ui bg-surface hover:bg-surface-hover hover:border-primary-400 text-foreground"
                       }`}
                     >

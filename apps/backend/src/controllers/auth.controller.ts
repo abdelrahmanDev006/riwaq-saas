@@ -25,7 +25,7 @@ import { audit } from "../utils/audit";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
 
-const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO"]);
+const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO", "ULTRA"]);
 const MIN_PASSWORD_LENGTH = 12;
 const EMAIL_VERIFY_TTL_MS = 15 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;

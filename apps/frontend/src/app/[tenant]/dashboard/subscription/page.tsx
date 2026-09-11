@@ -30,11 +30,11 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     strip: "bg-info-500/60",
     tile: "bg-info-50 dark:bg-info-500/10 text-info-600 dark:text-info-400",
     features: [
-      "حتى 5 كورسات تعليمية كاملة",
-      "حتى 500 طالب نشط",
+      "حتى 3 كورسات تعليمية كاملة",
+      "حتى 150 طالباً نشط",
+      "إدارة مدرسين مساعدين بصلاحيات محددة",
       "نظام كوبونات خصم ترويجية بنسب وحدود مخصصة",
       "إدارة واعتماد أو رفض إيصالات الدفع وطلبات الانضمام",
-      "إدارة حسابات الطلاب مع صلاحية تعليق أو تفعيل الوصول",
       "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
       "تخصيص كامل لبيانات وهوية الأكاديمية وأرقام التحويل",
       "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
@@ -49,19 +49,38 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     tile: "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400",
     ribbon: "الأكثر طلباً",
     features: [
-      "حتى 25 كورساً تعليمياً كاملاً",
-      "حتى 3,000 طالب نشط",
-      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
+      "حتى 10 كورسات تعليمية كاملة",
+      "حتى 500 طالب نشط",
       "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
-      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",
+      "إدارة مدرسين مساعدين بصلاحيات محددة",
       "كوبونات خصم وقسائم شراء غير محدودة",
-      "لوحة تحليلات وتقارير الأداء المالي والمبيعات",
-      "كل مميزات وأدوات الباقة الأساسية بالكامل",
+      "إدارة واعتماد إيصالات الدفع وطلبات الانضمام",
+      "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
+      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
+    ],
+  },
+  ULTRA: {
+    name: "باقة ULTRA",
+    tagline: "كل مميزات المنصة لأكبر الأكاديميات",
+    priceMonthly: 1500,
+    priceYearly: 15000,
+    strip: "bg-warning-500/60",
+    tile: "bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400",
+    ribbon: "كل المميزات",
+    features: [
+      "حتى 20 كورساً تعليمياً كاملاً",
+      "حتى 1,000 طالب نشط",
+      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
+      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",
+      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
+      "كوبونات خصم وقسائم شراء غير محدودة",
+      "إدارة مدرسين مساعدين بصلاحيات محددة",
+      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
     ],
   },
 };
 
-const PLAN_ORDER = ["BASIC", "PRO"];
+const PLAN_ORDER = ["BASIC", "PRO", "ULTRA"];
 
 const METHOD_META: Record<string, { label: string; icon: React.ReactNode }> = {
   VODAFONE_CASH: {
@@ -434,7 +453,7 @@ export default function SubscriptionPage() {
                   <ul className="mt-5 space-y-2.5 flex-1">
                     {plan.features.map((feature, i) => (
                       <li key={i} className="flex items-start gap-2.5 text-[11px] font-bold text-foreground leading-relaxed">
-                        <span className={`mt-0.5 w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${isSelected || planKey === "PRO" ? "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400" : "bg-surface-hover text-muted"}`}>
+                        <span className={`mt-0.5 w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${isSelected || planKey === "PRO" || planKey === "ULTRA" ? "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400" : "bg-surface-hover text-muted"}`}>
                           <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>
                         </span>
                         {feature}

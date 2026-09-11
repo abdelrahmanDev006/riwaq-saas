@@ -9,7 +9,8 @@ import { getTenantHost } from "@/lib/tenantUrl";
 const PLANS = {
   FREE: { name: "تجربة مجانية " },
   BASIC: { name: "الباقة الأساسية " },
-  PRO: { name: "الباقة الاحترافية PRO " }
+  PRO: { name: "الباقة الاحترافية PRO " },
+  ULTRA: { name: "باقة ULTRA" }
 };
 
 export default function AdminSubscriptionsPage() {

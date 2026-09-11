@@ -21,12 +21,14 @@ const PLANS: Record<string, { name: string; color: string }> = {
   FREE: { name: "المجانية", color: "bg-muted/40" },
   BASIC: { name: "الأساسية", color: "bg-info-500" },
   PRO: { name: "الاحترافية PRO", color: "bg-primary-500" },
+  ULTRA: { name: "ULTRA", color: "bg-warning-500" },
 };
 
 const PLAN_COLORS: Record<string, string> = {
   FREE: "bg-muted/40 dark:bg-muted/30",
   BASIC: "bg-info-500",
   PRO: "bg-primary-500",
+  ULTRA: "bg-warning-500",
 };
 
 interface MonthData {
@@ -443,7 +445,7 @@ export default function AdminReportsPage() {
             <span className="text-[11px] font-bold text-muted">{totalPlans} أكاديمية</span>
           </div>
           <div className="p-5 space-y-4">
-            {(["FREE", "BASIC", "PRO"] as const).map((plan) => {
+            {(["FREE", "BASIC", "PRO", "ULTRA"] as const).map((plan) => {
               const count = data.plansDistribution[plan] || 0;
               const pct = totalPlans > 0 ? Math.round((count / totalPlans) * 100) : 0;
               return (

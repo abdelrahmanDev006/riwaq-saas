@@ -228,7 +228,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
     if (!tenant || !getPlanLimits(tenant.plan).allowAdvancedAnalytics) {
       res.status(403).json({
-        error: "التقارير المتقدمة والتحليلات غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.",
+        error: "التقارير المتقدمة والتحليلات غير متاحة في باقتك الحالية. قم بالترقية إلى باقة ULTRA لتفعيلها.",
       });
       return;
     }
@@ -550,9 +550,9 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
     });
     if (!tenant || !getPlanLimits(tenant.plan).allowAdvancedAnalytics) {
       res.status(403).json({
-        error: "ميزة إحصائيات المشاهدة وتفاعل الطلاب متاحة فقط في باقة PRO فما فوق. يرجى ترقية باقتك للاستفادة منها.",
+        error: "ميزة إحصائيات المشاهدة وتفاعل الطلاب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
         code: "PLAN_UPGRADE_REQUIRED",
-        requiredPlan: "PRO",
+        requiredPlan: "ULTRA",
       });
       return;
     }

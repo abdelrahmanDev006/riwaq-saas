@@ -226,8 +226,8 @@ export default function CourseBuilderPage() {
       if (error.response?.data?.code === "PLAN_UPGRADE_REQUIRED") {
         setConfirmAction({
           title: "ترقية الباقة مطلوبة",
-          message: error.response?.data?.error || "ميزة تضمين ورفع فيديوهات اليوتيوب متاحة حصرياً لمشتركي الباقة الاحترافية (PRO). هل ترغب في ترقية باقتك الآن؟",
-          actionText: "ترقية إلى باقة PRO الآن",
+          message: error.response?.data?.error || "ميزة تضمين ورفع فيديوهات اليوتيوب متاحة حصرياً لمشتركي باقة ULTRA. هل ترغب في ترقية باقتك الآن؟",
+          actionText: "ترقية إلى باقة ULTRA الآن",
           onConfirm: () => {
             window.location.href = "/dashboard/subscription";
           }
@@ -443,7 +443,7 @@ export default function CourseBuilderPage() {
           <span className={`px-2 py-0.5 text-[10px] rounded-full font-black ${
             activeTab === "ANALYTICS" ? "bg-amber-400 text-amber-950" : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
           }`}>
-            PRO
+            ULTRA
           </span>
         </button>
       </div>
@@ -833,7 +833,7 @@ export default function CourseBuilderPage() {
                                 />
                               </label>
 
-                              {/* YouTube Protected Link Option (PRO Plan) */}
+                              {/* YouTube Protected Link Option (ULTRA Plan) */}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -843,7 +843,7 @@ export default function CourseBuilderPage() {
                                 className="relative flex-1 w-full flex flex-col items-center justify-center p-3 bg-surface hover:bg-red-500/5 rounded-xl cursor-pointer transition-all border border-border-ui/60 hover:border-red-500/30 text-center group/yt shadow-xs active:scale-98"
                               >
                                 <span className="absolute top-2 left-2 text-[9px] font-black bg-gradient-to-r from-red-600 to-amber-600 text-white px-1.5 py-0.5 rounded-md shadow-xs">
-                                  PRO
+                                  ULTRA
                                 </span>
                                 <div className="w-8 h-8 rounded-xl bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center group-hover/yt:scale-110 transition-transform mb-1.5">
                                   <YouTubeIcon className="w-4 h-4" />
@@ -1004,7 +1004,7 @@ export default function CourseBuilderPage() {
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-black text-foreground">تضمين فيديو يوتيوب محمي</h3>
                     <span className="text-[10px] font-black bg-gradient-to-r from-red-600 to-amber-600 text-white px-2 py-0.5 rounded-full shadow-xs">
-                      باقة PRO
+                      باقة ULTRA
                     </span>
                   </div>
                   <p className="text-xs text-muted font-medium mt-0.5 truncate max-w-xs">{youTubeModalLesson.lessonTitle}</p>

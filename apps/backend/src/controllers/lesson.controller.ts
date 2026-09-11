@@ -124,7 +124,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       });
       if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
         res.status(403).json({
-          error: "فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية. يرجى التواصل مع إدارة الأكاديمية.",
+          error: "فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية (متاحة في باقة ULTRA فقط). يرجى التواصل مع إدارة الأكاديمية.",
         });
         return;
       }

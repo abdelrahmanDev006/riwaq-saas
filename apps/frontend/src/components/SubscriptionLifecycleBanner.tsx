@@ -22,6 +22,7 @@ const PLAN_LABELS: Record<string, string> = {
   FREE: "المجانية",
   BASIC: "الأساسية (Basic)",
   PRO: "الاحترافية (PRO)",
+  ULTRA: "الترا (ULTRA)",
 };
 
 export default function SubscriptionLifecycleBanner() {

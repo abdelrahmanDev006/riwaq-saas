@@ -130,7 +130,7 @@ export default function AnalyticsPage() {
       <PlanLockScreen
         title="التقارير المتقدمة"
         description={planLocked}
-        planLabel="PRO"
+        planLabel="ULTRA"
       />
     );
   }
