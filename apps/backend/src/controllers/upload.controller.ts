@@ -309,7 +309,7 @@ export const generateAttachmentUploadUrl = async (req: Request, res: Response, _
       }
 
       const lesson = await prisma.lesson.findFirst({
-        where: { id: lessonId, tenantId },
+        where: { id: lessonId, tenantId, deletedAt: null },
         select: { id: true, tenantId: true },
       });
       if (!lesson) {

@@ -276,7 +276,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
           where: { tenantId, isPublished: true, deletedAt: null },
           select: {
             id: true, title: true,
-            modules: { select: { lessons: { select: { id: true } } } },
+            modules: { where: { deletedAt: null }, select: { lessons: { where: { deletedAt: null }, select: { id: true } } } },
             _count: { select: { enrollments: { where: { status: "ACTIVE", student: { role: "STUDENT" } } } } },
           },
         });
@@ -563,9 +563,11 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       where: { id: courseId, tenantId, deletedAt: null },
       include: {
         modules: {
+          where: { deletedAt: null },
           orderBy: { order: "asc" },
           include: {
             lessons: {
+              where: { deletedAt: null },
               orderBy: { order: "asc" },
               select: {
                 id: true,

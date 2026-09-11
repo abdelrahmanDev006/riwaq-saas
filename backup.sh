@@ -20,6 +20,16 @@
 # ============================================================================
 set -euo pipefail
 
+# Load deployment env (the script may run from cron, which has a bare
+# environment). Values are only read, never printed.
+APP_DIR="${APP_DIR:-/opt/riwaq}"
+if [ -f "$APP_DIR/.env" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$APP_DIR/.env" | sed 's/\r$//')
+  set +a
+fi
+
 BACKUP_DIR="/opt/riwaq/backups"
 RETENTION_DAYS=30
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
@@ -72,17 +82,42 @@ fi
 # ----------------------------------------------------------------------------
 S3_BUCKET=${S3_BUCKET:-riwaq-storage-bucket}
 STORAGE_BACKUP_DIR="${BACKUP_DIR}/storage"
+mkdir -p "$STORAGE_BACKUP_DIR"
 
+echo "[$(date)] Mirroring bucket ${S3_BUCKET} to $STORAGE_BACKUP_DIR ..."
+storage_backup_done=false
+
+# Preferred: a local mc client with a preconfigured `riwaq` alias.
 if command -v mc >/dev/null 2>&1 && mc alias list riwaq >/dev/null 2>&1; then
-  mkdir -p "$STORAGE_BACKUP_DIR"
-  echo "[$(date)] Mirroring bucket ${S3_BUCKET} to $STORAGE_BACKUP_DIR ..."
   if mc mirror --overwrite "riwaq/${S3_BUCKET}" "$STORAGE_BACKUP_DIR"; then
-    echo "[$(date)] Storage mirror completed."
-  else
-    echo "[$(date)] WARNING: storage mirror failed. DB backup is still valid."
+    storage_backup_done=true
   fi
+fi
+
+# Fallback for Docker-only hosts: mirror through the official MinIO client
+# container on the compose network, using credentials from .env.
+if [ "$storage_backup_done" = false ] && command -v docker >/dev/null 2>&1 \
+   && docker ps --format '{{.Names}}' | grep -q '^riwaq-minio$'; then
+  if [ -z "${MINIO_ROOT_PASSWORD:-}" ]; then
+    echo "[$(date)] WARNING: MINIO_ROOT_PASSWORD is not set — cannot mirror object storage."
+  else
+    MC_NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' riwaq-minio | awk '{print $1}')
+    if docker run --rm --network "$MC_NETWORK" \
+        -v "${STORAGE_BACKUP_DIR}:/backup" \
+        -e MINIO_ROOT_USER="${MINIO_ROOT_USER:-riwaqminio}" \
+        -e MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD}" \
+        -e S3_BUCKET="${S3_BUCKET}" \
+        --entrypoint /bin/sh minio/mc -c \
+        'mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null && mc mirror --overwrite "local/$S3_BUCKET" /backup'; then
+      storage_backup_done=true
+    fi
+  fi
+fi
+
+if [ "$storage_backup_done" = true ]; then
+  echo "[$(date)] Storage mirror completed."
 else
-  echo "[$(date)] INFO: 'mc' client or 'riwaq' alias not found — skipping object storage backup."
+  echo "[$(date)] WARNING: object storage backup could not be completed. DB backup is still valid."
 fi
 
 # Clean up backups older than RETENTION_DAYS

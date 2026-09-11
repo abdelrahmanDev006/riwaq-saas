@@ -31,16 +31,39 @@ describe("Public Top Rated Teachers Endpoint", () => {
       },
     });
 
-    await prisma.course.create({
+    const course = await prisma.course.create({
       data: {
         title: "فيزياء 3 ثانوي",
         price: 250,
         isPublished: true,
         tenantId: tenantA.id,
-        ratingAvg: 4.8,
-        ratingCount: 15,
       },
     });
+
+    // Ratings are aggregated from real CourseReview rows (not denormalized
+    // counters). One review per student, so seed five students:
+    // (5+5+5+5+4)/5 = 4.8.
+    const ratings = [5, 5, 5, 5, 4];
+    for (let i = 0; i < ratings.length; i++) {
+      const student = await prisma.user.create({
+        data: {
+          email: `student-${i}@example.com`,
+          firstName: "طالب",
+          lastName: `${i}`,
+          role: "STUDENT",
+          tenantId: tenantA.id,
+        },
+      });
+      await prisma.courseReview.create({
+        data: {
+          rating: ratings[i],
+          studentId: student.id,
+          studentName: `${student.firstName} ${student.lastName}`,
+          courseId: course.id,
+          tenantId: tenantA.id,
+        },
+      });
+    }
 
     // 2. Create Tenant B suspended (should NOT be returned)
     const tenantB = await prisma.tenant.create({
@@ -74,6 +97,6 @@ describe("Public Top Rated Teachers Endpoint", () => {
     assert.strictEqual(topTeacher.teacherName, "أحمد السيد");
     assert.strictEqual(topTeacher.totalCourses, 1);
     assert.strictEqual(topTeacher.avgRating, 4.8);
-    assert.strictEqual(topTeacher.totalReviews, 15);
+    assert.strictEqual(topTeacher.totalReviews, 5);
   });
 });

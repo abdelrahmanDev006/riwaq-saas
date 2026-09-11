@@ -501,10 +501,23 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
         }
 
         if (receipt.courseId) {
-          await tx.enrollment.updateMany({
-            where: { studentId: receipt.studentId, courseId: receipt.courseId, tenantId: receipt.tenantId },
-            data: { status: "SUSPENDED" },
+          // A student may hold more than one approved receipt for a course
+          // (e.g. paid twice); refunding one must not revoke the enrollment.
+          const otherApproved = await tx.paymentReceipt.findFirst({
+            where: {
+              studentId: receipt.studentId,
+              courseId: receipt.courseId,
+              tenantId: receipt.tenantId,
+              status: "APPROVED",
+            },
+            select: { id: true },
           });
+          if (!otherApproved) {
+            await tx.enrollment.updateMany({
+              where: { studentId: receipt.studentId, courseId: receipt.courseId, tenantId: receipt.tenantId },
+              data: { status: "SUSPENDED" },
+            });
+          }
         }
 
         return true;
@@ -770,6 +783,23 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       });
       if (!objectCheck.ok) {
         res.status(400).json({ error: objectCheck.error });
+        return;
+      }
+    }
+
+    // Reject reusing the same receipt image for another purchase (mirrors the
+    // guard already present in the subscription-payment flow).
+    if (receiptImageUrl) {
+      const duplicateImage = await prisma.paymentReceipt.findFirst({
+        where: {
+          tenantId,
+          receiptImageUrl: receiptImageUrl.trim(),
+          status: { in: ["PENDING", "APPROVED", "REFUNDED"] },
+        },
+        select: { id: true },
+      });
+      if (duplicateImage) {
+        res.status(409).json({ error: "هذه الصورة مستخدمة بالفعل في إيصال آخر. يرجى رفع إيصال دفع جديد." });
         return;
       }
     }
@@ -1392,14 +1422,28 @@ export const approveRefund = async (req: Request, res: Response, next: NextFunct
       }
 
       if (refund.receipt.courseId) {
-        await tx.enrollment.updateMany({
+        // Keep the enrollment active when another approved receipt still covers
+        // the same course; only the last refunded payment suspends it.
+        const otherApproved = await tx.paymentReceipt.findFirst({
           where: {
             studentId: refund.receipt.studentId,
             courseId: refund.receipt.courseId,
             tenantId,
+            status: "APPROVED",
+            id: { not: refund.receiptId },
           },
-          data: { status: "SUSPENDED" },
+          select: { id: true },
         });
+        if (!otherApproved) {
+          await tx.enrollment.updateMany({
+            where: {
+              studentId: refund.receipt.studentId,
+              courseId: refund.receipt.courseId,
+              tenantId,
+            },
+            data: { status: "SUSPENDED" },
+          });
+        }
       }
 
       return refund;

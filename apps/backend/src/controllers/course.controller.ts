@@ -48,12 +48,13 @@ const courseListSelect = {
   createdAt: true,
   updatedAt: true,
   modules: {
+    where: { deletedAt: null },
     orderBy: { order: "asc" as const },
     select: {
       id: true,
       title: true,
       order: true,
-      _count: { select: { lessons: true } },
+      _count: { select: { lessons: { where: { deletedAt: null } } } },
     },
   },
 };
@@ -235,7 +236,7 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const moduleItem = await prisma.module.findFirst({ where: { id: moduleId, tenantId } });
+    const moduleItem = await prisma.module.findFirst({ where: { id: moduleId, tenantId, deletedAt: null } });
     if (!moduleItem) {
       res.status(404).json({ error: "Module not found or unauthorized" });
       return;
@@ -409,9 +410,11 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
       },
       include: {
         modules: {
+          where: { deletedAt: null },
           orderBy: { order: "asc" },
           include: {
             lessons: {
+              where: { deletedAt: null },
               orderBy: { order: "asc" },
               // Students never need the videoUrl — exclude it at the query
               // level instead of fetching it and stripping it in memory.
@@ -571,16 +574,16 @@ export const deleteLesson = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const lesson = await prisma.lesson.findFirst({
-      where: { id: lessonId, tenantId },
-      select: { id: true },
+    // Soft delete: student progress, comments and quiz grades are preserved.
+    const { count } = await prisma.lesson.updateMany({
+      where: { id: lessonId, tenantId, deletedAt: null },
+      data: { deletedAt: new Date() },
     });
-    if (!lesson) {
+    if (count === 0) {
       res.status(404).json({ error: "Lesson not found" });
       return;
     }
 
-    await prisma.lesson.delete({ where: { id: lesson.id } });
     audit("LESSON_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, { lessonId });
 
     res.json({ message: "Lesson deleted successfully" });
@@ -598,16 +601,31 @@ export const deleteModule = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const moduleRecord = await prisma.module.findFirst({
-      where: { id: moduleId, tenantId },
-      select: { id: true },
+    // Soft delete the module and everything under it (lessons + quizzes) so a
+    // cascade can never destroy student progress or grades.
+    const deleted = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.module.updateMany({
+        where: { id: moduleId, tenantId, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      if (count === 0) return false;
+
+      await tx.lesson.updateMany({
+        where: { moduleId, tenantId, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      await tx.quiz.updateMany({
+        where: { tenantId, lesson: { moduleId, tenantId } },
+        data: { deletedAt: new Date() },
+      });
+      return true;
     });
-    if (!moduleRecord) {
+
+    if (!deleted) {
       res.status(404).json({ error: "Module not found" });
       return;
     }
 
-    await prisma.module.delete({ where: { id: moduleRecord.id } });
     audit("MODULE_DELETE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, { moduleId });
 
     res.json({ message: "Module deleted successfully" });

@@ -345,7 +345,7 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
       prisma.user.count({ where: { role: "STUDENT" } }),
       prisma.user.count({ where: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } } }),
       prisma.course.count({ where: { deletedAt: null } }),
-      prisma.lesson.count(),
+      prisma.lesson.count({ where: { deletedAt: null } }),
       prisma.paymentReceipt.aggregate({
         where: { status: "APPROVED" },
         _sum: { amount: true },

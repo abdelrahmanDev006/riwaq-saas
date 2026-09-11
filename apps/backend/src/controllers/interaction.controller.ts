@@ -22,7 +22,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
 
     if (req.user?.role === "STUDENT") {
       const lesson = await prisma.lesson.findFirst({
-        where: { id: lessonId, tenantId },
+        where: { id: lessonId, tenantId, deletedAt: null },
         select: {
           moduleId: true,
           isFreePreview: true,
@@ -128,7 +128,7 @@ const canStudentInteract = async (
   userId: string,
 ): Promise<{ allowed: true } | { allowed: false; status: number; error: string }> => {
   const lesson = await prisma.lesson.findFirst({
-    where: { id: lessonId, tenantId },
+    where: { id: lessonId, tenantId, deletedAt: null },
     select: {
       isFreePreview: true,
       module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
@@ -181,7 +181,7 @@ export const addComment = async (req: Request, res: Response, next: NextFunction
       }
     } else {
       const lessonBelongs = await prisma.lesson.findFirst({
-        where: { id: lessonId, tenantId },
+        where: { id: lessonId, tenantId, deletedAt: null },
         select: { id: true },
       });
       if (!lessonBelongs) {
@@ -340,7 +340,7 @@ export const toggleLike = async (req: Request, res: Response, next: NextFunction
       }
     } else {
       const lessonBelongs = await prisma.lesson.findFirst({
-        where: { id: lessonId, tenantId },
+        where: { id: lessonId, tenantId, deletedAt: null },
         select: { id: true },
       });
       if (!lessonBelongs) {

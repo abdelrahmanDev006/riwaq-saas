@@ -408,9 +408,10 @@ if ! PREFLIGHT_SKIP_MIGRATIONS=true bash scripts/preflight.sh; then
   exit 1
 fi
 
-docker compose down || true
+# Build the new images while the old stack keeps serving traffic, then swap
+# containers. Avoids the multi-minute full-site outage of `down` + build.
 docker compose build --no-cache
-docker compose up -d
+docker compose up -d --remove-orphans
 
 # Wait for backend container to finish migrations / startup
 echo "[7/8] Waiting for backend to start..."

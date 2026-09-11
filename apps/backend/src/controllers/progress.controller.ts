@@ -23,7 +23,7 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
     const sid = studentId;
 
     const lesson = await prisma.lesson.findFirst({
-      where: { id: lessonId, tenantId },
+      where: { id: lessonId, tenantId, deletedAt: null },
       select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
     }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
 
@@ -99,7 +99,7 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     }
 
     const lesson = await prisma.lesson.findFirst({
-      where: { id: lessonId, tenantId },
+      where: { id: lessonId, tenantId, deletedAt: null },
       select: {
         moduleId: true,
         isFreePreview: true,
@@ -209,9 +209,10 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
             description: true,
             thumbnailUrl: true,
             modules: {
+              where: { deletedAt: null },
               select: {
                 id: true,
-                lessons: { select: { id: true } },
+                lessons: { where: { deletedAt: null }, select: { id: true } },
               },
             },
           },
@@ -222,7 +223,7 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
 
     // Single batched query for all completed lessons (no N+1 per enrollment)
     const completedProgress = await prisma.lessonProgress.findMany({
-      where: { studentId, tenantId, completed: true },
+      where: { studentId, tenantId, completed: true, lesson: { deletedAt: null } },
       select: { lesson: { select: { module: { select: { courseId: true } } } } },
     });
     const completedByCourse = new Map<string, number>();

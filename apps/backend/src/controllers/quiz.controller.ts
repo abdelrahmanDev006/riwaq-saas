@@ -46,7 +46,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
     // open). Staff can always preview.
     if (req.user?.role === "STUDENT") {
       const lessonAccess = await prisma.lesson.findFirst({
-        where: { id: lessonId, tenantId },
+        where: { id: lessonId, tenantId, deletedAt: null },
         select: {
           isFreePreview: true,
           module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
@@ -76,7 +76,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
     }
 
     const quiz = await prisma.quiz.findFirst({
-      where: { lessonId, tenantId },
+      where: { lessonId, tenantId, deletedAt: null },
       select: {
         id: true,
         title: true,
@@ -147,7 +147,7 @@ export const getQuizForAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     const quiz = await prisma.quiz.findFirst({
-      where: { lessonId, tenantId },
+      where: { lessonId, tenantId, deletedAt: null },
       include: {
         questions: {
           include: {
@@ -270,6 +270,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
         const updated = await tx.quiz.update({
           where: { id: currentQuiz.id },
           data: {
+            deletedAt: null, // revive a previously soft-deleted quiz
             title: title.trim(),
             passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
             timeLimitMinutes: parsedTimeLimit,
@@ -402,13 +403,17 @@ export const deleteQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const quiz = await prisma.quiz.findFirst({ where: { lessonId, tenantId } });
+    const quiz = await prisma.quiz.findFirst({ where: { lessonId, tenantId, deletedAt: null } });
     if (!quiz) {
       res.status(404).json({ error: "Quiz not found." });
       return;
     }
 
-    await prisma.quiz.delete({ where: { id: quiz.id } });
+    // Soft delete: student grades survive removing a quiz.
+    await prisma.quiz.updateMany({
+      where: { id: quiz.id, tenantId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
 
     audit("QUIZ_DELETE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz.id });
 
@@ -458,7 +463,7 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
     }
 
     const quiz = await prisma.quiz.findFirst({
-      where: { lessonId, tenantId },
+      where: { lessonId, tenantId, deletedAt: null },
       include: {
         lesson: {
           select: { isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },

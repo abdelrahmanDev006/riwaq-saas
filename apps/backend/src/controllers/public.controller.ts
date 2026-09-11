@@ -161,12 +161,14 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
             ratingAvg: true,
             ratingCount: true,
             modules: {
+              where: { deletedAt: null },
               orderBy: { order: "asc" },
               select: {
                 id: true,
                 title: true,
                 order: true,
                 lessons: {
+                  where: { deletedAt: null },
                   orderBy: { order: "asc" },
                   select: {
                     id: true,

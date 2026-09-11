@@ -35,7 +35,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     }
 
     const lesson = await prisma.lesson.findFirst({
-      where: { id: lessonId, tenantId },
+      where: { id: lessonId, tenantId, deletedAt: null },
       select: {
         id: true,
         videoUrl: true,
@@ -218,7 +218,7 @@ export const addAttachment = async (req: Request, res: Response, next: NextFunct
     }
 
     const lesson = await prisma.lesson.findFirst({
-      where: { id: lessonId, tenantId },
+      where: { id: lessonId, tenantId, deletedAt: null },
       select: { id: true },
     });
 

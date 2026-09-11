@@ -282,6 +282,8 @@ model Module {
   id           String   @id @default(uuid())
   title        String
   order        Int      @default(0)
+  // Soft delete: deleting a module must not destroy student progress history.
+  deletedAt    DateTime?
 
   courseId     String
   course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -299,6 +301,7 @@ model Module {
   @@index([tenantId])
   @@index([tenantId, courseId])
   @@index([courseId, order])
+  @@index([tenantId, deletedAt])
 }
 
 model Lesson {
@@ -308,6 +311,8 @@ model Lesson {
   videoUrl      String?  // S3 Object Key (for generating presigned GET URLs)
   isFreePreview Boolean  @default(false)
   order         Int      @default(0)
+  // Soft delete: deleting a lesson must not destroy student progress history.
+  deletedAt     DateTime?
 
   moduleId      String
   module        Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
@@ -328,6 +333,7 @@ model Lesson {
   @@index([moduleId])
   @@index([tenantId])
   @@index([moduleId, order])
+  @@index([tenantId, deletedAt])
 }
 
 model Attachment {
@@ -632,6 +638,8 @@ model Quiz {
   title            String
   passingScore     Int            @default(70)
   timeLimitMinutes Int?           @default(0)
+  // Soft delete: deleting a quiz must not destroy student grades.
+  deletedAt        DateTime?
 
   lessonId         String         @unique
   lesson       Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
@@ -647,6 +655,7 @@ model Quiz {
 
   @@index([tenantId])
   @@index([lessonId])
+  @@index([tenantId, deletedAt])
 }
 
 model QuizQuestion {

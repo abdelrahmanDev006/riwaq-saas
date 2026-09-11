@@ -142,8 +142,6 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       return;
     }
 
-    const isStudent = data.role === "STUDENT";
-
     if (!isTenantDomain) {
       if (data.subdomain) {
         window.location.href = tenantUrl(data.subdomain, handoffPath(data.handoffCode, data.role));

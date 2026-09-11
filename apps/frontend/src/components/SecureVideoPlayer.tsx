@@ -348,6 +348,9 @@ export default function SecureVideoPlayer({
         }
       }
     };
+    // The player must not re-initialize on every progress tick, so
+    // flushProgress/uniquePlayerId are intentionally not dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isYouTube, youTubeId, handleTimeUpdate]);
 
   const triggerSecurityShield = (reason: string) => {
