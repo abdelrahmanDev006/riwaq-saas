@@ -73,6 +73,240 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
   }
 };
 
+export const getStudentProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const studentId = getParam(req, "studentId");
+    const tenantId = getTenantId(req);
+    if (!studentId || !tenantId) {
+      res.status(400).json({ error: "Student id and tenant context are required." });
+      return;
+    }
+
+    const student = await prisma.user.findFirst({
+      where: { id: studentId, tenantId, role: "STUDENT" },
+      select: { ...safeStudentSelect, avatarUrl: true, deletedAt: true },
+    });
+    if (!student) {
+      res.status(404).json({ error: "Student not found in this academy." });
+      return;
+    }
+
+    const canViewPayments =
+      req.user?.role === "TENANT_ADMIN" ||
+      req.user?.role === "SUPER_ADMIN" ||
+      (req.user?.permissions ?? []).includes("manage_payments");
+
+    const [enrollments, receipts, progress, quizResults, comments, likesCount, reviews] = await Promise.all([
+      prisma.enrollment.findMany({
+        where: { studentId, tenantId },
+        include: {
+          course: {
+            select: {
+              id: true,
+              title: true,
+              thumbnailUrl: true,
+              modules: {
+                where: { deletedAt: null },
+                select: { lessons: { where: { deletedAt: null }, select: { id: true } } },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.paymentReceipt.findMany({
+        where: { studentId, tenantId },
+        include: { course: { select: { id: true, title: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      prisma.lessonProgress.findMany({
+        where: { studentId, tenantId, lesson: { deletedAt: null } },
+        include: {
+          lesson: { select: { id: true, title: true, order: true, module: { select: { courseId: true } } } },
+        },
+        orderBy: { updatedAt: "desc" },
+      }),
+      prisma.quizResult.findMany({
+        where: { studentId, tenantId },
+        include: { quiz: { select: { title: true, lesson: { select: { title: true } } } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      prisma.lessonComment.findMany({
+        where: { userId: studentId, tenantId },
+        include: { lesson: { select: { id: true, title: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      }),
+      prisma.lessonLike.count({ where: { userId: studentId, tenantId } }),
+      prisma.courseReview.findMany({
+        where: { studentId, tenantId },
+        include: { course: { select: { id: true, title: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      }),
+    ]);
+
+    type CourseProgress = {
+      id: string;
+      title: string;
+      thumbnailUrl: string | null;
+      status: string;
+      enrolledAt: Date;
+      totalLessons: number;
+      completedLessons: number;
+      watchSeconds: number;
+      lastActivityAt: Date | null;
+      lessons: {
+        id: string;
+        title: string;
+        watchedSeconds: number;
+        completed: boolean;
+        completedAt: Date | null;
+        lastActivityAt: Date;
+        order: number;
+      }[];
+    };
+
+    const courseMap = new Map<string, CourseProgress>();
+    for (const enrollment of enrollments) {
+      const totalLessons = enrollment.course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+      courseMap.set(enrollment.course.id, {
+        id: enrollment.course.id,
+        title: enrollment.course.title,
+        thumbnailUrl: enrollment.course.thumbnailUrl,
+        status: enrollment.status,
+        enrolledAt: enrollment.createdAt,
+        totalLessons,
+        completedLessons: 0,
+        watchSeconds: 0,
+        lastActivityAt: null,
+        lessons: [],
+      });
+    }
+
+    for (const item of progress) {
+      const courseId = item.lesson.module?.courseId;
+      const entry = courseId ? courseMap.get(courseId) : undefined;
+      if (!entry) continue;
+      if (item.completed) entry.completedLessons += 1;
+      entry.watchSeconds += item.watchedSeconds;
+      if (!entry.lastActivityAt || item.updatedAt > entry.lastActivityAt) entry.lastActivityAt = item.updatedAt;
+      entry.lessons.push({
+        id: item.lesson.id,
+        title: item.lesson.title,
+        watchedSeconds: item.watchedSeconds,
+        completed: item.completed,
+        completedAt: item.completedAt,
+        lastActivityAt: item.updatedAt,
+        order: item.lesson.order,
+      });
+    }
+
+    const courses = [...courseMap.values()].map((course) => ({
+      ...course,
+      progressPercent: course.totalLessons > 0 ? Math.round((course.completedLessons / course.totalLessons) * 100) : 0,
+      lessons: course.lessons.sort((a, b) => a.order - b.order),
+    }));
+
+    const approvedReceipts = receipts.filter((r) => r.status === "APPROVED");
+    const totalPaid = approvedReceipts.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    const completedLessons = progress.filter((p) => p.completed).length;
+    const totalWatchSeconds = progress.reduce((sum, p) => sum + p.watchedSeconds, 0);
+    const quizAverage =
+      quizResults.length > 0
+        ? Math.round(quizResults.reduce((sum, r) => sum + r.score, 0) / quizResults.length)
+        : null;
+
+    const lastActivityAt = [
+      ...progress.map((p) => p.updatedAt),
+      ...quizResults.map((r) => r.createdAt),
+      ...comments.map((c) => c.createdAt),
+      student.createdAt,
+    ].reduce((latest, d) => (d > latest ? d : latest), student.createdAt);
+
+    // Payment data (amounts, sender numbers, receipt images) is only exposed to
+    // staff holding the manage_payments permission.
+    const payments = canViewPayments
+      ? await Promise.all(receipts.map((receipt) => withPresignedReceipt(receipt)))
+      : receipts.map((receipt) => ({
+          id: receipt.id,
+          courseId: receipt.courseId,
+          course: receipt.course,
+          status: receipt.status,
+          createdAt: receipt.createdAt,
+          reviewedAt: receipt.reviewedAt,
+          receiptImageUrl: null,
+          amount: null,
+          senderPhone: null,
+          referenceNumber: null,
+        }));
+
+    res.json({
+      canViewPayments,
+      profile: {
+        student: {
+          id: student.id,
+          studentCode: student.studentCode,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          email: student.email,
+          phone: student.phone,
+          avatarUrl: student.avatarUrl,
+          isSuspended: student.isSuspended,
+          isDeleted: !!student.deletedAt,
+          joinedAt: student.createdAt,
+        },
+        overview: {
+          coursesCount: enrollments.length,
+          activeCourses: enrollments.filter((e) => e.status === "ACTIVE").length,
+          totalPaid: canViewPayments ? totalPaid : null,
+          pendingReceipts: receipts.filter((r) => r.status === "PENDING").length,
+          approvedReceipts: approvedReceipts.length,
+          completedLessons,
+          totalWatchSeconds,
+          quizAverage,
+          quizCount: quizResults.length,
+          lastActivityAt,
+        },
+        courses,
+        payments,
+        quizzes: quizResults.map((r) => ({
+          id: r.id,
+          title: r.quiz.title,
+          lessonTitle: r.quiz.lesson?.title || null,
+          score: r.score,
+          passed: r.passed,
+          needsGrading: r.needsGrading,
+          earnedPoints: r.earnedPoints,
+          totalPoints: r.totalPoints,
+          createdAt: r.createdAt,
+        })),
+        interactions: {
+          likesCount,
+          comments: comments.map((c) => ({
+            id: c.id,
+            content: c.content,
+            isReply: c.isReply,
+            lessonTitle: c.lesson?.title || null,
+            createdAt: c.createdAt,
+          })),
+          reviews: reviews.map((r) => ({
+            id: r.id,
+            rating: r.rating,
+            comment: r.comment,
+            courseTitle: r.course?.title || null,
+            createdAt: r.createdAt,
+          })),
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const toggleStudentStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const studentId = getParam(req, "studentId");

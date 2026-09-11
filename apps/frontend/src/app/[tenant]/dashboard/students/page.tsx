@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import api from "@/lib/api";
 import PaginationBar from "@/components/PaginationBar";
 import {
@@ -22,6 +23,7 @@ import {
   X,
   Copy,
   Layers,
+  Eye,
 } from "lucide-react";
 
 export default function StudentsPage() {
@@ -421,9 +423,13 @@ export default function StudentsPage() {
                             {student.firstName ? student.firstName[0] : "ط"}
                           </div>
                           <div>
-                            <p className="font-bold text-foreground text-sm">
+                            <Link
+                              href={`/dashboard/students/${student.id}`}
+                              className="font-bold text-foreground text-sm hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                              title="فتح ملف الطالب"
+                            >
                               {student.firstName} {student.lastName}
-                            </p>
+                            </Link>
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="text-[11px] text-muted flex items-center gap-1" dir="ltr">
                                 <Mail className="w-3 h-3 text-muted" />
@@ -505,11 +511,24 @@ export default function StudentsPage() {
                       {/* Actions */}
                       <td className="py-3.5 px-3.5 text-end whitespace-nowrap">
                         {userRole === "INSTRUCTOR" ? (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-surface-hover text-muted border border-border-ui">
-                            عرض ومتابعة
-                          </span>
+                          <Link
+                            href={`/dashboard/students/${student.id}`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 hover:bg-primary-100 dark:hover:bg-primary-500/20 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            عرض الملف
+                          </Link>
                         ) : (
                           <div className="flex items-center justify-end gap-1.5">
+                            {/* Profile Button */}
+                            <Link
+                              href={`/dashboard/students/${student.id}`}
+                              className="p-1.5 rounded-lg bg-primary-50 dark:bg-primary-500/10 hover:bg-primary-100 dark:hover:bg-primary-500/20 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 transition-colors"
+                              title="فتح ملف الطالب"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </Link>
+
                             {/* Toggle Status Button */}
                             <button
                               onClick={() => toggleStudentStatus(student.id)}
