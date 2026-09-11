@@ -240,7 +240,6 @@ export default function AdminTenantsPage() {
                           <option value="FREE">FREE (1 كورس / 50 طالب)</option>
                           <option value="BASIC">BASIC (5 / 500)</option>
                           <option value="PRO">PRO (25 / 3000)</option>
-                          <option value="ENTERPRISE">ENTERPRISE (غير محدود)</option>
                         </select>
                       </td>
                       <td className="py-3.5 px-4 text-center">

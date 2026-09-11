@@ -59,23 +59,6 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
       "كل مميزات وأدوات الباقة الأساسية بالكامل",
     ],
   },
-  ENTERPRISE: {
-    name: "منصة خاصة ومستقلة",
-    tagline: "لمنصة احترافية بسيرفرات وهوية خاصة",
-    priceMonthly: 2499,
-    priceYearly: 24990,
-    strip: "bg-amber-500/60",
-    tile: "bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    features: [
-      "سيرفرات وبنية تحتية سحابية مستقلة وخاصة 100%",
-      "ربط دومين مخصص كامل خاص بك (www.teacher.com)",
-      "كورسات وطلاب ومساحة تخزين غير محدودة",
-      "إمكانية تطوير ورفع تطبيقات موبايل (iOS & Android)",
-      "ربط بوابات دفع إلكترونية وبنكية مباشرة (Visa, Meeza, Fawry)",
-      "لوحة تحكم إدارية خاصة وتعديلات برمجية مخصصة",
-      "فريق دعم فني وتطوير مخصص لمشروعك",
-    ],
-  },
 };
 
 const PLAN_ORDER = ["BASIC", "PRO"];

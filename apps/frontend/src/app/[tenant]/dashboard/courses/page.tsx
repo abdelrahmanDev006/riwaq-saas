@@ -99,8 +99,6 @@ export default function CoursesListPage() {
         return "الاحترافية";
       case "BASIC":
         return "الأساسية";
-      case "ENTERPRISE":
-        return "الذهبية";
       default:
         return "المجانية";
     }

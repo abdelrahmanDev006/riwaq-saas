@@ -22,7 +22,6 @@ const PLAN_LABELS: Record<string, string> = {
   FREE: "المجانية",
   BASIC: "الأساسية (Basic)",
   PRO: "الاحترافية (PRO)",
-  ENTERPRISE: "المنصة المستقلة (Enterprise)",
 };
 
 export default function SubscriptionLifecycleBanner() {

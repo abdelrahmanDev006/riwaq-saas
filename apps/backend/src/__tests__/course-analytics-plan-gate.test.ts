@@ -1,7 +1,7 @@
 import "./env";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { resetDatabase, seedTestData, createAgent, login, prisma } from "./setup";
+import { resetDatabase, seedTestData, createAgent, login, createSuperAdmin, loginSuperAdmin, prisma } from "./setup";
 import { SubscriptionPlan } from "@riwaq/database";
 
 describe("Course Watch Analytics Plan Gating (PRO Only)", () => {
@@ -73,25 +73,21 @@ describe("Course Watch Analytics Plan Gating (PRO Only)", () => {
     assert.ok(Array.isArray(res.body.students));
   });
 
-  it("allows ENTERPRISE tenant to access course watch analytics", async () => {
+  it("REGRESSION: the discontinued ENTERPRISE plan is rejected by the admin API", async () => {
     const seed = await seedTestData();
-    const agent = createAgent();
+    const adminEmail = "plan-removal-admin@test.local";
+    const adminPassword = "PlanRemovalAdmin123!";
+    await createSuperAdmin(adminEmail, adminPassword);
+    const adminAgent = createAgent();
+    await loginSuperAdmin(adminAgent, adminEmail, adminPassword);
 
-    // Ensure tenantA is on ENTERPRISE plan
-    await prisma.tenant.update({
-      where: { id: seed.tenantA.id },
-      data: { plan: SubscriptionPlan.ENTERPRISE },
-    });
+    const res = await adminAgent
+      .post(`/api/v1/admin/tenants/${seed.tenantA.id}/plan`)
+      .send({ plan: "ENTERPRISE" });
 
-    await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+    assert.equal(res.status, 400, "ENTERPRISE must no longer be assignable");
 
-    const res = await agent
-      .get(`/api/v1/tenant/courses/${seed.courseA.id}/analytics`)
-      .set("x-tenant-subdomain", seed.tenantA.subdomain);
-
-    assert.equal(res.status, 200);
-    assert.ok(res.body.summary);
-    assert.ok(Array.isArray(res.body.lessons));
-    assert.ok(Array.isArray(res.body.students));
+    const tenant = await prisma.tenant.findUnique({ where: { id: seed.tenantA.id } });
+    assert.notEqual(tenant?.plan, "ENTERPRISE");
   });
 });

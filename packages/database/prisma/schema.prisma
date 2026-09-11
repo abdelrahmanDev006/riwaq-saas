@@ -13,7 +13,6 @@ enum SubscriptionPlan {
   FREE
   BASIC
   PRO
-  ENTERPRISE
 }
 
 enum TenantStatus {

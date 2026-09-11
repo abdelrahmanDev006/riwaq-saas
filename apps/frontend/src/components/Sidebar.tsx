@@ -180,8 +180,6 @@ export default function Sidebar() {
         return { label: "باقة PRO الاحترافية", color: "bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-500/20" };
       case "BASIC":
         return { label: "الباقة الأساسية", color: "bg-secondary-100 dark:bg-secondary-800 text-secondary-800 dark:text-secondary-200 border-secondary-200" };
-      case "ENTERPRISE":
-        return { label: "باقة المؤسسات VIP", color: "bg-primary-900 text-white border-primary-700" };
       default:
         return { label: "الباقة التجريبية", color: "bg-surface-hover text-muted border-border-ui" };
     }
