@@ -12,6 +12,7 @@ import { enforceTenantAccess, resolveTenant } from "./middlewares/tenant.middlew
 import { apiRateLimiter, authRateLimiter } from "./middlewares/rateLimit.middleware";
 import { csrfProtection } from "./middlewares/csrf.middleware";
 import { startRefreshTokenCleanup } from "./utils/authTokens";
+import { purgeLegacyAuthCookies } from "./utils/authCookies";
 import { initSentry } from "./utils/sentry";
 import { prisma } from "@riwaq/database";
 import { initCronJobs } from "./cron";
@@ -86,6 +87,21 @@ app.use(cors({ origin: corsOrigin, credentials: true, exposedHeaders: ["x-csrf-t
 app.use(compression());
 app.use(cookieParser());
 app.use(csrfProtection);
+// One-release purge of legacy domain-wide auth cookies from pre-upgrade
+// deployments (they can shadow the new host-only cookies). Removal after the
+// old refresh-token lifetime (7 days) has elapsed is safe.
+if (!env.IS_EXPLICIT_DEV_OR_TEST) {
+  app.use((req, res, next) => {
+    if (
+      req.path.startsWith("/api/v1/auth") ||
+      req.path.startsWith("/api/v1/admin") ||
+      req.path.startsWith("/api/v1/tenant-info")
+    ) {
+      purgeLegacyAuthCookies(res);
+    }
+    next();
+  });
+}
 app.use(express.json({ limit: "1mb" }));
 app.use(requestId);
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));

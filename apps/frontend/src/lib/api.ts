@@ -119,8 +119,23 @@ export const setCsrfToken = (token: string): void => {
 
 export const getCsrfToken = (): string | null => {
   if (typeof document !== "undefined") {
-    const match = document.cookie.match(/(?:^|;\s*)riwaq_csrf=([^;]*)/);
-    if (match && match[1]) return decodeURIComponent(match[1]);
+    // The pre-upgrade `riwaq_csrf` cookie is non-httpOnly and no longer valid.
+    // Delete it and purge any cached copy instead of sending a stale token
+    // that would fail every state-changing request.
+    if (/(?:^|;\s*)riwaq_csrf=/.test(document.cookie)) {
+      document.cookie = "riwaq_csrf=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+      const parts = window.location.hostname.split(".");
+      if (parts.length >= 2) {
+        const root = parts.slice(-2).join(".");
+        document.cookie = `riwaq_csrf=; path=/; domain=.${root}; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
+      }
+      inMemoryCsrfToken = null;
+      try {
+        sessionStorage.removeItem("riwaq_csrf_token");
+      } catch (e) {
+        void e;
+      }
+    }
   }
   if (inMemoryCsrfToken) return inMemoryCsrfToken;
   if (typeof sessionStorage !== "undefined") {
@@ -229,6 +244,41 @@ api.interceptors.response.use(
     // Express 5 axios type quirk: interceptor config may be undefined on canceled requests
     if (!originalRequest?.url) {
       return Promise.reject(error);
+    }
+
+    // Capture a fresh CSRF token even from error responses so a stale client
+    // can recover on its next request.
+    const csrfHeader = error.response?.headers?.['x-csrf-token'];
+    if (csrfHeader && typeof csrfHeader === 'string') {
+      setCsrfToken(csrfHeader);
+    }
+
+    // Self-heal a stale CSRF token (e.g. browser state from before an upgrade):
+    // drop the cached token, fetch a fresh one, retry the request once.
+    const csrfErrorMessage = (error.response?.data as { error?: string } | undefined)?.error;
+    if (
+      error.response?.status === 403 &&
+      !(originalRequest as { _csrfRetry?: boolean })._csrfRetry &&
+      typeof csrfErrorMessage === 'string' &&
+      csrfErrorMessage.toLowerCase().includes('csrf')
+    ) {
+      (originalRequest as { _csrfRetry?: boolean })._csrfRetry = true;
+      inMemoryCsrfToken = null;
+      try {
+        sessionStorage.removeItem('riwaq_csrf_token');
+      } catch (e) {
+        void e;
+      }
+      try {
+        const csrfRes = await axios.get(`${getApiBaseUrl()}/auth/csrf`, { withCredentials: true });
+        if (csrfRes.data?.csrfToken) {
+          setCsrfToken(csrfRes.data.csrfToken);
+          originalRequest.headers['x-csrf-token'] = csrfRes.data.csrfToken;
+          return api(originalRequest);
+        }
+      } catch (e) {
+        void e;
+      }
     }
 
     const status = error.response?.status;

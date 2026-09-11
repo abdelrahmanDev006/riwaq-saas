@@ -117,6 +117,24 @@ export const clearAdminAuthCookie = (res: Response): void => {
   }
 };
 
+/**
+ * Purge legacy domain-wide auth cookies written by earlier deployments where
+ * COOKIE_DOMAIN was set to the root domain. Those cookies can shadow the new
+ * host-only cookies (browsers do not guarantee which same-name cookie is sent
+ * first), which causes ghost/wrong sessions after an upgrade. Clearing them is
+ * harmless once only host-only cookies remain.
+ */
+export const purgeLegacyAuthCookies = (res: Response): void => {
+  const rootDomain = getPlatformRootDomain();
+  if (!rootDomain || rootDomain.includes("localhost") || rootDomain.includes("127.0.0.1")) return;
+
+  const names = [AUTH_COOKIE_NAME, REFRESH_COOKIE_NAME, ADMIN_AUTH_COOKIE_NAME, ADMIN_REFRESH_COOKIE_NAME];
+  for (const name of names) {
+    res.clearCookie(name, { path: "/", domain: `.${rootDomain}` });
+    res.clearCookie(name, { path: "/", domain: rootDomain });
+  }
+};
+
 export const setImpersonationRefreshJtiCookie = (res: Response, jti: string): void => {
   res.cookie(IMPERSONATION_REFRESH_JTI_COOKIE_NAME, jti, cookieOptions());
 };

@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
-import api, { isAuthenticated, clearLocalSession, getApiBaseUrl } from "@/lib/api";
+import api, { clearLocalSession, getApiBaseUrl } from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { validateRegisterForm, validateLoginForm } from "@/lib/validation";
 import { getTenantUrl, getRootDomain } from "@/lib/tenantUrl";
@@ -77,9 +77,12 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       return;
     }
 
-    // Check if session is already active or just redeemed via handoff
-    const hasLocalAuth = isAuthenticated() || (typeof window !== "undefined" && !!new URLSearchParams(window.location.search).get("handoffCode"));
-    if (hasLocalAuth) {
+    // Only auto-navigate when returning from a cross-subdomain handoff. A merely
+    // cached local session must NOT bounce users away from the login page:
+    // doing so silently redirected to the existing account and made switching
+    // accounts (e.g. teacher → student) on the same browser impossible.
+    const isHandoff = !!params.get("handoffCode");
+    if (isHandoff) {
       api.get("/auth/me")
         .then((res) => {
           const user = res.data?.user;
