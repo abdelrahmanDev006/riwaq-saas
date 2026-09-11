@@ -852,8 +852,8 @@ export default function SaaSLandingPage() {
                       <div className="flex items-center justify-between gap-2 mb-4">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-black">
                           <span></span>
-                          <span>{t.avgRating != null ? Number(t.avgRating).toFixed(1) : "جديد"}</span>
-                          <span className="opacity-60 font-medium">({t.totalReviews > 0 ? `${t.totalReviews} تقييم` : "أكاديمية جديدة"})</span>
+                          <span>{t.avgRating != null ? Number(t.avgRating).toFixed(1) : (t.totalStudents > 0 ? "معلم موثق" : "جديد")}</span>
+                          <span className="opacity-60 font-medium">({t.totalReviews > 0 ? `${t.totalReviews} تقييم` : "بدون تقييمات"})</span>
                         </span>
 
                         <span className="text-[10px] font-black text-muted bg-surface-hover px-2.5 py-1 rounded-full border border-border-ui">

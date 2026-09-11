@@ -281,68 +281,87 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
       return;
     }
 
-    const tenants = await prisma.tenant.findMany({
-      where: {
-        status: "ACTIVE",
-        subdomain: { notIn: ["admin", "api", "www"] },
-      },
-      take: 50,
-      select: {
-        id: true,
-        name: true,
-        subdomain: true,
-        createdAt: true,
-        users: {
-          where: {
-            role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] },
-            isSuspended: false,
-          },
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            avatarUrl: true,
-          },
-          orderBy: { createdAt: "asc" },
-          take: 1,
+    const [tenants, studentCounts, reviewStats] = await Promise.all([
+      prisma.tenant.findMany({
+        where: {
+          status: "ACTIVE",
+          subdomain: { notIn: ["admin", "api", "www"] },
         },
-        _count: {
-          select: {
-            enrollments: { where: { status: "ACTIVE" } },
-            courses: { where: { isPublished: true } },
+        take: 50,
+        select: {
+          id: true,
+          name: true,
+          subdomain: true,
+          createdAt: true,
+          users: {
+            where: {
+              role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] },
+              isSuspended: false,
+            },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              avatarUrl: true,
+            },
+            orderBy: { createdAt: "asc" },
+            take: 1,
+          },
+          _count: {
+            select: {
+              courses: { where: { isPublished: true, deletedAt: null } },
+            },
+          },
+          courses: {
+            where: { isPublished: true, deletedAt: null },
+            take: 3,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              title: true,
+            },
           },
         },
-        courses: {
-          where: { isPublished: true },
-          take: 3,
-          select: {
-            id: true,
-            title: true,
-            ratingAvg: true,
-            ratingCount: true,
-          },
-        },
-      },
-    });
+      }),
+      // Count actual registered students per tenant (not just active enrollments)
+      prisma.user.groupBy({
+        by: ["tenantId"],
+        where: { role: "STUDENT", tenantId: { not: null } },
+        _count: { _all: true },
+      }),
+      // Aggregate review ratings directly from CourseReview per tenant
+      // (catches reviews on unpublished courses too)
+      prisma.courseReview.groupBy({
+        by: ["tenantId"],
+        _count: { _all: true },
+        _avg: { rating: true },
+      }),
+    ]);
+
+    // Build lookup maps for O(1) access
+    const studentCountMap = new Map<string, number>();
+    for (const s of studentCounts) {
+      if (s.tenantId) studentCountMap.set(s.tenantId, s._count._all);
+    }
+
+    const reviewStatsMap = new Map<string, { count: number; avg: number | null }>();
+    for (const r of reviewStats) {
+      if (r.tenantId) reviewStatsMap.set(r.tenantId, { count: r._count._all, avg: r._avg.rating });
+    }
 
     const teachersList = tenants.map((tenant) => {
       const teacher = tenant.users[0] || null;
       const teacherName = teacher ? `${teacher.firstName} ${teacher.lastName}`.trim() : tenant.name;
       const totalCourses = tenant._count.courses;
-      const totalStudents = tenant._count.enrollments;
 
-      let totalRatingScore = 0;
-      let totalRatingReviews = 0;
+      // Use actual registered student count (more accurate than enrollment count)
+      const totalStudents = studentCountMap.get(tenant.id) ?? 0;
 
-      for (const c of tenant.courses) {
-        if (c.ratingCount > 0) {
-          totalRatingScore += Number(c.ratingAvg) * c.ratingCount;
-          totalRatingReviews += c.ratingCount;
-        }
-      }
-
-      const avgRating = totalRatingReviews > 0
-        ? Number((totalRatingScore / totalRatingReviews).toFixed(1))
+      // Use direct CourseReview aggregation for accurate ratings
+      const reviewData = reviewStatsMap.get(tenant.id);
+      const totalReviews = reviewData?.count ?? 0;
+      const avgRating = reviewData && reviewData.count > 0
+        ? Number((reviewData.avg ?? 0).toFixed(1))
         : null;
 
       const featuredCourses = tenant.courses.map((c) => c.title);
@@ -366,7 +385,7 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
         totalCourses,
         totalStudents,
         avgRating,
-        totalReviews: totalRatingReviews,
+        totalReviews,
         featuredCourses,
       };
     });
