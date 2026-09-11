@@ -78,6 +78,8 @@ Optional but recommended:
 - `ALLOW_SUPER_ADMIN_BOOTSTRAP` — must be `false` in production
 - `COOKIE_SECURE` — must be `true` in production
 - `COOKIE_SAME_SITE` — defaults to `lax`
+- `TOTP_ENCRYPTION_KEY` — dedicated key for encrypting TOTP seeds (falls back to `JWT_SECRET` when empty)
+- `REQUIRE_2FA_FOR_SUPER_ADMIN` — when `true`, Super Admin accounts must enroll TOTP two-factor auth at login
 
 ## Troubleshooting
 

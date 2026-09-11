@@ -24,6 +24,13 @@ import {
   updateSuperAdminProfile,
   updateSuperAdminPassword,
 } from "../controllers/admin.controller";
+import {
+  disableTwoFactor,
+  enableTwoFactor,
+  getTwoFactorStatus,
+  regenerateBackupCodes,
+  setupTwoFactor,
+} from "../controllers/twoFactor.controller";
 import { authenticateJWT } from "../middlewares/auth.middleware";
 import { authRateLimiter, refreshRateLimiter, strictApiRateLimiter } from "../middlewares/rateLimit.middleware";
 
@@ -41,6 +48,12 @@ router.use(authenticateJWT);
 router.use(enforceSuperAdmin);
 
 router.post("/logout", logoutSuperAdmin);
+
+router.get("/2fa/status", getTwoFactorStatus);
+router.post("/2fa/setup", strictApiRateLimiter, setupTwoFactor);
+router.post("/2fa/enable", strictApiRateLimiter, enableTwoFactor);
+router.post("/2fa/disable", strictApiRateLimiter, disableTwoFactor);
+router.post("/2fa/backup-codes", strictApiRateLimiter, regenerateBackupCodes);
 
 router.get("/metrics", getPlatformMetrics);
 router.get("/reports", getPlatformReports);

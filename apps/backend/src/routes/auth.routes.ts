@@ -2,8 +2,9 @@ import { Router } from "express";
 import { login, register, verifyEmail, resendEmailVerification, getMe, logout, refreshAccessToken, forgotPassword, resetPassword, updateMe, changeMyPassword, redeemHandoff } from "../controllers/auth.controller";
 import { googleAuth } from "../controllers/google.controller";
 import { googleOAuthStart, googleOAuthCallback } from "../controllers/google-oauth.controller";
+import { enableTwoFactor, setupTwoFactor, verifyTwoFactorLogin } from "../controllers/twoFactor.controller";
 import { authenticateJWT, optionalAuthenticateJWT } from "../middlewares/auth.middleware";
-import { authRateLimiter, oauthRateLimiter, refreshRateLimiter, tenantCreationRateLimiter, otpVerificationRateLimiter } from "../middlewares/rateLimit.middleware";
+import { authRateLimiter, oauthRateLimiter, refreshRateLimiter, tenantCreationRateLimiter, otpVerificationRateLimiter, twoFactorRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
 
@@ -16,6 +17,11 @@ router.post("/login", authRateLimiter, login);
 router.post("/verify-email", authRateLimiter, otpVerificationRateLimiter, verifyEmail);
 router.post("/resend-verification", authRateLimiter, otpVerificationRateLimiter, resendEmailVerification);
 router.post("/google", oauthRateLimiter, googleAuth);
+// Two-factor authentication. `verify` only accepts a challenge token; setup and
+// enable accept either an authenticated SUPER_ADMIN session or a setup token.
+router.post("/2fa/verify", twoFactorRateLimiter, verifyTwoFactorLogin);
+router.post("/2fa/setup", twoFactorRateLimiter, optionalAuthenticateJWT, setupTwoFactor);
+router.post("/2fa/enable", twoFactorRateLimiter, optionalAuthenticateJWT, enableTwoFactor);
 router.get("/google/start", oauthRateLimiter, googleOAuthStart);
 router.get("/google/callback", oauthRateLimiter, googleOAuthCallback);
 router.post("/logout", optionalAuthenticateJWT, logout);

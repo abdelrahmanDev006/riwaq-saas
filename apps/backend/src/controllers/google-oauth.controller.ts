@@ -243,6 +243,17 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
       }
 
       const { user } = result;
+
+      // Super admin sessions must always pass password + TOTP; OAuth would
+      // silently bypass the platform's second factor.
+      if (user.role === "SUPER_ADMIN") {
+        audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role }, {
+          reason: "super_admin_oauth_blocked",
+        });
+        redirectWithError(res, redirectTo, "super_admin_password_required");
+        return;
+      }
+
       const { accessToken, refreshToken } = await createSession(user);
       clearAdminAuthCookie(res);
       setAuthCookie(res, accessToken);

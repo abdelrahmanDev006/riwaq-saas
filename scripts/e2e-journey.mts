@@ -375,6 +375,35 @@ async function main(): Promise<void> {
     const metrics = await admin.get("/api/v1/admin/metrics");
     check(metrics.status === 200, "super admin can read platform metrics");
 
+    console.log("\n[9] Two-factor authentication");
+    const { totpCode } = await import("../apps/backend/src/utils/totp");
+
+    const start2fa = await post(admin, "/api/v1/admin/2fa/setup", { password });
+    check(start2fa.status === 200 && typeof start2fa.body.secret === "string", "super admin started 2FA setup");
+    const totpSecret = start2fa.body.secret as string;
+
+    const enable2fa = await post(admin, "/api/v1/admin/2fa/enable", { code: totpCode(totpSecret) });
+    check(enable2fa.status === 200 && enable2fa.body.backupCodes?.length === 8, "2FA enabled with 8 backup codes");
+
+    const logout2fa = await post(admin, "/api/v1/admin/logout", {});
+    check(logout2fa.status === 200, "admin logged out before 2FA challenge");
+
+    const challenge = await post(admin, "/api/v1/admin/login", { email: adminEmail, password });
+    check(
+      challenge.status === 200 && challenge.body.requires2FA === true && !challenge.body.token,
+      "login now requires the second factor",
+    );
+
+    const afterSecondFactor = await post(admin, "/api/v1/auth/2fa/verify", {
+      challengeToken: challenge.body.challengeToken,
+      code: totpCode(totpSecret),
+    });
+    check(afterSecondFactor.status === 200 && afterSecondFactor.body.user?.role === "SUPER_ADMIN", "second factor accepted");
+    check((await admin.get("/api/v1/admin/metrics")).status === 200, "admin session restored after 2FA");
+
+    const disable2fa = await post(admin, "/api/v1/admin/2fa/disable", { password, code: totpCode(totpSecret) });
+    check(disable2fa.status === 200 && disable2fa.body.enabled === false, "2FA disabled again");
+
     console.log(`\n\u2705 E2E JOURNEY PASSED — ${passed} checks\n`);
   } finally {
     server.close();

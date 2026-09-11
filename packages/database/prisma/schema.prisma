@@ -175,6 +175,14 @@ model User {
   loginLockedUntil     DateTime?
   lastLoginAttempt     DateTime?
 
+  // Two-factor authentication (TOTP). The secret is AES-256-GCM encrypted at
+  // rest; backup codes are stored as keyed HMAC-SHA256 digests only.
+  totpSecret       String?
+  totpEnabled      Boolean   @default(false)
+  totpEnabledAt    DateTime?
+  totpBackupCodes  String[]  @default([])
+  totpLastUsedStep Int?
+
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
   tenant       Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)

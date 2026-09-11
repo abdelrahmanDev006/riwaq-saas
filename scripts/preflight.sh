@@ -59,6 +59,22 @@ else
   ok "ALLOW_SUPER_ADMIN_BOOTSTRAP is disabled"
 fi
 
+if [ "${REQUIRE_2FA_FOR_SUPER_ADMIN:-false}" = "true" ]; then
+  ok "REQUIRE_2FA_FOR_SUPER_ADMIN=true"
+else
+  warn "REQUIRE_2FA_FOR_SUPER_ADMIN is not enabled — super admin 2FA is optional. Enable it after enrolling the admin."
+fi
+
+if [ -n "${TOTP_ENCRYPTION_KEY:-}" ]; then
+  if [ "${#TOTP_ENCRYPTION_KEY}" -ge 32 ]; then
+    ok "TOTP_ENCRYPTION_KEY length (${#TOTP_ENCRYPTION_KEY} chars)"
+  else
+    warn "TOTP_ENCRYPTION_KEY is shorter than 32 characters; use a stronger value"
+  fi
+else
+  warn "TOTP_ENCRYPTION_KEY not set — TOTP secrets derive their key from JWT_SECRET"
+fi
+
 if [ -z "${ALLOW_MEMORY_RATE_LIMIT:-}" ]; then
   ok "Shared Redis rate-limit store enforced"
 else

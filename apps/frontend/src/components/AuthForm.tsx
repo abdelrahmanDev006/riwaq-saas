@@ -37,6 +37,8 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
   // Email verification (OTP) step
   const [verifyStep, setVerifyStep] = useState(false);
+  const [twoFactorChallenge, setTwoFactorChallenge] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
   const [verifyEmail, setVerifyEmail] = useState("");
   const [verifyCode, setVerifyCode] = useState("");
   const [verifying, setVerifying] = useState(false);
@@ -290,6 +292,18 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
           email: formData.email,
           password: formData.password
         });
+
+        if (res.data.requires2FA) {
+          setTwoFactorChallenge(res.data.challengeToken);
+          setTwoFactorCode("");
+          return;
+        }
+
+        if (res.data.requires2FASetup) {
+          setError("هذا الحساب يتطلب تفعيل التحقق بخطوتين. يرجى الدخول من بوابة الإدارة /admin لإكمال الإعداد.");
+          return;
+        }
+
         finishAuth(res.data);
       }
     } catch (err: any) {
@@ -305,6 +319,82 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     }
   };
 
+
+  const handleTwoFactorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFactorChallenge) return;
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await api.post("/auth/2fa/verify", {
+        challengeToken: twoFactorChallenge,
+        code: twoFactorCode,
+      });
+      finishAuth(res.data);
+    } catch (err: any) {
+      setError(err.response?.data?.error || "كود التحقق غير صحيح.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --- Two-Factor Authentication Step UI ---
+  if (twoFactorChallenge) {
+    return (
+      <AuthShell
+        title="التحقق بخطوتين"
+        subtitle="أدخل الكود المكوّن من 6 أرقام من تطبيق المصادقة، أو استخدم أحد الأكواد الاحتياطية."
+      >
+        {error && (
+          <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-muted ms-1">كود التحقق *</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              maxLength={6}
+              value={twoFactorCode}
+              onChange={e => setTwoFactorCode(e.target.value.replace(/\D/g, ""))}
+              className="field-input text-center text-2xl font-black tracking-[0.5em] font-mono"
+              dir="ltr"
+              placeholder="------"
+              autoFocus
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-base shadow-lg shadow-primary-600/30 hover:scale-[1.01] active:scale-95 transition-all disabled:opacity-50"
+          >
+            {loading ? "جاري التحقق..." : "تحقق ودخول"}
+          </button>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setTwoFactorChallenge(null);
+                setTwoFactorCode("");
+                setError("");
+              }}
+              className="text-xs font-bold text-muted hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+            >
+              العودة لتسجيل الدخول
+            </button>
+          </div>
+        </form>
+      </AuthShell>
+    );
+  }
 
   // --- Email Verification (OTP) Step UI ---
   if (verifyStep) {

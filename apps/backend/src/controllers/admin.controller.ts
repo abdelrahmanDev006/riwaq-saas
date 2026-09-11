@@ -19,6 +19,7 @@ import {
 } from "../utils/authCookies";
 import {
   BCRYPT_ROUNDS,
+  buildSuperAdminTwoFactorGate,
   compareRefreshToken,
   createSession,
   generateRefreshToken,
@@ -152,6 +153,16 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
         where: { id: admin.id },
         data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
       });
+    }
+
+    // Privileged accounts must clear the second factor before a session exists.
+    const twoFactorGate = buildSuperAdminTwoFactorGate(admin, "admin");
+    if (twoFactorGate) {
+      audit("AUTH_2FA_CHALLENGE_ISSUED", { req, actorId: admin.id, actorRole: admin.role }, {
+        mode: twoFactorGate.requires2FA ? "verify" : "forced_setup",
+      });
+      res.json(twoFactorGate);
+      return;
     }
 
     const { accessToken, refreshToken } = await createSession(admin);

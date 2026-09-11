@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { KeyRound, User, CreditCard, ShieldCheck, CheckCircle2, AlertCircle } from "lucide-react";
 import api from "@/lib/api";
+import TwoFactorSettings from "@/components/TwoFactorSettings";
 
 export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -253,7 +254,10 @@ export default function AdminSettingsPage() {
         </form>
       </section>
 
-      {/* 2. Admin Profile Details Section */}
+      {/* 2. Two-Factor Authentication */}
+      <TwoFactorSettings />
+
+      {/* 3. Admin Profile Details Section */}
       <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
         <div className="px-6 py-4 border-b border-border-ui/60 flex items-center gap-3 bg-surface-hover/30">
           <div className="w-9 h-9 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">

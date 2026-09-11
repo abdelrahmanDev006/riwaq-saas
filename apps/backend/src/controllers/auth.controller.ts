@@ -13,6 +13,7 @@ import { notifyTenantStaff } from "../utils/notification";
 import {
   BCRYPT_ROUNDS,
   compareRefreshToken,
+  buildSuperAdminTwoFactorGate,
   createSession,
   generateRefreshToken,
   getRefreshTokenExpiryDate,
@@ -399,6 +400,18 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
         where: { id: user.id },
         data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
       });
+    }
+
+    // Privileged accounts must clear the second factor before a session exists.
+    if (user.role === "SUPER_ADMIN") {
+      const gate = buildSuperAdminTwoFactorGate(user, "app");
+      if (gate) {
+        audit("AUTH_2FA_CHALLENGE_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+          mode: gate.requires2FA ? "verify" : "forced_setup",
+        });
+        res.json(gate);
+        return;
+      }
     }
 
     const { accessToken, refreshToken } = await createSession(user);

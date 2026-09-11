@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut, Headphones, Menu, X } from "lucide-react";
+import { ShieldCheck, Wallet, Building2, LayoutDashboard, BarChart3, CreditCard, Settings, LogOut, Headphones, Menu, X, Smartphone, KeyRound, Copy, CheckCircle2 } from "lucide-react";
 import api from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
@@ -21,6 +21,14 @@ export default function SuperAdminLayout({
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loginStep, setLoginStep] = useState<"credentials" | "verify" | "setup" | "codes">("credentials");
+  const [challengeToken, setChallengeToken] = useState("");
+  const [setupToken, setSetupToken] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [setupData, setSetupData] = useState<{ secret: string; qrDataUrl: string; account: string } | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [pendingUser, setPendingUser] = useState<any>(null);
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     setMobileOpen(false);
@@ -69,6 +77,23 @@ export default function SuperAdminLayout({
 
     try {
       const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
+
+      if (res.data.requires2FA) {
+        setChallengeToken(res.data.challengeToken);
+        setTwoFactorCode("");
+        setLoginStep("verify");
+        return;
+      }
+
+      if (res.data.requires2FASetup) {
+        setSetupToken(res.data.setupToken);
+        const setupRes = await api.post("/auth/2fa/setup", { setupToken: res.data.setupToken });
+        setSetupData(setupRes.data);
+        setTwoFactorCode("");
+        setLoginStep("setup");
+        return;
+      }
+
       localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
       setUser(res.data.user);
       window.location.reload();
@@ -77,6 +102,66 @@ export default function SuperAdminLayout({
     } finally {
       setLoggingIn(false);
     }
+  };
+
+  const resetLoginFlow = () => {
+    setLoginStep("credentials");
+    setChallengeToken("");
+    setSetupToken("");
+    setTwoFactorCode("");
+    setSetupData(null);
+    setBackupCodes([]);
+    setPendingUser(null);
+    setLoginError("");
+    setCopied("");
+  };
+
+  const copyLoginText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      setTimeout(() => setCopied(""), 2500);
+    } catch {
+      setLoginError("تعذر النسخ تلقائياً. انسخ النص يدوياً.");
+    }
+  };
+
+  const handleVerifyCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const res = await api.post("/auth/2fa/verify", { challengeToken, code: twoFactorCode });
+      localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
+      setUser(res.data.user);
+      window.location.reload();
+    } catch (err: any) {
+      setLoginError(err.response?.data?.error || "كود التحقق غير صحيح.");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleConfirmSetup = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const res = await api.post("/auth/2fa/enable", { setupToken, code: twoFactorCode });
+      setPendingUser(res.data.user);
+      setBackupCodes(res.data.backupCodes || []);
+      setLoginStep("codes");
+    } catch (err: any) {
+      setLoginError(err.response?.data?.error || "كود التحقق غير صحيح.");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const finishTwoFactorLogin = () => {
+    if (!pendingUser) return;
+    localStorage.setItem("riwaq_user", JSON.stringify(pendingUser));
+    window.location.reload();
   };
 
   const handleLogout = () => {
@@ -156,10 +241,34 @@ export default function SuperAdminLayout({
                   <RiwaqLogo showText size="md" />
                 </div>
                 <div className="w-14 h-14 rounded-xl bg-primary-600 shadow-md shadow-primary-600/20 flex items-center justify-center mx-auto mb-4 text-white">
-                  <ShieldCheck className="w-7 h-7" />
+                  {loginStep === "credentials" ? (
+                    <ShieldCheck className="w-7 h-7" />
+                  ) : loginStep === "verify" ? (
+                    <Smartphone className="w-7 h-7" />
+                  ) : loginStep === "setup" ? (
+                    <KeyRound className="w-7 h-7" />
+                  ) : (
+                    <CheckCircle2 className="w-7 h-7" />
+                  )}
                 </div>
-                <h1 className="text-2xl font-black tracking-tight text-foreground">بوابة الإدارة العليا</h1>
-                <p className="mt-1.5 text-sm text-muted font-medium leading-relaxed">يرجى تسجيل الدخول للوصول إلى لوحة التحكم</p>
+                <h1 className="text-2xl font-black tracking-tight text-foreground">
+                  {loginStep === "credentials"
+                    ? "بوابة الإدارة العليا"
+                    : loginStep === "verify"
+                    ? "التحقق بخطوتين"
+                    : loginStep === "setup"
+                    ? "تفعيل التحقق بخطوتين"
+                    : "احفظ أكواد الاسترداد"}
+                </h1>
+                <p className="mt-1.5 text-sm text-muted font-medium leading-relaxed">
+                  {loginStep === "credentials"
+                    ? "يرجى تسجيل الدخول للوصول إلى لوحة التحكم"
+                    : loginStep === "verify"
+                    ? "أدخل الكود من تطبيق المصادقة لإكمال الدخول"
+                    : loginStep === "setup"
+                    ? "التحقق بخطوتين إلزامي لحماية لوحة الإدارة"
+                    : "هذه الأكواد تظهر مرة واحدة فقط"}
+                </p>
               </div>
 
               {loginError && (
@@ -168,39 +277,173 @@ export default function SuperAdminLayout({
                 </div>
               )}
 
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted ms-1">البريد الإلكتروني</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    className="field-input font-sans"
-                    dir="ltr"
-                  />
-                </div>
+              {loginStep === "credentials" && (
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-muted ms-1">البريد الإلكتروني</label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      className="field-input font-sans"
+                      dir="ltr"
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted ms-1">كلمة المرور</label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="field-input font-sans"
-                    dir="ltr"
-                  />
-                </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-muted ms-1">كلمة المرور</label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      className="field-input font-sans"
+                      dir="ltr"
+                    />
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={loggingIn}
-                  className="w-full py-3.5 mt-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
-                >
-                  {loggingIn ? "جاري التحقق والدخول..." : "تسجيل الدخول كـ Super Admin"}
-                </button>
-              </form>
+                  <button
+                    type="submit"
+                    disabled={loggingIn}
+                    className="w-full py-3.5 mt-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
+                  >
+                    {loggingIn ? "جاري التحقق والدخول..." : "تسجيل الدخول كـ Super Admin"}
+                  </button>
+                </form>
+              )}
+
+              {loginStep === "verify" && (
+                <form onSubmit={handleVerifyCode} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-muted ms-1">كود التحقق أو الكود الاحتياطي</label>
+                    <input
+                      type="text"
+                      value={twoFactorCode}
+                      onChange={(e) => setTwoFactorCode(e.target.value)}
+                      required
+                      autoFocus
+                      autoComplete="one-time-code"
+                      placeholder="000000"
+                      className="field-input font-mono text-center text-lg tracking-[0.3em]"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loggingIn}
+                    className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
+                  >
+                    {loggingIn ? "جاري التحقق..." : "تحقق ودخول"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={resetLoginFlow}
+                    className="w-full py-2.5 text-xs font-bold text-muted hover:text-foreground transition-colors"
+                  >
+                    العودة لتسجيل الدخول
+                  </button>
+                </form>
+              )}
+
+              {loginStep === "setup" && setupData && (
+                <form onSubmit={handleConfirmSetup} className="space-y-4">
+                  <div className="mx-auto bg-white p-2.5 rounded-2xl w-fit border border-border-ui">
+                        <img src={setupData.qrDataUrl} alt="QR code for two-factor authentication" className="w-40 h-40" />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold text-muted text-center">أو أدخل المفتاح يدوياً في تطبيق المصادقة</p>
+                    <div className="flex items-center gap-2">
+                      <code
+                        className="flex-1 text-[11px] font-mono font-bold bg-surface-hover border border-border-ui rounded-xl px-3 py-2 break-all text-center"
+                        dir="ltr"
+                      >
+                        {setupData.secret}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => copyLoginText(setupData.secret, "secret")}
+                        className="p-2.5 rounded-xl border border-border-ui bg-surface hover:bg-surface-hover transition-colors"
+                        aria-label="نسخ المفتاح"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {copied === "secret" && <p className="text-[11px] font-bold text-success-600 text-center">تم نسخ المفتاح</p>}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-muted ms-1">أدخل الكود الظاهر في التطبيق</label>
+                    <input
+                      type="text"
+                      value={twoFactorCode}
+                      onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      required
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      placeholder="000000"
+                      className="field-input font-mono text-center text-lg tracking-[0.4em]"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={resetLoginFlow}
+                      className="flex-1 py-3 rounded-xl text-sm font-bold border border-border-ui bg-surface hover:bg-surface-hover transition-colors"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loggingIn || twoFactorCode.length !== 6}
+                      className="flex-1 py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
+                    >
+                      {loggingIn ? "جاري التفعيل..." : "تفعيل ودخول"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {loginStep === "codes" && (
+                <div className="space-y-4">
+                  <div className="p-3.5 bg-warning-50 dark:bg-warning-500/10 border border-warning-200 dark:border-warning-500/20 rounded-xl text-warning-700 dark:text-warning-300 font-bold text-xs leading-relaxed">
+                    اكتب هذه الأكواد واحفظها في مكان آمن الآن. كل كود يُستخدم مرة واحدة عند فقدان الهاتف، ولن تظهر مرة أخرى.
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {backupCodes.map((backupCode) => (
+                      <code
+                        key={backupCode}
+                        className="text-center font-mono font-bold text-sm bg-surface border border-border-ui rounded-xl py-2 tracking-wider"
+                        dir="ltr"
+                      >
+                        {backupCode}
+                      </code>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => copyLoginText(backupCodes.join("\n"), "codes")}
+                    className="w-full py-2.5 rounded-xl text-xs font-bold border border-border-ui bg-surface hover:bg-surface-hover transition-colors"
+                  >
+                    {copied === "codes" ? "تم النسخ" : "نسخ كل الأكواد"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={finishTwoFactorLogin}
+                    className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-md transition-all"
+                  >
+                    لقد حفظتها — الدخول إلى اللوحة
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

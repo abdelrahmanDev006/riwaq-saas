@@ -166,6 +166,15 @@ export const authRateLimiter = createRateLimiter(
   { failClosed: true, keyBy: "ip" },
 );
 
+// Second-factor verification: credential-bearing, so key by IP and fail closed.
+export const twoFactorRateLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  20,
+  "Too many verification attempts. Please try again later.",
+  "twoFactorRateLimit",
+  { failClosed: true, keyBy: "ip" },
+);
+
 // OAuth and token handoff limiter: higher threshold to allow normal login/navigation flows
 export const oauthRateLimiter = createRateLimiter(
   15 * 60 * 1000,
