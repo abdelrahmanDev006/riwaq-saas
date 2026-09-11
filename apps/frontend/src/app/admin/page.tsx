@@ -17,6 +17,7 @@ export default function SuperAdminPage() {
     totalCourses: 0,
     totalLessons: 0,
     totalRevenue: 0,
+    totalSubscriptionRevenue: 0,
     pendingReceiptsCount: 0
   });
   const [tenants, setTenants] = useState<any[]>([]);
@@ -183,7 +184,8 @@ export default function SuperAdminPage() {
           <p className="text-sm text-muted font-medium mt-1">
             {metrics.totalTenants} أكاديمية •
             {" "}{(metrics.totalStudents || 0).toLocaleString()} طالب •
-            {" "}{(metrics.totalRevenue || 0).toLocaleString()} ج.م إيرادات
+            {" "}{(metrics.totalRevenue || 0).toLocaleString()} ج.م مبيعات أكاديميات •
+            {" "}{(metrics.totalSubscriptionRevenue || 0).toLocaleString()} ج.م إيرادات اشتراكات
           </p>
         </div>
         <div className="flex items-center gap-2">

@@ -336,17 +336,22 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
       totalCourses,
       totalLessons,
       approvedPayments,
+      approvedSubscriptionPayments,
       pendingReceiptsCount,
       recentTenants,
     ] = await Promise.all([
       prisma.tenant.count(),
       prisma.tenant.count({ where: { status: "ACTIVE" } }),
       prisma.tenant.count({ where: { status: "SUSPENDED" } }),
-      prisma.user.count({ where: { role: "STUDENT" } }),
-      prisma.user.count({ where: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } } }),
+      prisma.user.count({ where: { role: "STUDENT", deletedAt: null } }),
+      prisma.user.count({ where: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, deletedAt: null } }),
       prisma.course.count({ where: { deletedAt: null } }),
       prisma.lesson.count({ where: { deletedAt: null } }),
       prisma.paymentReceipt.aggregate({
+        where: { status: "APPROVED" },
+        _sum: { amount: true },
+      }),
+      prisma.subscriptionPayment.aggregate({
         where: { status: "APPROVED" },
         _sum: { amount: true },
       }),
@@ -359,7 +364,12 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
             where: { role: "TENANT_ADMIN" },
             select: { firstName: true, lastName: true, email: true },
           },
-          _count: { select: { users: true, courses: true } },
+          _count: {
+            select: {
+              users: { where: { role: "STUDENT", deletedAt: null } },
+              courses: { where: { deletedAt: null } },
+            },
+          },
         },
       }),
     ]);
@@ -374,6 +384,7 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
         totalCourses,
         totalLessons,
         totalRevenue: approvedPayments._sum.amount || 0,
+        totalSubscriptionRevenue: approvedSubscriptionPayments._sum.amount || 0,
         pendingReceiptsCount,
         recentTenants: recentTenants.map(sanitizeTenantSecrets),
       },
@@ -396,9 +407,13 @@ const buildMonthRanges = (count: number): { label: string; start: Date; end: Dat
   return ranges;
 };
 
-export const getPlatformReports = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const getPlatformReports = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const cacheKey = "admin:platform-reports";
+    // The dashboard refresh button appends ?fresh=1 to bypass the cache.
+    if (String(req.query.fresh || "") === "1") {
+      cacheDelete(cacheKey);
+    }
     const cached = cacheGet<any>(cacheKey);
     if (cached) {
       res.json(cached);
@@ -419,16 +434,24 @@ export const getPlatformReports = async (_req: Request, res: Response, next: Nex
     ] = await Promise.all([
       Promise.all(months.map((m) =>
         prisma.paymentReceipt.aggregate({
-          where: { status: "APPROVED", createdAt: { gte: m.start, lt: m.end } },
+          where: {
+            status: "APPROVED",
+            // Recognise revenue in the month the receipt was approved; receipts
+            // approved before reviewedAt existed fall back to their submission date.
+            OR: [
+              { reviewedAt: { gte: m.start, lt: m.end } },
+              { reviewedAt: null, createdAt: { gte: m.start, lt: m.end } },
+            ],
+          },
           _sum: { amount: true },
         })
       )),
       Promise.all(months.map((m) =>
-        prisma.user.count({ where: { role: "STUDENT", createdAt: { gte: m.start, lt: m.end } } })
+        prisma.user.count({ where: { role: "STUDENT", deletedAt: null, createdAt: { gte: m.start, lt: m.end } } })
       )),
       Promise.all(months.map((m) =>
         prisma.user.count({
-          where: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, createdAt: { gte: m.start, lt: m.end } },
+          where: { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, deletedAt: null, createdAt: { gte: m.start, lt: m.end } },
         })
       )),
       Promise.all(months.map((m) =>
@@ -455,12 +478,15 @@ export const getPlatformReports = async (_req: Request, res: Response, next: Nex
             subdomain: true,
             plan: true,
             status: true,
-            _count: { select: { users: true } },
+            _count: { select: { users: { where: { role: "STUDENT", deletedAt: null } } } },
           },
         })
       : [];
 
-    const totalRevenue = (await prisma.paymentReceipt.aggregate({
+    // The summary chip is labelled "last 6 months", so report that exact window
+    // and expose the all-time figure separately.
+    const totalRevenue = revenueByMonth.reduce((sum, row) => sum + Number(row._sum.amount || 0), 0);
+    const totalRevenueAllTime = (await prisma.paymentReceipt.aggregate({
       where: { status: "APPROVED" },
       _sum: { amount: true },
     }))._sum.amount || 0;
@@ -480,6 +506,7 @@ export const getPlatformReports = async (_req: Request, res: Response, next: Nex
           tenants: tenantsByMonth[i],
         })),
         totalRevenue: Number(totalRevenue),
+        totalRevenueAllTime: Number(totalRevenueAllTime),
         plansDistribution: Object.fromEntries(
           plansDistribution.map((p) => [p.plan, p._count._all])
         ),
@@ -520,7 +547,12 @@ export const getAllTenants = async (req: Request, res: Response, next: NextFunct
             where: { role: "TENANT_ADMIN" },
             select: { firstName: true, lastName: true, email: true, phone: true },
           },
-          _count: { select: { users: true, courses: true } },
+          _count: {
+            select: {
+              users: { where: { role: "STUDENT", deletedAt: null } },
+              courses: { where: { deletedAt: null } },
+            },
+          },
         },
       }),
       prisma.tenant.count(),

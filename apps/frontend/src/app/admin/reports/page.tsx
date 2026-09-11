@@ -28,6 +28,7 @@ interface MonthData {
 interface ReportData {
   months: MonthData[];
   totalRevenue: number;
+  totalRevenueAllTime: number;
   plansDistribution: Record<string, number>;
   transferSummary: {
     studentTransfers: Record<string, { count: number; amount: number }>;
@@ -54,7 +55,7 @@ export default function AdminReportsPage() {
   const fetchReports = async (quiet = false) => {
     if (!quiet) setLoading(true);
     try {
-      const res = await api.get("/admin/reports");
+      const res = await api.get(quiet ? "/admin/reports?fresh=1" : "/admin/reports");
       setData(res.data.reports);
     } catch (error) {
       console.error("Failed to fetch reports", error);
@@ -121,7 +122,9 @@ export default function AdminReportsPage() {
 
       {/* Summary strip (no boxes) */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-4 bg-surface border border-border-ui rounded-2xl py-4 px-5">
-        {statChip("إجمالي الإيرادات (آخر ٦ شهور)", `${formatMoney(data.totalRevenue)} ج.م`, "bg-success-500")}
+        {statChip("إيرادات آخر ٦ شهور", `${formatMoney(data.totalRevenue)} ج.م`, "bg-success-500")}
+        <span className="hidden sm:block w-px h-10 bg-border-ui"></span>
+        {statChip("الإيرادات الكلية", `${formatMoney(data.totalRevenueAllTime || 0)} ج.م`, "bg-success-500")}
         <span className="hidden sm:block w-px h-10 bg-border-ui"></span>
         {statChip("طلاب جدد", formatMoney(totalStudents), "bg-info-500")}
         <span className="hidden sm:block w-px h-10 bg-border-ui"></span>
