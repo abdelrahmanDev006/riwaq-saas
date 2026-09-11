@@ -88,7 +88,7 @@ if (typeof window !== 'undefined') {
               window.location.href = '/dashboard';
             }
           } else if (role === 'STUDENT') {
-            window.location.href = '/';
+            window.location.href = '/my-courses';
           }
         }
 

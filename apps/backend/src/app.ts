@@ -88,9 +88,10 @@ app.use(compression());
 app.use(cookieParser());
 app.use(csrfProtection);
 // One-release purge of legacy domain-wide auth cookies from pre-upgrade
-// deployments (they can shadow the new host-only cookies). Removal after the
-// old refresh-token lifetime (7 days) has elapsed is safe.
-if (!env.IS_EXPLICIT_DEV_OR_TEST) {
+// deployments (they can shadow the new host-only cookies). Only active while
+// COOKIE_DOMAIN is unset — if an operator explicitly configures a shared cookie
+// domain, those cookies are intentional and must never be purged here.
+if (!env.IS_EXPLICIT_DEV_OR_TEST && !env.COOKIE_DOMAIN) {
   app.use((req, res, next) => {
     if (
       req.path.startsWith("/api/v1/auth") ||

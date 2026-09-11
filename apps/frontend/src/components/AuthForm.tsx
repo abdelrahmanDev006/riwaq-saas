@@ -92,7 +92,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
             const sub = user.subdomain;
             window.location.href = sub ? tenantUrl(sub, "/dashboard") : "/dashboard";
           } else if (role === "STUDENT") {
-            window.location.href = "/";
+            window.location.href = "/my-courses";
           }
         })
         .catch(() => {
@@ -121,9 +121,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     return raw;
   };
 
-  const handoffPath = (handoffCode?: string) => {
-    if (!handoffCode) return `/dashboard`;
-    return `/dashboard?handoffCode=${handoffCode}`;
+  const handoffPath = (handoffCode?: string, role?: string) => {
+    const base = role === "STUDENT" ? "/my-courses" : "/dashboard";
+    if (!handoffCode) return base;
+    return `${base}?handoffCode=${handoffCode}`;
   };
 
   const finishAuth = (data: any) => {
@@ -141,19 +142,22 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       return;
     }
 
+    const isStudent = data.role === "STUDENT";
+
     if (!isTenantDomain) {
       if (data.subdomain) {
-        window.location.href = tenantUrl(data.subdomain, handoffPath(data.handoffCode));
+        window.location.href = tenantUrl(data.subdomain, handoffPath(data.handoffCode, data.role));
       } else if (data.role === "TENANT_ADMIN" || data.role === "INSTRUCTOR") {
         window.location.href = "/dashboard";
       } else {
-        window.location.href = "/";
+        window.location.href = isStudent ? "/my-courses" : "/";
       }
     } else {
       if (data.role === "TENANT_ADMIN" || data.role === "INSTRUCTOR") {
         window.location.href = "/dashboard";
       } else {
-        window.location.href = "/";
+        // Students land on their personal dashboard, not the academy landing page.
+        window.location.href = isStudent ? "/my-courses" : "/";
       }
     }
   };
