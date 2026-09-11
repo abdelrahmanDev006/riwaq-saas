@@ -139,7 +139,9 @@ export default function LessonViewerPage() {
       if (courseId && userProfile?.id) {
         try {
           localStorage.setItem(`riwaq_completed_${userProfile.id}_${courseId}`, JSON.stringify(updated));
-        } catch {}
+        } catch {
+          /* ignore storage error */
+        }
       }
       return updated;
     });
@@ -149,7 +151,7 @@ export default function LessonViewerPage() {
 
     setToastMessage(" أحسنت! أكملت تصفح هذا الدرس بنجاح وتم حفظ التقدم.");
     setTimeout(() => setToastMessage(null), 4000);
-  }, [currentLessonId, courseId, userProfile?.id]);
+  }, [currentLessonId, courseId, userProfile]);
 
   // Report watched time periodically so progress is saved server-side
   const handleWatchedProgress = useCallback((watchedSeconds: number) => {

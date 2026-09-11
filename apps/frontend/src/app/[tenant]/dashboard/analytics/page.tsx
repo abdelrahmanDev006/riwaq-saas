@@ -87,10 +87,10 @@ export default function AnalyticsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [planLocked, setPlanLocked] = useState<string | null>(null);
 
-  const fetchAnalytics = useCallback(async () => {
+  const fetchAnalytics = useCallback(async (force = false) => {
     try {
       const [analyticsRes, reviewsRes] = await Promise.all([
-        api.get("/tenant/analytics"),
+        api.get(force ? "/tenant/analytics?refresh=true" : "/tenant/analytics"),
         api.get("/courses/reviews").catch(() => ({ data: { reviews: [] } })),
       ]);
       setAnalytics(analyticsRes.data);
@@ -182,20 +182,26 @@ export default function AnalyticsPage() {
       sub: "إيصالات تنتظر الموافقة والتفعيل",
     },
     {
-      label: "الاشتراكات والطلاب النشطون",
+      label: "الاشتراكات المفعلة",
       value: (overview.activeEnrollments || 0).toLocaleString(),
-      suffix: "طالب",
-      badge: `+${overview.newStudentsThisMonth || 0} هذا الشهر`,
+      suffix: "اشتراك نشط",
+      badge: `+${overview.newStudentsThisMonth || 0} طالب جديد`,
       badgeClass: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20",
       icon: Users,
       iconBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20",
-      sub: "إجمالي الاشتراكات المفعلة حالياً",
+      sub: `${(overview.totalStudents || 0).toLocaleString()} طالب مسجل بالأكاديمية`,
     },
     {
-      label: "إجمالي ساعات المشاهدة",
-      value: (overview.totalWatchHours || 0).toLocaleString(),
-      suffix: "ساعة",
-      badge: `${(overview.totalWatchMinutes || 0).toLocaleString()} دقيقة`,
+      label: "إجمالي وقت المشاهدة",
+      value:
+        (overview.totalWatchHours || 0) >= 1
+          ? (overview.totalWatchHours || 0).toLocaleString()
+          : (overview.totalWatchMinutes || 0).toLocaleString(),
+      suffix: (overview.totalWatchHours || 0) >= 1 ? "ساعة" : "دقيقة",
+      badge:
+        (overview.totalWatchHours || 0) >= 1
+          ? `${(overview.totalWatchMinutes || 0).toLocaleString()} دقيقة`
+          : `${(overview.totalWatchHours || 0)} ساعة`,
       badgeClass: "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20",
       icon: Video,
       iconBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20",
@@ -245,7 +251,7 @@ export default function AnalyticsPage() {
         <button
           onClick={() => {
             setRefreshing(true);
-            fetchAnalytics();
+            fetchAnalytics(true);
           }}
           disabled={refreshing}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-hover hover:bg-border-ui active:scale-95 text-foreground text-xs font-black border border-border-ui shadow-2xs transition-all shrink-0 disabled:opacity-60"
@@ -532,8 +538,12 @@ export default function AnalyticsPage() {
                       ></div>
                     </div>
                     <span className="shrink-0">{c.completionRate || 0}% إنجاز</span>
-                    <span className="shrink-0 font-bold text-foreground">{c.students || 0} طالب</span>
-                    {c.ratingCount > 0 && <Stars rating={Math.round(c.ratingAvg)} size={11} />}
+                    <span className="shrink-0 font-bold text-foreground">
+                      {c.activeStudents ?? c.students ?? 0} طالب
+                    </span>
+                    {((c.ratingCount ?? 0) > 0 || (c.averageRating ?? c.ratingAvg) > 0) && (
+                      <Stars rating={Math.round(c.averageRating ?? c.ratingAvg ?? 0)} size={11} />
+                    )}
                   </div>
                 </div>
               </div>

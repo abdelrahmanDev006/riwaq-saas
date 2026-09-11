@@ -234,8 +234,9 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     }
 
     const cacheKey = `tenant:analytics:${tenantId}`;
+    const bypassCache = req.query.refresh === "true" || req.query.refresh === "1";
     const cached = cacheGet<any>(cacheKey);
-    if (cached) {
+    if (cached && !bypassCache) {
       res.json(cached);
       return;
     }
@@ -256,13 +257,13 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       prisma.user.count({ where: { tenantId, role: "STUDENT" } }),
       prisma.user.count({ where: { tenantId, role: "STUDENT", createdAt: { gte: monthStart } } }),
       prisma.course.count({ where: { tenantId, deletedAt: null } }),
-      prisma.enrollment.count({ where: { tenantId, status: "ACTIVE" } }),
+      prisma.enrollment.count({ where: { tenantId, status: "ACTIVE", student: { role: "STUDENT" } } }),
       prisma.paymentReceipt.aggregate({ where: { tenantId, status: "APPROVED" }, _sum: { amount: true } }),
       prisma.paymentReceipt.count({ where: { tenantId, status: "APPROVED" } }),
-      // Quiz pass rate (single aggregate)
+      // Quiz pass rate (single aggregate, student only)
       prisma.quizResult.groupBy({
         by: ["passed"],
-        where: { tenantId },
+        where: { tenantId, student: { role: "STUDENT" } },
         _count: { _all: true },
       }).then((groups) => {
         const total = groups.reduce((s, g) => s + g._count._all, 0);
@@ -276,7 +277,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
           select: {
             id: true, title: true,
             modules: { select: { lessons: { select: { id: true } } } },
-            _count: { select: { enrollments: { where: { status: "ACTIVE" } } } },
+            _count: { select: { enrollments: { where: { status: "ACTIVE", student: { role: "STUDENT" } } } } },
           },
         });
         const courseIds = courses.map((c) => c.id);
@@ -286,6 +287,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
               where: {
                 tenantId,
                 completed: true,
+                student: { role: "STUDENT" },
                 lesson: { module: { courseId: { in: courseIds } } },
               },
               _count: { _all: true },
@@ -317,8 +319,8 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
         });
       })(),
       // Monthly revenue (last 6 months, single query)
-      prisma.$queryRaw<{ month: Date; revenue: string | number }[]>`
-        SELECT date_trunc('month', "createdAt") AS month, COALESCE(SUM(amount), 0) AS revenue
+      prisma.$queryRaw<{ month: string; revenue: string | number }[]>`
+        SELECT to_char("createdAt", 'YYYY-MM') AS month, COALESCE(SUM(amount), 0)::numeric AS revenue
         FROM "PaymentReceipt"
         WHERE "tenantId" = ${tenantId} AND status = 'APPROVED' AND "createdAt" >= ${sixMonthsAgo}
         GROUP BY 1
@@ -326,24 +328,24 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       `.then((rows) => {
         const byMonth = new Map<string, number>();
         for (const row of rows) {
-          const d = new Date(row.month);
-          byMonth.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, Number(row.revenue));
+          byMonth.set(String(row.month), Number(row.revenue));
         }
         const months: { month: string; revenue: number }[] = [];
         for (let i = 5; i >= 0; i--) {
-          const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+          const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
           months.push({
-            month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
-            revenue: byMonth.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`) ?? 0,
+            month: key,
+            revenue: byMonth.get(key) ?? 0,
           });
         }
         return months;
       }),
-      // Total completed lessons across the academy (engagement)
-      prisma.lessonProgress.count({ where: { tenantId, completed: true } }),
-      // Total watched seconds across the academy
+      // Total completed lessons across the academy (engagement, student only)
+      prisma.lessonProgress.count({ where: { tenantId, completed: true, student: { role: "STUDENT" } } }),
+      // Total watched seconds across the academy (student only)
       prisma.lessonProgress.aggregate({
-        where: { tenantId },
+        where: { tenantId, student: { role: "STUDENT" } },
         _sum: { watchedSeconds: true },
       }),
       // Pending payments (amount waiting for review)
@@ -359,37 +361,38 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
         _count: { _all: true },
         _sum: { amount: true },
       }),
-      // Monthly enrollments (last 6 months, single query)
-      prisma.$queryRaw<{ month: Date; count: string | number }[]>`
-        SELECT date_trunc('month', "createdAt") AS month, COUNT(*)::int AS count
-        FROM "Enrollment"
-        WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${sixMonthsAgo}
+      // Monthly enrollments (last 6 months, single query, student only)
+      prisma.$queryRaw<{ month: string; count: string | number }[]>`
+        SELECT to_char(e."createdAt", 'YYYY-MM') AS month, COUNT(*)::int AS count
+        FROM "Enrollment" e
+        JOIN "User" u ON u.id = e."studentId"
+        WHERE e."tenantId" = ${tenantId} AND e."status" != 'CANCELLED' AND u."role" = 'STUDENT' AND e."createdAt" >= ${sixMonthsAgo}
         GROUP BY 1
         ORDER BY 1 ASC
       `.then((rows) => {
         const byMonth = new Map<string, number>();
         for (const row of rows) {
-          const d = new Date(row.month);
-          byMonth.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, Number(row.count));
+          byMonth.set(String(row.month), Number(row.count));
         }
         const months: { month: string; enrollments: number }[] = [];
         for (let i = 5; i >= 0; i--) {
-          const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+          const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
           months.push({
-            month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
-            enrollments: byMonth.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`) ?? 0,
+            month: key,
+            enrollments: byMonth.get(key) ?? 0,
           });
         }
         return months;
       }),
-      // Quiz attempts: average score + total attempts
+      // Quiz attempts: average score + total attempts (student only)
       prisma.quizResult.aggregate({
-        where: { tenantId },
+        where: { tenantId, student: { role: "STUDENT" } },
         _avg: { score: true },
         _count: { _all: true },
       }),
-      // Quizzes still needing manual grading
-      prisma.quizResult.count({ where: { tenantId, needsGrading: true } }),
+      // Quizzes still needing manual grading (student only)
+      prisma.quizResult.count({ where: { tenantId, needsGrading: true, student: { role: "STUDENT" } } }),
       // Review stats for the academy
       prisma.courseReview.aggregate({
         where: { tenantId },
@@ -408,20 +411,21 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
         where: { tenantId, status: "APPROVED" },
         _sum: { amount: true },
       }),
-      // Per-course active enrollments
+      // Per-course active enrollments (student only)
       prisma.enrollment.groupBy({
         by: ["courseId"],
-        where: { tenantId, status: "ACTIVE" },
+        where: { tenantId, status: "ACTIVE", student: { role: "STUDENT" } },
         _count: { _all: true },
       }),
-      // Per-course quiz totals + pass counts (raw, single query)
+      // Per-course quiz totals + pass counts (raw, single query, student only)
       prisma.$queryRaw<{ courseId: string | null; total: number; passed: number }[]>`
         SELECT m."courseId", COUNT(*)::int AS total, COUNT(*) FILTER (WHERE r.passed)::int AS passed
         FROM "QuizResult" r
         JOIN "Quiz" q ON q.id = r."quizId"
         JOIN "Lesson" l ON l.id = q."lessonId"
         JOIN "Module" m ON m.id = l."moduleId"
-        WHERE r."tenantId" = ${tenantId}
+        JOIN "User" u ON u.id = r."studentId"
+        WHERE r."tenantId" = ${tenantId} AND u."role" = 'STUDENT'
         GROUP BY m."courseId"
       `,
     ]);
@@ -457,16 +461,21 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       const q = quizByCourse.get(c.id);
       const progress = courseProgress.find((p) => p.id === c.id);
       const totalLessons = progress?.totalLessons ?? 0;
+      const enrolledStudents = enrollByCourse.get(c.id) ?? progress?.students ?? 0;
       const completedLessons = completedByCourse.get(c.id) ?? 0;
-      const completionRate = totalLessons > 0 ? Math.min(100, Math.round((completedLessons / (totalLessons * Math.max(progress?.students ?? 0, 1))) * 100)) : 0;
+      const completionRate = (totalLessons > 0 && enrolledStudents > 0)
+        ? Math.min(100, Math.round((completedLessons / (totalLessons * enrolledStudents)) * 100))
+        : 0;
       return {
         id: c.id,
         title: c.title,
         price: Number(c.price),
         revenue: revenueByCourse.get(c.id) ?? 0,
-        activeStudents: enrollByCourse.get(c.id) ?? 0,
+        activeStudents: enrolledStudents,
+        students: enrolledStudents,
         averageRating: Number(c.ratingAvg) || 0,
-        ratingCount: c.ratingCount,
+        ratingAvg: Number(c.ratingAvg) || 0,
+        ratingCount: c.ratingCount ?? 0,
         completionRate,
         totalLessons,
         completedLessons,
@@ -475,8 +484,10 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       };
     });
 
-    const topCourses = [...courses]
-      .sort((a, b) => b.revenue - a.revenue)
+    // Sort courses by revenue desc, then active students desc
+    courses.sort((a, b) => (b.revenue - a.revenue) || (b.activeStudents - a.activeStudents));
+
+    const topCourses = courses
       .slice(0, 5)
       .map((c) => ({ id: c.id, title: c.title, revenue: c.revenue }));
 
@@ -489,14 +500,19 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
 
     const result = {
       overview: {
-        totalStudents, newStudentsThisMonth, totalCourses, activeEnrollments,
+        totalStudents,
+        newStudentsThisMonth,
+        totalCourses,
+        activeEnrollments,
         totalRevenue: Number(totalRevenue._sum.amount || 0),
-        approvedPayments, quizPassRate,
+        approvedPayments,
+        quizPassRate,
         pendingPayments: pendingCount,
         pendingRevenue: Number(pendingPayments._sum.amount || 0),
         lessonCompletions,
         totalWatchHours,
         totalWatchMinutes,
+        academyTotalWatchedSeconds,
         quizAttempts: quizStats._count._all,
         averageScore: Math.round(quizStats._avg.score || 0),
         needsGrading: needsGradingCount,
