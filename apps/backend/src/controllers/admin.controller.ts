@@ -394,6 +394,21 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
   }
 };
 
+const RECEIPT_STATUSES = ["PENDING", "APPROVED", "REJECTED", "REFUNDED"] as const;
+
+const parseDateBound = (value: unknown, endOfDay = false): Date | undefined => {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const date = new Date(value.trim());
+  if (Number.isNaN(date.getTime())) return undefined;
+  if (endOfDay) date.setHours(23, 59, 59, 999);
+  return date;
+};
+
+const percentChange = (current: number, previous: number): number | null => {
+  if (previous === 0) return current === 0 ? 0 : null;
+  return Number((((current - previous) / previous) * 100).toFixed(1));
+};
+
 const ARABIC_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
 const buildMonthRanges = (count: number): { label: string; start: Date; end: Date }[] => {
@@ -407,9 +422,96 @@ const buildMonthRanges = (count: number): { label: string; start: Date; end: Dat
   return ranges;
 };
 
+export const getFinanceSummary = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const months = buildMonthRanges(6);
+
+    const approvedInRange = (start: Date, end: Date) => ({
+      status: "APPROVED" as const,
+      OR: [
+        { reviewedAt: { gte: start, lt: end } },
+        { reviewedAt: null, createdAt: { gte: start, lt: end } },
+      ],
+    });
+
+    const [
+      platformTotal,
+      platformThisMonth,
+      platformPrevMonth,
+      academiesTotal,
+      academiesThisMonth,
+      academiesPrevMonth,
+      studentPending,
+      subPending,
+      studentRejected,
+      subRejected,
+      studentApproved,
+      subApproved,
+      studentMonthly,
+      subMonthly,
+    ] = await Promise.all([
+      prisma.subscriptionPayment.aggregate({ where: { status: "APPROVED" }, _sum: { amount: true } }),
+      prisma.subscriptionPayment.aggregate({ where: approvedInRange(thisMonthStart, nextMonthStart), _sum: { amount: true } }),
+      prisma.subscriptionPayment.aggregate({ where: approvedInRange(prevMonthStart, thisMonthStart), _sum: { amount: true } }),
+      prisma.paymentReceipt.aggregate({ where: { status: "APPROVED" }, _sum: { amount: true } }),
+      prisma.paymentReceipt.aggregate({ where: approvedInRange(thisMonthStart, nextMonthStart), _sum: { amount: true } }),
+      prisma.paymentReceipt.aggregate({ where: approvedInRange(prevMonthStart, thisMonthStart), _sum: { amount: true } }),
+      prisma.paymentReceipt.count({ where: { status: "PENDING" } }),
+      prisma.subscriptionPayment.count({ where: { status: "PENDING" } }),
+      prisma.paymentReceipt.count({ where: { status: "REJECTED" } }),
+      prisma.subscriptionPayment.count({ where: { status: "REJECTED" } }),
+      prisma.paymentReceipt.count({ where: { status: "APPROVED" } }),
+      prisma.subscriptionPayment.count({ where: { status: "APPROVED" } }),
+      Promise.all(months.map((m) => prisma.paymentReceipt.aggregate({ where: approvedInRange(m.start, m.end), _sum: { amount: true } }))),
+      Promise.all(months.map((m) => prisma.subscriptionPayment.aggregate({ where: approvedInRange(m.start, m.end), _sum: { amount: true } }))),
+    ]);
+
+    const amountOf = (row: { _sum: { amount: unknown } }) => Number(row._sum.amount || 0);
+    const platformThis = amountOf(platformThisMonth);
+    const platformPrev = amountOf(platformPrevMonth);
+    const academiesThis = amountOf(academiesThisMonth);
+    const academiesPrev = amountOf(academiesPrevMonth);
+
+    res.json({
+      summary: {
+        platform: {
+          total: amountOf(platformTotal),
+          thisMonth: platformThis,
+          lastMonth: platformPrev,
+          changePercent: percentChange(platformThis, platformPrev),
+          approvedCount: subApproved,
+          pendingCount: subPending,
+          rejectedCount: subRejected,
+        },
+        academies: {
+          total: amountOf(academiesTotal),
+          thisMonth: academiesThis,
+          lastMonth: academiesPrev,
+          changePercent: percentChange(academiesThis, academiesPrev),
+          approvedCount: studentApproved,
+          pendingCount: studentPending,
+          rejectedCount: studentRejected,
+        },
+        months: months.map((m, i) => ({
+          label: m.label,
+          platform: amountOf(subMonthly[i]),
+          academies: amountOf(studentMonthly[i]),
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getPlatformReports = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const cacheKey = "admin:platform-reports";
+    const monthsCount = [3, 6, 12].includes(Number(req.query.months)) ? Number(req.query.months) : 6;
+    const cacheKey = `admin:platform-reports:${monthsCount}`;
     // The dashboard refresh button appends ?fresh=1 to bypass the cache.
     if (String(req.query.fresh || "") === "1") {
       cacheDelete(cacheKey);
@@ -420,10 +522,11 @@ export const getPlatformReports = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const months = buildMonthRanges(6);
+    const months = buildMonthRanges(monthsCount);
 
     const [
       revenueByMonth,
+      subscriptionByMonth,
       studentsByMonth,
       teachersByMonth,
       tenantsByMonth,
@@ -438,6 +541,18 @@ export const getPlatformReports = async (req: Request, res: Response, next: Next
             status: "APPROVED",
             // Recognise revenue in the month the receipt was approved; receipts
             // approved before reviewedAt existed fall back to their submission date.
+            OR: [
+              { reviewedAt: { gte: m.start, lt: m.end } },
+              { reviewedAt: null, createdAt: { gte: m.start, lt: m.end } },
+            ],
+          },
+          _sum: { amount: true },
+        })
+      )),
+      Promise.all(months.map((m) =>
+        prisma.subscriptionPayment.aggregate({
+          where: {
+            status: "APPROVED",
             OR: [
               { reviewedAt: { gte: m.start, lt: m.end } },
               { reviewedAt: null, createdAt: { gte: m.start, lt: m.end } },
@@ -491,6 +606,16 @@ export const getPlatformReports = async (req: Request, res: Response, next: Next
       _sum: { amount: true },
     }))._sum.amount || 0;
 
+    // Platform subscription revenue (paid by academies to the platform).
+    const totalSubscriptionRevenue = subscriptionByMonth.reduce(
+      (sum, row) => sum + Number(row._sum.amount || 0),
+      0
+    );
+    const totalSubscriptionRevenueAllTime = (await prisma.subscriptionPayment.aggregate({
+      where: { status: "APPROVED" },
+      _sum: { amount: true },
+    }))._sum.amount || 0;
+
     const toStatusMap = <T extends { status: string; _count: { _all: number }; _sum: { amount: unknown } | null }>(
       rows: T[]
     ) =>
@@ -501,12 +626,15 @@ export const getPlatformReports = async (req: Request, res: Response, next: Next
         months: months.map((m, i) => ({
           label: m.label,
           revenue: Number(revenueByMonth[i]._sum.amount || 0),
+          subscriptionRevenue: Number(subscriptionByMonth[i]._sum.amount || 0),
           students: studentsByMonth[i],
           teachers: teachersByMonth[i],
           tenants: tenantsByMonth[i],
         })),
         totalRevenue: Number(totalRevenue),
         totalRevenueAllTime: Number(totalRevenueAllTime),
+        totalSubscriptionRevenue: Number(totalSubscriptionRevenue),
+        totalSubscriptionRevenueAllTime: Number(totalSubscriptionRevenueAllTime),
         plansDistribution: Object.fromEntries(
           plansDistribution.map((p) => [p.plan, p._count._all])
         ),
@@ -909,23 +1037,46 @@ export const impersonateTeacher = async (req: Request, res: Response, next: Next
 export const getAllPlatformPayments = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { page, limit, offset } = getPagination(req, 50, 100);
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const from = parseDateBound(req.query.from);
+    const to = parseDateBound(req.query.to, true);
+    const isExport = String(req.query.export || "") === "1";
 
+    const where: Record<string, unknown> = {};
+    if (status && (RECEIPT_STATUSES as readonly string[]).includes(status)) where.status = status;
+    if (from || to) where.createdAt = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
+    if (q) {
+      where.OR = [
+        { student: { firstName: { contains: q, mode: "insensitive" } } },
+        { student: { lastName: { contains: q, mode: "insensitive" } } },
+        { student: { email: { contains: q, mode: "insensitive" } } },
+        { tenant: { name: { contains: q, mode: "insensitive" } } },
+        { tenant: { subdomain: { contains: q, mode: "insensitive" } } },
+        { course: { title: { contains: q, mode: "insensitive" } } },
+        { senderPhone: { contains: q } },
+        { referenceNumber: { contains: q } },
+      ];
+    }
+
+    const EXPORT_CAP = 2000;
     const [receipts, total] = await Promise.all([
       prisma.paymentReceipt.findMany({
+        where,
         orderBy: { createdAt: "desc" },
-        skip: offset,
-        take: limit,
+        skip: isExport ? 0 : offset,
+        take: isExport ? EXPORT_CAP : limit,
         include: {
           student: { select: { id: true, firstName: true, lastName: true, email: true } },
           course: { select: { id: true, title: true, price: true } },
           tenant: { select: { id: true, name: true, subdomain: true } },
         },
       }),
-      prisma.paymentReceipt.count(),
+      prisma.paymentReceipt.count({ where }),
     ]);
 
     const presignedReceipts = await Promise.all(receipts.map((receipt) => withPresignedReceipt(receipt)));
-    res.json({ receipts: presignedReceipts, meta: paginationMeta(page, limit, total) });
+    res.json({ receipts: presignedReceipts, meta: paginationMeta(page, limit, total), exported: isExport });
   } catch (error) {
     next(error);
   }
@@ -1023,27 +1174,41 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
 export const getPendingSubscriptions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { page, limit, offset } = getPagination(req, 50, 100);
-    const { status } = req.query;
-    
-    const whereClause = status ? { status: String(status) as any } : {};
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const from = parseDateBound(req.query.from);
+    const to = parseDateBound(req.query.to, true);
+    const isExport = String(req.query.export || "") === "1";
 
+    const where: Record<string, unknown> = {};
+    if (status && (RECEIPT_STATUSES as readonly string[]).includes(status)) where.status = status;
+    if (from || to) where.createdAt = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
+    if (q) {
+      where.OR = [
+        { subscription: { tenant: { name: { contains: q, mode: "insensitive" } } } },
+        { subscription: { tenant: { subdomain: { contains: q, mode: "insensitive" } } } },
+        { senderPhone: { contains: q } },
+      ];
+    }
+
+    const EXPORT_CAP = 2000;
     const [subscriptions, total] = await Promise.all([
       prisma.subscriptionPayment.findMany({
-        where: whereClause,
+        where,
         orderBy: { createdAt: "desc" },
-        skip: offset,
-        take: limit,
+        skip: isExport ? 0 : offset,
+        take: isExport ? EXPORT_CAP : limit,
         include: {
           subscription: {
             select: { id: true, plan: true, status: true, tenant: { select: { id: true, name: true, subdomain: true, plan: true } } }
           }
         }
       }),
-      prisma.subscriptionPayment.count({ where: whereClause })
+      prisma.subscriptionPayment.count({ where })
     ]);
 
     const presignedSubscriptions = await Promise.all(subscriptions.map((subscription) => withPresignedReceipt(subscription)));
-    res.json({ subscriptions: presignedSubscriptions, meta: paginationMeta(page, limit, total) });
+    res.json({ subscriptions: presignedSubscriptions, meta: paginationMeta(page, limit, total), exported: isExport });
   } catch (error) {
     next(error);
   }

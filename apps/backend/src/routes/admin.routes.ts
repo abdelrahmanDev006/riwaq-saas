@@ -14,6 +14,7 @@ import {
   impersonateTeacher,
   getAllPlatformPayments,
   updatePlatformPaymentStatus,
+  getFinanceSummary,
   getPendingSubscriptions,
   approveSubscriptionPayment,
   rejectSubscriptionPayment,
@@ -43,6 +44,7 @@ router.post("/logout", logoutSuperAdmin);
 
 router.get("/metrics", getPlatformMetrics);
 router.get("/reports", getPlatformReports);
+router.get("/finance/summary", getFinanceSummary);
 router.get("/tenants", getAllTenants);
 router.get("/payments", getAllPlatformPayments);
 router.get("/subscriptions", getPendingSubscriptions);
