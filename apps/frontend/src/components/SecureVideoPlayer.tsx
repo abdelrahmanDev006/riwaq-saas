@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 
 interface SecureVideoPlayerProps {
   src: string;
-  onEnded?: () => void;
+  onEnded?: (duration?: number) => void;
   onProgress?: (watchedSeconds: number) => void;
   studentName?: string;
   studentPhone?: string;
@@ -56,10 +56,19 @@ export default function SecureVideoPlayer({
   const lastProgressReported = useRef(0);
   const currentTimeRef = useRef(0);
   const onProgressRef = useRef(onProgress);
+  const onEndedRef = useRef(onEnded);
   const ytIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState<boolean>(false);
   const speedMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
+
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
 
   // Close speed popup when clicking outside
   useEffect(() => {
@@ -107,28 +116,27 @@ export default function SecureVideoPlayer({
   const uniquePlayerId = `yt_player_${rawId.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
   const flushProgress = useCallback((t?: number) => {
-    const target = typeof t === "number" ? t : currentTime;
-    if (onProgress && target > 0 && Math.abs(target - lastProgressReported.current) >= 2) {
+    const target = Math.floor(typeof t === "number" ? t : currentTimeRef.current);
+    if (onProgressRef.current && target > 0 && Math.abs(target - lastProgressReported.current) >= 1) {
       lastProgressReported.current = target;
-      onProgress(Math.floor(target));
+      onProgressRef.current(target);
     }
-  }, [currentTime, onProgress]);
+  }, []);
 
   const handleTimeUpdate = useCallback((t: number) => {
     currentTimeRef.current = t;
     setCurrentTime(t);
-    // Report at most every 15 seconds.
-    if (onProgress && t - lastProgressReported.current >= 15) {
-      lastProgressReported.current = t;
-      onProgress(Math.floor(t));
-    }
-  }, [onProgress]);
 
-  // Keep the latest callback in a ref so the unmount cleanup below can run
-  // exactly once instead of re-running (and re-reporting) on every timeupdate.
-  useEffect(() => {
-    onProgressRef.current = onProgress;
-  }, [onProgress]);
+    const floored = Math.floor(t);
+    const lastReported = lastProgressReported.current;
+    // Report at 5s initially, then every 10s of forward playback
+    if (onProgressRef.current && floored > 0) {
+      if ((lastReported === 0 && floored >= 5) || (floored - lastReported >= 10)) {
+        lastProgressReported.current = floored;
+        onProgressRef.current(floored);
+      }
+    }
+  }, []);
 
   // Flush progress once when the player unmounts.
   useEffect(() => {
@@ -215,6 +223,14 @@ export default function SecureVideoPlayer({
           ytPlayerRef.current.destroy();
         }
 
+        let targetEl = document.getElementById(uniquePlayerId);
+        if (!targetEl && ytContainerRef.current) {
+          targetEl = document.createElement("div");
+          targetEl.id = uniquePlayerId;
+          targetEl.className = "w-full h-full pointer-events-none scale-105";
+          ytContainerRef.current.appendChild(targetEl);
+        }
+
         ytPlayerRef.current = new window.YT.Player(uniquePlayerId, {
           videoId: youTubeId,
           playerVars: {
@@ -253,19 +269,22 @@ export default function SecureVideoPlayer({
                 setIsPlaying(false);
                 try {
                   const curr = event.target.getCurrentTime();
-                  if (typeof curr === "number") flushProgress(curr);
+                  if (typeof curr === "number" && curr > 0) flushProgress(curr);
                 } catch (e) {
                   void e;
                 }
               } else if (event.data === 0) {
                 setIsPlaying(false);
+                let dur = 0;
                 try {
                   const curr = event.target.getCurrentTime();
-                  if (typeof curr === "number") flushProgress(curr);
+                  const total = event.target.getDuration();
+                  dur = total || curr || 0;
+                  if (typeof curr === "number" && curr > 0) flushProgress(curr);
                 } catch (e) {
                   void e;
                 }
-                if (onEnded) onEnded();
+                if (onEndedRef.current) onEndedRef.current(Math.floor(dur));
               }
             },
             onError: () => {
@@ -329,8 +348,7 @@ export default function SecureVideoPlayer({
         }
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isYouTube, youTubeId, handleTimeUpdate, onEnded]);
+  }, [isYouTube, youTubeId, handleTimeUpdate]);
 
   const triggerSecurityShield = (reason: string) => {
     if (isYouTube && ytPlayerRef.current?.pauseVideo) {
@@ -609,8 +627,9 @@ export default function SecureVideoPlayer({
           controlsList="nodownload nofullscreen noremoteplayback"
           onContextMenu={(e) => e.preventDefault()}
           onEnded={() => {
+            const finalTime = videoRef.current?.duration || videoRef.current?.currentTime || 0;
             if (videoRef.current) flushProgress(videoRef.current.currentTime);
-            if (onEnded) onEnded();
+            if (onEndedRef.current) onEndedRef.current(Math.floor(finalTime));
           }}
           onPlay={() => { setIsPlaying(true); showControlsTemporarily(); }}
           onPause={(e) => {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import api, { clearLocalSession, isAuthenticated } from "@/lib/api";
+import api, { clearLocalSession } from "@/lib/api";
 import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import NotificationBell from "./NotificationBell";
@@ -40,14 +40,16 @@ export default function TenantHeader({
     }
 
     const loadUser = () => {
-      if (!isAuthenticated()) {
-        setIsLoggedIn(false);
-        setRole(null);
-        setName(null);
-        setStudentCode(null);
-        setAvatarUrl(null);
-        setIsSuspended(false);
-        return;
+      if (typeof window !== "undefined" && window.location.search.includes("handoffCode")) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("handoffCode");
+          const remainingQuery = url.searchParams.toString();
+          const cleanPath = url.pathname + (remainingQuery ? `?${remainingQuery}` : "");
+          window.history.replaceState({}, document.title, cleanPath);
+        } catch {
+          // Ignore URL cleanup error
+        }
       }
 
       api.get("/auth/me")
@@ -74,6 +76,9 @@ export default function TenantHeader({
           setIsSuspended(!!user.isSuspended);
           localStorage.setItem("riwaq_role", user.role);
           localStorage.setItem("riwaq_name", user.firstName || "");
+          if (user.subdomain) {
+            localStorage.setItem("riwaq_subdomain", user.subdomain);
+          }
         })
         .catch(() => {
           setIsLoggedIn(false);

@@ -290,7 +290,7 @@ export const googleOAuthCallback = async (req: Request, res: Response, next: Nex
         return;
       }
 
-      // Students land directly on their academy's storefront without any intermediate login page hop
+      // Students land directly on their academy's home page without any intermediate login page hop
       if (user.role === "STUDENT" && effectiveSubdomain) {
         const host = isLocal ? `${effectiveSubdomain}.${rootDomain}${portSuffix}` : `${effectiveSubdomain}.${rootDomain}`;
         const target = `${proto}//${host}/?handoffCode=${handoffCode}`;

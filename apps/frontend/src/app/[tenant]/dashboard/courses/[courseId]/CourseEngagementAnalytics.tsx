@@ -59,6 +59,35 @@ interface CourseAnalyticsData {
   students: StudentProgress[];
 }
 
+function formatWatchTimeKPI(seconds: number) {
+  if (!seconds || seconds <= 0) {
+    return { value: "0", unit: "دقيقة", subtitle: "لم تبدأ المشاهدة بعد" };
+  }
+  if (seconds < 60) {
+    return { value: `${seconds}`, unit: "ثانية", subtitle: "أقل من دقيقة" };
+  }
+  const hours = seconds / 3600;
+  if (hours >= 1) {
+    const roundedHours = Number(hours.toFixed(1));
+    const mins = Math.round(seconds / 60);
+    return { value: `${roundedHours}`, unit: "ساعة", subtitle: `(${mins.toLocaleString("ar-EG")} دقيقة إجمالية)` };
+  }
+  const minutes = Math.round(seconds / 60);
+  return { value: `${minutes}`, unit: "دقيقة", subtitle: `${seconds.toLocaleString("ar-EG")} ثانية إجمالية` };
+}
+
+function formatCompactWatchTime(seconds: number) {
+  if (!seconds || seconds <= 0) return "0 دقيقة";
+  if (seconds < 60) return `${seconds} ثانية`;
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remSec = seconds % 60;
+  if (hours > 0) {
+    return minutes > 0 ? `${hours} س و ${minutes} د` : `${hours} ساعة`;
+  }
+  return remSec > 0 ? `${minutes} د و ${remSec} ث` : `${minutes} دقيقة`;
+}
+
 export default function CourseEngagementAnalytics({ courseId }: { courseId: string }) {
   const [data, setData] = useState<CourseAnalyticsData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -245,14 +274,14 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي وقت المشاهدة</p>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="text-2xl font-black text-slate-900 dark:text-white">
-                {summary.totalWatchedHours >= 1 ? summary.totalWatchedHours : summary.totalWatchedMinutes}
+                {formatWatchTimeKPI(summary.totalWatchedSeconds).value}
               </span>
               <span className="text-xs font-bold text-slate-400">
-                {summary.totalWatchedHours >= 1 ? "ساعة" : "دقيقة"}
+                {formatWatchTimeKPI(summary.totalWatchedSeconds).unit}
               </span>
             </div>
             <p className="text-[10px] text-slate-400 mt-0.5">
-              ({summary.totalWatchedMinutes.toLocaleString("ar-EG")} دقيقة إجمالية)
+              {formatWatchTimeKPI(summary.totalWatchedSeconds).subtitle}
             </p>
           </div>
         </div>
@@ -265,10 +294,16 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
           <div>
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400">متوسط وقت الطالب</p>
             <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">{summary.avgWatchedMinutesPerStudent}</span>
-              <span className="text-xs font-bold text-slate-400">دقيقة</span>
+              <span className="text-2xl font-black text-slate-900 dark:text-white">
+                {formatWatchTimeKPI(summary.avgWatchedSecondsPerStudent).value}
+              </span>
+              <span className="text-xs font-bold text-slate-400">
+                {formatWatchTimeKPI(summary.avgWatchedSecondsPerStudent).unit}
+              </span>
             </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">لكل طالب بدأ الكورس</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">
+              {summary.uniqueViewers > 0 ? "لكل طالب بدأ المشاهدة" : "لم تبدأ مشاهدات بعد"}
+            </p>
           </div>
         </div>
 
@@ -349,8 +384,7 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                   <div className="text-center min-w-[80px]">
                     <p className="text-[10px] font-bold text-slate-400">وقت المشاهدة</p>
                     <p className="text-sm font-black text-primary-600 dark:text-primary-400 mt-0.5">
-                      {lesson.totalWatchedMinutes}{" "}
-                      <span className="text-[10px] font-normal text-slate-400">دقيقة</span>
+                      {formatCompactWatchTime(lesson.totalWatchedSeconds)}
                     </p>
                   </div>
 
@@ -477,9 +511,8 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                     {/* Watched Minutes */}
                     <td className="py-3.5 px-3 text-center">
                       <span className="font-black text-primary-600 dark:text-primary-400 font-mono text-sm">
-                        {s.totalWatchedMinutes}
+                        {formatCompactWatchTime(s.totalWatchedSeconds)}
                       </span>
-                      <span className="text-[10px] text-slate-400 mr-1 font-bold">دقيقة</span>
                     </td>
 
                     {/* Completed Lessons */}

@@ -45,9 +45,19 @@ export const clearLocalSession = (admin = false): void => {
     localStorage.removeItem("riwaq_admin_role");
     localStorage.removeItem("riwaq_admin_token");
   }
-  // Auth cookies are httpOnly and can only be cleared by the server (logout).
-  // JS-side document.cookie writes for them were a no-op at best and could
-  // destroy a non-httpOnly cookie that happened to share the name.
+  // Clean up any cached course progress and ratings to prevent data bleed across accounts
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith("riwaq_completed_") || key.startsWith("riwaq_rating_"))) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Ignore storage errors
+  }
 };
 
 // --- Cross-Subdomain Token Handoff (secure code exchange) ---
@@ -67,6 +77,7 @@ if (typeof window !== 'undefined') {
         if (res.data?.role) localStorage.setItem('riwaq_role', res.data.role);
         if (res.data?.firstName) localStorage.setItem('riwaq_name', res.data.firstName);
         if (res.data?.subdomain) localStorage.setItem('riwaq_subdomain', res.data.subdomain);
+        window.dispatchEvent(new Event("riwaq_profile_updated"));
 
         const currentPath = window.location.pathname;
         if (currentPath.endsWith('/login') || currentPath.endsWith('/register')) {
@@ -88,7 +99,7 @@ if (typeof window !== 'undefined') {
               window.location.href = '/dashboard';
             }
           } else if (role === 'STUDENT') {
-            window.location.href = '/my-courses';
+            window.location.href = '/';
           }
         }
 

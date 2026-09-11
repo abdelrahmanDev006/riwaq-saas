@@ -92,7 +92,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
             const sub = user.subdomain;
             window.location.href = sub ? tenantUrl(sub, "/dashboard") : "/dashboard";
           } else if (role === "STUDENT") {
-            window.location.href = "/my-courses";
+            window.location.href = "/";
           }
         })
         .catch(() => {
@@ -122,7 +122,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   };
 
   const handoffPath = (handoffCode?: string, role?: string) => {
-    const base = role === "STUDENT" ? "/my-courses" : "/dashboard";
+    const base = role === "STUDENT" ? "/" : "/dashboard";
     if (!handoffCode) return base;
     return `${base}?handoffCode=${handoffCode}`;
   };
@@ -150,14 +150,13 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       } else if (data.role === "TENANT_ADMIN" || data.role === "INSTRUCTOR") {
         window.location.href = "/dashboard";
       } else {
-        window.location.href = isStudent ? "/my-courses" : "/";
+        window.location.href = "/";
       }
     } else {
       if (data.role === "TENANT_ADMIN" || data.role === "INSTRUCTOR") {
         window.location.href = "/dashboard";
       } else {
-        // Students land on their personal dashboard, not the academy landing page.
-        window.location.href = isStudent ? "/my-courses" : "/";
+        window.location.href = "/";
       }
     }
   };

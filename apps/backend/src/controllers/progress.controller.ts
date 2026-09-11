@@ -13,6 +13,12 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
       return;
     }
 
+    // Teachers and admins preview content; only students track course progress
+    if (req.user?.role && req.user.role !== "STUDENT") {
+      res.json({ progress: null });
+      return;
+    }
+
     const id = tenantId;
     const sid = studentId;
 
@@ -39,6 +45,13 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
       }
     }
 
+    const existing = await prisma.lessonProgress.findUnique({
+      where: { studentId_lessonId: { studentId: sid, lessonId } },
+      select: { watchedSeconds: true },
+    });
+
+    const finalWatchedSeconds = Math.max(existing?.watchedSeconds || 0, watchedSeconds);
+
     const progress = await prisma.lessonProgress.upsert({
       where: { studentId_lessonId: { studentId: sid, lessonId } },
       create: {
@@ -47,12 +60,12 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
         tenantId: id,
         completed: true,
         completedAt: new Date(),
-        watchedSeconds,
+        watchedSeconds: finalWatchedSeconds,
       },
       update: {
         completed: true,
         completedAt: new Date(),
-        watchedSeconds: watchedSeconds > 0 ? watchedSeconds : undefined,
+        watchedSeconds: finalWatchedSeconds > 0 ? finalWatchedSeconds : undefined,
       },
     });
 
@@ -76,6 +89,12 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
 
     if (!studentId || !lessonId || !tenantId || typeof tenantId !== "string") {
       res.status(400).json({ error: "بيانات غير مكتملة." });
+      return;
+    }
+
+    // Teachers and admins preview content; only students track course progress
+    if (req.user?.role && req.user.role !== "STUDENT") {
+      res.json({ progress: null });
       return;
     }
 
@@ -108,8 +127,15 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
       }
     }
 
+    const existing = await prisma.lessonProgress.findUnique({
+      where: { studentId_lessonId: { studentId, lessonId } },
+      select: { watchedSeconds: true },
+    });
+
+    const newWatchedSeconds = Math.max(existing?.watchedSeconds || 0, watchedSeconds);
+
     // Kept deliberately light (single upsert, no aggregates): this endpoint is
-    // called repeatedly during playback (every ~15s), unlike markLessonComplete.
+    // called repeatedly during playback (every ~10s), unlike markLessonComplete.
     const progress = await prisma.lessonProgress.upsert({
       where: { studentId_lessonId: { studentId, lessonId } },
       create: {
@@ -117,10 +143,10 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
         lessonId,
         tenantId,
         completed: false,
-        watchedSeconds,
+        watchedSeconds: newWatchedSeconds,
       },
       update: {
-        watchedSeconds: watchedSeconds > 0 ? watchedSeconds : undefined,
+        watchedSeconds: newWatchedSeconds > 0 ? newWatchedSeconds : undefined,
       },
     });
 

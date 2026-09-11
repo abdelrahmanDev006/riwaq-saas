@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
@@ -45,20 +45,6 @@ export default function LessonViewerPage() {
         setCurrentLessonId(resolvedLessonId);
         setCourseId(resolvedCourseId);
 
-        // Load completed lessons from localStorage
-        const savedCompleted = localStorage.getItem(`riwaq_completed_${resolvedCourseId}`);
-        const completedList: string[] = savedCompleted ? JSON.parse(savedCompleted) : [];
-        setCompletedLessonIds(completedList);
-
-        // Load saved rating from localStorage
-        const savedRating = localStorage.getItem(`riwaq_rating_${resolvedCourseId}`);
-        if (savedRating) {
-          const parsed = JSON.parse(savedRating);
-          setUserRating(parsed.rating || 5);
-          setReviewComment(parsed.comment || "");
-          setRatingSubmitted(true);
-        }
-
         // Independent data is fetched in parallel:
         // progress, profile (watermark), curriculum and the secure stream URL.
         const [progressRes, meRes, courseRes, streamRes] = await Promise.allSettled([
@@ -68,19 +54,30 @@ export default function LessonViewerPage() {
           api.get(`/lessons/${resolvedLessonId}/stream-url`),
         ]);
 
+        if (meRes.status === "fulfilled" && meRes.value.data?.user) {
+          setUserProfile(meRes.value.data.user);
+          // Load user-scoped saved rating if present
+          try {
+            const currentUid = meRes.value.data.user.id;
+            const savedRating = localStorage.getItem(`riwaq_rating_${currentUid}_${resolvedCourseId}`);
+            if (savedRating) {
+              const parsed = JSON.parse(savedRating);
+              setUserRating(parsed.rating || 5);
+              setReviewComment(parsed.comment || "");
+              setRatingSubmitted(true);
+            }
+          } catch {
+            // Ignore rating parse error
+          }
+        }
+
+        // Server is the sole authority for lesson progress. Never merge with stale
+        // local storage from previous sessions or accounts.
         if (progressRes.status === "fulfilled" && progressRes.value.data?.progress) {
           const serverCompleted: string[] = progressRes.value.data.progress
             .filter((p: any) => p.completed)
             .map((p: any) => p.lessonId);
-          const merged = [...new Set([...completedList, ...serverCompleted])];
-          setCompletedLessonIds(merged);
-          if (resolvedCourseId) {
-            localStorage.setItem(`riwaq_completed_${resolvedCourseId}`, JSON.stringify(merged));
-          }
-        }
-
-        if (meRes.status === "fulfilled" && meRes.value.data?.user) {
-          setUserProfile(meRes.value.data.user);
+          setCompletedLessonIds(serverCompleted);
         }
 
         if (courseRes.status === "fulfilled" && courseRes.value.data?.course) {
@@ -133,27 +130,32 @@ export default function LessonViewerPage() {
   const progressPercentage = totalLessonsCount > 0 ? Math.min(100, Math.round((completedCount / totalLessonsCount) * 100)) : 0;
 
   // Handle Video Completion Event (When video actually ends)
-  const handleVideoEnded = () => {
-    if (!currentLessonId || completedLessonIds.includes(currentLessonId)) return;
+  const handleVideoEnded = useCallback((duration?: number) => {
+    if (!currentLessonId) return;
 
-    const updated = [...completedLessonIds, currentLessonId];
-    setCompletedLessonIds(updated);
-    if (courseId) {
-      localStorage.setItem(`riwaq_completed_${courseId}`, JSON.stringify(updated));
-    }
+    setCompletedLessonIds((prev) => {
+      if (prev.includes(currentLessonId)) return prev;
+      const updated = [...prev, currentLessonId];
+      if (courseId && userProfile?.id) {
+        try {
+          localStorage.setItem(`riwaq_completed_${userProfile.id}_${courseId}`, JSON.stringify(updated));
+        } catch {}
+      }
+      return updated;
+    });
 
-    api.post(`/progress/lessons/${currentLessonId}/complete`, { watchedSeconds: 0 }).catch(() => {});
+    const seconds = typeof duration === "number" && duration > 0 ? duration : 0;
+    api.post(`/progress/lessons/${currentLessonId}/complete`, { watchedSeconds: seconds }).catch(() => {});
 
     setToastMessage(" أحسنت! أكملت تصفح هذا الدرس بنجاح وتم حفظ التقدم.");
     setTimeout(() => setToastMessage(null), 4000);
-  };
+  }, [currentLessonId, courseId, userProfile?.id]);
 
-  // Report watched time periodically (every ~15s of playback) so progress is
-  // saved server-side even if the student never finishes the video.
-  const handleWatchedProgress = (watchedSeconds: number) => {
+  // Report watched time periodically so progress is saved server-side
+  const handleWatchedProgress = useCallback((watchedSeconds: number) => {
     if (!currentLessonId) return;
     api.post(`/progress/lessons/${currentLessonId}/watch`, { watchedSeconds }).catch(() => {});
-  };
+  }, [currentLessonId]);
 
   // Toggle Lesson Completion
   const toggleLessonCompletion = (lId: string, e: React.MouseEvent) => {
@@ -173,8 +175,8 @@ export default function LessonViewerPage() {
     }
 
     setCompletedLessonIds(updated);
-    if (courseId) {
-      localStorage.setItem(`riwaq_completed_${courseId}`, JSON.stringify(updated));
+    if (courseId && userProfile?.id) {
+      localStorage.setItem(`riwaq_completed_${userProfile.id}_${courseId}`, JSON.stringify(updated));
     }
   };
 
@@ -191,8 +193,8 @@ export default function LessonViewerPage() {
       }
 
       const ratingObj = { rating: userRating, comment: reviewComment, date: new Date().toISOString() };
-      if (courseId) {
-        localStorage.setItem(`riwaq_rating_${courseId}`, JSON.stringify(ratingObj));
+      if (courseId && userProfile?.id) {
+        localStorage.setItem(`riwaq_rating_${userProfile.id}_${courseId}`, JSON.stringify(ratingObj));
       }
 
       setRatingSubmitted(true);
