@@ -86,6 +86,8 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     const lessonId = req.params.lessonId as string;
     const tenantId = req.tenant?.id;
     const watchedSeconds = Math.min(60 * 60 * 3, Math.max(0, Number(req.body?.watchedSeconds) || 0));
+    const duration = Math.min(60 * 60 * 3, Math.max(0, Number(req.body?.duration) || 0));
+    const shouldMarkComplete = req.body?.completed === true || (duration > 5 && watchedSeconds >= duration * 0.90);
 
     if (!studentId || !lessonId || !tenantId || typeof tenantId !== "string") {
       res.status(400).json({ error: "بيانات غير مكتملة." });
@@ -142,15 +144,24 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
         studentId,
         lessonId,
         tenantId,
-        completed: false,
+        completed: shouldMarkComplete,
+        completedAt: shouldMarkComplete ? new Date() : null,
         watchedSeconds: newWatchedSeconds,
       },
       update: {
         watchedSeconds: newWatchedSeconds > 0 ? newWatchedSeconds : undefined,
+        ...(shouldMarkComplete ? { completed: true, completedAt: new Date() } : {}),
       },
     });
 
-    res.json({ progress: { lessonId: progress.lessonId, watchedSeconds: progress.watchedSeconds } });
+    res.json({
+      progress: {
+        lessonId: progress.lessonId,
+        watchedSeconds: progress.watchedSeconds,
+        completed: progress.completed,
+        completedAt: progress.completedAt,
+      },
+    });
   } catch (error) {
     next(error);
   }

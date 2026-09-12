@@ -175,4 +175,45 @@ describeLearning("Learning Domain Hardening", () => {
 
     assert.equal(res.status, 403);
   });
+
+  it("REGRESSION: watch endpoint automatically marks lesson completed when threshold >= 90% is reached", async () => {
+    await resetDatabase();
+    const seed = await seedTestData();
+
+    await prisma.enrollment.create({
+      data: {
+        studentId: seed.studentA.id,
+        courseId: seed.courseA.id,
+        tenantId: seed.tenantA.id,
+        status: "ACTIVE",
+      },
+    });
+
+    const studentAgent = createAgent();
+    await login(studentAgent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
+
+    // Watch progress with duration=100 and watchedSeconds=50 (50%, not completed)
+    const midRes = await studentAgent
+      .post(`/api/v1/progress/lessons/${seed.lessonA.id}/watch`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({ watchedSeconds: 50, duration: 100 });
+    assert.equal(midRes.status, 200);
+    assert.equal(midRes.body.progress.completed, false);
+
+    // Watch progress reaching 92% (threshold met)
+    const completeRes = await studentAgent
+      .post(`/api/v1/progress/lessons/${seed.lessonA.id}/watch`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({ watchedSeconds: 92, duration: 100 });
+    assert.equal(completeRes.status, 200);
+    assert.equal(completeRes.body.progress.completed, true);
+    assert.ok(completeRes.body.progress.completedAt);
+
+    // Verify persisted in DB
+    const dbRecord = await prisma.lessonProgress.findUnique({
+      where: { studentId_lessonId: { studentId: seed.studentA.id, lessonId: seed.lessonA.id } },
+    });
+    assert.equal(dbRecord?.completed, true);
+    assert.ok(dbRecord?.completedAt);
+  });
 });

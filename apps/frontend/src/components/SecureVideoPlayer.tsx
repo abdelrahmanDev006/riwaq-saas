@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 interface SecureVideoPlayerProps {
   src: string;
   onEnded?: (duration?: number) => void;
-  onProgress?: (watchedSeconds: number) => void;
+  onProgress?: (watchedSeconds: number, duration?: number, isCompleted?: boolean) => void;
   studentName?: string;
   studentPhone?: string;
   studentEmail?: string;
@@ -49,6 +49,8 @@ export default function SecureVideoPlayer({
   const [playbackError, setPlaybackError] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const durationRef = useRef(0);
+  const hasCompletedRef = useRef(false);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -61,6 +63,36 @@ export default function SecureVideoPlayer({
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState<boolean>(false);
   const speedMenuRef = useRef<HTMLDivElement>(null);
+
+  // Reset completion tracking whenever the source changes
+  useEffect(() => {
+    hasCompletedRef.current = false;
+    lastProgressReported.current = 0;
+    currentTimeRef.current = 0;
+    durationRef.current = 0;
+    setDuration(0);
+    setCurrentTime(0);
+  }, [src]);
+
+  const updateDuration = useCallback((d: number) => {
+    if (typeof d === "number" && !isNaN(d) && d > 0) {
+      durationRef.current = d;
+      setDuration(d);
+    }
+  }, []);
+
+  const checkAndTriggerCompletion = useCallback((t: number, totalDur?: number) => {
+    const d = totalDur || durationRef.current;
+    if (d > 5 && !hasCompletedRef.current) {
+      // Auto-complete if student watched 90% of the video OR is within the last 5 seconds
+      if (t >= d * 0.90 || (d - t) <= 5) {
+        hasCompletedRef.current = true;
+        if (onEndedRef.current) {
+          onEndedRef.current(Math.floor(d));
+        }
+      }
+    }
+  }, []);
 
   useEffect(() => {
     onProgressRef.current = onProgress;
@@ -117,33 +149,43 @@ export default function SecureVideoPlayer({
 
   const flushProgress = useCallback((t?: number) => {
     const target = Math.floor(typeof t === "number" ? t : currentTimeRef.current);
+    const d = Math.floor(durationRef.current);
+    checkAndTriggerCompletion(target, d);
     if (onProgressRef.current && target > 0 && Math.abs(target - lastProgressReported.current) >= 1) {
       lastProgressReported.current = target;
-      onProgressRef.current(target);
+      const isCompleted = d > 5 && (target >= d * 0.90 || (d - target) <= 5);
+      onProgressRef.current(target, d, isCompleted);
     }
-  }, []);
+  }, [checkAndTriggerCompletion]);
 
   const handleTimeUpdate = useCallback((t: number) => {
     currentTimeRef.current = t;
     setCurrentTime(t);
 
     const floored = Math.floor(t);
+    const d = Math.floor(durationRef.current);
+    checkAndTriggerCompletion(floored, d);
+
     const lastReported = lastProgressReported.current;
     // Report at 5s initially, then every 10s of forward playback
     if (onProgressRef.current && floored > 0) {
       if ((lastReported === 0 && floored >= 5) || (floored - lastReported >= 10)) {
         lastProgressReported.current = floored;
-        onProgressRef.current(floored);
+        const isCompleted = d > 5 && (floored >= d * 0.90 || (d - floored) <= 5);
+        onProgressRef.current(floored, d, isCompleted);
       }
     }
-  }, []);
+  }, [checkAndTriggerCompletion]);
 
   // Flush progress once when the player unmounts.
   useEffect(() => {
     return () => {
       const t = currentTimeRef.current;
+      const d = Math.floor(durationRef.current);
       if (onProgressRef.current && t > lastProgressReported.current) {
-        onProgressRef.current(Math.floor(t));
+        const floored = Math.floor(t);
+        const isCompleted = d > 5 && (floored >= d * 0.90 || (d - floored) <= 5);
+        onProgressRef.current(floored, d, isCompleted);
       }
     };
   }, []);
@@ -251,7 +293,7 @@ export default function SecureVideoPlayer({
               if (!isSubscribed) return;
               try {
                 const dur = event.target.getDuration();
-                if (dur) setDuration(dur);
+                if (dur) updateDuration(dur);
                 event.target.playVideo();
                 setIsPlaying(true);
               } catch (err) {
@@ -264,7 +306,7 @@ export default function SecureVideoPlayer({
               if (event.data === 1) {
                 setIsPlaying(true);
                 const dur = event.target.getDuration();
-                if (dur) setDuration(dur);
+                if (dur) updateDuration(dur);
               } else if (event.data === 2) {
                 setIsPlaying(false);
                 try {
@@ -284,7 +326,10 @@ export default function SecureVideoPlayer({
                 } catch (e) {
                   void e;
                 }
-                if (onEndedRef.current) onEndedRef.current(Math.floor(dur));
+                if (!hasCompletedRef.current) {
+                  hasCompletedRef.current = true;
+                  if (onEndedRef.current) onEndedRef.current(Math.floor(dur));
+                }
               }
             },
             onError: () => {
@@ -329,7 +374,7 @@ export default function SecureVideoPlayer({
             handleTimeUpdate(t);
           }
           if (typeof d === "number" && !isNaN(d) && d > 0) {
-            setDuration(d);
+            updateDuration(d);
           }
         } catch {
           // ignore
@@ -632,7 +677,10 @@ export default function SecureVideoPlayer({
           onEnded={() => {
             const finalTime = videoRef.current?.duration || videoRef.current?.currentTime || 0;
             if (videoRef.current) flushProgress(videoRef.current.currentTime);
-            if (onEndedRef.current) onEndedRef.current(Math.floor(finalTime));
+            if (!hasCompletedRef.current) {
+              hasCompletedRef.current = true;
+              if (onEndedRef.current) onEndedRef.current(Math.floor(finalTime));
+            }
           }}
           onPlay={() => { setIsPlaying(true); showControlsTemporarily(); }}
           onPause={(e) => {
@@ -641,7 +689,7 @@ export default function SecureVideoPlayer({
             flushProgress(e.currentTarget.currentTime);
           }}
           onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+          onLoadedMetadata={(e) => updateDuration(e.currentTarget.duration)}
           onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
           onError={() => { setPlaybackError(true); setIsPlaying(false); }}
           className="w-full h-full object-contain bg-black select-none pointer-events-none"

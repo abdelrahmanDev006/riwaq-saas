@@ -154,10 +154,29 @@ export default function LessonViewerPage() {
   }, [currentLessonId, courseId, userProfile]);
 
   // Report watched time periodically so progress is saved server-side
-  const handleWatchedProgress = useCallback((watchedSeconds: number) => {
+  const handleWatchedProgress = useCallback((watchedSeconds: number, duration?: number, isCompleted?: boolean) => {
     if (!currentLessonId) return;
-    api.post(`/progress/lessons/${currentLessonId}/watch`, { watchedSeconds }).catch(() => {});
-  }, [currentLessonId]);
+    api.post(`/progress/lessons/${currentLessonId}/watch`, {
+      watchedSeconds,
+      duration: duration || 0,
+      completed: !!isCompleted,
+    }).catch(() => {});
+
+    if (isCompleted) {
+      setCompletedLessonIds((prev) => {
+        if (prev.includes(currentLessonId)) return prev;
+        const updated = [...prev, currentLessonId];
+        if (courseId && userProfile?.id) {
+          try {
+            localStorage.setItem(`riwaq_completed_${userProfile.id}_${courseId}`, JSON.stringify(updated));
+          } catch {
+            /* ignore storage error */
+          }
+        }
+        return updated;
+      });
+    }
+  }, [currentLessonId, courseId, userProfile]);
 
   // Toggle Lesson Completion
   const toggleLessonCompletion = (lId: string, e: React.MouseEvent) => {
@@ -329,6 +348,37 @@ export default function LessonViewerPage() {
           )}
         </div>
         
+        {/* Lesson Completion Status Bar & Actions */}
+        {currentLessonId && (streamState === "AUTHORIZED" || streamState === "NO_VIDEO") && (
+          <div className="px-4 md:px-8 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-ui/50 bg-surface/50">
+            <div className="flex items-center gap-2">
+              {completedLessonIds.includes(currentLessonId) ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-2xs">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
+                  أكملت هذا الدرس بنجاح
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-surface-hover text-muted border border-border-ui">
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" strokeWidth="2"></circle><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6l4 2"></path></svg>
+                  قيد المشاهدة والدراسة
+                </span>
+              )}
+            </div>
+
+            <button
+              onClick={(e) => toggleLessonCompletion(currentLessonId, e)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all shadow-xs ${
+                completedLessonIds.includes(currentLessonId)
+                  ? "bg-surface-hover text-muted hover:text-foreground border border-border-ui"
+                  : "gradient-primary text-white shadow-md shadow-primary-500/20 hover:scale-[1.02]"
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
+              <span>{completedLessonIds.includes(currentLessonId) ? "إلغاء تحديد الإكمال" : "تحديد الدرس كمكتمل ✓"}</span>
+            </button>
+          </div>
+        )}
+
         {/* Lesson Interactions Section */}
         {(streamState === "AUTHORIZED" || streamState === "NO_VIDEO") && (
           <div className="px-4 md:px-8 pb-8">
