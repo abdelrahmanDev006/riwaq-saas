@@ -1,42 +1,41 @@
 "use client";
 
-interface RiwaqLogoProps {
+import Image from "next/image";
+
+export interface RiwaqLogoProps {
   className?: string;
   showText?: boolean;
   size?: "sm" | "md" | "lg";
+  inverse?: boolean;
 }
 
+// Match the generated 500×390 wordmark canvas; CSS preserves its aspect ratio.
+const dimensions = {
+  sm: { width: 80, height: 62 },
+  md: { width: 104, height: 81 },
+  lg: { width: 136, height: 106 },
+};
+
 export default function RiwaqLogo({
-  className = "w-10 h-10",
+  className = "",
   showText = false,
   size = "md",
+  inverse = false,
 }: RiwaqLogoProps) {
   return (
-    <div className="inline-flex items-center gap-2.5 group select-none">
-      {/* Official Platform Logo Image */}
-      <div
-        className={`relative rounded-xl overflow-hidden shadow-md shadow-primary-600/10 border border-border-ui bg-surface flex items-center justify-center shrink-0 transition-all duration-200 group-hover:shadow-lg group-hover:scale-105 ${className}`}
-      >
-        <img
-          src="/logo.jpg"
-          alt="منصة رِواق"
-          className="w-full h-full object-cover"
-        />
-      </div>
+    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+      <Image
+        src={inverse ? "/brand/riwaq-wordmark-inverse.svg" : "/brand/riwaq-wordmark.svg"}
+        alt="رِواق"
+        {...dimensions[size]}
+        className="h-auto shrink-0 object-contain"
+        unoptimized
+      />
 
       {showText && (
-        <div className="flex flex-col text-start">
-          <span
-            className={`font-black tracking-tight text-foreground transition-colors group-hover:text-primary-600 ${
-              size === "lg" ? "text-xl" : size === "sm" ? "text-sm" : "text-base"
-            }`}
-          >
-            منصة رِواق
-          </span>
-          <span className="text-[10px] font-bold text-muted -mt-0.5 tracking-wider">
-            صرح الأكاديميات الذكية
-          </span>
-        </div>
+        <span dir="rtl" className={`text-xs font-medium ${inverse ? "text-white" : "text-muted"}`}>
+          نظام تشغيل الأكاديميات الذكية
+        </span>
       )}
     </div>
   );

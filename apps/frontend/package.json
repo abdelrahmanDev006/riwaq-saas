@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "generate:brand": "node scripts/generate-brand-assets.mjs",
     "test:ui": "bash -O globstar -O nullglob -c 'tsx --test src/components/**/*.test.tsx'"
   },
   "dependencies": {
@@ -28,7 +29,10 @@
     "@types/react-dom": "^19",
     "eslint": "^10.8.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fontkit": "^2.0.4",
     "globals": "^17.8.0",
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
     "typescript": "^5",
