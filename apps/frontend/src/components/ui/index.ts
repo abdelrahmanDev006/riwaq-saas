@@ -14,3 +14,4 @@ export { Container } from "./Container";
 export { Alert } from "./Alert";
 export { ProgressBar } from "./ProgressBar";
 export * from "./MetricStrip";
+export * from "./DataTableShell";
