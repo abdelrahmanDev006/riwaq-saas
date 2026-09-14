@@ -103,7 +103,7 @@
   .dark {
     --bg-color: #0f172a;
     --text-color: #f8fafc;
-    --surface-color: #172554;
+    --surface-color: #1e293b;
     --surface-hover: #1e293b;
     --border-color: #334155;
     --muted-color: #cbd5e1;
@@ -166,6 +166,90 @@
 
   .tabular-metrics {
     font-variant-numeric: tabular-nums;
+  }
+
+  .faq-answer {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--motion-normal) var(--ease-standard);
+  }
+
+  .faq-answer.open {
+    grid-template-rows: 1fr;
+  }
+
+  .faq-answer > div {
+    overflow: hidden;
+  }
+
+  @keyframes reveal-up-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes reveal-left-in {
+    from {
+      opacity: 0;
+      transform: translateX(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes reveal-right-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes reveal-fade-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  .reveal,
+  .reveal-left,
+  .reveal-right,
+  .reveal-zoom {
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+
+  .reveal.is-visible {
+    animation: reveal-up-in var(--motion-normal) var(--ease-standard) both;
+  }
+
+  .reveal-left.is-visible {
+    animation: reveal-left-in var(--motion-normal) var(--ease-standard) both;
+  }
+
+  .reveal-right.is-visible {
+    animation: reveal-right-in var(--motion-normal) var(--ease-standard) both;
+  }
+
+  .reveal-zoom.is-visible {
+    animation: reveal-fade-in var(--motion-normal) var(--ease-standard) both;
   }
 
   .text-balance {
@@ -240,6 +324,23 @@
       animation-iteration-count: 1 !important;
       scroll-behavior: auto !important;
       transition-duration: 0.01ms !important;
+    }
+
+    .reveal,
+    .reveal.is-visible,
+    .reveal-left,
+    .reveal-left.is-visible,
+    .reveal-right,
+    .reveal-right.is-visible,
+    .reveal-zoom,
+    .reveal-zoom.is-visible {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    .faq-answer {
+      transition: none;
     }
   }
 }
