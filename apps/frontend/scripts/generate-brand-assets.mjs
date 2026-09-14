@@ -6,7 +6,11 @@ import sharp from "sharp";
 import pngToIco from "png-to-ico";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const font = fontkit.openSync(path.join(root, "branding/KacstQurn.ttf"));
+const wordmarkFont = fontkit.openSync(path.join(root, "branding/KacstQurn.ttf"));
+// Packaged, version-locked Cairo keeps supporting copy independent of system fonts.
+const cairoFont = fontkit.openSync(fileURLToPath(
+  import.meta.resolve("@fontsource/cairo/files/cairo-arabic-400-normal.woff2"),
+));
 const royalBlue = "#2563EB";
 const white = "#FFFFFF";
 const ink = "#0F172A";
@@ -14,7 +18,7 @@ const tagline = "نظام تشغيل الأكاديميات الذكية";
 
 // Shape once and retain the complete ink bounds, including the kasra and descenders.
 // Advance widths alone do not contain every positioned Arabic mark in this font.
-function outline(text) {
+function outline(text, font) {
   const run = font.layout(text);
   let advance = 0;
   const paths = run.glyphs.map((glyph, index) => {
@@ -26,7 +30,7 @@ function outline(text) {
   return { paths, bounds: run.bbox };
 }
 
-const mark = outline("رِواق");
+const mark = outline("رِواق", wordmarkFont);
 
 function svg(width, height, content, label = "رِواق") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}">${content}</svg>\n`;
@@ -38,7 +42,7 @@ function placed(outlined, fill, x, y, scale) {
 }
 
 function wordmark(fill) {
-  const scale = 220 / font.unitsPerEm;
+  const scale = 220 / wordmarkFont.unitsPerEm;
   const width = Math.ceil((mark.bounds.maxX - mark.bounds.minX) * scale) + 80;
   const height = Math.ceil((mark.bounds.maxY - mark.bounds.minY) * scale) + 80;
   return svg(width, height, placed(mark, fill, 40, 40, scale));
@@ -84,8 +88,8 @@ for (const [size, files] of iconFiles) {
   }
 }
 
-// Outline the supporting copy too, so generation never relies on installed fonts.
-const proposition = outline(tagline);
+// Only the wordmark uses KacstQurn; supporting copy follows the Cairo UI identity.
+const proposition = outline(tagline, cairoFont);
 const markScale = 320 / (mark.bounds.maxX - mark.bounds.minX);
 const propositionScale = 800 / (proposition.bounds.maxX - proposition.bounds.minX);
 const artwork = svg(1200, 630,

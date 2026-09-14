@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
+import sharp from "sharp";
 import RiwaqLogo from "./RiwaqLogo";
 
 test("uses the outlined wordmark asset instead of the legacy JPEG", () => {
@@ -36,4 +38,20 @@ test("packages the native 48px favicon without upscaled bitmap copies", () => {
   assert.equal(ico.readUInt16LE(4), 1, "only the requested native resolution is packaged");
   assert.equal(ico[6], 48);
   assert.equal(ico[7], 48);
+});
+
+test("uses Cairo for the OG proposition without calligraphic wordmark lettering", async () => {
+  const artwork = readFileSync(new URL("../../public/og-image.png", import.meta.url));
+  const proposition = await sharp(artwork)
+    .extract({ left: 200, top: 400, width: 800, height: 160 })
+    .raw()
+    .toBuffer();
+
+  // Reference: independently outlined Cairo Regular Arabic (Fontsource 5.3.0).
+  // Hash decoded pixels, not PNG encoding, and exclude the KacstQurn wordmark.
+  assert.equal(
+    createHash("sha256").update(proposition).digest("hex"),
+    "a297e4b463c769438cd45b7773abcc04b765b521c0be2870900ff9a3958a22e9",
+    "the approved Arabic proposition must retain its Cairo letterforms",
+  );
 });
