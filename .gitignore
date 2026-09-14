@@ -46,6 +46,8 @@ scripts/*
 # Local agent tooling (skills, lockfiles, IDE assistants)
 .agents/
 .claude/
+.superpowers/
+.worktrees/
 agent/
 skills-lock.json
 
