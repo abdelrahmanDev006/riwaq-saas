@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 
 export default function InstallAppPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -82,13 +83,14 @@ export default function InstallAppPrompt() {
       <aside aria-label="تثبيت التطبيق" className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 animate-in slide-in-from-bottom-6 duration-300">
         <div className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-xl border border-primary-500/30 rounded-2xl p-4 shadow-2xl shadow-primary-950/40 text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-primary-600 to-teal-400 p-0.5 shadow-lg flex-shrink-0 overflow-hidden">
-              <img
-                src="/logo.jpg"
-                alt="لوجو منصة رِواق"
-                className="w-full h-full object-cover rounded-[10px]"
-              />
-            </div>
+            <Image
+              src="/brand/riwaq-wordmark-inverse.svg"
+              alt="رِواق"
+              width={80}
+              height={62}
+              className="h-auto w-20 shrink-0 object-contain"
+              unoptimized
+            />
             <div>
               <h4 className="font-bold text-sm text-white flex items-center gap-1.5">
                 تطبيق رِواق على هاتفك

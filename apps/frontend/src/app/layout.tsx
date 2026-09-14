@@ -168,10 +168,10 @@ const jsonLd = {
       logo: {
         "@type": "ImageObject",
         "@id": `${siteUrl}/#logo`,
-        url: `${siteUrl}/logo.png`,
+        url: `${siteUrl}/brand/riwaq-wordmark.svg`,
         caption: "أكاديمية رِواق التعليمية - Riwaq Academy",
-        width: 512,
-        height: 512,
+        width: 500,
+        height: 390,
       },
       image: `${siteUrl}/og-image.png`,
       description:
