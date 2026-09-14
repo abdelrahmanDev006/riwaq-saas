@@ -8,10 +8,10 @@ export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const alertVariants = {
-  success: "border-success-200 bg-success-50 text-success-700",
-  error: "border-danger-200 bg-danger-50 text-danger-700",
-  warning: "border-warning-200 bg-warning-50 text-warning-700",
-  info: "border-info-200 bg-info-50 text-info-700",
+  success: "border-success-200 bg-success-50 text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-300",
+  error: "border-danger-200 bg-danger-50 text-danger-700 dark:border-danger-500/30 dark:bg-danger-500/10 dark:text-danger-300",
+  warning: "border-warning-200 bg-warning-50 text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-300",
+  info: "border-info-200 bg-info-50 text-info-700 dark:border-info-500/30 dark:bg-info-500/10 dark:text-info-300",
 };
 
 const defaultIcons = {
@@ -49,7 +49,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       ref={ref}
       {...props}
     >
-      <div className="shrink-0">{icon || defaultIcons[variant]}</div>
+      <div className="shrink-0" aria-hidden={icon ? undefined : true}>{icon || defaultIcons[variant]}</div>
       <div className="flex-1">
         {title && <p className="mb-1 text-sm font-black">{title}</p>}
         {children}

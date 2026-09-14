@@ -28,25 +28,32 @@ export default function PaginationBar({ meta, onPageChange }: PaginationProps) {
   if (end < totalPages) pages.push(totalPages);
 
   return (
-    <div className="flex items-center justify-center gap-1.5 pt-6">
+    <nav
+      className="mt-6 flex items-center justify-center gap-1.5 border-t border-border-ui pt-4"
+      aria-label="التنقل بين الصفحات"
+    >
       <button
+        type="button"
         onClick={() => onPageChange(meta.page - 1)}
         disabled={meta.page <= 1}
-        className="px-3 py-2 rounded-xl text-xs font-bold border border-border-ui hover:bg-surface-hover disabled:opacity-30 transition-colors"
+        className="min-h-11 rounded-lg border border-border-ui px-3 py-2 text-xs font-bold text-foreground transition-colors duration-150 hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
       >
         السابق
       </button>
       {pages.map((p, i) =>
         p === "..." ? (
-          <span key={`dots-${i}`} className="px-2 text-muted text-xs">...</span>
+          <span key={`dots-${i}`} aria-hidden="true" className="px-2 text-xs text-muted">...</span>
         ) : (
           <button
+            type="button"
             key={p}
             onClick={() => onPageChange(p)}
-            className={`w-9 h-9 rounded-xl text-xs font-bold transition-all ${
+            aria-label={`الصفحة ${p}`}
+            aria-current={p === meta.page ? "page" : undefined}
+            className={`h-11 w-11 rounded-lg border text-xs font-bold transition-colors duration-150 ${
               p === meta.page
-                ? "gradient-primary text-white shadow-md shadow-primary-500/20"
-                : "border border-border-ui hover:bg-surface-hover"
+                ? "border-primary-600 bg-primary-600 text-white"
+                : "border-border-ui text-foreground hover:bg-surface-hover"
             }`}
           >
             {p}
@@ -54,12 +61,13 @@ export default function PaginationBar({ meta, onPageChange }: PaginationProps) {
         )
       )}
       <button
+        type="button"
         onClick={() => onPageChange(meta.page + 1)}
         disabled={meta.page >= totalPages}
-        className="px-3 py-2 rounded-xl text-xs font-bold border border-border-ui hover:bg-surface-hover disabled:opacity-30 transition-colors"
+        className="min-h-11 rounded-lg border border-border-ui px-3 py-2 text-xs font-bold text-foreground transition-colors duration-150 hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
       >
         التالي
       </button>
-    </div>
+    </nav>
   );
 }

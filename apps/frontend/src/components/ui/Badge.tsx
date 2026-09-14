@@ -28,7 +28,7 @@ const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
       ref={ref}
       {...props}
     >
-      {dot && <span className={cn("h-1.5 w-1.5 rounded-full", dotClassName || "bg-current")} />}
+      {dot && <span aria-hidden="true" className={cn("h-1.5 w-1.5 rounded-full", dotClassName || "bg-current")} />}
       {children}
     </span>
   )

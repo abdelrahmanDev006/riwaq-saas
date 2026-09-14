@@ -13,13 +13,17 @@ const sizes = {
 };
 
 const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
-  ({ className, size = "md", ...props }, ref) => (
+  ({ className, size = "md", "aria-label": ariaLabel = "جارٍ التحميل", ...props }, ref) => (
     <div
       className={cn("flex items-center justify-center", className)}
       ref={ref}
+      role="status"
+      aria-label={ariaLabel}
+      aria-live="polite"
       {...props}
     >
       <div
+        aria-hidden="true"
         className={cn(
           "animate-spin rounded-full border-primary-200 border-t-primary-600",
           sizes[size]

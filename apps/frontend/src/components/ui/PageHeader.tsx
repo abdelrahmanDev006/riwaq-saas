@@ -11,17 +11,17 @@ const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
   ({ className, title, description, actions, ...props }, ref) => (
     <div
       className={cn(
-        "flex flex-col gap-4 md:flex-row md:items-center md:justify-between",
+        "flex flex-col gap-4 border-b border-border-ui pb-5 md:flex-row md:items-center",
         className
       )}
       ref={ref}
       {...props}
     >
       <div>
-        <h1 className="text-3xl font-black tracking-tight text-foreground md:text-4xl">{title}</h1>
+        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">{title}</h1>
         {description && <p className="mt-2 text-base font-medium text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-3 md:ms-auto">{actions}</div>}
     </div>
   )
 );

@@ -31,12 +31,15 @@ export default function ConfirmDialog({
     <Modal
       open={open}
       onClose={onClose}
-      className="text-center"
       size="sm"
+      description={description}
       title={
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-danger-200 bg-danger-50 text-danger-600 shadow-sm">
-            <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <span className="flex items-center gap-3">
+          <div className={variant === "danger"
+            ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-danger-200 bg-danger-50 text-danger-700 dark:border-danger-500/30 dark:bg-danger-500/10 dark:text-danger-300"
+            : "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-primary-200 bg-primary-50 text-primary-700 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300"}
+          >
+            <svg aria-hidden="true" className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -46,7 +49,7 @@ export default function ConfirmDialog({
             </svg>
           </div>
           <span>{title}</span>
-        </div>
+        </span>
       }
       footer={
         <>
@@ -59,7 +62,7 @@ export default function ConfirmDialog({
         </>
       }
     >
-      {description && <p className="text-sm font-medium leading-relaxed text-muted">{description}</p>}
+      {null}
     </Modal>
   );
 }

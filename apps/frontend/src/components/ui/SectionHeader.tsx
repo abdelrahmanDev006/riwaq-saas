@@ -12,7 +12,7 @@ const SectionHeader = React.forwardRef<HTMLDivElement, SectionHeaderProps>(
   ({ className, title, description, actions, badge, ...props }, ref) => (
     <div
       className={cn(
-        "mb-6 flex flex-col gap-3 border-b border-border-ui/60 pb-4 md:flex-row md:items-center md:justify-between",
+        "mb-6 flex flex-col gap-3 border-b border-border-ui pb-4 md:flex-row md:items-center",
         className
       )}
       ref={ref}
@@ -25,7 +25,7 @@ const SectionHeader = React.forwardRef<HTMLDivElement, SectionHeaderProps>(
         </div>
         {description && <p className="mt-1 text-xs font-medium text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-3">{actions}</div>}
+      {actions && <div className="flex items-center gap-3 md:ms-auto">{actions}</div>}
     </div>
   )
 );
