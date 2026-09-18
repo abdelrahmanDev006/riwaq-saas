@@ -100,7 +100,7 @@ test("pagination preserves onPageChange for previous, numbered, and next control
     const pages: number[] = [];
     try {
       await act(async () => root.render(<PaginationBar meta={{ page: 10, limit: 10, total: 200 }} onPageChange={page => pages.push(page)} />));
-      const buttons = window.document.querySelectorAll("nav button");
+      const buttons = window.document.querySelectorAll<HTMLButtonElement>("nav button");
       buttons[0].click();
       window.document.querySelector<HTMLButtonElement>('[aria-label="الصفحة 20"]')!.click();
       buttons[buttons.length - 1].click();

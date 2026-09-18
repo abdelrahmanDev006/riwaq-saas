@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Cairo } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { safeJsonLd } from "@/lib/jsonLd";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import InstallAppPrompt from "@/components/InstallAppPrompt";
 
-const cairo = Cairo({
-  subsets: ["arabic"],
-  variable: "--font-cairo",
+const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
   display: "swap",
 });
 
@@ -303,7 +304,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
       </head>
-      <body className={`${cairo.variable} antialiased min-h-screen flex flex-col`}>
+      <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <ServiceWorkerRegister />
           {children}
