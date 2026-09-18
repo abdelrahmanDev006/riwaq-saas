@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import {
   GraduationCap,
   Plus,
@@ -14,9 +15,21 @@ import {
   AlertCircle,
   UserCheck,
   UserX,
+  ArrowRight,
+  Mail,
+  Phone,
+  Lock,
+  Key,
+  CheckCircle2,
+  Layers,
 } from "lucide-react";
 import api from "@/lib/api";
 import PlanLockScreen from "@/components/PlanLockScreen";
+import PageHeader from "@/components/ui/PageHeader";
+import { DataTableShell } from "@/components/ui/DataTableShell";
+import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
 
 interface Instructor {
   id: string;
@@ -242,14 +255,12 @@ export default function InstructorsPage() {
 
   if (loading) {
     return (
-      <div className="p-6 md:p-10 max-w-7xl mx-auto space-y-6">
-        <div className="h-8 w-48 bg-surface-hover animate-pulse rounded-lg" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-28 bg-surface-hover animate-pulse rounded-2xl" />
-          ))}
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <div className="relative w-16 h-16">
+          <div className="absolute inset-0 rounded-full border-4 border-primary-500/20"></div>
+          <div className="absolute inset-0 rounded-full border-4 border-primary-600 border-t-transparent animate-spin"></div>
         </div>
-        <div className="h-80 bg-surface-hover animate-pulse rounded-2xl" />
+        <p className="text-sm font-bold text-muted animate-pulse">جاري تحميل فريق المعلمين والمساعدين...</p>
       </div>
     );
   }
@@ -264,242 +275,224 @@ export default function InstructorsPage() {
     );
   }
 
+  const instructorMetrics: MetricItem[] = [
+    {
+      label: "إجمالي فريق العمل",
+      value: instructors.length.toLocaleString("ar-EG"),
+    },
+    {
+      label: "الحسابات النشطة",
+      value: activeCount.toLocaleString("ar-EG"),
+      tone: "positive",
+    },
+    {
+      label: "الحسابات الموقوفة",
+      value: suspendedCount.toLocaleString("ar-EG"),
+      tone: suspendedCount > 0 ? "danger" : "neutral",
+    },
+  ];
+
   return (
-    <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface border border-border-ui p-6 rounded-2xl shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-            <h1 className="text-2xl font-black text-foreground tracking-tight">فريق المعلمين والمحاضرين</h1>
-          </div>
-          <p className="text-xs md:text-sm font-bold text-muted">
-            إضافة وإدارة حسابات المدرسين المساعدين وتمكينهم من إدارة الكورسات والدروس والكويزات.
-          </p>
+    <div className="w-full space-y-8">
+      {/* 1. Page Header */}
+      <PageHeader
+        title="فريق المعلمين والمساعدين"
+        description="عيّن مساعدين لمشاركتك في إدارة الكورسات، تصحيح الاختبارات، مراجعة إيصالات الدفع، وإدارة شؤون الطلاب."
+        actions={
+          <Button
+            onClick={() => {
+              setAddError("");
+              setShowAddModal(true);
+            }}
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة محاضر جديد</span>
+          </Button>
+        }
+      />
+
+      {/* 2. Metric Strip */}
+      <MetricStrip items={instructorMetrics} ariaLabel="إحصائيات فريق المعلمين" />
+
+      {/* 3. Search and Actions Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+        <div className="relative w-full sm:w-96">
+          <Search className="w-4 h-4 text-muted absolute right-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="البحث بالاسم، البريد أو رقم الهاتف..."
+            className="w-full pl-4 pr-10 py-2 bg-surface border border-border-ui rounded-xl text-xs font-bold text-foreground focus:outline-none focus:border-primary-600 transition-colors"
+          />
         </div>
 
-        <button
-          onClick={() => {
-            setAddError("");
-            setShowAddModal(true);
-          }}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-primary-600 hover:bg-primary-700 active:scale-95 text-white font-bold text-xs md:text-sm rounded-xl shadow-md shadow-primary-600/20 transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>إضافة محاضر جديد</span>
-        </button>
+        <span className="text-xs font-mono font-bold text-muted">
+          عرض {filteredInstructors.length} من أصل {instructors.length} محاضر
+        </span>
       </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-surface border border-border-ui p-5 rounded-2xl shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
-            <GraduationCap className="w-6 h-6" />
+      {/* 4. Instructors Table */}
+      {filteredInstructors.length === 0 ? (
+        <div className="p-16 text-center space-y-4 border border-border-ui rounded-2xl bg-surface">
+          <div className="w-16 h-16 rounded-2xl bg-surface-hover text-muted flex items-center justify-center mx-auto">
+            <GraduationCap className="w-8 h-8" />
           </div>
-          <div>
-            <p className="text-xs font-bold text-muted">إجمالي المحاضرين</p>
-            <p className="text-2xl font-black text-foreground">{instructors.length}</p>
+          <div className="space-y-1">
+            <p className="text-base font-black text-foreground">لا يوجد محاضرون مضافون حالياً</p>
+            <p className="text-xs font-bold text-muted max-w-sm mx-auto">
+              {searchQuery ? "لم يتم العثور على نتائج تطابق بحثك." : "ابدأ ببناء فريقك التعليمي وإضافة المحاضرين المساعدين الآن."}
+            </p>
           </div>
+          {!searchQuery && (
+            <Button
+              onClick={() => {
+                setAddError("");
+                setShowAddModal(true);
+              }}
+              className="mt-2"
+            >
+              <Plus className="w-4 h-4" />
+              <span>إضافة أول محاضر</span>
+            </Button>
+          )}
         </div>
+      ) : (
+        <DataTableShell label="قائمة المعلمين والمساعدين" minWidth="min-w-[780px]">
+          <table className="w-full text-start">
+            <thead>
+              <tr className="text-muted text-xs font-bold border-b border-border-ui bg-surface-hover/40">
+                <th className="py-3.5 px-6 text-start">المحاضر</th>
+                <th className="py-3.5 px-6 text-start">البريد ورقم الهاتف</th>
+                <th className="py-3.5 px-6 text-start">صلاحيات النظام</th>
+                <th className="py-3.5 px-6 text-center">حالة الحساب</th>
+                <th className="py-3.5 px-6 text-start">تاريخ الانضمام</th>
+                <th className="py-3.5 px-6 text-center">الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-ui/50">
+              {filteredInstructors.map((inst) => (
+                <tr key={inst.id} className="hover:bg-surface-hover/30 transition-colors">
+                  <td className="py-4 px-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-bold text-sm flex items-center justify-center shrink-0 border border-primary-200 dark:border-primary-800">
+                        {inst.firstName.charAt(0)}
+                      </div>
+                      <div>
+                        <p className="text-foreground font-bold text-xs">
+                          {inst.firstName} {inst.lastName}
+                        </p>
+                        <span className="text-[10px] font-medium text-primary-600 dark:text-primary-400">مدرس مساعد</span>
+                      </div>
+                    </div>
+                  </td>
 
-        <div className="bg-surface border border-border-ui p-5 rounded-2xl shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400 flex items-center justify-center shrink-0">
-            <UserCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-muted">المحاضرون النشطون</p>
-            <p className="text-2xl font-black text-foreground">{activeCount}</p>
-          </div>
-        </div>
+                  <td className="py-4 px-6">
+                    <p className="text-xs font-bold text-foreground font-mono" dir="ltr">{inst.email}</p>
+                    <p className="text-[10px] font-medium text-muted mt-0.5" dir="ltr">{inst.phone || "بدون هاتف"}</p>
+                  </td>
 
-        <div className="bg-surface border border-border-ui p-5 rounded-2xl shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400 flex items-center justify-center shrink-0">
-            <UserX className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-muted">الحسابات الموقوفة</p>
-            <p className="text-2xl font-black text-foreground">{suspendedCount}</p>
-          </div>
-        </div>
-      </div>
+                  <td className="py-4 px-6">
+                    {inst.permissions && inst.permissions.length === PERMISSION_OPTIONS.length ? (
+                      <Badge variant="primary">
+                        كامل الصلاحيات ({PERMISSION_OPTIONS.length})
+                      </Badge>
+                    ) : !inst.permissions || inst.permissions.length === 0 ? (
+                      <Badge variant="danger">
+                        لا توجد صلاحيات
+                      </Badge>
+                    ) : (
+                      <div className="flex flex-wrap gap-1 max-w-[220px]">
+                        {inst.permissions.map((permKey) => {
+                          const p = PERMISSION_OPTIONS.find((opt) => opt.key === permKey);
+                          if (!p) return null;
+                          return (
+                            <span
+                              key={permKey}
+                              className="px-2 py-0.5 rounded text-[10px] font-medium bg-surface-hover text-foreground/80 border border-border-ui"
+                            >
+                              {p.tag}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </td>
 
-      {/* Search & List */}
-      <div className="bg-surface border border-border-ui rounded-2xl shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-border-ui flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-muted absolute right-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="البحث بالاسم، البريد أو الهاتف..."
-              className="w-full pl-4 pr-10 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500 transition-colors"
-            />
-          </div>
+                  <td className="py-4 px-6 text-center">
+                    {inst.isSuspended ? (
+                      <Badge variant="danger">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <span>موقوف</span>
+                      </Badge>
+                    ) : (
+                      <Badge variant="success">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>نشط</span>
+                      </Badge>
+                    )}
+                  </td>
 
-          <span className="text-xs font-bold text-muted self-end sm:self-center">
-            عرض {filteredInstructors.length} من أصل {instructors.length} محاضر
-          </span>
-        </div>
+                  <td className="py-4 px-6 text-xs font-medium text-muted">
+                    {new Date(inst.createdAt).toLocaleDateString("ar-EG", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </td>
 
-        {filteredInstructors.length === 0 ? (
-          <div className="p-12 text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-surface-hover text-muted flex items-center justify-center mx-auto">
-              <GraduationCap className="w-8 h-8" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-base font-black text-foreground">لا يوجد محاضرون مضافون حالياً</p>
-              <p className="text-xs font-bold text-muted">
-                {searchQuery ? "لم يتم العثور على نتائج تطابق بحثك." : "ابدأ ببناء فريقك التعليمي وإضافة المحاضرين المساعدين."}
-              </p>
-            </div>
-            {!searchQuery && (
-              <button
-                onClick={() => {
-                  setAddError("");
-                  setShowAddModal(true);
-                }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                <span>إضافة أول محاضر</span>
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse text-xs min-w-[720px]">
-              <thead className="bg-surface-hover/50 text-muted font-black border-b border-border-ui">
-                <tr>
-                  <th className="py-3.5 px-4">المحاضر</th>
-                  <th className="py-3.5 px-4">البريد الإلكتروني</th>
-                  <th className="py-3.5 px-4">رقم الهاتف</th>
-                  <th className="py-3.5 px-4">الصلاحيات</th>
-                  <th className="py-3.5 px-4">الحالة</th>
-                  <th className="py-3.5 px-4">تاريخ الانضمام</th>
-                  <th className="py-3.5 px-4 text-center">الإجراءات</th>
+                  <td className="py-4 px-6 text-center">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleOpenEdit(inst)}
+                        className="p-2 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover border border-transparent hover:border-border-ui transition-all cursor-pointer"
+                        title="تعديل البيانات والصلاحيات"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setDeletingInstructor(inst)}
+                        className="p-2 rounded-lg text-danger-600 hover:text-danger-700 hover:bg-danger-50 dark:hover:bg-danger-950/20 transition-colors cursor-pointer"
+                        title="حذف المحاضر"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border-ui font-bold">
-                {filteredInstructors.map((inst) => (
-                  <tr key={inst.id} className="hover:bg-surface-hover/30 transition-colors">
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-primary-100 dark:bg-primary-500/20 text-primary-700 dark:text-primary-300 font-black text-sm flex items-center justify-center shrink-0">
-                          {inst.firstName.charAt(0)}
-                        </div>
-                        <div>
-                          <p className="text-foreground font-black text-xs">
-                            {inst.firstName} {inst.lastName}
-                          </p>
-                          <span className="text-[10px] text-primary-600 dark:text-primary-400">مدرس مساعد</span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-foreground/80 font-mono" dir="ltr">
-                      {inst.email}
-                    </td>
-                    <td className="py-3.5 px-4 text-foreground/80 font-mono" dir="ltr">
-                      {inst.phone || "—"}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {inst.permissions && inst.permissions.length === PERMISSION_OPTIONS.length ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          كامل الصلاحيات ({PERMISSION_OPTIONS.length})
-                        </span>
-                      ) : !inst.permissions || inst.permissions.length === 0 ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                          لا توجد صلاحيات (0)
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1 max-w-[200px]">
-                          {inst.permissions.map((permKey) => {
-                            const p = PERMISSION_OPTIONS.find((opt) => opt.key === permKey);
-                            if (!p) return null;
-                            return (
-                              <span
-                                key={permKey}
-                                className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface-hover text-foreground/80 border border-border-ui"
-                              >
-                                {p.tag}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {inst.isSuspended ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black bg-danger-50 dark:bg-danger-500/10 text-danger-600 dark:text-danger-400 border border-danger-500/20">
-                          <ShieldAlert className="w-3 h-3" />
-                          <span>موقوف</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400 border border-success-500/20">
-                          <ShieldCheck className="w-3 h-3" />
-                          <span>نشط</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-muted">
-                      {new Date(inst.createdAt).toLocaleDateString("ar-EG", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleOpenEdit(inst)}
-                          className="p-2 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
-                          title="تعديل البيانات"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeletingInstructor(inst)}
-                          className="p-2 rounded-lg text-danger-500 hover:text-danger-700 hover:bg-danger-50 dark:hover:bg-danger-500/10 transition-colors"
-                          title="حذف المحاضر"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </DataTableShell>
+      )}
 
       {/* Add Instructor Modal */}
       {mounted &&
         showAddModal &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-surface border border-border-ui rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-              <div className="p-5 border-b border-border-ui flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center">
-                    <Plus className="w-4 h-4" />
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="bg-surface border border-border-ui/70 rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+              <div className="p-6 border-b border-border-ui/60 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-primary-500/10 text-primary-600 flex items-center justify-center">
+                    <Plus className="w-5 h-5" />
                   </div>
-                  <h3 className="text-base font-black text-foreground">إضافة مدرس مساعد جديد للأكاديمية</h3>
+                  <div>
+                    <h3 className="text-base font-black text-foreground">إضافة مدرس مساعد جديد</h3>
+                    <p className="text-xs text-muted font-medium">بيانات الدخول وتعيين الصلاحيات</p>
+                  </div>
                 </div>
                 <button
                   onClick={() => setShowAddModal(false)}
-                  className="w-8 h-8 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover flex items-center justify-center transition-colors"
+                  className="w-8 h-8 rounded-xl bg-surface-hover text-muted hover:text-foreground flex items-center justify-center transition-colors font-black text-sm cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  ✕
                 </button>
               </div>
 
-              <form onSubmit={handleAddSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+              <form onSubmit={handleAddSubmit} className="p-6 md:p-8 space-y-4 overflow-y-auto flex-1">
                 {addError && (
-                  <div className="p-3.5 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs flex items-center gap-2">
+                  <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{addError}</span>
                   </div>
@@ -507,56 +500,56 @@ export default function InstructorsPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-muted">الاسم الأول *</label>
+                    <label className="block text-xs font-black text-foreground">الاسم الأول *</label>
                     <input
                       type="text"
                       required
                       value={addForm.firstName}
                       onChange={(e) => setAddForm({ ...addForm, firstName: e.target.value })}
-                      placeholder="مثال: د. محمد"
-                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                      placeholder="مثال: د. أحمد"
+                      className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-muted">اسم العائلة *</label>
+                    <label className="block text-xs font-black text-foreground">اسم العائلة *</label>
                     <input
                       type="text"
                       required
                       value={addForm.lastName}
                       onChange={(e) => setAddForm({ ...addForm, lastName: e.target.value })}
-                      placeholder="مثال: الفقي"
-                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                      placeholder="مثال: الشناوي"
+                      className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted">البريد الإلكتروني (لتسجيل الدخول) *</label>
+                  <label className="block text-xs font-black text-foreground">البريد الإلكتروني (لتسجيل الدخول) *</label>
                   <input
                     type="email"
                     required
                     value={addForm.email}
                     onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
-                    placeholder="instructor@academy.com"
+                    placeholder="assistant@academy.com"
                     dir="ltr"
-                    className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                    className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted">رقم الهاتف (اختياري)</label>
+                  <label className="block text-xs font-black text-foreground">رقم الهاتف (اختياري)</label>
                   <input
                     type="tel"
                     value={addForm.phone}
                     onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
-                    placeholder="01012345678"
+                    placeholder="010xxxxxxxx"
                     dir="ltr"
-                    className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                    className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted">كلمة المرور الابتدائية *</label>
+                  <label className="block text-xs font-black text-foreground">كلمة المرور الابتدائية *</label>
                   <input
                     type="password"
                     required
@@ -565,15 +558,15 @@ export default function InstructorsPage() {
                     onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
                     placeholder="••••••••"
                     dir="ltr"
-                    className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                    className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                   />
-                  <p className="text-[10px] text-muted font-bold">
-                    يجب ألا تقل عن 8 أحرف. (يتم التحكم في كلمة المرور وتغييرها حصراً من قبلك كمعلم، ولا يملك المساعد صلاحية تغييرها بنفسه).
+                  <p className="text-[11px] text-muted font-medium">
+                    يجب ألا تقل عن 8 أحرف. (التحكم في كلمة المرور حصراً من قبلك كمعلم مالك للمنصة).
                   </p>
                 </div>
 
                 {/* Granular Permissions Section */}
-                <div className="space-y-2.5 pt-3 border-t border-border-ui">
+                <div className="space-y-3 pt-3 border-t border-border-ui/60">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-black text-foreground">
                       صلاحيات المساعد ({addForm.permissions.length}/{PERMISSION_OPTIONS.length})
@@ -587,23 +580,20 @@ export default function InstructorsPage() {
                             permissions: PERMISSION_OPTIONS.map((p) => p.key),
                           }))
                         }
-                        className="text-[11px] font-black text-primary-600 dark:text-primary-400 hover:underline"
+                        className="text-xs font-black text-primary-600 hover:underline cursor-pointer"
                       >
                         تحديد الكل
                       </button>
-                      <span className="text-muted text-[10px]">•</span>
+                      <span className="text-muted text-xs">•</span>
                       <button
                         type="button"
                         onClick={() => setAddForm((prev) => ({ ...prev, permissions: [] }))}
-                        className="text-[11px] font-black text-muted hover:text-foreground transition-colors"
+                        className="text-xs font-black text-muted hover:text-foreground transition-colors cursor-pointer"
                       >
                         إلغاء الكل
                       </button>
                     </div>
                   </div>
-                  <p className="text-[11px] text-muted font-bold">
-                    حدد المهام والأقسام المسموح للمساعد بالوصول إليها وإدارتها في المنصة
-                  </p>
 
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
                     {PERMISSION_OPTIONS.map((opt) => {
@@ -611,10 +601,10 @@ export default function InstructorsPage() {
                       return (
                         <label
                           key={opt.key}
-                          className={`flex items-start gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                          className={`flex items-start gap-3 p-3 rounded-2xl border transition-all cursor-pointer ${
                             isChecked
-                              ? "bg-primary-50/40 dark:bg-primary-500/10 border-primary-500/40 text-foreground"
-                              : "bg-surface-hover/50 border-border-ui text-muted hover:border-border-ui/80"
+                              ? "bg-primary-500/5 border-primary-500/30 text-foreground shadow-xs"
+                              : "bg-background border-border-ui text-muted hover:border-border-ui/80"
                           }`}
                         >
                           <input
@@ -629,13 +619,13 @@ export default function InstructorsPage() {
                                   : prev.permissions.filter((k) => k !== opt.key),
                               }));
                             }}
-                            className="mt-0.5 rounded border-border-ui text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
+                            className="mt-0.5 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer accent-primary-600"
                           />
                           <div className="space-y-0.5 flex-1">
                             <span className="text-xs font-black block text-foreground">
                               {opt.label}
                             </span>
-                            <span className="text-[10px] font-normal block text-muted leading-tight">
+                            <span className="text-[11px] font-medium block text-muted leading-tight">
                               {opt.description}
                             </span>
                           </div>
@@ -645,18 +635,18 @@ export default function InstructorsPage() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-border-ui flex items-center justify-end gap-3">
+                <div className="pt-3 border-t border-border-ui/60 flex items-center justify-end gap-3">
                   <button
                     type="button"
                     onClick={() => setShowAddModal(false)}
-                    className="px-5 py-2.5 rounded-xl border border-border-ui text-xs font-bold text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+                    className="px-5 py-2.5 rounded-xl border border-border-ui text-xs font-bold text-muted hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
                     disabled={addLoading}
-                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 active:scale-95 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
                   >
                     {addLoading ? "جاري الإضافة..." : "إضافة المحاضر"}
                   </button>
@@ -671,26 +661,29 @@ export default function InstructorsPage() {
       {mounted &&
         editingInstructor &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-surface border border-border-ui rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-              <div className="p-5 border-b border-border-ui flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center">
-                    <Edit2 className="w-4 h-4" />
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="bg-surface border border-border-ui/70 rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+              <div className="p-6 border-b border-border-ui/60 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-primary-500/10 text-primary-600 flex items-center justify-center">
+                    <Edit2 className="w-5 h-5" />
                   </div>
-                  <h3 className="text-base font-black text-foreground">تعديل بيانات المحاضر</h3>
+                  <div>
+                    <h3 className="text-base font-black text-foreground">تعديل بيانات المحاضر</h3>
+                    <p className="text-xs text-muted font-medium">{editingInstructor.firstName} {editingInstructor.lastName}</p>
+                  </div>
                 </div>
                 <button
                   onClick={() => setEditingInstructor(null)}
-                  className="w-8 h-8 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover flex items-center justify-center transition-colors"
+                  className="w-8 h-8 rounded-xl bg-surface-hover text-muted hover:text-foreground flex items-center justify-center transition-colors font-black text-sm cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  ✕
                 </button>
               </div>
 
-              <form onSubmit={handleEditSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+              <form onSubmit={handleEditSubmit} className="p-6 md:p-8 space-y-4 overflow-y-auto flex-1">
                 {editError && (
-                  <div className="p-3.5 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs flex items-center gap-2">
+                  <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{editError}</span>
                   </div>
@@ -698,40 +691,40 @@ export default function InstructorsPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-muted">الاسم الأول *</label>
+                    <label className="block text-xs font-black text-foreground">الاسم الأول *</label>
                     <input
                       type="text"
                       required
                       value={editForm.firstName}
                       onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                      className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-muted">اسم العائلة *</label>
+                    <label className="block text-xs font-black text-foreground">اسم العائلة *</label>
                     <input
                       type="text"
                       required
                       value={editForm.lastName}
                       onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                      className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted">رقم الهاتف</label>
+                  <label className="block text-xs font-black text-foreground">رقم الهاتف</label>
                   <input
                     type="tel"
                     value={editForm.phone}
                     onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                     dir="ltr"
-                    className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                    className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-muted">تعيين كلمة مرور جديدة للمساعد (اختياري)</label>
+                  <label className="block text-xs font-black text-foreground">تعيين كلمة مرور جديدة (اختياري)</label>
                   <input
                     type="password"
                     minLength={8}
@@ -739,27 +732,27 @@ export default function InstructorsPage() {
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                     placeholder="اتركه فارغاً إذا كنت لا ترغب في التغيير"
                     dir="ltr"
-                    className="w-full px-3.5 py-2.5 bg-surface-hover border border-border-ui rounded-xl text-xs font-bold focus:outline-none focus:border-primary-500"
+                    className="w-full px-4 py-2.5 bg-background border border-border-ui rounded-2xl text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                   />
-                  <p className="text-[10px] text-muted font-bold">
-                    يمكنك تغيير كلمة المرور للمساعد في أي وقت من هنا. لا يملك المساعد خيار تغييرها بنفسه.
+                  <p className="text-[11px] text-muted font-medium">
+                    يمكنك إعادة تعيين كلمة المرور للمساعد في أي وقت من هنا.
                   </p>
                 </div>
 
-                <div className="p-4 bg-surface-hover/50 border border-border-ui rounded-xl flex items-center justify-between">
+                <div className="p-4 bg-background border border-border-ui rounded-2xl flex items-center justify-between shadow-inner">
                   <div className="space-y-0.5">
                     <p className="text-xs font-black text-foreground">حالة الحساب</p>
-                    <p className="text-[11px] text-muted font-bold">
+                    <p className="text-[11px] text-muted font-medium">
                       {editForm.isSuspended ? "الحساب موقوف ولا يمكنه تسجيل الدخول" : "الحساب نشط ويمتلك الصلاحيات المحددة"}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setEditForm({ ...editForm, isSuspended: !editForm.isSuspended })}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-black transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-colors cursor-pointer border ${
                       editForm.isSuspended
-                        ? "bg-danger-50 dark:bg-danger-500/15 text-danger-600 dark:text-danger-400 border border-danger-500/30"
-                        : "bg-success-50 dark:bg-success-500/15 text-success-600 dark:text-success-400 border border-success-500/30"
+                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                        : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                     }`}
                   >
                     {editForm.isSuspended ? "موقوف (اضغط للتفعيل)" : "نشط (اضغط للإيقاف)"}
@@ -767,7 +760,7 @@ export default function InstructorsPage() {
                 </div>
 
                 {/* Granular Permissions Section */}
-                <div className="space-y-2.5 pt-3 border-t border-border-ui">
+                <div className="space-y-3 pt-3 border-t border-border-ui/60">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-black text-foreground">
                       صلاحيات المساعد ({editForm.permissions.length}/{PERMISSION_OPTIONS.length})
@@ -781,23 +774,20 @@ export default function InstructorsPage() {
                             permissions: PERMISSION_OPTIONS.map((p) => p.key),
                           }))
                         }
-                        className="text-[11px] font-black text-primary-600 dark:text-primary-400 hover:underline"
+                        className="text-xs font-black text-primary-600 hover:underline cursor-pointer"
                       >
                         تحديد الكل
                       </button>
-                      <span className="text-muted text-[10px]">•</span>
+                      <span className="text-muted text-xs">•</span>
                       <button
                         type="button"
                         onClick={() => setEditForm((prev) => ({ ...prev, permissions: [] }))}
-                        className="text-[11px] font-black text-muted hover:text-foreground transition-colors"
+                        className="text-xs font-black text-muted hover:text-foreground transition-colors cursor-pointer"
                       >
                         إلغاء الكل
                       </button>
                     </div>
                   </div>
-                  <p className="text-[11px] text-muted font-bold">
-                    حدد المهام والأقسام المسموح للمساعد بالوصول إليها وإدارتها في المنصة
-                  </p>
 
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
                     {PERMISSION_OPTIONS.map((opt) => {
@@ -805,10 +795,10 @@ export default function InstructorsPage() {
                       return (
                         <label
                           key={opt.key}
-                          className={`flex items-start gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                          className={`flex items-start gap-3 p-3 rounded-2xl border transition-all cursor-pointer ${
                             isChecked
-                              ? "bg-primary-50/40 dark:bg-primary-500/10 border-primary-500/40 text-foreground"
-                              : "bg-surface-hover/50 border-border-ui text-muted hover:border-border-ui/80"
+                              ? "bg-primary-500/5 border-primary-500/30 text-foreground shadow-xs"
+                              : "bg-background border-border-ui text-muted hover:border-border-ui/80"
                           }`}
                         >
                           <input
@@ -823,13 +813,13 @@ export default function InstructorsPage() {
                                   : prev.permissions.filter((k) => k !== opt.key),
                               }));
                             }}
-                            className="mt-0.5 rounded border-border-ui text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
+                            className="mt-0.5 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer accent-primary-600"
                           />
                           <div className="space-y-0.5 flex-1">
                             <span className="text-xs font-black block text-foreground">
                               {opt.label}
                             </span>
-                            <span className="text-[10px] font-normal block text-muted leading-tight">
+                            <span className="text-[11px] font-medium block text-muted leading-tight">
                               {opt.description}
                             </span>
                           </div>
@@ -839,18 +829,18 @@ export default function InstructorsPage() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-border-ui flex items-center justify-end gap-3">
+                <div className="pt-3 border-t border-border-ui/60 flex items-center justify-end gap-3">
                   <button
                     type="button"
                     onClick={() => setEditingInstructor(null)}
-                    className="px-5 py-2.5 rounded-xl border border-border-ui text-xs font-bold text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+                    className="px-5 py-2.5 rounded-xl border border-border-ui text-xs font-bold text-muted hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
                     disabled={editLoading}
-                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 active:scale-95 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
                   >
                     {editLoading ? "جاري الحفظ..." : "حفظ التعديلات"}
                   </button>
@@ -865,20 +855,20 @@ export default function InstructorsPage() {
       {mounted &&
         deletingInstructor &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-surface border border-border-ui rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl text-center animate-in zoom-in-95 duration-200">
-              <div className="w-14 h-14 rounded-2xl bg-danger-50 dark:bg-danger-500/10 text-danger-600 dark:text-danger-400 flex items-center justify-center mx-auto border border-danger-500/20">
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="bg-surface border border-border-ui/70 rounded-3xl w-full max-w-md p-6 md:p-8 space-y-6 shadow-2xl text-center">
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto border border-rose-500/20 shadow-xs">
                 <Trash2 className="w-7 h-7" />
               </div>
 
               <div className="space-y-2">
                 <h3 className="text-lg font-black text-foreground">تأكيد حذف المحاضر</h3>
-                <p className="text-xs font-bold text-muted leading-relaxed">
+                <p className="text-xs font-medium text-muted leading-relaxed">
                   هل أنت متأكد من رغبتك في حذف حساب المحاضر{" "}
                   <strong className="text-foreground">
                     {deletingInstructor.firstName} {deletingInstructor.lastName}
                   </strong>
-                  ؟ سيتم إلغاء صلاحيات دخوله إلى لوحة التحكم فوراً.
+                  ؟ سيتم إلغاء صلاحيات دخوله إلى المنصة فوراً.
                 </p>
               </div>
 
@@ -886,7 +876,7 @@ export default function InstructorsPage() {
                 <button
                   type="button"
                   onClick={() => setDeletingInstructor(null)}
-                  className="px-5 py-2.5 rounded-xl border border-border-ui text-xs font-bold text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+                  className="flex-1 py-2.5 rounded-xl border border-border-ui text-xs font-bold text-muted hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   تراجع
                 </button>
@@ -894,9 +884,9 @@ export default function InstructorsPage() {
                   type="button"
                   onClick={handleDeleteSubmit}
                   disabled={deleteLoading}
-                  className="px-6 py-2.5 bg-danger-600 hover:bg-danger-700 active:scale-95 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-md shadow-danger-600/20 transition-all"
+                  className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 active:scale-98 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow-md shadow-rose-600/20 transition-all cursor-pointer"
                 >
-                  {deleteLoading ? "جاري الحذف..." : "نعم، احذف المحاضر"}
+                  {deleteLoading ? "جاري الحذف..." : "نعم، احذف الحساب"}
                 </button>
               </div>
             </div>
