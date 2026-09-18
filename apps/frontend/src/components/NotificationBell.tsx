@@ -229,7 +229,7 @@ export default function NotificationBell({
         onClick={handleToggle}
         aria-label="الإشعارات"
         aria-expanded={isOpen}
-        className="relative p-2.5 rounded-xl bg-surface-hover/70 hover:bg-surface-hover border border-border-ui text-foreground/80 hover:text-foreground transition-all duration-200 active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+        className="relative min-w-11 min-h-11 flex items-center justify-center p-2.5 rounded-xl bg-surface-hover/70 hover:bg-surface-hover border border-border-ui text-foreground/80 hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/20"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (

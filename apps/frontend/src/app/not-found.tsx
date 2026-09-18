@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { Search, Home } from "lucide-react";
+import RiwaqLogo from "@/components/RiwaqLogo";
 
 export default function NotFound() {
   return (
     <div dir="rtl" className="min-h-screen bg-background flex items-center justify-center p-6 text-foreground">
-      <div className="max-w-md w-full bg-surface border border-border-ui rounded-[2.5rem] p-8 md:p-10 shadow-2xl text-center space-y-6 relative overflow-hidden">
-        <div className="w-16 h-16 rounded-3xl bg-primary-500/10 text-primary-600 flex items-center justify-center mx-auto border border-primary-500/20 shadow-inner">
-          <Search className="w-8 h-8" />
+      <div className="max-w-md w-full bg-surface border border-border-ui rounded-2xl p-8 text-center space-y-6 shadow-xs">
+        <div className="flex justify-center">
+          <RiwaqLogo showText size="md" />
+        </div>
+
+        <div className="w-14 h-14 rounded-2xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 flex items-center justify-center mx-auto border border-primary-500/20">
+          <Search className="w-7 h-7" />
         </div>
 
         <div className="space-y-2">
@@ -20,7 +25,7 @@ export default function NotFound() {
         <div className="pt-2">
           <Link
             href="/"
-            className="w-full py-3.5 px-5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-black text-sm transition-all shadow-lg shadow-primary-500/20 flex items-center justify-center gap-2"
+            className="w-full py-3.5 px-5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-sm transition-colors shadow-xs flex items-center justify-center gap-2"
           >
             <Home className="w-4 h-4" />
             العودة للصفحة الرئيسية

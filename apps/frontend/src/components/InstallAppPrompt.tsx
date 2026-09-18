@@ -81,7 +81,7 @@ export default function InstallAppPrompt() {
     <>
       {/* Floating Bottom App Installation Bar */}
       <aside aria-label="تثبيت التطبيق" className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 animate-in slide-in-from-bottom-6 duration-300">
-        <div className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-xl border border-primary-500/30 rounded-2xl p-4 shadow-2xl shadow-primary-950/40 text-white flex items-center justify-between gap-3">
+        <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-xl text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Image
               src="/brand/riwaq-wordmark-inverse.svg"
@@ -107,13 +107,14 @@ export default function InstallAppPrompt() {
           <div className="flex items-center gap-2 flex-shrink-0">
             <button
               onClick={handleInstallClick}
-              className="px-3.5 py-2 bg-gradient-to-r from-primary-600 to-teal-500 hover:from-primary-500 hover:to-teal-400 text-white text-xs font-bold rounded-xl shadow-md transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-black rounded-xl shadow-xs transition-colors cursor-pointer whitespace-nowrap"
             >
               تثبيت الآن
             </button>
             <button
               onClick={handleDismiss}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              aria-label="إغلاق التنبيه"
+              className="min-w-11 min-h-11 flex items-center justify-center p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               title="إغلاق"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -126,7 +127,7 @@ export default function InstallAppPrompt() {
 
       {/* iOS Installation Instruction Modal */}
       {showIOSGuide && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-slate-900 border border-slate-700 rounded-3xl p-6 max-w-sm w-full text-white shadow-2xl space-y-4 text-center">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-primary-500/20 text-primary-400 flex items-center justify-center text-2xl font-bold">
               
