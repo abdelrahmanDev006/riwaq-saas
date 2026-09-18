@@ -48,3 +48,20 @@ test("tenant detail, settings, subscription, and support workflows use shared he
   }
 });
 
+test("admin shell and overview pages use RiwaqLogo and MetricStrip without glass decoration", () => {
+  const layoutSource = readFileSync(new URL("../../app/admin/layout.tsx", import.meta.url), "utf8");
+  assert.match(layoutSource, /RiwaqLogo/);
+  assert.doesNotMatch(layoutSource, /glass-card|animate-float|hover:-translate-y/);
+
+  for (const file of [
+    "../../app/admin/page.tsx",
+    "../../app/admin/reports/page.tsx",
+  ]) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(source, /PageHeader/);
+    assert.match(source, /MetricStrip/);
+    assert.doesNotMatch(source, /glass-card|animate-float|hover:-translate-y/);
+  }
+});
+
+
