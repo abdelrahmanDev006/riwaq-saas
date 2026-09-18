@@ -1,22 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getTenantHost, getTenantUrl } from "@/lib/tenantUrl";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
+import { DataTableShell } from "@/components/ui/DataTableShell";
+import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import {
-  Wallet,
-  TrendingUp,
-  TrendingDown,
-  Clock,
-  CheckCircle2,
-  XCircle,
   Download,
   RotateCw,
   Search,
   Filter,
   ExternalLink,
+  X,
+  Eye,
+  CreditCard,
 } from "lucide-react";
 
 type Tab = "students" | "academies";
@@ -49,37 +50,30 @@ const fmtDate = (value?: string | null) =>
 const statusLabel = (status: string) => {
   switch (status) {
     case "APPROVED":
-      return { label: "مقبول", cls: "bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-400" };
+      return {
+        label: "معتمد",
+        variant: "success" as const,
+      };
     case "PENDING":
-      return { label: "معلق", cls: "bg-warning-50 dark:bg-warning-500/10 text-warning-700 dark:text-warning-400" };
+      return {
+        label: "معلق",
+        variant: "warning" as const,
+        dot: true,
+      };
     case "REJECTED":
-      return { label: "مرفوض", cls: "bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-500" };
+      return {
+        label: "مرفوض",
+        variant: "danger" as const,
+      };
     case "REFUNDED":
-      return { label: "مسترجع", cls: "bg-info-50 dark:bg-info-500/10 text-info-700 dark:text-info-400" };
+      return {
+        label: "مسترجع",
+        variant: "primary" as const,
+      };
     default:
-      return { label: status, cls: "bg-surface-hover text-muted" };
+      return { label: status, variant: "default" as const };
   }
 };
-
-function ChangeChip({ value }: { value: number | null }) {
-  if (value === null || value === undefined) {
-    return <span className="text-[10px] font-bold text-muted">—</span>;
-  }
-  const positive = value >= 0;
-  return (
-    <span
-      className={`inline-flex items-center gap-1 text-[10px] font-black px-1.5 py-0.5 rounded-md ${
-        positive
-          ? "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400"
-          : "bg-danger-50 dark:bg-danger-500/10 text-danger-600 dark:text-danger-400"
-      }`}
-      title="مقارنة بالشهر السابق"
-    >
-      {positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-      {Math.abs(value)}%
-    </span>
-  );
-}
 
 export default function AdminFinancePage() {
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
@@ -231,7 +225,7 @@ export default function AdminFinancePage() {
   if (loading) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
+        <div className="w-12 h-12 rounded-2xl border-2 border-primary-500/20 border-t-primary-600 animate-spin" />
       </div>
     );
   }
@@ -243,324 +237,336 @@ export default function AdminFinancePage() {
   const rejectedTotal = (platform?.rejectedCount || 0) + (academies?.rejectedCount || 0);
   const maxMonth = Math.max(...(summary?.months || []).map((m) => Math.max(m.platform, m.academies)), 1);
 
-  const kpiCard = (
-    label: string,
-    value: string,
-    sub: string,
-    icon: ReactNode,
-    accent: string,
-    chip?: ReactNode
-  ) => (
-    <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
-      <span className={`absolute top-0 inset-x-0 h-0.5 ${accent}`}></span>
-      <div className="px-5 py-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-muted font-bold text-[11px]">{label}</p>
-          {icon}
-        </div>
-        <div className="flex items-center gap-2 mt-2">
-          <p className="text-xl font-black tabular-nums tracking-tight">{value}</p>
-          {chip}
-        </div>
-        <p className="text-[10px] font-bold text-muted mt-1">{sub}</p>
-      </div>
-    </div>
-  );
+  const financeMetrics: MetricItem[] = [
+    {
+      label: "إيرادات اشتراكات المنصة",
+      value: `${fmt(platform?.total)} ج.م`,
+      hint: `هذا الشهر: ${fmt(platform?.thisMonth)} ج.م${platform?.changePercent !== null && platform?.changePercent !== undefined ? ` • ${platform.changePercent >= 0 ? "+" : ""}${platform.changePercent}%` : ""}`,
+      tone: "neutral",
+    },
+    {
+      label: "مبيعات الأكاديميات (الكورسات)",
+      value: `${fmt(academies?.total)} ج.م`,
+      hint: `هذا الشهر: ${fmt(academies?.thisMonth)} ج.م${academies?.changePercent !== null && academies?.changePercent !== undefined ? ` • ${academies.changePercent >= 0 ? "+" : ""}${academies.changePercent}%` : ""}`,
+      tone: "neutral",
+    },
+    {
+      label: "بانتظار المراجعة",
+      value: fmt(pendingTotal),
+      hint: `اشتراكات: ${fmt(platform?.pendingCount)} • طلاب: ${fmt(academies?.pendingCount)}`,
+      tone: pendingTotal > 0 ? "warning" : "neutral",
+    },
+    {
+      label: "عمليات مقبولة",
+      value: fmt(approvedTotal),
+      hint: `اشتراكات: ${fmt(platform?.approvedCount)} • مبيعات: ${fmt(academies?.approvedCount)}`,
+      tone: "positive",
+    },
+    {
+      label: "عمليات مرفوضة",
+      value: fmt(rejectedTotal),
+      hint: `اشتراكات: ${fmt(platform?.rejectedCount)} • مبيعات: ${fmt(academies?.rejectedCount)}`,
+      tone: rejectedTotal > 0 ? "danger" : "neutral",
+    },
+  ];
 
   return (
-    <div className="space-y-6 pb-16 text-foreground pt-4 animate-in fade-in duration-500">
+    <div className="space-y-7 pb-16 text-foreground animate-in fade-in duration-300">
       {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-black text-primary-600 dark:text-primary-400 mb-1">الرئيسية / المالية</p>
-          <h1 className="text-2xl font-black tracking-tight">المالية والتحويلات</h1>
-          <p className="text-sm text-muted font-medium mt-1">
-            نظرة شاملة على إيرادات اشتراكات المنصة ومبيعات الأكاديميات، مع سجل كامل للتحويلات.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={exportCsv}
-            disabled={exporting || rows.length === 0}
-            className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs transition-all flex items-center gap-2 disabled:opacity-50"
-            title="تصدير النتائج المفلترة إلى Excel/CSV"
-          >
-            <Download className="w-4 h-4" />
-            {exporting ? "جاري التصدير..." : "تصدير CSV"}
-          </button>
-          <button
-            onClick={() => {
-              fetchSummary();
-              fetchRows(activeTab, meta.page, { status, q: search, from, to });
-            }}
-            className="px-4 py-2.5 bg-surface border border-border-ui hover:bg-surface-hover text-foreground font-bold rounded-xl text-xs transition-all flex items-center gap-2"
-            title="تحديث البيانات"
-          >
-            <RotateCw className={`w-4 h-4 text-primary-500 ${rowsLoading ? "animate-spin" : ""}`} />
-            تحديث
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="المالية والتحويلات المركزية"
+        description="نظرة شاملة على إيرادات اشتراكات المنصة ومبيعات الأكاديميات وسجل التحويلات الكامل."
+        actions={
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={exportCsv}
+              disabled={exporting || rows.length === 0}
+              size="sm"
+            >
+              <Download className="w-4 h-4 ms-2" />
+              {exporting ? "جاري التصدير..." : "تصدير CSV"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                fetchSummary();
+                fetchRows(activeTab, meta.page, { status, q: search, from, to });
+              }}
+            >
+              <RotateCw className={`w-4 h-4 ms-2 text-primary-600 ${rowsLoading ? "animate-spin" : ""}`} />
+              تحديث
+            </Button>
+          </div>
+        }
+      />
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-        {kpiCard(
-          "إيرادات اشتراكات المنصة",
-          `${fmt(platform?.total)} ج.م`,
-          `هذا الشهر: ${fmt(platform?.thisMonth)} ج.م`,
-          <Wallet className="w-4 h-4 text-primary-500" />,
-          "bg-primary-500/60",
-          <ChangeChip value={platform?.changePercent ?? null} />
-        )}
-        {kpiCard(
-          "مبيعات الأكاديميات (الكورسات)",
-          `${fmt(academies?.total)} ج.م`,
-          `هذا الشهر: ${fmt(academies?.thisMonth)} ج.م`,
-          <TrendingUp className="w-4 h-4 text-success-500" />,
-          "bg-success-500/60",
-          <ChangeChip value={academies?.changePercent ?? null} />
-        )}
-        {kpiCard(
-          "بانتظار المراجعة",
-          `${fmt(pendingTotal)}`,
-          `طلاب: ${fmt(platform?.pendingCount)} • اشتراكات: ${fmt(academies?.pendingCount)}`,
-          <Clock className="w-4 h-4 text-warning-500" />,
-          "bg-warning-500/60"
-        )}
-        {kpiCard(
-          "عمليات مقبولة",
-          `${fmt(approvedTotal)}`,
-          `اشتراكات: ${fmt(platform?.approvedCount)} • مبيعات: ${fmt(academies?.approvedCount)}`,
-          <CheckCircle2 className="w-4 h-4 text-success-500" />,
-          "bg-success-500/60"
-        )}
-        {kpiCard(
-          "عمليات مرفوضة",
-          `${fmt(rejectedTotal)}`,
-          `اشتراكات: ${fmt(platform?.rejectedCount)} • مبيعات: ${fmt(academies?.rejectedCount)}`,
-          <XCircle className="w-4 h-4 text-danger-500" />,
-          "bg-danger-500/60"
-        )}
-      </div>
+      {/* KPI Metrics */}
+      <MetricStrip items={financeMetrics} ariaLabel="مؤشرات الأداء المالي والتحويلات" />
 
-      {/* 6-month comparison */}
-      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-border-ui/60 flex items-center justify-between gap-2">
+      {/* 6-month comparison chart */}
+      <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-xs p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-ui/60 pb-4">
           <div>
             <h2 className="text-base font-black text-foreground">التدفق المالي — آخر 6 شهور</h2>
-            <p className="text-[11px] text-muted font-medium mt-0.5">مقارنة بين اشتراكات المنصة ومبيعات الأكاديميات (إيصالات معتمدة).</p>
+            <p className="text-xs text-muted font-medium mt-0.5">
+              مقارنة بين اشتراكات المنصة ومبيعات الأكاديميات (إيصالات معتمدة).
+            </p>
           </div>
-          <div className="flex items-center gap-3 text-[11px] font-bold text-muted">
-            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-primary-500"></span>اشتراكات</span>
-            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-success-500"></span>مبيعات</span>
+          <div className="flex items-center gap-4 text-xs font-black">
+            <span className="inline-flex items-center gap-2 text-primary-600">
+              <span className="w-3 h-3 rounded-md bg-primary-500 shadow-xs" />
+              اشتراكات المنصة
+            </span>
+            <span className="inline-flex items-center gap-2 text-emerald-600">
+              <span className="w-3 h-3 rounded-md bg-emerald-500 shadow-xs" />
+              مبيعات الأكاديميات
+            </span>
           </div>
         </div>
-        <div className="p-5">
-          <div className="flex items-end justify-between gap-3 h-40">
-            {(summary?.months || []).map((m, i, arr) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2 min-w-0">
-                <div className="flex items-end justify-center gap-1 w-full max-w-14 flex-1">
-                  <div
-                    className="w-1/2 rounded-t-md bg-primary-500/80 hover:bg-primary-500 transition-colors"
-                    style={{ height: `${Math.max((m.platform / maxMonth) * 100, m.platform > 0 ? 8 : 2)}%` }}
-                    title={`اشتراكات ${m.label}: ${fmt(m.platform)} ج.م`}
-                  ></div>
-                  <div
-                    className="w-1/2 rounded-t-md bg-success-500/80 hover:bg-success-500 transition-colors"
-                    style={{ height: `${Math.max((m.academies / maxMonth) * 100, m.academies > 0 ? 8 : 2)}%` }}
-                    title={`مبيعات ${m.label}: ${fmt(m.academies)} ج.م`}
-                  ></div>
-                </div>
-                <span className={`text-[11px] font-bold ${i === arr.length - 1 ? "text-primary-600 dark:text-primary-400" : "text-muted"}`}>
-                  {m.label}
-                </span>
+
+        <div className="flex items-end justify-between gap-4 h-48 pt-4">
+          {(summary?.months || []).map((m, i, arr) => (
+            <div key={i} className="flex-1 flex flex-col items-center gap-2.5 min-w-0">
+              <div className="flex items-end justify-center gap-1.5 w-full max-w-16 flex-1">
+                <div
+                  className="w-1/2 rounded-t-xl bg-gradient-to-t from-primary-600 to-primary-400 hover:opacity-90 transition-all shadow-sm cursor-pointer"
+                  style={{ height: `${Math.max((m.platform / maxMonth) * 100, m.platform > 0 ? 10 : 3)}%` }}
+                  title={`اشتراكات ${m.label}: ${fmt(m.platform)} ج.م`}
+                />
+                <div
+                  className="w-1/2 rounded-t-xl bg-gradient-to-t from-emerald-600 to-emerald-400 hover:opacity-90 transition-all shadow-sm cursor-pointer"
+                  style={{ height: `${Math.max((m.academies / maxMonth) * 100, m.academies > 0 ? 10 : 3)}%` }}
+                  title={`مبيعات ${m.label}: ${fmt(m.academies)} ج.م`}
+                />
               </div>
-            ))}
-          </div>
+              <span
+                className={`text-[11px] font-black font-mono ${
+                  i === arr.length - 1 ? "text-primary-600 dark:text-primary-400" : "text-muted"
+                }`}
+              >
+                {m.label}
+              </span>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-1 bg-background border border-border-ui rounded-xl p-1 w-fit">
-        <button
-          onClick={() => setActiveTab("students")}
-          className={`px-4 py-2 rounded-lg text-xs font-black transition-all ${
-            activeTab === "students" ? "bg-primary-600 text-white shadow-sm" : "text-muted hover:text-foreground font-bold"
-          }`}
-        >
-          تحويلات الطلاب ({fmt(academies?.pendingCount)} معلق)
-        </button>
-        <button
-          onClick={() => setActiveTab("academies")}
-          className={`px-4 py-2 rounded-lg text-xs font-black transition-all ${
-            activeTab === "academies" ? "bg-primary-600 text-white shadow-sm" : "text-muted hover:text-foreground font-bold"
-          }`}
-        >
-          اشتراكات الأكاديميات ({fmt(platform?.pendingCount)} معلق)
-        </button>
-      </div>
-
-      {/* Filters */}
-      <section className="bg-surface border border-border-ui rounded-2xl p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex items-center gap-2 text-xs font-black text-muted pb-2.5">
-            <Filter className="w-3.5 h-3.5" />
-            فلترة
-          </div>
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-muted absolute right-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                const value = e.target.value;
-                setSearch(value);
-                if (searchDebounce.current) clearTimeout(searchDebounce.current);
-                searchDebounce.current = setTimeout(() => applyFilters({ q: value }), 350);
-              }}
-              placeholder={activeTab === "students" ? "ابحث باسم الطالب أو الإيميل أو الأكاديمية أو الكورس..." : "ابحث باسم الأكاديمية أو النطاق أو رقم المحول..."}
-              className="w-full bg-background border border-border-ui rounded-xl pr-10 pl-4 py-2.5 text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500"
-            />
-          </div>
-          <select
-            value={status}
-            onChange={(e) => {
-              const value = e.target.value as Status;
-              setStatus(value);
-              applyFilters({ status: value });
-            }}
-            className="bg-background border border-border-ui rounded-xl px-3 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 cursor-pointer"
-          >
-            <option value="">كل الحالات</option>
-            <option value="PENDING">معلق</option>
-            <option value="APPROVED">مقبول</option>
-            <option value="REJECTED">مرفوض</option>
-            <option value="REFUNDED">مسترجع</option>
-          </select>
-          <div className="flex items-center gap-2">
-            <label className="text-[10px] font-bold text-muted">من</label>
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-                applyFilters({ from: e.target.value });
-              }}
-              className="bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
-            />
-            <label className="text-[10px] font-bold text-muted">إلى</label>
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
-                applyFilters({ to: e.target.value });
-              }}
-              className="bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
-            />
-          </div>
+      {/* Tabs & Filters */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-1.5 bg-surface border border-border-ui rounded-xl p-1.5 w-fit shadow-xs">
           <button
-            onClick={resetFilters}
-            className="px-3.5 py-2.5 bg-surface-hover hover:bg-border-ui/40 text-muted font-bold rounded-xl text-xs transition-colors"
+            onClick={() => setActiveTab("students")}
+            className={`px-4 py-2 rounded-lg text-xs font-black transition-all ${
+              activeTab === "students"
+                ? "bg-primary-600 text-white shadow-xs"
+                : "text-muted hover:text-foreground"
+            }`}
           >
-            تفريغ الفلاتر
+            تحويلات الطلاب ({fmt(academies?.pendingCount)} معلق)
+          </button>
+          <button
+            onClick={() => setActiveTab("academies")}
+            className={`px-4 py-2 rounded-lg text-xs font-black transition-all ${
+              activeTab === "academies"
+                ? "bg-primary-600 text-white shadow-xs"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            اشتراكات الأكاديميات ({fmt(platform?.pendingCount)} معلق)
           </button>
         </div>
-      </section>
 
-      {/* Table */}
-      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-border-ui/60 flex flex-wrap items-center justify-between gap-3">
+        {/* Filter Toolbar */}
+        <section className="bg-surface border border-border-ui/80 rounded-2xl p-5 shadow-xs">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex items-center gap-1.5 font-black text-muted ps-1">
+              <Filter className="w-3.5 h-3.5" />
+              <span>فلترة:</span>
+            </div>
+
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-muted absolute start-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearch(val);
+                  if (searchDebounce.current) clearTimeout(searchDebounce.current);
+                  searchDebounce.current = setTimeout(() => applyFilters({ q: val }), 350);
+                }}
+                placeholder={
+                  activeTab === "students"
+                    ? "ابحث بالطالب أو البريد أو الأكاديمية أو الكورس..."
+                    : "ابحث بالأكاديمية أو النطاق أو رقم المحول..."
+                }
+                className="w-full text-xs py-2.5 ps-9 pe-4 rounded-xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-medium"
+              />
+            </div>
+
+            <select
+              value={status}
+              onChange={(e) => {
+                const val = e.target.value as Status;
+                setStatus(val);
+                applyFilters({ status: val });
+              }}
+              className="bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 cursor-pointer"
+            >
+              <option value="">كل الحالات</option>
+              <option value="PENDING">معلق</option>
+              <option value="APPROVED">مقبول</option>
+              <option value="REJECTED">مرفوض</option>
+              <option value="REFUNDED">مسترجع</option>
+            </select>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-muted">من:</span>
+              <input
+                type="date"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  applyFilters({ from: e.target.value });
+                }}
+                className="bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
+              />
+              <span className="text-[11px] font-bold text-muted">إلى:</span>
+              <input
+                type="date"
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  applyFilters({ to: e.target.value });
+                }}
+                className="bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
+              />
+            </div>
+
+            <button
+              onClick={resetFilters}
+              className="px-4 py-2.5 bg-surface-hover hover:bg-border-ui/40 text-muted font-bold rounded-xl text-xs transition-colors"
+            >
+              إلغاء الفلاتر
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Table Section */}
+      <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-xs">
+        <div className="p-5 border-b border-border-ui/70 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-black text-foreground">
               {activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل اشتراكات الأكاديميات"}
             </h2>
             <p className="text-xs text-muted font-medium mt-0.5">
               {activeTab === "students"
-                ? "للعرض والرصد — اعتماد إيصالات الطلاب يتم بواسطة معلم الأكاديمية."
-                : "اشتراكات الأكاديميات المدفوعة للمنصة — تُدار من صفحة الاشتراكات."}
+                ? "للعرض والرقابة العامة — اعتماد إيصالات الطلاب يتم بواسطة معلم كل أكاديمية."
+                : "اشتراكات الأكاديميات المدفوعة للمنصة — تُدار وتُعتمد من صفحة الاشتراكات."}
             </p>
           </div>
-          <span className="px-2.5 py-1 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-full text-[11px] font-black">
+          <Badge variant="primary">
             {fmt(meta.total)} سجل
-          </span>
+          </Badge>
         </div>
 
-        <div className="overflow-x-auto">
+        <DataTableShell label={activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل اشتراكات الأكاديميات"} minWidth="min-w-[950px]">
           {rowsLoading ? (
-            <div className="flex h-56 items-center justify-center">
-              <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
+            <div className="flex h-60 items-center justify-center">
+              <div className="w-10 h-10 border-2 border-primary-500/20 border-t-primary-600 rounded-full animate-spin" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="text-center text-muted font-bold py-12 text-sm">لا توجد سجلات مطابقة للفلاتر الحالية.</p>
+            <div className="py-16 text-center text-muted font-bold text-sm">
+              لا توجد سجلات مطابقة للفلاتر الحالية
+            </div>
           ) : activeTab === "students" ? (
-            <table className="w-full text-start min-w-[900px]">
+            <table className="w-full text-start min-w-[950px]">
               <thead>
-                <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
-                  <th className="py-3 px-4 text-start">الطالب</th>
-                  <th className="py-3 px-4 text-start">الأكاديمية</th>
-                  <th className="py-3 px-4 text-start">الكورس والمبلغ</th>
-                  <th className="py-3 px-4 text-start">تفاصيل الدفع</th>
-                  <th className="py-3 px-4 text-start">التاريخ</th>
-                  <th className="py-3 px-4 text-center">الإيصال</th>
-                  <th className="py-3 px-4 text-center">الحالة</th>
+                <tr className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
+                  <th className="py-3.5 px-5 text-start">الطالب</th>
+                  <th className="py-3.5 px-5 text-start">الأكاديمية</th>
+                  <th className="py-3.5 px-5 text-start">الكورس والمبلغ</th>
+                  <th className="py-3.5 px-5 text-start">تفاصيل التحويل</th>
+                  <th className="py-3.5 px-5 text-start">التاريخ</th>
+                  <th className="py-3.5 px-5 text-center">الإيصال</th>
+                  <th className="py-3.5 px-5 text-center">الحالة</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-ui/40">
+              <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
                 {rows.map((r) => {
                   const receiptUrl = getStorageUrl(r.receiptImageUrl || r.receiptUrl);
                   const st = statusLabel(r.status);
                   return (
-                    <tr key={r.id} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <p className="text-foreground font-bold text-sm truncate">
+                    <tr key={r.id} className="hover:bg-surface-hover/40 transition-colors">
+                      <td className="py-4 px-5">
+                        <p className="text-foreground font-black text-sm truncate">
                           {r.student ? `${r.student.firstName || ""} ${r.student.lastName || ""}`.trim() : "طالب"}
                         </p>
-                        <p className="text-muted font-bold text-[11px] mt-0.5 truncate" dir="ltr">{r.student?.email || "-"}</p>
+                        <p className="text-muted font-mono text-[11px] mt-0.5 truncate" dir="ltr">
+                          {r.student?.email || "-"}
+                        </p>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <p className="text-foreground font-bold text-xs truncate">{r.tenant?.name || "أكاديمية"}</p>
+                      <td className="py-4 px-5">
+                        <p className="text-foreground font-black text-xs truncate">{r.tenant?.name || "أكاديمية"}</p>
                         <a
                           href={r.tenant?.subdomain ? getTenantUrl(r.tenant.subdomain) : "#"}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-primary-600 dark:text-primary-400 font-bold text-[11px] hover:underline inline-flex items-center gap-1"
+                          className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex items-center gap-1 mt-0.5"
                           dir="ltr"
                         >
-                          {tenantHost(r.tenant?.subdomain)}
+                          <span>{tenantHost(r.tenant?.subdomain)}</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-4 px-5">
                         <p className="text-foreground font-bold text-xs truncate">{r.course?.title || "دورة تعليمية"}</p>
-                        <p className="text-primary-700 dark:text-primary-400 font-black text-sm mt-0.5">{fmt(Number(r.amount || 0))} ج.م</p>
+                        <p className="text-primary-600 dark:text-primary-400 font-mono font-black text-sm mt-0.5">
+                          {fmt(Number(r.amount || 0))} ج.م
+                        </p>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <p className="text-foreground font-bold text-[11px]">{r.paymentMethod === "INSTAPAY" ? "إنستا باي" : r.paymentMethod === "BANK_TRANSFER" ? "تحويل بنكي" : "فودافون كاش"}</p>
-                        <p className="text-muted font-bold text-[11px] mt-0.5" dir="ltr">{r.senderPhone || "—"}</p>
-                        {r.referenceNumber && <p className="text-muted font-bold text-[10px] mt-0.5" dir="ltr">مرجع: {r.referenceNumber}</p>}
+                      <td className="py-4 px-5">
+                        <p className="text-foreground font-bold text-[11px]">
+                          {r.paymentMethod === "INSTAPAY"
+                            ? "إنستا باي"
+                            : r.paymentMethod === "BANK_TRANSFER"
+                            ? "تحويل بنكي"
+                            : "فودافون كاش"}
+                        </p>
+                        <p className="text-muted font-mono text-[11px] mt-0.5" dir="ltr">
+                          {r.senderPhone || "—"}
+                        </p>
+                        {r.referenceNumber && (
+                          <p className="text-muted font-mono text-[10px] mt-0.5" dir="ltr">
+                            مرجع: {r.referenceNumber}
+                          </p>
+                        )}
                       </td>
-                      <td className="py-3.5 px-4">
-                        <p className="text-foreground font-bold text-[11px]">{fmtDate(r.createdAt)}</p>
-                        {r.reviewedAt && <p className="text-muted font-bold text-[10px] mt-0.5">اعتماد: {fmtDate(r.reviewedAt)}</p>}
+                      <td className="py-4 px-5">
+                        <p className="text-foreground font-mono text-[11px]">{fmtDate(r.createdAt)}</p>
+                        {r.reviewedAt && (
+                          <p className="text-muted font-mono text-[10px] mt-0.5">اعتماد: {fmtDate(r.reviewedAt)}</p>
+                        )}
                       </td>
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-4 px-5 text-center">
                         {receiptUrl ? (
                           <button
                             onClick={() => setSelectedImage(receiptUrl)}
-                            className="px-2.5 py-1.5 bg-primary-50 dark:bg-primary-500/10 hover:bg-primary-100 dark:hover:bg-primary-500/20 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-lg text-[11px] font-bold transition-colors"
+                            className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95"
                           >
-                            عرض الإيصال
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>معاينة</span>
                           </button>
                         ) : (
                           <span className="text-muted text-[11px] font-bold">بدون صورة</span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${st.cls}`}>
-                          {r.status === "PENDING" && <span className="w-1.5 h-1.5 rounded-full bg-warning-500 animate-pulse"></span>}
+                      <td className="py-4 px-5 text-center">
+                        <Badge variant={st.variant} dot={st.dot}>
                           {st.label}
-                        </span>
+                        </Badge>
                       </td>
                     </tr>
                   );
@@ -570,71 +576,85 @@ export default function AdminFinancePage() {
           ) : (
             <table className="w-full text-start min-w-[950px]">
               <thead>
-                <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
-                  <th className="py-3 px-4 text-start">الأكاديمية</th>
-                  <th className="py-3 px-4 text-start">الباقة</th>
-                  <th className="py-3 px-4 text-start">المبلغ والطريقة</th>
-                  <th className="py-3 px-4 text-start">رقم المحول</th>
-                  <th className="py-3 px-4 text-start">التاريخ</th>
-                  <th className="py-3 px-4 text-center">الإيصال</th>
-                  <th className="py-3 px-4 text-center">الحالة</th>
+                <tr className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
+                  <th className="py-3.5 px-5 text-start">الأكاديمية</th>
+                  <th className="py-3.5 px-5 text-start">الباقة</th>
+                  <th className="py-3.5 px-5 text-start">المبلغ والدفع</th>
+                  <th className="py-3.5 px-5 text-start">رقم المحول</th>
+                  <th className="py-3.5 px-5 text-start">التاريخ</th>
+                  <th className="py-3.5 px-5 text-center">الإيصال</th>
+                  <th className="py-3.5 px-5 text-center">الحالة</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-ui/40">
+              <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
                 {rows.map((s) => {
                   const receiptUrl = getStorageUrl(s.receiptImageUrl);
                   const st = statusLabel(s.status);
                   return (
-                    <tr key={s.id} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <p className="text-foreground font-bold text-sm truncate">{s.subscription?.tenant?.name || "أكاديمية"}</p>
+                    <tr key={s.id} className="hover:bg-surface-hover/40 transition-colors">
+                      <td className="py-4 px-5">
+                        <p className="text-foreground font-black text-sm truncate">
+                          {s.subscription?.tenant?.name || "أكاديمية"}
+                        </p>
                         <a
                           href={s.subscription?.tenant?.subdomain ? getTenantUrl(s.subscription.tenant.subdomain) : "#"}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-primary-600 dark:text-primary-400 font-bold text-[11px] hover:underline inline-flex items-center gap-1"
+                          className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex items-center gap-1 mt-0.5"
                           dir="ltr"
                         >
-                          {tenantHost(s.subscription?.tenant?.subdomain)}
+                          <span>{tenantHost(s.subscription?.tenant?.subdomain)}</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <span className="px-2.5 py-1 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-full text-[11px] font-black">
+                      <td className="py-4 px-5">
+                        <Badge variant="primary">
                           {s.requestedPlan}
-                        </span>
-                        <p className="text-[10px] font-bold text-muted mt-1">{s.billingCycle === "YEARLY" ? "سنوي" : "شهري"}</p>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <p className="text-primary-700 dark:text-primary-400 font-black text-sm">{fmt(Number(s.amount || 0))} ج.م</p>
-                        <p className="text-muted font-bold text-[11px] mt-0.5">
-                          {s.paymentMethod === "INSTAPAY" ? "إنستا باي" : s.paymentMethod === "BANK_TRANSFER" ? "تحويل بنكي" : "فودافون كاش"}
+                        </Badge>
+                        <p className="text-[10px] font-bold text-muted mt-1">
+                          {s.billingCycle === "YEARLY" ? "سنوي" : "شهري"}
                         </p>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <span className="text-sm font-bold text-foreground" dir="ltr">{s.senderPhone || "—"}</span>
+                      <td className="py-4 px-5">
+                        <p className="text-primary-600 dark:text-primary-400 font-mono font-black text-sm">
+                          {fmt(Number(s.amount || 0))} ج.م
+                        </p>
+                        <p className="text-muted font-bold text-[10px] mt-0.5">
+                          {s.paymentMethod === "INSTAPAY"
+                            ? "إنستا باي"
+                            : s.paymentMethod === "BANK_TRANSFER"
+                            ? "تحويل بنكي"
+                            : "فودافون كاش"}
+                        </p>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <p className="text-foreground font-bold text-[11px]">{fmtDate(s.createdAt)}</p>
-                        {s.reviewedAt && <p className="text-muted font-bold text-[10px] mt-0.5">اعتماد: {fmtDate(s.reviewedAt)}</p>}
+                      <td className="py-4 px-5">
+                        <span className="font-mono font-bold text-foreground" dir="ltr">
+                          {s.senderPhone || "—"}
+                        </span>
                       </td>
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-4 px-5">
+                        <p className="text-foreground font-mono text-[11px]">{fmtDate(s.createdAt)}</p>
+                        {s.reviewedAt && (
+                          <p className="text-muted font-mono text-[10px] mt-0.5">اعتماد: {fmtDate(s.reviewedAt)}</p>
+                        )}
+                      </td>
+                      <td className="py-4 px-5 text-center">
                         {receiptUrl ? (
                           <button
                             onClick={() => setSelectedImage(receiptUrl)}
-                            className="px-2.5 py-1.5 bg-primary-50 dark:bg-primary-500/10 hover:bg-primary-100 dark:hover:bg-primary-500/20 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-lg text-[11px] font-bold transition-colors"
+                            className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95"
                           >
-                            عرض الصورة
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>معاينة</span>
                           </button>
                         ) : (
                           <span className="text-muted text-[11px] font-bold">بدون صورة</span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${st.cls}`}>
-                          {s.status === "PENDING" && <span className="w-1.5 h-1.5 rounded-full bg-warning-500 animate-pulse"></span>}
+                      <td className="py-4 px-5 text-center">
+                        <Badge variant={st.variant} dot={st.dot}>
                           {st.label}
-                        </span>
+                        </Badge>
                       </td>
                     </tr>
                   );
@@ -642,29 +662,31 @@ export default function AdminFinancePage() {
               </tbody>
             </table>
           )}
-        </div>
+        </DataTableShell>
 
-        {/* Pagination */}
+        {/* Pagination Bar */}
         {!rowsLoading && rows.length > 0 && (
-          <div className="px-5 py-3.5 border-t border-border-ui/60 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[11px] font-bold text-muted">
+          <div className="p-4 border-t border-border-ui/70 flex flex-wrap items-center justify-between gap-3 bg-surface/50">
+            <p className="text-xs font-bold text-muted font-mono">
               صفحة {meta.page} من {meta.totalPages || 1} • إجمالي {fmt(meta.total)} سجل
             </p>
             <div className="flex items-center gap-2">
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => goToPage(meta.page - 1)}
                 disabled={meta.page <= 1}
-                className="px-3.5 py-2 bg-surface-hover hover:bg-border-ui/40 text-foreground font-bold rounded-lg text-xs transition-colors disabled:opacity-40"
               >
                 السابق
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => goToPage(meta.page + 1)}
                 disabled={meta.totalPages ? meta.page >= meta.totalPages : rows.length < PAGE_SIZE}
-                className="px-3.5 py-2 bg-surface-hover hover:bg-border-ui/40 text-foreground font-bold rounded-lg text-xs transition-colors disabled:opacity-40"
               >
                 التالي
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -672,16 +694,32 @@ export default function AdminFinancePage() {
 
       {/* Image Preview Modal */}
       {selectedImage && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-6" onClick={() => setSelectedImage(null)}>
-          <div className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-4 overflow-hidden shadow-2xl space-y-4 text-foreground" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui/50 pb-3">
-              <h3 className="text-base font-black text-foreground">معاينة إيصال التحويل</h3>
-              <button onClick={() => setSelectedImage(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm">
-                ✕
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in"
+          onClick={() => setSelectedImage(null)}
+        >
+          <div
+            className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-5 overflow-hidden shadow-xl space-y-4 text-foreground"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center pb-3 border-b border-border-ui/70">
+              <div className="flex items-center gap-2 font-black text-sm">
+                <CreditCard className="w-4 h-4 text-primary-600" />
+                <span>معاينة إيصال التحويل</span>
+              </div>
+              <button
+                onClick={() => setSelectedImage(null)}
+                className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover rounded-full transition-all"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="max-h-[75vh] overflow-y-auto flex items-center justify-center rounded-xl bg-background border border-border-ui p-2">
-              <img src={selectedImage} alt="إيصال الدفع" className="max-w-full h-auto rounded-xl object-contain shadow-sm" />
+            <div className="max-h-[75vh] overflow-y-auto flex items-center justify-center rounded-2xl bg-background/50 border border-border-ui p-2">
+              <img
+                src={selectedImage}
+                alt="إيصال الدفع"
+                className="max-w-full h-auto rounded-xl object-contain shadow-sm"
+              />
             </div>
           </div>
         </div>

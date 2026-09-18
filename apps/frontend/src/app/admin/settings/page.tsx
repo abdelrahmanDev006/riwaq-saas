@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { KeyRound, User, CreditCard, ShieldCheck, CheckCircle2, AlertCircle } from "lucide-react";
+import { PageHeader } from "@/components/ui/PageHeader";
 import api from "@/lib/api";
 import LoginProtectionCard from "@/components/LoginProtectionCard";
 
@@ -136,7 +137,11 @@ export default function AdminSettingsPage() {
       setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
       setTimeout(() => setPasswordSuccess(""), 4000);
     } catch (err: any) {
-      setPasswordError(err.response?.data?.error || err.message || "فشل تغيير كلمة المرور. تأكد من صحة كلمة المرور الحالية.");
+      setPasswordError(
+        err.response?.data?.error ||
+          err.message ||
+          "فشل تغيير كلمة المرور. تأكد من صحة كلمة المرور الحالية."
+      );
     } finally {
       setSavingPassword(false);
     }
@@ -162,80 +167,84 @@ export default function AdminSettingsPage() {
   if (loading) {
     return (
       <div className="min-h-[400px] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-10 h-10 border-2 border-primary-500/20 border-t-primary-600 rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl space-y-8 text-foreground pt-4 pb-12 animate-in fade-in duration-500" dir="rtl">
-      {/* Page Header */}
-      <header>
-        <p className="text-[11px] font-black text-primary-600 dark:text-primary-400 mb-1">الرئيسية / الإعدادات</p>
-        <h1 className="text-2xl font-black tracking-tight">إعدادات الإدارة العليا والأمان</h1>
-        <p className="text-sm text-muted font-medium mt-1">إدارة بيانات حساب المدير، تغيير كلمة المرور، وإعدادات دفع الاشتراكات.</p>
-      </header>
+    <div className="max-w-4xl space-y-7 text-foreground pb-16 animate-in fade-in duration-300" dir="rtl">
+      {/* Header Banner */}
+      <PageHeader
+        title="إعدادات الإدارة العليا والأمان"
+        description="إدارة بيانات حساب المدير، تغيير كلمة المرور، وحسابات استقبال دفع اشتراكات المنصة."
+        />
 
       {/* 1. Security & Change Password Section */}
-      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-6 py-4 border-b border-border-ui/60 flex items-center gap-3 bg-surface-hover/30">
-          <div className="w-9 h-9 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+      <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-sm">
+        <div className="px-6 py-5 border-b border-border-ui/70 flex items-center gap-3 bg-surface-hover/30">
+          <div className="w-10 h-10 rounded-2xl bg-primary-500/10 text-primary-600 flex items-center justify-center">
             <KeyRound className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-black text-foreground">الأمان وتغيير كلمة المرور</h2>
-            <p className="text-xs text-muted font-medium">قم بتحديث كلمة المرور لحساب الـ Super Admin لضمان أعلى مستوى من الحماية.</p>
+            <p className="text-xs text-muted font-medium mt-0.5">
+              قم بتحديث كلمة المرور لحساب الـ Super Admin لضمان أعلى مستوى من الحماية.
+            </p>
           </div>
         </div>
 
-        <form onSubmit={handleChangePassword} className="p-6 space-y-5">
+        <form onSubmit={handleChangePassword} className="p-6 md:p-8 space-y-5 text-xs">
           {passwordError && (
-            <div className="p-4 bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-400 rounded-xl text-sm font-bold border border-danger-200 dark:border-danger-500/20 flex items-center gap-2">
+            <div className="p-4 bg-danger-500/10 text-danger-600 rounded-2xl text-xs font-bold border border-danger-500/25 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{passwordError}</span>
             </div>
           )}
 
           {passwordSuccess && (
-            <div className="p-4 bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-400 rounded-xl text-sm font-bold border border-success-200 dark:border-success-500/20 flex items-center gap-2">
+            <div className="p-4 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-bold border border-emerald-500/25 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{passwordSuccess}</span>
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">كلمة المرور الحالية</label>
+            <label className="block font-black text-foreground/80 ms-1">كلمة المرور الحالية</label>
             <input
               type="password"
               value={passwordData.currentPassword}
               onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
               required
-              className="field-input font-sans"
+              placeholder="••••••••••••"
+              className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
               dir="ltr"
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">كلمة المرور الجديدة (8 أحرف كحد أدنى)</label>
+              <label className="block font-black text-foreground/80 ms-1">كلمة المرور الجديدة (8 أحرف كحد أدنى)</label>
               <input
                 type="password"
                 value={passwordData.newPassword}
                 onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                 required
-                className="field-input font-sans"
+                placeholder="••••••••••••"
+                className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
                 dir="ltr"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">تأكيد كلمة المرور الجديدة</label>
+              <label className="block font-black text-foreground/80 ms-1">تأكيد كلمة المرور الجديدة</label>
               <input
                 type="password"
                 value={passwordData.confirmPassword}
                 onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
                 required
-                className="field-input font-sans"
+                placeholder="••••••••••••"
+                className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
                 dir="ltr"
               />
             </div>
@@ -245,7 +254,7 @@ export default function AdminSettingsPage() {
             <button
               type="submit"
               disabled={savingPassword}
-              className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all disabled:opacity-50 flex items-center gap-2"
+              className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-2xl text-xs font-black shadow-lg shadow-primary-500/25 transition-all active:scale-95 disabled:opacity-50 flex items-center gap-2"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>{savingPassword ? "جاري التحديث..." : "حفظ كلمة المرور الجديدة"}</span>
@@ -254,68 +263,70 @@ export default function AdminSettingsPage() {
         </form>
       </section>
 
-      {/* 2. Login protection (email code) */}
+      {/* 2. Login protection (email code 2FA) */}
       <LoginProtectionCard />
 
       {/* 3. Admin Profile Details Section */}
-      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-6 py-4 border-b border-border-ui/60 flex items-center gap-3 bg-surface-hover/30">
-          <div className="w-9 h-9 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+      <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-sm">
+        <div className="px-6 py-5 border-b border-border-ui/70 flex items-center gap-3 bg-surface-hover/30">
+          <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
             <User className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-black text-foreground">بيانات حساب الإدارة</h2>
-            <p className="text-xs text-muted font-medium">تعديل الاسم والبريد الإلكتروني الأساسي للمدير العام.</p>
+            <p className="text-xs text-muted font-medium mt-0.5">
+              تعديل الاسم والبريد الإلكتروني الأساسي للمدير العام.
+            </p>
           </div>
         </div>
 
-        <form onSubmit={handleUpdateProfile} className="p-6 space-y-5">
+        <form onSubmit={handleUpdateProfile} className="p-6 md:p-8 space-y-5 text-xs">
           {profileError && (
-            <div className="p-4 bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-400 rounded-xl text-sm font-bold border border-danger-200 dark:border-danger-500/20 flex items-center gap-2">
+            <div className="p-4 bg-danger-500/10 text-danger-600 rounded-2xl text-xs font-bold border border-danger-500/25 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{profileError}</span>
             </div>
           )}
 
           {profileSuccess && (
-            <div className="p-4 bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-400 rounded-xl text-sm font-bold border border-success-200 dark:border-success-500/20 flex items-center gap-2">
+            <div className="p-4 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-bold border border-emerald-500/25 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{profileSuccess}</span>
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">الاسم الأول</label>
+              <label className="block font-black text-foreground/80 ms-1">الاسم الأول</label>
               <input
                 type="text"
                 value={profileData.firstName}
                 onChange={(e) => setProfileData({ ...profileData, firstName: e.target.value })}
                 required
-                className="field-input"
+                className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-bold"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">الاسم الأخير</label>
+              <label className="block font-black text-foreground/80 ms-1">الاسم الأخير</label>
               <input
                 type="text"
                 value={profileData.lastName}
                 onChange={(e) => setProfileData({ ...profileData, lastName: e.target.value })}
                 required
-                className="field-input"
+                className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-bold"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">البريد الإلكتروني للإدارة</label>
+            <label className="block font-black text-foreground/80 ms-1">البريد الإلكتروني للإدارة</label>
             <input
               type="email"
               value={profileData.email}
               onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
               required
-              className="field-input font-sans"
+              className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
               dir="ltr"
             />
           </div>
@@ -324,7 +335,7 @@ export default function AdminSettingsPage() {
             <button
               type="submit"
               disabled={savingProfile}
-              className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all disabled:opacity-50"
+              className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-2xl text-xs font-black shadow-lg shadow-primary-500/25 transition-all active:scale-95 disabled:opacity-50"
             >
               {savingProfile ? "جاري الحفظ..." : "حفظ بيانات الحساب"}
             </button>
@@ -332,51 +343,53 @@ export default function AdminSettingsPage() {
         </form>
       </section>
 
-      {/* 3. Platform Payment Settings */}
-      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-6 py-4 border-b border-border-ui/60 flex items-center gap-3 bg-surface-hover/30">
-          <div className="w-9 h-9 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+      {/* 4. Platform Payment Settings */}
+      <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-sm">
+        <div className="px-6 py-5 border-b border-border-ui/70 flex items-center gap-3 bg-surface-hover/30">
+          <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
             <CreditCard className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-black text-foreground">بيانات استقبال دفع اشتراكات المنصة</h2>
-            <p className="text-xs text-muted font-medium">الحسابات التي يقوم المعلمون بالتحويل إليها لتجديد وترقية باقاتهم.</p>
+            <p className="text-xs text-muted font-medium mt-0.5">
+              الحسابات التي يقوم المعلمون بالتحويل إليها لتجديد وترقية باقاتهم.
+            </p>
           </div>
         </div>
 
-        <form onSubmit={handleUpdatePayment} className="p-6 space-y-6">
+        <form onSubmit={handleUpdatePayment} className="p-6 md:p-8 space-y-5 text-xs">
           {paymentError && (
-            <div className="p-4 bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-500 rounded-xl text-sm font-bold border border-danger-200 dark:border-danger-500/20">
+            <div className="p-4 bg-danger-500/10 text-danger-600 rounded-2xl text-xs font-bold border border-danger-500/25">
               {paymentError}
             </div>
           )}
 
           {paymentSuccess && (
-            <div className="p-4 bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-400 rounded-xl text-sm font-bold border border-success-200 dark:border-success-500/20">
+            <div className="p-4 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-bold border border-emerald-500/25">
               تم حفظ إعدادات الدفع بنجاح
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">رقم فودافون كاش للمنصة</label>
+              <label className="block font-black text-foreground/80 ms-1">رقم فودافون كاش للمنصة</label>
               <input
                 type="text"
                 value={formData.vodafoneCashNumber}
                 onChange={(e) => setFormData({ ...formData, vodafoneCashNumber: e.target.value })}
-                className="field-input font-mono"
+                className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
                 placeholder="010XXXXXXXX"
                 dir="ltr"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">معرف إنستاباي للمنصة (InstaPay ID)</label>
+              <label className="block font-black text-foreground/80 ms-1">معرف إنستاباي للمنصة (InstaPay ID)</label>
               <input
                 type="text"
                 value={formData.instaPayId}
                 onChange={(e) => setFormData({ ...formData, instaPayId: e.target.value })}
-                className="field-input font-mono"
+                className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
                 placeholder="riwaq@instapay"
                 dir="ltr"
               />
@@ -384,11 +397,11 @@ export default function AdminSettingsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">تعليمات الدفع (تظهر للمعلمين عند الترقية)</label>
+            <label className="block font-black text-foreground/80 ms-1">تعليمات الدفع (تظهر للمعلمين عند الترقية)</label>
             <textarea
               value={formData.paymentInstructions}
               onChange={(e) => setFormData({ ...formData, paymentInstructions: e.target.value })}
-              className="field-input min-h-[100px]"
+              className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all min-h-[100px] resize-none font-medium leading-relaxed"
               placeholder="يرجى تحويل المبلغ المطلوب إلى أحد الحسابات الموضحة وإرفاق صورة الإيصال."
             />
           </div>
@@ -397,7 +410,7 @@ export default function AdminSettingsPage() {
             <button
               type="submit"
               disabled={savingPayment}
-              className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all disabled:opacity-50"
+              className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-2xl text-xs font-black shadow-lg shadow-primary-500/25 transition-all active:scale-95 disabled:opacity-50"
             >
               {savingPayment ? "جاري الحفظ..." : "حفظ بيانات الدفع"}
             </button>
@@ -407,4 +420,3 @@ export default function AdminSettingsPage() {
     </div>
   );
 }
-

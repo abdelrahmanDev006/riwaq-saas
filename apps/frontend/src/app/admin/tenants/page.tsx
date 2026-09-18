@@ -3,8 +3,22 @@
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
-
 import { getTenantUrl, getTenantHost, getRootDomain } from "@/lib/tenantUrl";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
+import { DataTableShell } from "@/components/ui/DataTableShell";
+import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
+import {
+  Building2,
+  Plus,
+  Search,
+  ExternalLink,
+  Trash2,
+  AlertCircle,
+  X,
+  ChevronDown,
+} from "lucide-react";
 
 export default function AdminTenantsPage() {
   const [tenants, setTenants] = useState<any[]>([]);
@@ -25,9 +39,7 @@ export default function AdminTenantsPage() {
   const [createError, setCreateError] = useState("");
 
   const hostSuffix = `.${getRootDomain()}`;
-
   const tenantHost = (subdomainStr: string) => getTenantHost(subdomainStr);
-
 
   useEffect(() => {
     fetchData();
@@ -47,10 +59,10 @@ export default function AdminTenantsPage() {
   const toggleStatus = async (id: string, currentStatus: string) => {
     const newStatus = currentStatus === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
     setProcessingId(id);
-    
+
     try {
       await api.post(`/admin/tenants/${id}/toggle-status`, { status: newStatus });
-      setTenants(prev => prev.map(t => t.id === id ? { ...t, status: newStatus } : t));
+      setTenants((prev) => prev.map((t) => (t.id === id ? { ...t, status: newStatus } : t)));
     } catch (error) {
       console.error("Failed to toggle status", error);
     } finally {
@@ -65,7 +77,7 @@ export default function AdminTenantsPage() {
     setProcessingId(id);
     try {
       await api.delete(`/admin/tenants/${id}`);
-      setTenants(prev => prev.filter(t => t.id !== id));
+      setTenants((prev) => prev.filter((t) => t.id !== id));
       setDeleteConfirm(null);
     } catch (error: any) {
       setErrorMessage(error.response?.data?.error || "فشل حذف الأكاديمية");
@@ -85,7 +97,7 @@ export default function AdminTenantsPage() {
         subdomain,
         teacherName,
         teacherEmail,
-        teacherPassword
+        teacherPassword,
       });
 
       setShowCreateModal(false);
@@ -106,7 +118,7 @@ export default function AdminTenantsPage() {
     setProcessingId(id);
     try {
       await api.post(`/admin/tenants/${id}/plan`, { plan });
-      setTenants(prev => prev.map(t => t.id === id ? { ...t, plan } : t));
+      setTenants((prev) => prev.map((t) => (t.id === id ? { ...t, plan } : t)));
     } catch (error: any) {
       alert(error.response?.data?.error || "فشل تغيير الباقة.");
     } finally {
@@ -114,157 +126,201 @@ export default function AdminTenantsPage() {
     }
   };
 
-  const filteredTenants = tenants.filter(t => 
-    t.name.toLowerCase().includes(search.toLowerCase()) ||
-    t.subdomain.toLowerCase().includes(search.toLowerCase()) ||
-    (t.users && t.users[0]?.email?.toLowerCase().includes(search.toLowerCase()))
+  const filteredTenants = tenants.filter(
+    (t) =>
+      t.name.toLowerCase().includes(search.toLowerCase()) ||
+      t.subdomain.toLowerCase().includes(search.toLowerCase()) ||
+      (t.users && t.users[0]?.email?.toLowerCase().includes(search.toLowerCase()))
   );
 
-  if (loading) return (
-    <div className="flex h-96 items-center justify-center">
-      <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
-    </div>
-  );
+  const activeCount = tenants.filter((t) => t.status === "ACTIVE").length;
+  const suspendedCount = tenants.filter((t) => t.status === "SUSPENDED").length;
+
+  if (loading) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <div className="w-12 h-12 rounded-2xl border-2 border-primary-500/20 border-t-primary-600 animate-spin" />
+      </div>
+    );
+  }
+
+  const tenantMetrics: MetricItem[] = [
+    {
+      label: "إجمالي الأكاديميات",
+      value: String(tenants.length),
+      tone: "neutral",
+    },
+    {
+      label: "الأكاديميات النشطة",
+      value: String(activeCount),
+      tone: "positive",
+    },
+    {
+      label: "الأكاديميات الموقوفة",
+      value: String(suspendedCount),
+      tone: suspendedCount > 0 ? "danger" : "neutral",
+    },
+  ];
 
   return (
-    <div className="space-y-6 pb-16 text-foreground pt-4 animate-in fade-in duration-500">
-      {/* Page Header */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-black text-primary-600 dark:text-primary-400 mb-1">الرئيسية / الأكاديميات</p>
-          <h1 className="text-2xl font-black tracking-tight">إدارة الأكاديميات</h1>
-          <p className="text-sm text-muted font-medium mt-1">التحكم الكامل في الأكاديميات المسجلة، الباقات، وتفعيلها أو إيقافها.</p>
-        </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm shadow-primary-600/20 flex items-center gap-2"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-          إضافة أكاديمية
-        </button>
-      </header>
+    <div className="space-y-8 pb-16 text-foreground animate-in fade-in duration-300">
+      <PageHeader
+        title="إدارة الأكاديميات المشتركة"
+        description="التحكم في الأكاديميات، ترقية الباقات فورياً، مراقبة النشاط، وإيقاف أو حذف الحسابات."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة أكاديمية جديدة</span>
+          </Button>
+        }
+      />
+
+      <MetricStrip items={tenantMetrics} ariaLabel="إحصائيات الأكاديميات" />
 
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-danger-500/10 border border-danger-500/30 text-danger-600 text-xs font-bold flex items-center justify-between">
-          <span>️ {errorMessage}</span>
-          <button onClick={() => setErrorMessage("")} className="text-danger-600 hover:underline"></button>
+        <div className="p-4 rounded-xl bg-danger-500/10 border border-danger-500/25 text-danger-600 text-xs font-bold flex items-center justify-between animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          <button onClick={() => setErrorMessage("")} className="text-danger-600 hover:text-danger-700" aria-label="إغلاق">
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
-      {/* Tenants Panel */}
-      <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-border-ui/60 flex flex-wrap items-center justify-between gap-3">
+      {/* Tenants Table Section */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <h2 className="text-base font-black text-foreground">الأكاديميات المسجلة</h2>
-            <span className="px-2 py-0.5 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-full text-[11px] font-black">
-              {tenants.length}
-            </span>
+            <Badge variant="primary">{filteredTenants.length}</Badge>
           </div>
-          <div className="flex items-center gap-2 bg-background border border-border-ui rounded-lg px-3 py-2 w-full sm:w-72 focus-within:border-primary-400 transition-colors">
-            <svg className="w-4 h-4 text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 text-muted absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="ابحث بالاسم أو النطاق أو البريد..."
-              className="bg-transparent border-none text-foreground text-sm focus:outline-none w-full font-bold placeholder:text-muted/60"
+              className="w-full text-xs py-2.5 ps-9 pe-4 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-all font-medium"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-start min-w-[720px]">
+        <DataTableShell label="الأكاديميات المسجلة">
+          <table className="w-full text-start min-w-[760px]">
             <thead>
-              <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
-                <th className="py-3 px-4 text-start">الأكاديمية</th>
-                <th className="py-3 px-4 text-start">المعلم</th>
-                <th className="py-3 px-4 text-center">الطلاب</th>
-                <th className="py-3 px-4 text-center">الباقة</th>
-                <th className="py-3 px-4 text-center">الحالة</th>
-                <th className="py-3 px-4 text-end">أدوات التحكم</th>
+              <tr className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
+                <th className="py-3.5 px-5 text-start">الأكاديمية والنطاق</th>
+                <th className="py-3.5 px-5 text-start">المعلم المسؤول</th>
+                <th className="py-3.5 px-5 text-center">الطلاب</th>
+                <th className="py-3.5 px-5 text-center">الباقة الحالية</th>
+                <th className="py-3.5 px-5 text-center">الحالة</th>
+                <th className="py-3.5 px-5 text-end">أدوات التحكم</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-ui/40">
+            <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
               {filteredTenants.length > 0 ? (
                 filteredTenants.map((tenant, idx) => {
                   const teacher = tenant.users && tenant.users[0];
                   const avatarColors = [
-                    "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400",
-                    "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400",
-                    "bg-info-50 dark:bg-info-500/10 text-info-600 dark:text-info-400",
-                    "bg-accent-50 dark:bg-accent-500/10 text-accent-600 dark:text-accent-400",
-                    "bg-secondary-50 dark:bg-secondary-500/10 text-secondary-600 dark:text-secondary-400",
-                    "bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400",
+                    "bg-primary-500/10 text-primary-600 border-primary-500/20",
+                    "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+                    "bg-blue-500/10 text-blue-600 border-blue-500/20",
+                    "bg-purple-500/10 text-purple-600 border-purple-500/20",
+                    "bg-amber-500/10 text-amber-600 border-amber-500/20",
                   ];
                   return (
-                    <tr key={tenant.id} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="py-3.5 px-4">
+                    <tr key={tenant.id} className="hover:bg-surface-hover/40 transition-colors">
+                      <td className="py-4 px-5">
                         <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${avatarColors[idx % avatarColors.length]}`}>
+                          <div
+                            className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 border ${
+                              avatarColors[idx % avatarColors.length]
+                            }`}
+                          >
                             {(tenant.name || "؟").charAt(0)}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-foreground font-bold text-sm truncate">{tenant.name}</p>
+                            <p className="text-foreground font-black text-sm truncate">{tenant.name}</p>
                             <a
                               href={getTenantUrl(tenant.subdomain)}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-primary-600 dark:text-primary-400 font-bold text-[11px] hover:underline inline-flex items-center gap-1"
+                              className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex items-center gap-1 mt-0.5"
                               dir="ltr"
                             >
                               <span>{tenantHost(tenant.subdomain)}</span>
-                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                              <ExternalLink className="w-3 h-3" />
                             </a>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+
+                      <td className="py-4 px-5">
                         <div className="min-w-0">
-                          <p className="text-foreground font-bold text-xs truncate">
-                            {teacher ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "المعلم" : "غير مسجل"}
+                          <p className="text-foreground font-black text-xs truncate">
+                            {teacher
+                              ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "المعلم"
+                              : "غير مسجل"}
                           </p>
-                          <p className="text-muted font-bold text-[11px] mt-0.5 truncate" dir="ltr">{teacher?.email || "-"}</p>
-                          {teacher?.phone && <p className="text-primary-600 dark:text-primary-400 font-mono text-[10px] mt-0.5" dir="ltr">{teacher.phone}</p>}
+                          <p className="text-muted font-mono text-[11px] mt-0.5 truncate" dir="ltr">
+                            {teacher?.email || "-"}
+                          </p>
+                          {teacher?.phone && (
+                            <p className="text-primary-600 font-mono text-[10px] mt-0.5" dir="ltr">
+                              {teacher.phone}
+                            </p>
+                          )}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="text-sm font-black tabular-nums text-foreground">{tenant._count?.users || 0}</span>
+
+                      <td className="py-4 px-5 text-center">
+                        <span className="font-mono font-black text-sm text-foreground">
+                          {tenant._count?.users || 0}
+                        </span>
                       </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <select
-                          value={tenant.plan || "FREE"}
-                          onChange={(e) => updatePlan(tenant.id, e.target.value)}
-                          disabled={processingId === tenant.id}
-                          className="bg-background border border-border-ui text-foreground font-bold text-[11px] px-2.5 py-1.5 rounded-lg focus:outline-none focus:border-primary-500 cursor-pointer disabled:opacity-50"
-                        >
-                          <option value="FREE">FREE (1 كورس / 50 طالب)</option>
-                          <option value="BASIC">BASIC (3 / 150)</option>
-                          <option value="PRO">PRO (10 / 500)</option>
-                          <option value="ULTRA">ULTRA (20 / 1000)</option>
-                        </select>
+
+                      <td className="py-4 px-5 text-center">
+                        <div className="inline-block relative">
+                          <select
+                            value={tenant.plan || "FREE"}
+                            onChange={(e) => updatePlan(tenant.id, e.target.value)}
+                            disabled={processingId === tenant.id}
+                            className="bg-surface-hover/70 border border-border-ui text-foreground font-bold text-[11px] px-3 py-1.5 rounded-xl focus:outline-none focus:border-primary-500 cursor-pointer disabled:opacity-50 appearance-none pe-7"
+                          >
+                            <option value="FREE">FREE (1 كورس / 50 طالب)</option>
+                            <option value="BASIC">BASIC (3 / 150)</option>
+                            <option value="PRO">PRO (10 / 500)</option>
+                            <option value="ULTRA">ULTRA (20 / 1000)</option>
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-muted absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
                       </td>
-                      <td className="py-3.5 px-4 text-center">
+
+                      <td className="py-4 px-5 text-center">
                         {tenant.status === "ACTIVE" ? (
-                          <span className="inline-flex items-center gap-1.5 bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-400 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-success-500"></span>
-                            نشط
-                          </span>
+                          <Badge variant="success">نشط</Badge>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-500 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-danger-500"></span>
-                            موقوف
-                          </span>
+                          <Badge variant="danger">موقوف</Badge>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-end">
-                        <div className="flex items-center justify-end gap-1.5">
+
+                      <td className="py-4 px-5 text-end">
+                        <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => toggleStatus(tenant.id, tenant.status)}
                             disabled={processingId === tenant.id}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all border disabled:opacity-50 whitespace-nowrap ${
+                            className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all border active:scale-95 disabled:opacity-50 whitespace-nowrap ${
                               tenant.status === "ACTIVE"
-                                ? "bg-warning-50 hover:bg-warning-100 text-warning-800 border-warning-200 dark:bg-warning-500/10 dark:border-warning-500/30 dark:text-warning-500"
-                                : "bg-success-50 hover:bg-success-100 text-success-800 border-success-200 dark:bg-success-500/10 dark:border-success-500/30 dark:text-success-500"
+                                ? "bg-amber-500/10 hover:bg-amber-500 hover:text-white text-amber-600 border-amber-500/20"
+                                : "bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 border-emerald-500/20"
                             }`}
                           >
                             {tenant.status === "ACTIVE" ? "إيقاف مؤقت" : "إعادة تفعيل"}
@@ -272,10 +328,10 @@ export default function AdminTenantsPage() {
                           <button
                             onClick={() => setDeleteConfirm({ id: tenant.id, name: tenant.name })}
                             disabled={processingId === tenant.id}
-                            className="p-2 text-danger-600 dark:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-500/10 rounded-lg transition-colors disabled:opacity-50"
+                            className="p-2 text-rose-600 hover:bg-rose-500/10 border border-rose-500/20 rounded-xl transition-all active:scale-95 disabled:opacity-50"
                             title="حذف الأكاديمية بالكامل"
                           >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -284,131 +340,146 @@ export default function AdminTenantsPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center">
-                    <p className="text-muted font-bold text-sm">لا يوجد أكاديميات مطابقة للبحث </p>
+                  <td colSpan={6} className="py-16 text-center">
+                    <p className="text-muted font-bold text-sm">لا توجد أكاديميات مطابقة للبحث</p>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </DataTableShell>
       </section>
 
       {/* CREATE ACADEMY MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
-          <div className="bg-surface border border-border-ui rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl space-y-5 text-foreground relative overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border-ui/50 pb-4">
-              <h3 className="text-lg font-black text-foreground">إضافة أكاديمية جديدة </h3>
+        <div className="fixed inset-0 z-50 bg-secondary-950/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
+          <div className="bg-surface border border-border-ui rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-xl space-y-6 text-foreground relative">
+            <div className="flex items-center justify-between border-b border-border-ui/70 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary-500/10 text-primary-600 flex items-center justify-center">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-bold text-foreground">إضافة أكاديمية جديدة</h3>
+              </div>
               <button
                 onClick={() => setShowCreateModal(false)}
-                className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm"
+                className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover rounded-lg transition-colors"
+                aria-label="إغلاق"
               >
-                
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {createError && (
-              <div className="bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-500 p-4 rounded-2xl text-xs font-bold">
+              <div className="bg-danger-500/10 border border-danger-500/25 text-danger-600 p-4 rounded-xl text-xs font-bold animate-in fade-in">
                 {createError}
               </div>
             )}
 
-            <form onSubmit={handleCreateTenant} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">اسم الأكاديمية *</label>
+            <form onSubmit={handleCreateTenant} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-foreground/80 ms-1">اسم الأكاديمية *</label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="مثال: أكاديمية التفوق"
                     required
-                    className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500"
+                    className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-medium"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">النطاق الفرعي *</label>
-                  <div className="flex items-center bg-background border border-border-ui rounded-xl px-4 py-3">
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-foreground/80 ms-1">النطاق الفرعي *</label>
+                  <div className="flex items-center rounded-xl bg-surface border border-border-ui focus-within:border-primary-500 px-3.5 py-2 transition-colors">
                     <input
                       type="text"
                       value={subdomain}
                       onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
                       placeholder="tafawok"
                       required
-                      className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none font-mono"
+                      className="w-full bg-transparent border-none text-xs font-black font-mono focus:outline-none text-foreground"
                       dir="ltr"
                     />
-                    <span className="text-xs text-muted font-mono shrink-0" dir="ltr">{hostSuffix}</span>
+                    <span className="text-xs text-muted font-mono font-bold shrink-0" dir="ltr">
+                      {hostSuffix}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">اسم المعلم *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-foreground/80 ms-1">اسم المعلم *</label>
                   <input
                     type="text"
                     value={teacherName}
                     onChange={(e) => setTeacherName(e.target.value)}
                     placeholder="محمد أحمد"
                     required
-                    className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500"
+                    className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-medium"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">بريد المعلم *</label>
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-foreground/80 ms-1">بريد المعلم *</label>
                   <input
                     type="email"
                     value={teacherEmail}
                     onChange={(e) => setTeacherEmail(e.target.value)}
                     placeholder="teacher@tafawok.com"
                     required
-                    className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500 font-mono"
+                    className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-mono"
                     dir="ltr"
                   />
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="block text-[11px] font-bold text-muted uppercase tracking-wider ms-1">كلمة المرور الافتراضية</label>
+              <div className="space-y-1.5">
+                <label className="block font-bold text-foreground/80 ms-1">كلمة المرور الافتراضية</label>
                 <input
                   type="text"
                   value={teacherPassword}
                   onChange={(e) => setTeacherPassword(e.target.value)}
                   required
-                  className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-500 font-mono"
+                  className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-mono"
                   dir="ltr"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-5 border-t border-border-ui/50">
-                <button
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-ui/70">
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-5 py-3 text-sm font-bold text-muted hover:bg-surface-hover rounded-xl transition-colors"
                 >
                   إلغاء
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={creating}
-                  className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-black rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
+                  variant="primary"
+                  size="sm"
+                  isLoading={creating}
                 >
-                  {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية "}
-                </button>
+                  {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية"}
+                </Button>
               </div>
             </form>
           </div>
         </div>
       )}
+
       {/* Custom Confirm Modal for Delete */}
       <ConfirmModal
         isOpen={!!deleteConfirm}
-        title="تأكيد حذف الأكاديمية ️"
-        message={deleteConfirm ? `هل أنت متأكد بجدية من حذف أكاديمية "${deleteConfirm.name}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!` : ""}
+        title="تأكيد حذف الأكاديمية ⚠️"
+        message={
+          deleteConfirm
+            ? `هل أنت متأكد بجدية من حذف أكاديمية "${deleteConfirm.name}" وكافة دوراتها ومستخدميها بالكامل؟ لا يمكن التراجع عن هذه الخطوة!`
+            : ""
+        }
         confirmText="نعم، احذف الأكاديمية"
         cancelText="تراجع"
         variant="danger"
