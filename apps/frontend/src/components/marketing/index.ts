@@ -7,3 +7,4 @@ export * from "./HowItWorks";
 export * from "./TeacherProof";
 export * from "./Testimonials";
 export * from "./MarketingFaq";
+export * from "./PricingMatrix";
