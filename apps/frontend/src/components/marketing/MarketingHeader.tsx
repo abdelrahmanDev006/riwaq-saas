@@ -17,8 +17,9 @@ export interface MarketingCurrentUser {
   id?: string;
   firstName?: string;
   role?: string;
-  subdomain?: string;
+  subdomain?: string | null;
   avatarUrl?: string | null;
+  email?: string;
 }
 
 export interface NavLinkItem {
