@@ -37,10 +37,10 @@ export function ForgotPasswordForm({ tenantSubdomain = "" }: { tenantSubdomain?:
     >
       {sent ? (
         <div className="text-center space-y-6">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-success-500/10 text-success-600 border border-success-200 dark:border-success-500/20 flex items-center justify-center icon-bounce">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-success-50 dark:bg-success-950/40 text-success-600 dark:text-success-400 border border-success-500/20 flex items-center justify-center">
             <MailCheck className="w-7 h-7" />
           </div>
-          <div className="bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 text-success-700 dark:text-success-400 p-5 rounded-2xl text-sm font-bold">
+          <div className="bg-success-50 dark:bg-success-950/30 border border-success-500/20 text-success-700 dark:text-success-300 p-5 rounded-2xl text-sm font-bold">
             تم إرسال رابط إعادة التعيين إلى بريدك الإلكتروني. تحقق من صندوق الوارد.
           </div>
           <Link href="/login" className="inline-block text-primary-600 dark:text-primary-400 font-black text-sm hover:underline">
@@ -50,15 +50,18 @@ export function ForgotPasswordForm({ tenantSubdomain = "" }: { tenantSubdomain?:
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-600 dark:text-danger-400 p-4 rounded-xl text-xs font-bold text-center">
+            <div className="bg-danger-50 dark:bg-danger-950/30 border border-danger-500/20 text-danger-700 dark:text-danger-300 p-4 rounded-xl text-xs font-bold text-center">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-muted mb-1.5">البريد الإلكتروني</label>
+            <label htmlFor="forgot-email" className="block text-xs font-bold text-muted mb-1.5">البريد الإلكتروني</label>
             <input
+              id="forgot-email"
+              name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="student@example.com"
@@ -70,8 +73,10 @@ export function ForgotPasswordForm({ tenantSubdomain = "" }: { tenantSubdomain?:
 
           {!tenantSubdomain && (
             <div>
-              <label className="block text-xs font-bold text-muted mb-1.5">نطاق الأكاديمية (للمعلمين والطلاب)</label>
+              <label htmlFor="forgot-subdomain" className="block text-xs font-bold text-muted mb-1.5">نطاق الأكاديمية (للمعلمين والطلاب)</label>
               <input
+                id="forgot-subdomain"
+                name="subdomain"
                 type="text"
                 value={subdomain}
                 onChange={(e) => setSubdomain(e.target.value)}
@@ -85,7 +90,7 @@ export function ForgotPasswordForm({ tenantSubdomain = "" }: { tenantSubdomain?:
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 gradient-primary hover:gradient-primary-hover text-white font-black rounded-xl text-sm transition-all shadow-lg shadow-primary-500/20 hover:scale-[1.01] active:scale-95 disabled:opacity-50"
+            className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white font-black rounded-xl text-sm transition-colors shadow-xs disabled:opacity-50"
           >
             {loading ? "جاري الإرسال..." : "إرسال رابط إعادة التعيين"}
           </button>
