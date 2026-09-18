@@ -181,7 +181,6 @@ export default function AccountPage() {
 
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden">
-      <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_70%)] pointer-events-none z-0"></div>
       <div className="relative z-20">
         <TenantHeader tenantName={tenantName || "الحساب"} />
       </div>
@@ -189,35 +188,35 @@ export default function AccountPage() {
       <div className="w-full max-w-4xl mx-auto px-6 pt-12 pb-16 relative z-10 space-y-8">
         {/* Header */}
         <div className="flex items-center gap-5">
-          <div className="w-16 h-16 rounded-2xl gradient-primary text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-primary-500/30">
+          <div className="w-16 h-16 rounded-2xl bg-primary-600 text-white font-bold text-2xl flex items-center justify-center">
             {(me.firstName.charAt(0) + me.lastName.charAt(0)).trim() || "م"}
           </div>
           <div>
-            <h1 className="text-3xl font-black text-foreground">
+            <h1 className="text-3xl font-bold text-foreground">
               {me.firstName} {me.lastName}
             </h1>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-              <span className="px-3 py-1 rounded-lg bg-primary-500/10 border border-primary-500/20 text-primary-600 dark:text-primary-400 text-xs font-black">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-500/10 border border-primary-500/20 text-primary-600 dark:text-primary-400 text-xs font-semibold">
                 {ROLE_LABELS[me.role] || me.role}
               </span>
-              <span className="text-sm text-muted font-bold">{me.email}</span>
+              <span className="text-sm text-muted font-medium">{me.email}</span>
             </div>
           </div>
         </div>
 
         {/* Student Code Box */}
         {me.studentCode && (
-          <div className="glass-panel rounded-2xl p-6 bg-gradient-to-r from-primary-500/10 via-surface to-surface border border-primary-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+          <div className="rounded-xl p-6 bg-surface border border-border-ui flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center shadow-md shadow-primary-500/30 shrink-0 font-black text-xl">
+              <div className="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 flex items-center justify-center shrink-0 font-bold text-xl">
                 #
               </div>
               <div>
-                <h2 className="text-xs font-black text-muted uppercase tracking-wider">كود الطالب الخاص بك (Student ID Code)</h2>
-                <p className="text-2xl font-black text-primary-600 dark:text-primary-400 dir-ltr text-right tracking-widest mt-0.5 font-mono">
+                <h2 className="text-xs font-bold text-muted uppercase tracking-wider">كود الطالب الخاص بك (Student ID Code)</h2>
+                <p className="text-2xl font-bold text-primary-600 dark:text-primary-400 dir-ltr text-right tracking-widest mt-0.5 font-mono">
                   {me.studentCode}
                 </p>
-                <p className="text-[11px] font-bold text-muted mt-0.5">استخدم هذا الكود عند الاشتراك في الكورسات أو التواصل مع المعلم</p>
+                <p className="text-xs text-muted mt-0.5">استخدم هذا الكود عند الاشتراك في الكورسات أو التواصل مع المعلم</p>
               </div>
             </div>
             <button
@@ -229,16 +228,16 @@ export default function AccountPage() {
                   setTimeout(() => setCopiedCode(false), 2000);
                 }
               }}
-              className="px-4 py-2.5 rounded-xl border border-primary-500/40 bg-surface hover:bg-primary-50 dark:hover:bg-primary-500/10 text-primary-600 dark:text-primary-400 font-bold text-xs flex items-center gap-2 transition-all shrink-0 self-stretch sm:self-auto justify-center"
+              className="px-4 py-2 rounded-xl border border-border-ui bg-surface hover:bg-surface-hover text-foreground font-bold text-xs flex items-center gap-2 transition-colors shrink-0 self-stretch sm:self-auto justify-center min-h-[44px]"
             >
               {copiedCode ? (
                 <>
-                  <Check className="w-4 h-4 text-success-500" />
-                  <span className="text-success-500 font-black">تم نسخ الكود!</span>
+                  <Check className="w-4 h-4 text-emerald-600" />
+                  <span className="text-emerald-600 font-bold">تم نسخ الكود!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4" />
+                  <Copy className="w-4 h-4 text-muted" />
                   <span>نسخ كود الطالب</span>
                 </>
               )}
@@ -249,43 +248,43 @@ export default function AccountPage() {
         {me.role === "STUDENT" && (
           <Link
             href="/my-courses"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-ui bg-surface text-foreground font-black text-sm shadow-sm hover:border-primary-400 hover:text-primary-500 transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-sm hover:border-primary-500 transition-colors min-h-[44px]"
           >
-            <BookOpen className="w-4 h-4" />
-            دوراتي
+            <BookOpen className="w-4 h-4 text-primary-600" />
+            <span>دوراتي</span>
           </Link>
         )}
 
         {/* Personal Info */}
-        <form onSubmit={handleSave} className="glass-panel rounded-2xl p-6 space-y-5">
+        <form onSubmit={handleSave} className="rounded-xl border border-border-ui bg-surface p-6 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl gradient-primary text-white flex items-center justify-center shadow-md shadow-primary-500/30">
+            <div className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 flex items-center justify-center">
               <User className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-lg font-black text-foreground">البيانات الشخصية</h2>
-              <p className="text-xs text-muted font-bold">حدّث بياناتك الأساسية</p>
+              <h2 className="text-lg font-bold text-foreground">البيانات الشخصية</h2>
+              <p className="text-xs text-muted">حدّث بياناتك الأساسية</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">الاسم الأول</label>
+              <label className="text-xs font-bold text-foreground">الاسم الأول</label>
               <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className={inputClass} maxLength={100} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">اسم العائلة</label>
+              <label className="text-xs font-bold text-foreground">اسم العائلة</label>
               <input value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass} maxLength={100} />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">رقم الهاتف (اختياري)</label>
+              <label className="text-xs font-bold text-foreground">رقم الهاتف (اختياري)</label>
               <input value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} maxLength={20} dir="ltr" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">البريد الإلكتروني</label>
+              <label className="text-xs font-bold text-foreground">البريد الإلكتروني</label>
               <input value={me.email} disabled className={`${inputClass} opacity-60 cursor-not-allowed`} dir="ltr" />
             </div>
           </div>
@@ -296,7 +295,7 @@ export default function AccountPage() {
             </div>
           )}
           {saveSuccess && (
-            <div className="p-3 bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 rounded-xl text-success-600 dark:text-success-400 font-bold text-xs">
+            <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-xl text-emerald-700 dark:text-emerald-300 font-bold text-xs">
               تم حفظ التغييرات بنجاح.
             </div>
           )}
@@ -304,7 +303,7 @@ export default function AccountPage() {
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-sm shadow-md shadow-primary-500/30 transition-all disabled:opacity-50"
+            className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm min-h-[44px] transition-colors disabled:opacity-50"
           >
             {saving ? "جارٍ الحفظ..." : "حفظ التغييرات"}
           </button>
@@ -312,29 +311,29 @@ export default function AccountPage() {
 
         {/* Change Password */}
         {me.hasPassword !== false ? (
-        <form onSubmit={handlePassword} className="glass-panel rounded-2xl p-6 space-y-5">
+        <form onSubmit={handlePassword} className="rounded-xl border border-border-ui bg-surface p-6 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-secondary-500 text-white flex items-center justify-center shadow-md shadow-secondary-500/30">
+            <div className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 flex items-center justify-center">
               <Lock className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-lg font-black text-foreground">تغيير كلمة المرور</h2>
-              <p className="text-xs text-muted font-bold">كلمة مرور قوية لا تقل عن 12 حرفاً</p>
+              <h2 className="text-lg font-bold text-foreground">تغيير كلمة المرور</h2>
+              <p className="text-xs text-muted">كلمة مرور قوية لا تقل عن 12 حرفاً</p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-black text-foreground">كلمة المرور الحالية</label>
+            <label className="text-xs font-bold text-foreground">كلمة المرور الحالية</label>
             <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className={inputClass} autoComplete="current-password" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">كلمة المرور الجديدة</label>
+              <label className="text-xs font-bold text-foreground">كلمة المرور الجديدة</label>
               <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClass} autoComplete="new-password" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">تأكيد كلمة المرور الجديدة</label>
+              <label className="text-xs font-bold text-foreground">تأكيد كلمة المرور الجديدة</label>
               <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} autoComplete="new-password" />
             </div>
           </div>
@@ -345,7 +344,7 @@ export default function AccountPage() {
             </div>
           )}
           {passwordSuccess && (
-            <div className="p-3 bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 rounded-xl text-success-600 dark:text-success-400 font-bold text-xs">
+            <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-xl text-emerald-700 dark:text-emerald-300 font-bold text-xs">
               تم تغيير كلمة المرور بنجاح.
             </div>
           )}
@@ -353,19 +352,19 @@ export default function AccountPage() {
           <button
             type="submit"
             disabled={changing}
-            className="px-6 py-2.5 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-sm shadow-md shadow-primary-500/30 transition-all disabled:opacity-50"
+            className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm min-h-[44px] transition-colors disabled:opacity-50"
           >
             {changing ? "جارٍ التغيير..." : "تغيير كلمة المرور"}
           </button>
         </form>
         ) : (
-          <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
-            <div className="w-9 h-9 rounded-xl bg-success-500/15 text-success-500 flex items-center justify-center">
+          <div className="rounded-xl border border-border-ui bg-surface p-6 flex items-center gap-4">
+            <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center justify-center">
               <Lock className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-lg font-black text-foreground">حساب جوجل</h2>
-              <p className="text-xs text-muted font-bold mt-0.5">أنت مسجل عبر جوجل — لا تحتاج كلمة مرور. تسجيل الدخول يتم دائماً بزر جوجل.</p>
+              <h2 className="text-lg font-bold text-foreground">حساب جوجل</h2>
+              <p className="text-xs text-muted mt-0.5">أنت مسجل عبر جوجل — لا تحتاج كلمة مرور. تسجيل الدخول يتم دائماً بزر جوجل.</p>
             </div>
           </div>
         )}
@@ -373,9 +372,9 @@ export default function AccountPage() {
         {/* Role shortcuts */}
         <div className="flex flex-wrap items-center gap-3 pt-2">
           {me.role === "STUDENT" && (
-            <Link href="/requests" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-ui bg-surface text-foreground font-black text-sm hover:border-primary-400 hover:text-primary-500 transition-all">
-              <ShieldCheck className="w-4 h-4" />
-              طلباتي
+            <Link href="/requests" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-sm hover:border-primary-500 transition-colors min-h-[44px]">
+              <ShieldCheck className="w-4 h-4 text-primary-600" />
+              <span>طلباتي</span>
             </Link>
           )}
         </div>

@@ -40,9 +40,9 @@ function ResetForm() {
   if (!token) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6 text-center">
-        <div className="glass-panel p-10 rounded-[2.5rem] max-w-md space-y-4">
-          <p className="text-muted font-medium">رابط إعادة التعيين غير صالح أو منتهي الصلاحية.</p>
-          <Link href="/login" className="text-primary-600 font-black text-sm hover:underline">العودة لتسجيل الدخول</Link>
+        <div className="bg-surface border border-border-ui p-8 rounded-xl max-w-md space-y-4 shadow-sm">
+          <p className="text-muted font-medium text-sm">رابط إعادة التعيين غير صالح أو منتهي الصلاحية.</p>
+          <Link href="/login" className="text-primary-600 font-bold text-sm hover:underline inline-block min-h-[44px] py-2.5">العودة لتسجيل الدخول</Link>
         </div>
       </div>
     );
@@ -50,35 +50,34 @@ function ResetForm() {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-6 relative overflow-hidden text-foreground">
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary-500/10 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="w-full max-w-md bg-surface border border-border-ui rounded-[2.5rem] p-8 md:p-10 shadow-2xl relative z-10">
-        <div className="text-center space-y-3 mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-primary-500/10 text-primary-600 flex items-center justify-center mx-auto mb-4 border border-primary-500/20">
-            <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+      <div className="w-full max-w-md bg-surface border border-border-ui rounded-xl p-6 md:p-8 shadow-sm relative z-10">
+        <div className="text-center space-y-3 mb-6">
+          <div className="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center mx-auto mb-3 border border-primary-500/20">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
           </div>
-          <h1 className="text-2xl font-black text-foreground">تعيين كلمة مرور جديدة</h1>
+          <h1 className="text-xl font-bold text-foreground">تعيين كلمة مرور جديدة</h1>
         </div>
 
         {done ? (
           <div className="text-center space-y-4">
-            <div className="bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 text-success-700 dark:text-success-400 p-5 rounded-2xl text-sm font-bold">
+            <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 p-4 rounded-xl text-sm font-bold">
               تم تغيير كلمة المرور بنجاح!
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-600 dark:text-danger-400 p-4 rounded-2xl text-xs font-bold text-center">{error}</div>
+              <div className="bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-600 dark:text-danger-400 p-3 rounded-xl text-xs font-bold text-center">{error}</div>
             )}
             <div>
-              <label className="block text-xs font-bold text-muted mb-2">كلمة المرور الجديدة</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary-600 transition-colors" dir="ltr" />
+              <label className="block text-xs font-bold text-muted mb-1.5">كلمة المرور الجديدة</label>
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} className="w-full bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary-600 transition-colors" dir="ltr" />
             </div>
-            <button type="submit" disabled={loading} className="w-full py-4 gradient-primary hover:gradient-primary-hover text-white font-bold rounded-2xl text-sm transition-all disabled:opacity-50">
+            <button type="submit" disabled={loading} className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-sm transition-colors min-h-[44px] disabled:opacity-50">
               {loading ? "جاري التغيير..." : "تعيين كلمة المرور الجديدة"}
             </button>
             <div className="text-center pt-2">
-              <Link href="/login" className="text-sm text-muted font-bold hover:text-primary-600 dark:hover:text-primary-400">العودة لتسجيل الدخول</Link>
+              <Link href="/login" className="text-xs text-muted font-bold hover:text-primary-600 dark:hover:text-primary-400 inline-block min-h-[44px] py-2.5">العودة لتسجيل الدخول</Link>
             </div>
           </form>
         )}

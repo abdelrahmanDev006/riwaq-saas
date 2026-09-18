@@ -164,16 +164,6 @@ export default function StudentRequestsPage({
 
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden selection:bg-primary-500/30">
-      {/* Background Glow Mesh */}
-      <div
-        className="absolute inset-0 z-0 bg-mesh opacity-25 dark:opacity-10 pointer-events-none"
-        style={{
-          backgroundImage:
-            "radial-gradient(at 0% 0%, rgba(var(--color-primary-500-rgb), 0.12) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(var(--color-secondary-500-rgb), 0.1) 0px, transparent 50%)",
-        }}
-      />
-      <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-gradient-to-b from-primary-500/10 to-transparent blur-[120px] pointer-events-none z-0" />
-
       <div className="relative z-20">
         <TenantHeader tenantName={tenantName || "أكاديمية تعليمية"} />
       </div>

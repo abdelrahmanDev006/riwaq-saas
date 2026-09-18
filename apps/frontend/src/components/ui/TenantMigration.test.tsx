@@ -58,4 +58,22 @@ test("learning and lesson surfaces avoid glass decoration and provide semantic l
   assert.match(lessonPageSource, /aria-label="محتوى الدورة"|aria-label="منهج الدورة"/);
 });
 
+test("account, support, and tenant auth surfaces avoid legacy glass/mesh tokens", () => {
+  const surfaces = [
+    "../../app/[tenant]/account/page.tsx",
+    "../../app/[tenant]/my-courses/page.tsx",
+    "../../app/[tenant]/requests/page.tsx",
+    "../../app/[tenant]/support/page.tsx",
+    "../../app/[tenant]/support/[ticketId]/page.tsx",
+    "../../app/[tenant]/login/page.tsx",
+    "../../app/[tenant]/register/page.tsx",
+    "../../app/[tenant]/forgot-password/page.tsx",
+    "../../app/[tenant]/reset-password/page.tsx",
+    "../ProfileCompletionBanner.tsx",
+  ];
 
+  for (const file of surfaces) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /glass-panel|glass-card|bg-mesh|animate-float/);
+  }
+});
