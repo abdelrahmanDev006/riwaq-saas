@@ -38,3 +38,24 @@ test("course commerce surfaces avoid glass panels and decorative mesh background
   }
 });
 
+test("learning and lesson surfaces avoid glass decoration and provide semantic layout", () => {
+  const learningFiles = [
+    "../../app/[tenant]/courses/[courseId]/lessons/[lessonId]/page.tsx",
+    "../../app/[tenant]/courses/[courseId]/lessons/[lessonId]/StudentLessonInteractions.tsx",
+    "../CourseCurriculum.tsx",
+  ];
+
+  for (const file of learningFiles) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /glass-panel|glass-card|bg-mesh|animate-float/);
+  }
+
+  const lessonPageSource = readFileSync(
+    new URL("../../app/[tenant]/courses/[courseId]/lessons/[lessonId]/page.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.match(lessonPageSource, /<main/);
+  assert.match(lessonPageSource, /aria-label="محتوى الدورة"|aria-label="منهج الدورة"/);
+});
+
+

@@ -86,7 +86,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
   if (loading) {
     return (
-      <div className="mt-8 text-center text-muted font-bold animate-pulse p-8 glass-panel rounded-3xl">
+      <div className="mt-8 text-center text-muted font-bold animate-pulse p-8 bg-surface border border-border-ui rounded-xl">
         جاري تحميل محتوى وتفاعلات الدرس...
       </div>
     );
@@ -98,9 +98,9 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
       <div className="flex items-center gap-2 p-1.5 bg-surface border border-border-ui rounded-2xl shadow-xs overflow-x-auto custom-scrollbar">
         <button
           onClick={() => setActiveTab("overview")}
-          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-colors shrink-0 min-h-[44px] ${
             activeTab === "overview"
-              ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+              ? "bg-primary-600 text-white shadow-xs"
               : "text-muted hover:text-foreground hover:bg-surface-hover"
           }`}
         >
@@ -110,9 +110,9 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
         <button
           onClick={() => setActiveTab("quiz")}
-          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-colors shrink-0 min-h-[44px] ${
             activeTab === "quiz"
-              ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+              ? "bg-primary-600 text-white shadow-xs"
               : "text-muted hover:text-foreground hover:bg-surface-hover"
           }`}
         >
@@ -123,9 +123,9 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
         {attachments.length > 0 && (
           <button
             onClick={() => setActiveTab("attachments")}
-            className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+            className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-colors shrink-0 min-h-[44px] ${
               activeTab === "attachments"
-                ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+                ? "bg-primary-600 text-white shadow-xs"
                 : "text-muted hover:text-foreground hover:bg-surface-hover"
             }`}
           >
@@ -136,9 +136,9 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
         <button
           onClick={() => setActiveTab("comments")}
-          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-colors shrink-0 min-h-[44px] ${
             activeTab === "comments"
-              ? "bg-primary-600 text-white shadow-sm scale-[1.02]"
+              ? "bg-primary-600 text-white shadow-xs"
               : "text-muted hover:text-foreground hover:bg-surface-hover"
           }`}
         >
@@ -151,9 +151,9 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
       {activeTab === "overview" && (
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* Lesson Description & Actions */}
-          <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-3xl shadow-sm flex flex-col md:flex-row gap-6 justify-between items-start">
+          <div className="bg-surface p-6 md:p-8 border border-border-ui rounded-xl flex flex-col md:flex-row gap-6 justify-between items-start">
             <div className="flex-1 space-y-3">
-              <h3 className="text-xl font-black text-foreground">وصف ومحتوى الدرس</h3>
+              <h3 className="text-xl font-bold text-foreground">وصف ومحتوى الدرس</h3>
               {lessonDescription ? (
                 <p className="text-foreground/90 leading-relaxed font-medium whitespace-pre-wrap text-sm">
                   {lessonDescription}
@@ -166,7 +166,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
             <div className="flex flex-col gap-3 shrink-0">
               <button
                 onClick={toggleLike}
-                className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-xs transition-all shadow-xs ${
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-colors min-h-[44px] ${
                   userLiked
                     ? "bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20"
                     : "bg-surface hover:bg-surface-hover text-muted hover:text-foreground border border-border-ui"
@@ -192,8 +192,8 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
       {/* ===== TAB CONTENT: ATTACHMENTS ===== */}
       {activeTab === "attachments" && (
-        <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-3xl shadow-sm space-y-4 animate-in fade-in duration-200">
-          <h3 className="text-lg font-black text-foreground flex items-center gap-2">
+        <div className="bg-surface p-6 md:p-8 border border-border-ui rounded-xl space-y-4 animate-in fade-in duration-200">
+          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Paperclip className="w-5 h-5 text-primary-500" />
             <span>المرفقات والملفات الخاصة بالدرس</span>
           </h3>
@@ -205,9 +205,9 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
                 href={file.fileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3.5 p-4 bg-surface border border-border-ui rounded-2xl hover:border-primary-300 hover:shadow-md transition-all group"
+                className="flex items-center gap-3.5 p-4 bg-surface border border-border-ui rounded-xl hover:border-primary-500 transition-colors group min-h-[44px]"
               >
-                <div className="w-10 h-10 bg-primary-500/10 text-primary-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                <div className="w-10 h-10 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 rounded-lg flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>
                 <span className="font-bold text-sm text-foreground truncate" dir="ltr">
@@ -221,7 +221,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
       {/* ===== TAB CONTENT: COMMENTS ===== */}
       {activeTab === "comments" && (
-        <div className="glass-panel p-6 md:p-8 border border-border-ui rounded-3xl shadow-sm space-y-6 animate-in fade-in duration-200">
+        <div className="bg-surface p-6 md:p-8 border border-border-ui rounded-xl space-y-6 animate-in fade-in duration-200">
           <h3 className="text-lg font-black text-foreground">النقاشات والأسئلة ({comments.length})</h3>
 
           {/* Add Comment Input */}

@@ -231,21 +231,18 @@ export default function LessonViewerPage() {
 
   return (
     <div className="flex flex-col lg:flex-row-reverse min-h-screen lg:h-screen w-full max-w-full bg-background lg:overflow-hidden text-foreground font-sans relative selection:bg-primary-500/30">
-      {/* Background Mesh */}
-      <div className="absolute inset-0 bg-mesh opacity-20 dark:opacity-5 pointer-events-none z-0"></div>
-
       {/* Main Video Area */}
       <main className="flex-1 min-w-0 flex flex-col relative z-10 overflow-y-auto">
 
         {/* Top Header */}
-        <header className="h-16 sm:h-20 bg-surface/95 backdrop-blur-xl border-b border-border-ui flex items-center justify-between px-3 sm:px-6 md:px-10 shrink-0 shadow-sm sticky top-0 z-30 gap-2">
-           <Link href={`/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1.5 font-black text-xs sm:text-sm bg-surface-hover px-3 sm:px-4 py-2 rounded-full border border-border-ui shadow-sm shrink-0">
-             <svg className="w-4 h-4 transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
+        <header className="h-16 sm:h-18 bg-surface border-b border-border-ui flex items-center justify-between px-4 sm:px-6 md:px-8 shrink-0 sticky top-0 z-30 gap-2">
+           <Link href={`/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1.5 font-bold text-xs bg-surface hover:bg-surface-hover px-3.5 py-2 rounded-xl border border-border-ui shrink-0 min-h-[44px]">
+             <svg className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
              <span className="hidden sm:inline">العودة للمنصة</span>
              <span className="sm:hidden">العودة</span>
            </Link>
 
-           <h1 className="text-xs sm:text-base md:text-lg font-black tracking-tight text-foreground truncate max-w-[140px] sm:max-w-xs md:max-w-md text-center">
+           <h1 className="text-xs sm:text-base md:text-lg font-bold tracking-tight text-foreground truncate max-w-[160px] sm:max-w-xs md:max-w-md text-center">
              {course?.title || "جاري التحميل..."}
            </h1>
 
@@ -254,9 +251,9 @@ export default function LessonViewerPage() {
              {/* Rating Trigger Button */}
              <button
                onClick={() => setShowRatingModal(true)}
-               className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-warning-500/10 text-warning-600 dark:text-warning-400 border border-warning-500/20 rounded-full font-black hover:bg-warning-500/20 transition-all flex items-center gap-1 text-[11px] sm:text-xs shadow-sm"
+               className="px-3 sm:px-4 py-2 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20 rounded-xl font-bold hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors flex items-center gap-1.5 text-xs min-h-[44px]"
              >
-               <svg className="w-3.5 h-3.5 fill-warning-500 text-warning-500" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+               <svg className="w-4 h-4 fill-amber-500 text-amber-500" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
                <span className="hidden sm:inline">{ratingSubmitted ? `تقييمي: ${userRating}/5` : "تقييم"}</span>
              </button>
            </div>
@@ -266,67 +263,57 @@ export default function LessonViewerPage() {
         <div className="p-3 sm:p-6 md:p-8 relative">
 
           {streamState === "LOADING" && (
-             <div className="flex flex-col items-center justify-center animate-pulse glass-card p-12 rounded-[3rem] max-w-xl mx-auto my-8">
-               <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin mb-6 shadow-lg shadow-primary-500/20"></div>
-               <p className="text-primary-600 dark:text-primary-400 font-bold tracking-widest text-sm">جاري التوثيق وتأمين البث...</p>
+             <div className="flex flex-col items-center justify-center rounded-xl border border-border-ui bg-surface p-12 max-w-lg mx-auto my-8">
+               <div className="w-12 h-12 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin mb-4"></div>
+               <p className="text-primary-600 dark:text-primary-400 font-bold text-sm">جاري التوثيق وتأمين البث...</p>
              </div>
           )}
 
           {streamState === "DENIED" && (
-             <div className="w-full max-w-2xl glass-card rounded-[3rem] p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8">
-                <div className="absolute inset-0 bg-danger-500/5 mix-blend-overlay pointer-events-none"></div>
-                <div className="w-24 h-24 bg-danger-500/10 text-danger-500 rounded-full flex items-center justify-center mb-8 border border-danger-500/20 shadow-inner group-hover:scale-110 transition-transform duration-500">
-                  <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+             <div className="w-full max-w-lg rounded-xl border border-danger-200 dark:border-danger-500/20 bg-danger-50 dark:bg-danger-500/10 p-8 text-center mx-auto my-8">
+                <div className="w-14 h-14 bg-danger-100 dark:bg-danger-500/20 text-danger-600 dark:text-danger-400 rounded-full flex items-center justify-center mb-4 mx-auto">
+                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
                 </div>
-                <h2 className="text-4xl font-black text-foreground tracking-tight relative z-10">الوصول مرفوض</h2>
-                <p className="text-muted font-medium mt-4 max-w-md leading-relaxed relative z-10">
+                <h2 className="text-xl font-bold text-danger-700 dark:text-danger-300">الوصول مرفوض</h2>
+                <p className="text-xs text-muted font-medium mt-2 leading-relaxed">
                   عذراً، ليس لديك اشتراك فعال في هذه الدورة. يرجى الانضمام للدورة أو التأكد من إتمام عملية الدفع لتتمكن من مشاهدة المحتوى.
                 </p>
              </div>
           )}
 
           {streamState === "SUSPENDED" && (
-             <div className="w-full max-w-2xl glass-card rounded-[3rem] p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden mx-auto my-8">
-                <div className="absolute inset-0 bg-danger-500/5 mix-blend-overlay pointer-events-none"></div>
-                <div className="w-24 h-24 bg-danger-500/10 text-danger-500 rounded-full flex items-center justify-center mb-8 border border-danger-500/20 shadow-inner animate-pulse">
-                  <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+             <div className="w-full max-w-lg rounded-xl border border-danger-200 dark:border-danger-500/20 bg-danger-50 dark:bg-danger-500/10 p-8 text-center mx-auto my-8">
+                <div className="w-14 h-14 bg-danger-100 dark:bg-danger-500/20 text-danger-600 dark:text-danger-400 rounded-full flex items-center justify-center mb-4 mx-auto">
+                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                 </div>
-                <h2 className="text-4xl font-black text-foreground tracking-tight relative z-10">حسابك موقوف مؤقتاً</h2>
-                <p className="text-foreground font-bold mt-4 max-w-md leading-relaxed text-base relative z-10">
-                  تم إيقاف صلاحية دخولك لمحتوى الأكاديمية بقرار من إدارة المعلم.
+                <h2 className="text-xl font-bold text-danger-700 dark:text-danger-300">حسابك موقوف مؤقتاً</h2>
+                <p className="text-xs text-muted font-medium mt-2 leading-relaxed">
+                  تم إيقاف صلاحية دخولك لمحتوى الأكاديمية بقرار من إدارة المعلم. يرجى التواصل مع الدعم الفني لإعادة التفعيل.
                 </p>
-                <div className="mt-8 p-4 bg-danger-500/10 rounded-2xl border border-danger-500/20 text-danger-700 dark:text-danger-400 text-sm font-black relative z-10 shadow-inner">
-                  يرجى التواصل مع إدارة الأكاديمية أو الدعم الفني لإعادة تفعيل الحساب.
-                </div>
              </div>
           )}
 
           {streamState === "ACADEMY_EXPIRED" && (
-             <div className="w-full max-w-2xl glass-card rounded-[3rem] p-10 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden mx-auto my-8 border border-amber-500/30">
-                <div className="absolute inset-0 bg-amber-500/5 mix-blend-overlay pointer-events-none"></div>
-                <div className="w-20 h-20 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-full flex items-center justify-center mb-6 border border-amber-500/20 shadow-inner">
-                  <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+             <div className="w-full max-w-lg rounded-xl border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 p-8 text-center mx-auto my-8">
+                <div className="w-14 h-14 bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-full flex items-center justify-center mb-4 mx-auto">
+                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                   </svg>
                 </div>
-                <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight relative z-10">خدمة المشاهدة متوقفة مؤقتاً</h2>
-                <p className="text-muted font-medium mt-3 max-w-md leading-relaxed text-sm relative z-10">
+                <h2 className="text-xl font-bold text-amber-800 dark:text-amber-200">خدمة المشاهدة متوقفة مؤقتاً</h2>
+                <p className="text-xs text-muted font-medium mt-2 leading-relaxed">
                   خدمة بث وتشغيل الفيديوهات في هذه الأكاديمية متوقفة مؤقتاً للتحديث والصيانة الدورية.
                 </p>
-                <div className="mt-6 p-3.5 bg-amber-500/10 rounded-xl border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-black relative z-10">
-                  يرجى التواصل مع إدارة الأكاديمية أو المعلم لإعادة التفعيل في أقرب وقت.
-                </div>
              </div>
           )}
 
           {streamState === "NO_VIDEO" && (
-             <div className="w-full max-w-xl glass-card rounded-[3rem] p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8">
-                <div className="absolute inset-0 bg-warning-500/5 mix-blend-overlay pointer-events-none"></div>
-                <div className="w-20 h-20 bg-warning-500/10 text-warning-500 rounded-full flex items-center justify-center mb-6 border border-warning-500/20 shadow-inner group-hover:scale-110 transition-transform duration-500">
-                  <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+             <div className="w-full max-w-lg rounded-xl border border-border-ui bg-surface p-8 text-center mx-auto my-8">
+                <div className="w-14 h-14 bg-surface-hover text-muted rounded-full flex items-center justify-center mb-4 mx-auto">
+                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
                 </div>
-                <h2 className="text-3xl font-black text-foreground relative z-10">لم يتم رفع فيديو لهذا الدرس بعد</h2>
-                <p className="text-muted font-medium mt-4 text-sm leading-relaxed relative z-10">
+                <h2 className="text-xl font-bold text-foreground">لم يتم رفع فيديو لهذا الدرس بعد</h2>
+                <p className="text-xs text-muted font-medium mt-2 leading-relaxed">
                   تم إضافة عنوان هذا الدرس إلى المنهج، ولكن لم يتم إرفاق فيديو له بعد من قبل المعلم.
                 </p>
              </div>
@@ -344,21 +331,21 @@ export default function LessonViewerPage() {
           )}
 
           {streamState === "ERROR" && (
-             <p className="text-danger-500 font-black text-lg bg-danger-500/10 px-8 py-4 rounded-full border border-danger-500/20 shadow-sm text-center max-w-md mx-auto my-8">حدث خطأ في تحميل الفيديو. يرجى المحاولة لاحقاً.</p>
+             <p className="text-danger-600 dark:text-danger-400 font-bold text-sm bg-danger-50 dark:bg-danger-500/10 px-6 py-3 rounded-xl border border-danger-200 dark:border-danger-500/20 text-center max-w-md mx-auto my-8">حدث خطأ في تحميل الفيديو. يرجى المحاولة لاحقاً.</p>
           )}
         </div>
         
         {/* Lesson Completion Status Bar & Actions */}
         {currentLessonId && (streamState === "AUTHORIZED" || streamState === "NO_VIDEO") && (
-          <div className="px-4 md:px-8 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-ui/50 bg-surface/50">
+          <div className="px-4 md:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-border-ui bg-surface">
             <div className="flex items-center gap-2">
               {completedLessonIds.includes(currentLessonId) ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-2xs">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/20">
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
                   أكملت هذا الدرس بنجاح
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-surface-hover text-muted border border-border-ui">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-hover text-muted border border-border-ui">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" strokeWidth="2"></circle><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6l4 2"></path></svg>
                   قيد المشاهدة والدراسة
                 </span>
@@ -367,10 +354,10 @@ export default function LessonViewerPage() {
 
             <button
               onClick={(e) => toggleLessonCompletion(currentLessonId, e)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all shadow-xs ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors min-h-[44px] ${
                 completedLessonIds.includes(currentLessonId)
                   ? "bg-surface-hover text-muted hover:text-foreground border border-border-ui"
-                  : "gradient-primary text-white shadow-md shadow-primary-500/20 hover:scale-[1.02]"
+                  : "bg-primary-600 hover:bg-primary-700 text-white"
               }`}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
@@ -391,31 +378,28 @@ export default function LessonViewerPage() {
       </main>
 
       {/* Curriculum Sidebar */}
-      <aside className="w-full lg:w-96 shrink-0 glass-panel border-e border-border-ui/50 flex flex-col z-20 shadow-2xl shadow-primary-500/5 overflow-hidden h-auto lg:h-full">
-         <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay pointer-events-none"></div>
+      <aside aria-label="منهج الدورة" className="w-full lg:w-96 shrink-0 bg-surface border-s border-border-ui flex flex-col z-20 overflow-hidden h-auto lg:h-full">
          
          {/* Dynamic Real Progress Header */}
-         <div className="p-8 border-b border-border-ui/50 bg-surface-hover/30 relative z-10">
-           <div className="flex justify-between items-center mb-4">
-             <h3 className="text-xl font-black text-foreground">محتوى الدورة</h3>
-             <span className="text-[11px] font-black bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 px-3 py-1.5 rounded-full shadow-sm">
+         <div className="p-6 border-b border-border-ui bg-surface">
+           <div className="flex justify-between items-center mb-3">
+             <h2 className="text-base font-bold text-foreground">محتوى الدورة</h2>
+             <span className="text-xs font-semibold bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 px-2.5 py-1 rounded-full">
                {completedCount} من {totalLessonsCount} درس
              </span>
            </div>
 
            {/* Real Animated Progress Bar */}
-           <div className="w-full bg-surface-hover/80 rounded-full h-3 mt-4 overflow-hidden border border-border-ui/50 shadow-inner">
+           <div className="w-full bg-surface-hover rounded-full h-2 mt-3 overflow-hidden border border-border-ui">
              <div
-               className="gradient-primary h-3 rounded-full transition-all duration-700 ease-out relative overflow-hidden"
+               className="bg-primary-600 h-2 rounded-full transition-all duration-500 ease-out"
                style={{ width: `${progressPercentage}%` }}
-             >
-               <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
-             </div>
+             ></div>
            </div>
 
-           <div className="flex justify-between items-center mt-3 text-xs font-bold">
+           <div className="flex justify-between items-center mt-2.5 text-xs font-medium">
              <span className="text-muted">نسبة الإنجاز</span>
-             <span className="text-primary-600 dark:text-primary-400 text-sm font-black">{progressPercentage}%</span>
+             <span className="text-primary-600 dark:text-primary-400 font-bold">{progressPercentage}%</span>
            </div>
          </div>
 
@@ -423,8 +407,8 @@ export default function LessonViewerPage() {
          <div className="flex-1 overflow-y-auto p-5 space-y-6 relative z-10 custom-scrollbar">
            {curriculum.map((mod: any, mIndex: number) => (
              <div key={mod.id} className="space-y-3">
-               <h4 className="text-xs font-black text-muted uppercase tracking-wider px-2 flex items-center gap-3">
-                 <span className="w-6 h-6 rounded-lg bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center text-[10px] font-bold border border-primary-500/20 shadow-sm">{mIndex + 1}</span>
+               <h4 className="text-xs font-bold text-muted uppercase tracking-wider px-2 flex items-center gap-3">
+                 <span className="w-6 h-6 rounded-md bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center text-[10px] font-bold border border-primary-500/20">{mIndex + 1}</span>
                  {mod.title}
                </h4>
 
@@ -436,13 +420,13 @@ export default function LessonViewerPage() {
                    return (
                      <div
                        key={lesson.id}
-                       className={`w-full flex items-center justify-between p-3.5 rounded-[1.25rem] transition-all duration-300 ${isActive ? 'bg-primary-500/10 border border-primary-500/30 shadow-sm' : 'hover:bg-surface-hover/50 border border-transparent hover:border-border-ui/50'}`}
+                       className={`w-full flex items-center justify-between p-3.5 rounded-xl transition-colors ${isActive ? 'bg-primary-50 dark:bg-primary-500/10 border border-primary-500/30' : 'hover:bg-surface-hover border border-border-ui bg-surface'}`}
                      >
                        <Link
                          href={`/courses/${course?.id}/lessons/${lesson.id}`}
                          className="flex items-center gap-3 flex-1 overflow-hidden"
                        >
-                         <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors shadow-inner ${isActive ? 'gradient-primary text-white shadow-primary-500/30' : isCompleted ? 'bg-success-500/10 text-success-500 border border-success-500/20' : 'bg-surface border border-border-ui text-muted'}`}>
+                         <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${isActive ? 'bg-primary-600 text-white' : isCompleted ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-surface border border-border-ui text-muted'}`}>
                            {isActive ? (
                              <svg className="w-4 h-4 ms-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
                            ) : isCompleted ? (
@@ -460,7 +444,7 @@ export default function LessonViewerPage() {
                        <button
                          onClick={(e) => toggleLessonCompletion(lesson.id, e)}
                          title={isCompleted ? "تحديد كغير مكتمل" : "تحديد كمكتمل"}
-                         className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all shrink-0 ms-3 ${isCompleted ? 'gradient-primary text-white shadow-md shadow-primary-500/20 hover:scale-105' : 'bg-surface-hover text-muted hover:text-foreground hover:bg-border-ui border border-transparent hover:border-border-ui/50'}`}
+                         className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 ms-3 ${isCompleted ? 'bg-primary-600 text-white' : 'bg-surface-hover text-muted hover:text-foreground border border-border-ui'}`}
                        >
                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
                        </button>
@@ -475,25 +459,23 @@ export default function LessonViewerPage() {
 
       {/* Modern Interactive Course Rating Modal */}
       {showRatingModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
-          <div className="glass-panel border-2 border-primary-500/20 rounded-[3rem] p-8 md:p-10 max-w-lg w-full shadow-2xl space-y-8 text-foreground relative overflow-hidden">
-             <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay pointer-events-none"></div>
-             
-            <div className="flex justify-between items-center border-b border-border-ui/50 pb-6 relative z-10">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6 animate-in fade-in">
+          <div className="bg-surface border border-border-ui rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-xl space-y-6 text-foreground relative">
+            <div className="flex justify-between items-center border-b border-border-ui pb-4">
               <div>
-                <h3 className="text-2xl font-black text-foreground">تقييم الدورة </h3>
-                <p className="text-xs text-muted mt-2 font-medium">شاركنا رأيك وانطباعك لمساعدة الطلاب والمعلم</p>
+                <h3 className="text-xl font-bold text-foreground">تقييم الدورة </h3>
+                <p className="text-xs text-muted mt-1 font-medium">شاركنا رأيك وانطباعك لمساعدة الطلاب والمعلم</p>
               </div>
               <button
                 onClick={() => setShowRatingModal(false)}
-                className="w-10 h-10 rounded-full bg-surface hover:bg-surface-hover text-muted hover:text-foreground flex items-center justify-center font-bold transition-all shadow-sm"
+                className="w-9 h-9 rounded-lg bg-surface hover:bg-surface-hover text-muted hover:text-foreground flex items-center justify-center font-bold transition-colors border border-border-ui"
               >
-                
+                ✕
               </button>
             </div>
 
             {/* Interactive 5-Star Rating Selector */}
-            <div className="flex justify-center items-center gap-4 py-6 bg-surface-hover/50 rounded-[2rem] border border-border-ui/50 shadow-inner relative z-10">
+            <div className="flex justify-center items-center gap-3 py-4 bg-surface-hover rounded-xl border border-border-ui">
               {[1, 2, 3, 4, 5].map((star) => {
                 const isSelected = star <= (hoverRating || userRating);
                 return (
@@ -503,10 +485,10 @@ export default function LessonViewerPage() {
                     onClick={() => setUserRating(star)}
                     onMouseEnter={() => setHoverRating(star)}
                     onMouseLeave={() => setHoverRating(0)}
-                    className="p-1 transform hover:scale-125 transition-transform duration-200 focus:outline-none"
+                    className="p-1 focus:outline-none"
                   >
                     <svg
-                      className={`w-12 h-12 transition-all ${isSelected ? 'text-warning-500 fill-warning-500 drop-shadow-md' : 'text-muted/50 fill-surface/80'}`}
+                      className={`w-9 h-9 transition-colors ${isSelected ? 'text-amber-500 fill-amber-500' : 'text-muted/40 fill-transparent'}`}
                       viewBox="0 0 20 20"
                     >
                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
@@ -517,29 +499,29 @@ export default function LessonViewerPage() {
             </div>
 
             {/* Optional Comment Input */}
-            <div className="space-y-3 relative z-10">
-              <label className="text-[11px] font-bold text-muted block uppercase tracking-wider ms-1">تعليقك أو ملاحظاتك (اختياري)</label>
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-muted block">تعليقك أو ملاحظاتك (اختياري)</label>
               <textarea
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 placeholder="اكتب انطباعك عن جودة الشرح والمنهج..."
                 rows={4}
-                className="w-full glass-card border border-border-ui rounded-2xl p-5 text-foreground text-sm font-medium focus:outline-none focus:border-primary-500 shadow-inner transition-colors resize-none"
+                className="w-full bg-surface border border-border-ui rounded-xl p-3 text-foreground text-sm font-medium focus:outline-none focus:border-primary-500 transition-colors resize-none"
               />
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-4 pt-6 border-t border-border-ui/50 relative z-10">
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-ui">
               <button
                 onClick={() => setShowRatingModal(false)}
-                className="px-6 py-3.5 text-sm font-bold text-muted hover:bg-surface-hover rounded-2xl transition-colors"
+                className="px-4 py-2 text-xs font-bold text-muted hover:bg-surface-hover rounded-xl transition-colors border border-border-ui min-h-[44px]"
               >
                 إلغاء
               </button>
               <button
                 onClick={handleSaveRating}
                 disabled={userRating === 0}
-                className="px-8 py-3.5 gradient-primary hover:gradient-primary-hover text-white font-black rounded-2xl text-sm shadow-lg shadow-primary-500/30 disabled:opacity-50 transition-all hover:scale-105 disabled:hover:scale-100"
+                className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs disabled:opacity-50 transition-colors min-h-[44px]"
               >
                 حفظ وإرسال التقييم
               </button>
