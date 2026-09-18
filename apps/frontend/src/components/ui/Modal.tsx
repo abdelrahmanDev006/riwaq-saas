@@ -21,14 +21,50 @@ const sizeClasses = {
   lg: "max-w-lg",
 };
 
-const focusableSelector = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "[tabindex]:not([tabindex='-1'])",
-].join(",");
+function isTabbable(element: Element): boolean {
+  if (!element || typeof (element as any).getAttribute !== "function") return false;
+
+  const el = element as HTMLElement;
+
+  if (el.tagName === "INPUT" && (el as HTMLInputElement).type === "hidden") return false;
+  if ((el as any).disabled || el.hasAttribute("disabled")) return false;
+  if (el.getAttribute("tabindex") === "-1" || (typeof el.tabIndex === "number" && el.tabIndex < 0)) return false;
+  if (el.hasAttribute("data-no-layout")) return false;
+
+  if (typeof el.closest === "function" && el.closest("fieldset[disabled]")) return false;
+
+  if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) {
+    return false;
+  }
+
+  let curr: HTMLElement | null = el;
+  while (curr && curr !== document.body) {
+    if (curr.hidden || curr.hasAttribute("hidden")) return false;
+    if (curr.getAttribute("aria-hidden") === "true") return false;
+    if (curr.hasAttribute("inert") || (curr as any).inert) return false;
+
+    if (curr.style) {
+      if (curr.style.display === "none") return false;
+      if (curr.style.visibility === "hidden") return false;
+      if (curr.style.opacity === "0") return false;
+    }
+
+    if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+      try {
+        const cs = window.getComputedStyle(curr);
+        if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
+          return false;
+        }
+      } catch {
+        // Ignore computed style failures in non-standard DOM environments
+      }
+    }
+
+    curr = curr.parentElement;
+  }
+
+  return true;
+}
 
 export default function Modal({ open, onClose, title, description, children, footer, className, size = "md" }: ModalProps) {
   const [mounted, setMounted] = React.useState(false);
@@ -50,9 +86,9 @@ export default function Modal({ open, onClose, title, description, children, foo
   React.useEffect(() => {
     if (!open || !mounted) return;
 
-    previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+    if (!previouslyFocusedRef.current && document.activeElement instanceof HTMLElement && !dialogRef.current?.contains(document.activeElement)) {
+      previouslyFocusedRef.current = document.activeElement;
+    }
 
     const focusFrame = window.requestAnimationFrame(() => {
       closeButtonRef.current?.focus();
@@ -68,8 +104,11 @@ export default function Modal({ open, onClose, title, description, children, foo
       if (e.key !== "Tab" || !dialogRef.current) return;
 
       const focusableElements = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(focusableSelector)
-      );
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          "a[href], button, input, select, textarea, [tabindex]"
+        )
+      ).filter(isTabbable);
+
       const firstElement = focusableElements[0];
       const lastElement = focusableElements[focusableElements.length - 1];
 
@@ -79,13 +118,15 @@ export default function Modal({ open, onClose, title, description, children, foo
         return;
       }
 
-      if (!dialogRef.current.contains(document.activeElement)) {
+      const active = document.activeElement;
+
+      if (!dialogRef.current.contains(active) || active === dialogRef.current || !focusableElements.includes(active as HTMLElement)) {
         e.preventDefault();
         (e.shiftKey ? lastElement : firstElement).focus();
-      } else if (e.shiftKey && document.activeElement === firstElement) {
+      } else if (e.shiftKey && active === firstElement) {
         e.preventDefault();
         lastElement.focus();
-      } else if (!e.shiftKey && document.activeElement === lastElement) {
+      } else if (!e.shiftKey && active === lastElement) {
         e.preventDefault();
         firstElement.focus();
       }

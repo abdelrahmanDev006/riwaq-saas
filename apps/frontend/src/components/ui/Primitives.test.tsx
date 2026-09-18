@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Button } from "./Button";
+import { Badge } from "./Badge";
 import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
 import { Input } from "./Input";
@@ -12,6 +13,64 @@ import { Spinner } from "./Spinner";
 import StarRating from "./StarRating";
 import { Textarea } from "./Textarea";
 import PaginationBar from "../PaginationBar";
+
+test("retains the accent progress API with an approved visible primary fill", () => {
+  const html = renderToStaticMarkup(<ProgressBar value={40} color="accent" />);
+  assert.match(html, /bg-primary-600/);
+  assert.doesNotMatch(html, /(?:bg|text|border)-accent-/);
+  assert.match(html, /width:40%/);
+});
+
+test("retains the accent badge API with primary colors in both themes", () => {
+  const html = renderToStaticMarkup(<Badge variant="accent">مميز</Badge>);
+  for (const color of ["bg-primary-50", "text-primary-700", "border-primary-200", "dark:text-primary-300", "dark:bg-primary-500/10", "dark:border-primary-500/20"]) {
+    assert.ok(html.includes(color), `missing ${color}`);
+  }
+  assert.doesNotMatch(html, /(?:bg|text|border)-accent-/);
+});
+
+for (const [name, control] of [
+  ["input", <Input label="البريد" error="مطلوب" />],
+  ["textarea", <Textarea label="الوصف" error="مطلوب" />],
+  ["select", <Select label="الحالة" error="مطلوب" options={[]} />],
+] as const) {
+  test(`${name} uses 16px form text while keeping labels compact`, () => {
+    const html = renderToStaticMarkup(control);
+    assert.match(html, new RegExp(`<${name}[^>]*class="[^"]*\\btext-base\\b`));
+    assert.match(html, /<label[^>]*class="[^"]*text-xs/);
+  });
+
+  test(`${name} renders AA-safe dark error text`, () => {
+    const html = renderToStaticMarkup(control);
+    assert.match(html, /role="alert"[^>]*class="[^"]*text-danger-600[^\"]*dark:text-danger-300/);
+  });
+}
+
+test("pagination wraps long page windows without shrinking any 44px control", () => {
+  const html = renderToStaticMarkup(<PaginationBar meta={{ page: 10, limit: 10, total: 200 }} onPageChange={() => {}} />);
+  assert.match(html, /<nav[^>]*class="[^"]*flex-wrap/);
+  const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+  assert.equal(buttons.length, 9);
+  for (const button of buttons) {
+    assert.match(button, /\bshrink-0\b/);
+    assert.match(button, /\bmin-w-11\b/);
+    assert.match(button, /\bmin-h-11\b/);
+  }
+  for (const page of [1, 8, 9, 10, 11, 12, 20]) assert.ok(html.includes(`aria-label="الصفحة ${page}"`));
+  assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
+});
+
+test("pagination keeps empty and single-page lists hidden and boundary buttons disabled", () => {
+  for (const total of [0, 10]) {
+    assert.equal(renderToStaticMarkup(<PaginationBar meta={{ page: 1, limit: 10, total }} onPageChange={() => {}} />), "");
+  }
+  for (const [page, disabledIndex] of [[1, 0], [20, 6]]) {
+    const html = renderToStaticMarkup(<PaginationBar meta={{ page, limit: 10, total: 200 }} onPageChange={() => {}} />);
+    const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+    assert.match(buttons[disabledIndex === 0 ? 0 : buttons.length - 1], /disabled=""/);
+    assert.equal(buttons.filter(button => button.includes('disabled=""')).length, 1);
+  }
+});
 
 test("keeps button feedback stable and color based", () => {
   const html = renderToStaticMarkup(<Button>حفظ</Button>);

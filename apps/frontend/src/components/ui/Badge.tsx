@@ -7,7 +7,7 @@ const badgeVariants = {
     default: "bg-surface-hover text-foreground border-border-ui",
     primary: "bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-500/20",
     secondary: "bg-secondary-100 dark:bg-secondary-800 text-secondary-800 dark:text-secondary-200 border-secondary-200 dark:border-secondary-700",
-    accent: "bg-accent-50 dark:bg-accent-500/10 text-accent-700 dark:text-accent-300 border-accent-200 dark:border-accent-500/20",
+    accent: "bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-500/20",
     success: "bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-300 border-success-200 dark:border-success-500/20",
     warning: "bg-warning-50 dark:bg-warning-500/10 text-warning-700 dark:text-warning-300 border-warning-200 dark:border-warning-500/20",
     danger: "bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-300 border-danger-200 dark:border-danger-500/20",

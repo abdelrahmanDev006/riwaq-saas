@@ -2,11 +2,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { join } from "node:path";
+import { compile } from "tailwindcss";
 
 const globalsCss = readFileSync(
   join(process.cwd(), "src", "app", "globals.css"),
   "utf8"
 );
+
+test("compiles dark utilities against the app's dark class instead of the OS preference", async () => {
+  const compiler = await compile(globalsCss.replace('@import "tailwindcss";', "@tailwind utilities;"));
+  const css = compiler.build(["dark:text-danger-300", "dark:bg-primary-500/10"]);
+
+  assert.match(css, /\.dark\\:text-danger-300/);
+  assert.match(css, /:where\(\.dark, \.dark \*\)/);
+  assert.doesNotMatch(css, /prefers-color-scheme/);
+});
 
 test("defines the semantic token contract without decorative glass hover effects", () => {
   assert.match(globalsCss, /--color-primary-600:\s*#2563eb;/);

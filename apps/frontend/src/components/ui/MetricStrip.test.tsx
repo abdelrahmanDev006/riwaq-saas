@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MetricStrip } from "./MetricStrip";
 
+test("inverse metric metadata uses AA-safe primary-50 on Royal Blue", () => {
+  const html = renderToStaticMarkup(<MetricStrip inverse items={[{ label: "الطلاب", value: 42, delta: "+12%", hint: "هذا الشهر" }]} />);
+  assert.equal((html.match(/text-primary-50/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /text-primary-(100|200)/);
+  assert.match(html, /text-white/);
+});
+
 test("renders cardless metrics with semantic list markup", () => {
   const html = renderToStaticMarkup(
     <MetricStrip

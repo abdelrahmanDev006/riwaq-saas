@@ -29,14 +29,14 @@ export default function PaginationBar({ meta, onPageChange }: PaginationProps) {
 
   return (
     <nav
-      className="mt-6 flex items-center justify-center gap-1.5 border-t border-border-ui pt-4"
+      className="mt-6 flex flex-wrap items-center justify-center gap-1.5 border-t border-border-ui pt-4"
       aria-label="التنقل بين الصفحات"
     >
       <button
         type="button"
         onClick={() => onPageChange(meta.page - 1)}
         disabled={meta.page <= 1}
-        className="min-h-11 rounded-lg border border-border-ui px-3 py-2 text-xs font-bold text-foreground transition-colors duration-150 hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
+        className="min-h-11 min-w-11 shrink-0 rounded-lg border border-border-ui px-3 py-2 text-xs font-bold text-foreground transition-colors duration-150 hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
       >
         السابق
       </button>
@@ -50,7 +50,7 @@ export default function PaginationBar({ meta, onPageChange }: PaginationProps) {
             onClick={() => onPageChange(p)}
             aria-label={`الصفحة ${p}`}
             aria-current={p === meta.page ? "page" : undefined}
-            className={`h-11 w-11 rounded-lg border text-xs font-bold transition-colors duration-150 ${
+            className={`h-11 w-11 min-h-11 min-w-11 shrink-0 rounded-lg border text-xs font-bold transition-colors duration-150 ${
               p === meta.page
                 ? "border-primary-600 bg-primary-600 text-white"
                 : "border-border-ui text-foreground hover:bg-surface-hover"
@@ -64,7 +64,7 @@ export default function PaginationBar({ meta, onPageChange }: PaginationProps) {
         type="button"
         onClick={() => onPageChange(meta.page + 1)}
         disabled={meta.page >= totalPages}
-        className="min-h-11 rounded-lg border border-border-ui px-3 py-2 text-xs font-bold text-foreground transition-colors duration-150 hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
+        className="min-h-11 min-w-11 shrink-0 rounded-lg border border-border-ui px-3 py-2 text-xs font-bold text-foreground transition-colors duration-150 hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-40"
       >
         التالي
       </button>

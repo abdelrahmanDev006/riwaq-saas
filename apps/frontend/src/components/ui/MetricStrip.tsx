@@ -30,15 +30,15 @@ export function MetricValue({ item, inverse = false }: { item: MetricItem; inver
   const tone = item.tone ?? "neutral";
   return (
     <div role="listitem" className="min-w-0 px-0 py-5 first:pe-0 sm:px-5 sm:first:pe-0">
-      <div className={cn("flex items-center gap-2 text-xs font-bold", inverse ? "text-primary-100" : "text-muted")}>
+      <div className={cn("flex items-center gap-2 text-xs font-bold", inverse ? "text-primary-50" : "text-muted")}>
         {item.icon}
         <span>{item.label}</span>
       </div>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <strong className={cn("text-2xl font-black tabular-nums tracking-tight", inverse && "text-white")}>{item.value}</strong>
-        {item.delta && <span className={cn("text-xs font-black", inverse ? "text-primary-100" : toneClasses[tone])}>{item.delta}</span>}
+        {item.delta && <span className={cn("text-xs font-black", inverse ? "text-primary-50" : toneClasses[tone])}>{item.delta}</span>}
       </div>
-      {item.hint && <p className={cn("mt-1 text-[11px] font-medium", inverse ? "text-primary-200" : "text-muted")}>{item.hint}</p>}
+      {item.hint && <p className={cn("mt-1 text-[11px] font-medium", inverse ? "text-primary-50" : "text-muted")}>{item.hint}</p>}
     </div>
   );
 }

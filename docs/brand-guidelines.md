@@ -8,7 +8,7 @@ The primary and only logo is the complete Arabic wordmark `رِواق`. Its arch
 
 - Use the complete wordmark at every size, including favicons, Apple touch icons, and PWA icons.
 - Keep clear space on every side equal to at least the wordmark cap height.
-- Never render the wordmark below 72px wide in digital interfaces. If a placement cannot accommodate 72px, redesign the placement rather than abbreviating or cropping the mark.
+- Never render the wordmark below 72px wide in digital interfaces, except for the dedicated 48px square application icon where the centered wordmark is explicitly packaged for constrained browser and OS surfaces. If an ordinary interface placement cannot accommodate 72px, redesign the placement rather than abbreviating or cropping the mark.
 - Preserve the supplied aspect ratio, paths, diacritics, and internal spacing. Do not redraw, typeset, crop, rotate, skew, stretch, compress, or otherwise distort it.
 - Do not add a gradient fill, shadow, outline, surrounding ornament, heritage motif, or container that changes the logo artwork.
 - Do not combine the wordmark with generic education symbols such as graduation caps, open books, light bulbs, or decorative architecture.

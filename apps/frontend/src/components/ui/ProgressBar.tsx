@@ -16,7 +16,7 @@ const sizeClasses = {
 
 const colorClasses = {
   primary: "bg-primary-600",
-  accent: "bg-accent-600",
+  accent: "bg-primary-600",
   success: "bg-success-600",
 };
 
