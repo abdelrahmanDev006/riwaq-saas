@@ -120,42 +120,42 @@ export default function CourseReviews({ subdomain, courseId }: CourseReviewsProp
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4 mb-6">
-        <h2 className="text-2xl font-black text-foreground">تقييمات الطلاب</h2>
-        <div className="h-px flex-1 bg-gradient-to-l from-border-ui to-transparent"></div>
+      <div>
+        <h2 className="text-xl md:text-2xl font-bold text-foreground">تقييمات الطلاب</h2>
+        <p className="text-sm text-muted mt-1 font-normal">آراء وتقييمات الطلاب المسجلين في هذا الكورس</p>
       </div>
 
       {loading ? (
-        <div className="text-sm text-muted font-bold">جارٍ تحميل التقييمات...</div>
+        <div className="text-sm text-muted font-semibold">جارٍ تحميل التقييمات...</div>
       ) : totalReviews === 0 ? (
-        <div className="bg-surface border border-border-ui rounded-2xl p-10 text-center">
-          <div className="w-16 h-16 bg-surface-hover text-muted rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <div className="bg-surface border border-border-ui rounded-xl p-10 text-center">
+          <div className="w-14 h-14 bg-surface-hover text-muted rounded-xl flex items-center justify-center mx-auto mb-3">
             <MessageSquare className="w-7 h-7" />
           </div>
-          <p className="text-lg font-black text-foreground mb-1">لا توجد تقييمات بعد</p>
+          <p className="text-base font-bold text-foreground mb-1">لا توجد تقييمات بعد</p>
           <p className="text-muted text-sm font-medium">كن أول من يقيّم هذه المحاضرة بعد الانضمام إليها.</p>
         </div>
       ) : (
         <>
           {/* Summary */}
-          <div className="flex items-center gap-6 glass-panel rounded-2xl p-6">
-            <div className="text-center">
-              <p className="text-5xl font-black text-foreground">{avgRating}</p>
-              <StarRating value={avgRating} size={16} className="mt-2" />
-              <p className="text-xs text-muted font-bold mt-1.5">{totalReviews} تقييم</p>
+          <div className="flex flex-col sm:flex-row items-center gap-6 rounded-xl border border-border-ui bg-surface p-6">
+            <div className="text-center sm:min-w-[120px]">
+              <p className="text-4xl sm:text-5xl font-bold text-foreground">{avgRating}</p>
+              <StarRating value={avgRating} size={16} className="mt-2 justify-center" />
+              <p className="text-xs text-muted font-medium mt-1.5">{totalReviews} تقييم</p>
             </div>
-            <div className="h-16 w-px bg-border-ui"></div>
-            <div className="flex-1 space-y-1.5">
+            <div className="hidden sm:block h-16 w-px bg-border-ui"></div>
+            <div className="flex-1 w-full space-y-1.5">
               {breakdown.map(({ stars, count }) => (
                 <div key={stars} className="flex items-center gap-2 text-xs">
-                  <span className="font-bold text-muted w-6 flex items-center gap-0.5">{stars}<Star className="w-3 h-3 fill-amber-400 text-amber-400" /></span>
+                  <span className="font-semibold text-muted w-6 flex items-center gap-0.5">{stars}<Star className="w-3 h-3 fill-amber-400 text-amber-400" /></span>
                   <div className="flex-1 h-2 rounded-full bg-surface-hover overflow-hidden">
                     <div
-                      className="h-full gradient-primary rounded-full"
+                      className="h-full bg-primary-600 rounded-full transition-all"
                       style={{ width: `${totalReviews > 0 ? (count / totalReviews) * 100 : 0}%` }}
                     ></div>
                   </div>
-                  <span className="font-bold text-muted w-6 text-start">{count}</span>
+                  <span className="font-semibold text-muted w-6 text-start">{count}</span>
                 </div>
               ))}
             </div>
@@ -163,9 +163,9 @@ export default function CourseReviews({ subdomain, courseId }: CourseReviewsProp
 
           {/* My Review Form */}
           {showForm && (
-            <form onSubmit={handleSubmit} className="glass-panel rounded-2xl p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="rounded-xl border border-border-ui bg-surface p-6 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-3">
-                <p className="font-black text-foreground">
+                <p className="font-bold text-foreground text-sm">
                   {myReview ? "تقييمك الحالي لهذه المحاضرة" : "قيّم تجربتك مع هذه المحاضرة"}
                 </p>
                 <div className="flex items-center gap-1" onMouseLeave={() => setHoverRating(0)}>
@@ -176,9 +176,10 @@ export default function CourseReviews({ subdomain, courseId }: CourseReviewsProp
                       onMouseEnter={() => setHoverRating(star)}
                       onClick={() => setRating(star)}
                       aria-label={`تقييم ${star} نجوم`}
+                      className="p-1 min-w-[36px] min-h-[36px] flex items-center justify-center"
                     >
                       <Star
-                        className={`w-8 h-8 transition-transform hover:scale-110 ${
+                        className={`w-6 h-6 transition-colors ${
                           star <= (hoverRating || rating)
                             ? "fill-amber-400 text-amber-400"
                             : "fill-border-ui text-border-ui"
@@ -195,16 +196,16 @@ export default function CourseReviews({ subdomain, courseId }: CourseReviewsProp
                 placeholder="اكتب ملاحظتك أو انطباعك عن المحاضرة (اختياري)..."
                 rows={3}
                 maxLength={2000}
-                className="w-full bg-surface-hover border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500 focus:bg-surface transition-all"
+                className="w-full bg-surface border border-border-ui rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500 transition-colors"
               />
 
               {formError && (
-                <div className="p-3 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs">
+                <div className="p-3 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-semibold text-xs">
                   {formError}
                 </div>
               )}
               {formSuccess && (
-                <div className="p-3 bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 rounded-xl text-success-600 dark:text-success-400 font-bold text-xs">
+                <div className="p-3 bg-success-50 dark:bg-success-500/10 border border-success-200 dark:border-success-500/20 rounded-xl text-success-600 dark:text-success-400 font-semibold text-xs">
                   {formSuccess}
                 </div>
               )}
@@ -212,7 +213,7 @@ export default function CourseReviews({ subdomain, courseId }: CourseReviewsProp
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 gradient-primary hover:gradient-primary-hover text-white rounded-xl font-black text-sm shadow-md shadow-primary-500/30 transition-all disabled:opacity-50"
+                className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 min-h-[44px]"
               >
                 {submitting ? "جارٍ الإرسال..." : myReview ? "تحديث التقييم" : "إرسال التقييم"}
               </button>
@@ -220,25 +221,25 @@ export default function CourseReviews({ subdomain, courseId }: CourseReviewsProp
           )}
 
           {/* Reviews List */}
-          <div className="space-y-4">
+          <div className="space-y-3">
             {reviews.map((rev) => (
-              <div key={rev.id} className="glass-panel rounded-2xl p-5">
+              <div key={rev.id} className="rounded-xl border border-border-ui bg-surface p-5">
                 <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg gradient-primary text-white font-black text-sm flex items-center justify-center shadow-md shadow-primary-500/30">
+                    <div className="w-8 h-8 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 font-bold text-xs flex items-center justify-center border border-primary-500/20 shrink-0">
                       {rev.studentName.charAt(0)}
                     </div>
                     <div>
-                      <p className="font-black text-foreground text-sm">{rev.studentName}</p>
-                      <StarRating value={rev.rating} size={13} />
+                      <p className="font-bold text-foreground text-sm">{rev.studentName}</p>
+                      <StarRating value={rev.rating} size={12} />
                     </div>
                   </div>
-                  <span className="text-xs text-muted font-bold">
+                  <span className="text-xs text-muted font-normal">
                     {new Date(rev.createdAt).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" })}
                   </span>
                 </div>
                 {rev.comment && (
-                  <p className="text-sm text-muted leading-relaxed font-medium mt-2">{rev.comment}</p>
+                  <p className="text-sm text-foreground/80 leading-relaxed font-normal mt-2">{rev.comment}</p>
                 )}
               </div>
             ))}

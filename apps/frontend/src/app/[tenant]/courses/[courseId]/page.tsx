@@ -204,42 +204,39 @@ export default async function CourseDetailsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
       />
-      {/* Mesh Gradients Background */}
-      <div className="absolute inset-0 z-0 bg-mesh opacity-30 dark:opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(at 0% 0%, rgba(58, 163, 108, 0.14) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(226, 101, 59, 0.12) 0px, transparent 50%)' }}></div>
-      <div className="absolute top-40 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-primary-500/10 via-transparent to-transparent blur-[120px] pointer-events-none z-0"></div>
 
       <div className="relative z-20">
         <TenantHeader tenantName={tenant.name} />
       </div>
 
-      <div className="w-full max-w-5xl mx-auto px-6 pt-12 pb-16 space-y-10 relative z-10 animate-in fade-in slide-in-from-bottom-8 duration-700">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-16 space-y-8 relative z-10">
         
         {/* Breadcrumbs */}
-        <div className="flex items-center gap-2 text-xs text-muted font-bold glass-panel px-5 py-2 rounded-full shadow-sm w-fit">
+        <nav aria-label="مسار التنقل" className="flex items-center gap-2 text-xs text-muted font-medium">
           <Link href="/" className="hover:text-primary-600 dark:hover:text-primary-400 transition-colors">الرئيسية</Link>
-          <span className="opacity-50">/</span>
-          <span>المحاضرات</span>
-          <span className="opacity-50">/</span>
+          <span>/</span>
+          <Link href="/#courses" className="hover:text-primary-600 dark:hover:text-primary-400 transition-colors">المحاضرات</Link>
+          <span>/</span>
           <span className="text-foreground truncate max-w-[200px] md:max-w-xs">{course.title}</span>
-        </div>
+        </nav>
 
         {/* Hero Course Info */}
         <div className="space-y-4">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary-500/10 border border-primary-500/20 text-primary-600 dark:text-primary-400 text-xs font-black shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-primary-500 animate-pulse"></span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-50 dark:bg-primary-500/10 border border-primary-500/20 text-primary-600 dark:text-primary-400 text-xs font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-600 dark:bg-primary-400"></span>
             <span>محاضرة متكاملة ({totalModules} وحدات • {totalLessons} دروس)</span>
           </div>
 
-          <h1 className="text-4xl md:text-6xl font-black text-foreground tracking-tight leading-[1.2] text-balance">
+          <h1 className="text-3xl md:text-5xl font-bold text-foreground tracking-tight leading-tight text-balance">
             {course.title}
           </h1>
 
-          <p className="text-lg md:text-xl text-muted font-medium leading-relaxed max-w-3xl">
+          <p className="text-base md:text-lg text-muted font-normal leading-relaxed max-w-3xl">
             {course.description || "تصفح المحتوى والدروس المتاحة في هذه المحاضرة لتطوير مهاراتك بشكل متكامل."}
           </p>
         </div>
 
-        <div className="pt-2">
+        <div>
           <EnrollmentCheckout
             courseId={course.id}
             coursePrice={Number(course.price)}
@@ -249,15 +246,15 @@ export default async function CourseDetailsPage({
           />
         </div>
 
-        <div className="pt-8">
-          <div className="flex items-center gap-4 mb-6">
-            <h2 className="text-2xl font-black text-foreground">محتوى المحاضرة المتاح</h2>
-            <div className="h-px flex-1 bg-gradient-to-l from-border-ui to-transparent"></div>
+        <div className="pt-8 border-t border-border-ui">
+          <div className="mb-6">
+            <h2 className="text-xl md:text-2xl font-bold text-foreground">محتوى المحاضرة والدروس</h2>
+            <p className="text-sm text-muted mt-1 font-normal">تصفح الوحدات والدروس المتضمنة في هذا الكورس</p>
           </div>
           <CourseCurriculum courseId={course.id} modules={course.modules} coursePrice={Number(course.price)} />
         </div>
 
-        <div className="pt-8">
+        <div className="pt-8 border-t border-border-ui">
           <CourseReviews subdomain={subdomain} courseId={course.id} />
         </div>
       </div>

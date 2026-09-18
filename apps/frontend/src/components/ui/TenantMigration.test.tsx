@@ -23,3 +23,18 @@ test("tenant header exposes aria-expanded on mobile menu and course catalogue ha
   assert.match(headerSource, /aria-expanded=/);
   assert.match(catalogueSource, /name="q"|name="search"/);
 });
+
+test("course commerce surfaces avoid glass panels and decorative mesh backgrounds", () => {
+  const commerceFiles = [
+    "../../app/[tenant]/courses/[courseId]/page.tsx",
+    "../EnrollmentCheckout.tsx",
+    "../CourseReviews.tsx",
+    "../../app/[tenant]/payment-result/page.tsx",
+  ];
+
+  for (const file of commerceFiles) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /glass-panel|glass-card|bg-mesh|animate-float/);
+  }
+});
+
