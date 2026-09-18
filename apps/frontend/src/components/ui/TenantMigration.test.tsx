@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+test("storefront files avoid glass decoration and floating motion", () => {
+  const storefrontFiles = [
+    "../TenantHeader.tsx",
+    "../CourseCatalogue.tsx",
+    "../CourseCard.tsx",
+    "../../app/[tenant]/page.tsx",
+  ];
+
+  for (const file of storefrontFiles) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /glass-card|glass-panel|bg-grid|hover:-translate-y|animate-ping|animate-float/);
+  }
+});
+
+test("tenant header exposes aria-expanded on mobile menu and course catalogue has named search input", () => {
+  const headerSource = readFileSync(new URL("../TenantHeader.tsx", import.meta.url), "utf8");
+  const catalogueSource = readFileSync(new URL("../CourseCatalogue.tsx", import.meta.url), "utf8");
+
+  assert.match(headerSource, /aria-expanded=/);
+  assert.match(catalogueSource, /name="q"|name="search"/);
+});

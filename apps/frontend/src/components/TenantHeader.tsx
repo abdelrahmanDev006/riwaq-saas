@@ -119,7 +119,7 @@ export default function TenantHeader({
 
   return (
     <>
-      <div className="w-full sticky top-0 z-50 bg-surface/90 backdrop-blur-xl border-b border-border-ui">
+      <div className="w-full sticky top-0 z-50 bg-surface border-b border-border-ui">
         <header className="max-w-7xl mx-auto px-4 sm:px-6 h-16 md:h-18 flex items-center justify-between">
           {/* Logo & Academy Name */}
           <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0 max-w-[65%] sm:max-w-none">
@@ -127,24 +127,24 @@ export default function TenantHeader({
               <img
                 src={resolveStorageUrl(teacherAvatar)!}
                 alt={tenantName}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-border-ui shadow-sm group-hover:scale-105 transition-transform shrink-0"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-border-ui shrink-0"
               />
             ) : (
-              <RiwaqLogo className="w-8 h-8 sm:w-9 sm:h-9 shadow-sm shrink-0" />
+              <RiwaqLogo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
             )}
             <div className="flex flex-col min-w-0">
-              <span className="text-sm sm:text-base md:text-lg font-black text-foreground group-hover:text-primary-600 transition-colors tracking-tight leading-tight truncate">
+              <span className="text-sm sm:text-base md:text-lg font-bold text-foreground group-hover:text-primary-600 transition-colors tracking-tight leading-tight truncate">
                 {tenantName}
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold text-muted uppercase tracking-wider flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary-600 shrink-0"></span>
-                صرح تعليمي معتمد
+              <span className="text-[10px] text-muted flex items-center gap-1 mt-0.5">
+                <span>مدعوم من</span>
+                <span className="font-semibold text-primary-600 dark:text-primary-400">رِواق</span>
               </span>
             </div>
           </Link>
 
           {/* Center Links (Desktop) */}
-          <div className="hidden md:flex items-center gap-7 text-sm font-bold text-muted">
+          <div className="hidden md:flex items-center gap-7 text-sm font-semibold text-muted">
             <Link href="/" className="hover:text-primary-600 transition-colors">
               الرئيسية
             </Link>
@@ -171,7 +171,7 @@ export default function TenantHeader({
                 {name && (
                   <Link
                     href="/account"
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-ui bg-surface shadow-xs hover:border-primary-400 hover:text-primary-600 transition-all"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-ui bg-surface hover:border-primary-400 hover:text-primary-600 transition-colors"
                   >
                     {avatarUrl && resolveStorageUrl(avatarUrl) ? (
                       <img
@@ -180,14 +180,14 @@ export default function TenantHeader({
                         className="w-7 h-7 rounded-full object-cover border border-primary-500/30 shrink-0"
                       />
                     ) : (
-                      <div className="w-7 h-7 rounded-full bg-primary-600 text-white font-black text-xs flex items-center justify-center shadow-sm shrink-0">
+                      <div className="w-7 h-7 rounded-full bg-primary-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                         {name.charAt(0)}
                       </div>
                     )}
                     <div className="flex flex-col text-right leading-tight">
                       <span className="font-bold text-xs text-foreground truncate max-w-[100px]">{name}</span>
                       {studentCode && role === "STUDENT" && (
-                        <span className="text-[10px] font-black text-primary-600 dark:text-primary-400 dir-ltr">{studentCode}</span>
+                        <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400 dir-ltr">{studentCode}</span>
                       )}
                     </div>
                   </Link>
@@ -195,8 +195,8 @@ export default function TenantHeader({
                 
                 {role === "TENANT_ADMIN" && (
                   <Link
-                    href={`/dashboard`}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-xs transition-all shadow-sm"
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-xs transition-colors min-h-[44px]"
                   >
                     <span>لوحة المعلم</span>
                     <ArrowLeft className="w-4 h-4 rtl:rotate-0" />
@@ -206,15 +206,15 @@ export default function TenantHeader({
                 {role === "STUDENT" && (
                   <>
                     <Link
-                      href={`/requests`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-all shadow-xs hover:border-primary-400 hover:text-primary-600"
+                      href="/requests"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-colors hover:border-primary-400 hover:text-primary-600 min-h-[44px]"
                     >
                       <span>طلباتي</span>
                     </Link>
 
                     <Link
-                      href={`/support`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-all shadow-xs hover:border-primary-400 hover:text-primary-600"
+                      href="/support"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-ui bg-surface text-foreground font-bold text-xs transition-colors hover:border-primary-400 hover:text-primary-600 min-h-[44px]"
                     >
                       <Headphones className="w-3.5 h-3.5" />
                       <span>الدعم والمساعدة</span>
@@ -224,7 +224,7 @@ export default function TenantHeader({
 
                 <button 
                   onClick={handleLogout} 
-                  className="font-bold text-xs text-secondary-600 dark:text-muted hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 px-3 py-2 rounded-xl transition-all"
+                  className="font-bold text-xs text-secondary-600 dark:text-muted hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 px-3 py-2 rounded-xl transition-colors min-h-[44px]"
                 >
                   خروج
                 </button>
@@ -233,13 +233,13 @@ export default function TenantHeader({
               <div className="hidden sm:flex items-center gap-2">
                 <Link
                   href="/login"
-                  className="font-bold text-xs text-foreground hover:text-primary-600 px-3.5 py-2 rounded-xl transition-all"
+                  className="font-bold text-xs text-foreground hover:text-primary-600 px-3.5 py-2 rounded-xl transition-colors min-h-[44px] flex items-center"
                 >
                   تسجيل الدخول
                 </Link>
                 <Link
                   href="/register"
-                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-xs shadow-sm transition-all"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-xs transition-colors min-h-[44px] flex items-center"
                 >
                   إنشاء حساب
                 </Link>
@@ -249,8 +249,9 @@ export default function TenantHeader({
             {/* Mobile Hamburger Button */}
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="md:hidden p-2 rounded-xl border border-border-ui bg-surface hover:bg-surface-hover text-foreground flex items-center justify-center transition-all active:scale-95"
+              className="md:hidden p-2.5 rounded-xl border border-border-ui bg-surface hover:bg-surface-hover text-foreground flex items-center justify-center transition-colors min-w-[44px] min-h-[44px]"
               aria-label="القائمة"
+              aria-expanded={mobileOpen}
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>

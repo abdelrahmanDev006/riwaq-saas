@@ -37,42 +37,42 @@ export default function CourseCard({ course, isSuspended = false }: CourseCardPr
     <Link
       href={`/courses/${course.id}`}
       onClick={handleClick}
-      className={`group flex flex-col glass-card rounded-2xl overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-200 ${
-        isSuspended ? "border-danger-300/60 bg-danger-50/10" : "border-border-ui"
+      className={`group flex flex-col rounded-xl border bg-surface transition-colors overflow-hidden ${
+        isSuspended ? "border-danger-300/60 bg-danger-50/10" : "border-border-ui hover:border-primary-400"
       }`}
     >
       {/* Thumbnail Container */}
-      <div className="relative h-52 w-full bg-surface-hover overflow-hidden border-b border-border-ui">
+      <div className="relative aspect-video w-full bg-surface-hover overflow-hidden border-b border-border-ui">
         {course.thumbnailUrl && resolveStorageUrl(course.thumbnailUrl) ? (
           <Image
             src={resolveStorageUrl(course.thumbnailUrl)!}
             alt={course.title}
             fill
-            className={`object-cover transition-transform duration-500 ${isSuspended ? "grayscale" : "group-hover:scale-105"}`}
+            className={`object-cover ${isSuspended ? "grayscale" : ""}`}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-primary-50 dark:bg-primary-500/10">
-            <div className="w-16 h-16 rounded-xl bg-primary-600 text-white flex items-center justify-center shadow-md">
-              <BookOpen className="w-8 h-8 text-white" />
+            <div className="w-14 h-14 rounded-xl bg-primary-600 text-white flex items-center justify-center">
+              <BookOpen className="w-7 h-7 text-white" />
             </div>
           </div>
         )}
 
         {/* Play Icon overlay on hover */}
-        <div className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
-          <div className="w-12 h-12 rounded-full bg-primary-600 text-white flex items-center justify-center shadow-lg scale-90 group-hover:scale-100 transition-transform">
-            <Play className="w-5 h-5 fill-white text-white translate-x-[-1px]" />
+        <div className="absolute inset-0 bg-slate-950/20 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-full bg-primary-600 text-white flex items-center justify-center shadow-md">
+            <Play className="w-4 h-4 fill-white text-white translate-x-[-1px]" />
           </div>
         </div>
 
         {/* Top Badges */}
-        <div className="absolute top-3.5 start-3.5 flex items-center gap-2 z-10">
+        <div className="absolute top-3 start-3 flex items-center gap-2 z-10">
           {isSuspended ? (
-            <span className="bg-danger-600 text-white px-3 py-0.5 rounded-full text-[11px] font-bold shadow-sm">
+            <span className="bg-danger-600 text-white px-2.5 py-0.5 rounded-md text-[11px] font-bold">
               الحساب موقوف
             </span>
           ) : (
-            <span className="bg-surface/95 dark:bg-surface/90 backdrop-blur-md border border-border-ui px-3 py-0.5 rounded-full text-[11px] font-black text-foreground shadow-md">
+            <span className="bg-surface/90 border border-border-ui px-2.5 py-0.5 rounded-md text-[11px] font-semibold text-foreground">
               محاضرة مسجلة
             </span>
           )}
@@ -80,7 +80,7 @@ export default function CourseCard({ course, isSuspended = false }: CourseCardPr
 
         {/* Free Badge */}
         {isFree && !isSuspended && (
-          <div className="absolute bottom-3.5 end-3.5 bg-primary-600 text-white px-3 py-0.5 rounded-lg text-xs font-bold shadow-md z-10">
+          <div className="absolute bottom-3 end-3 bg-primary-600 text-white px-2.5 py-0.5 rounded-md text-xs font-bold z-10">
             مجانية
           </div>
         )}

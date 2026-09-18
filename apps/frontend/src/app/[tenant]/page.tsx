@@ -209,83 +209,71 @@ export default async function TenantLandingPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
       />
-      <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_70%)] pointer-events-none z-0"></div>
 
       <div className="relative z-20">
         <TenantHeader tenantName={tenant.name} teacherAvatar={tenant.teacher?.avatarUrl} />
       </div>
 
       {/* Hero Section */}
-      <section className="w-full pt-12 pb-16 text-center relative z-10 px-6">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <section className="w-full pt-10 pb-12 text-center relative z-10 px-6">
+        <div className="max-w-4xl mx-auto space-y-5">
           {/* Teacher Avatar & Identity Badge */}
           <Reveal>
             <div className="flex flex-col items-center justify-center space-y-3">
               {tenant.teacher?.avatarUrl ? (
-                <div className="relative group">
-                  <div className="w-24 h-24 md:w-28 md:h-28 rounded-full p-1 bg-gradient-to-tr from-primary-600 via-indigo-500 to-amber-400 shadow-xl shadow-primary-600/20">
-                    <img
-                      src={resolveStorageUrl(tenant.teacher.avatarUrl)!}
-                      alt={`${tenant.teacher.firstName} ${tenant.teacher.lastName}`}
-                      className="w-full h-full rounded-full object-cover border-2 border-surface bg-surface"
-                    />
-                  </div>
-                  <span
-                    className="absolute bottom-1 right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-surface flex items-center justify-center text-white text-[10px] shadow-sm font-bold"
-                    title="معلم موثق"
-                  >
-                    
-                  </span>
+                <div className="w-20 h-20 md:w-24 md:h-24 rounded-full p-0.5 border-2 border-primary-600 bg-surface">
+                  <img
+                    src={resolveStorageUrl(tenant.teacher.avatarUrl)!}
+                    alt={`${tenant.teacher.firstName} ${tenant.teacher.lastName}`}
+                    className="w-full h-full rounded-full object-cover"
+                  />
                 </div>
               ) : (
-                <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-tr from-primary-600 to-indigo-600 text-white font-black text-2xl md:text-3xl flex items-center justify-center shadow-lg border-2 border-surface">
+                <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-600 font-bold text-2xl md:text-3xl flex items-center justify-center border border-primary-500/20">
                   {tenant.teacher?.firstName ? tenant.teacher.firstName.charAt(0) : tenant.name.charAt(0)}
                 </div>
               )}
 
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary-500/30 bg-primary-50/80 dark:bg-primary-500/10 shadow-sm">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                <span className="text-xs font-black text-primary-800 dark:text-primary-300">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-border-ui bg-surface text-xs font-semibold text-foreground">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span>
                   {tenant.teacher ? `المعلم: ${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : `أهلاً بك في ${tenant.name}`}
                 </span>
               </div>
             </div>
           </Reveal>
 
-          <Reveal delay={130}>
-            <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-foreground leading-[1.18] tracking-tight text-balance">
+          <Reveal delay={100}>
+            <h1 className="text-3xl md:text-5xl lg:text-6xl font-bold text-foreground leading-tight tracking-tight text-balance">
               اكتشف أحدث المحاضرات
-              <span className="block text-gradient-vibrant py-1">وطوّر مهاراتك اليوم</span>
+              <span className="block text-primary-600 dark:text-primary-400 mt-1">وطوّر مهاراتك اليوم</span>
             </h1>
           </Reveal>
 
-          <Reveal delay={260}>
-            <p className="text-lg md:text-xl text-muted max-w-2xl mx-auto font-medium leading-relaxed">
+          <Reveal delay={200}>
+            <p className="text-base md:text-lg text-muted max-w-2xl mx-auto font-medium leading-relaxed">
               تصفح قائمة المحاضرات المعتمدة بالأكاديمية وانضم إلى رحلة التعلم والتفوق بكل مرونة وأمان.
             </p>
           </Reveal>
 
-          <Reveal delay={390}>
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
-              <div className="glass-panel rounded-2xl flex items-center gap-4 px-6 py-4 shadow-md">
-                <div className="w-12 h-12 rounded-xl gradient-primary text-white flex items-center justify-center shadow-md shadow-primary-700/25 icon-bounce">
-                  <BookOpen className="w-6 h-6" />
+          <Reveal delay={300}>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
+              <div className="rounded-xl border border-border-ui bg-surface flex items-center gap-3.5 px-5 py-3 text-start">
+                <div className="w-10 h-10 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5" />
                 </div>
-                <div className="text-start">
-                  <p className="text-[10px] text-muted font-bold">إجمالي المحاضرات</p>
-                  <p className="text-xl font-black text-foreground leading-tight">{tenant.courses.length} محاضرة</p>
+                <div>
+                  <p className="text-[11px] text-muted font-medium">إجمالي المحاضرات</p>
+                  <p className="text-lg font-bold text-foreground leading-tight">{tenant.courses.length} محاضرة</p>
                 </div>
               </div>
-              <div className="glass-panel rounded-2xl flex items-center gap-4 px-6 py-4 shadow-md">
-                <div className="w-12 h-12 rounded-xl gradient-gold text-white flex items-center justify-center shadow-md shadow-amber-500/25 icon-bounce">
-                  <Sparkles className="w-6 h-6 text-white" />
+              <div className="rounded-xl border border-border-ui bg-surface flex items-center gap-3.5 px-5 py-3 text-start">
+                <div className="w-10 h-10 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5" />
                 </div>
-                <div className="text-start">
-                  <p className="text-[10px] text-muted font-bold">وصول مستمر</p>
-                  <p className="text-xl font-black text-foreground leading-tight">مشاهدة آمنة ومحمية</p>
+                <div>
+                  <p className="text-[11px] text-muted font-medium">وصول مستمر</p>
+                  <p className="text-lg font-bold text-foreground leading-tight">مشاهدة آمنة ومحمية</p>
                 </div>
               </div>
             </div>
@@ -294,13 +282,13 @@ export default async function TenantLandingPage({
       </section>
 
       {/* Courses Grid Section */}
-      <section id="courses" className="w-full max-w-7xl mx-auto px-6 pt-8 pb-16 scroll-mt-32 relative z-10">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-border-ui/60">
+      <section id="courses" className="w-full max-w-7xl mx-auto px-6 pt-6 pb-16 scroll-mt-24 relative z-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-border-ui">
           <Reveal>
             <div>
-              <p className="text-xs font-black tracking-widest text-primary-600 dark:text-primary-400 mb-2">المكتبة الأكاديمية</p>
-              <h2 className="text-3xl font-black text-foreground">المحاضرات والدورات المتاحة</h2>
-              <p className="text-sm text-muted font-medium mt-1.5">اختر المحاضرة المناسبة وابدأ في التعلم فوراً</p>
+              <p className="text-xs font-semibold tracking-wider text-primary-600 dark:text-primary-400 mb-1">المكتبة الأكاديمية</p>
+              <h2 className="text-2xl md:text-3xl font-bold text-foreground">المحاضرات والدورات المتاحة</h2>
+              <p className="text-sm text-muted font-medium mt-1">اختر المحاضرة المناسبة وابدأ في التعلم فوراً</p>
             </div>
           </Reveal>
         </div>
@@ -312,12 +300,12 @@ export default async function TenantLandingPage({
             initialTotal={tenant.courses.length}
           />
         ) : (
-          <div className="bg-surface border border-border-ui rounded-3xl p-16 text-center flex flex-col items-center justify-center relative overflow-hidden mt-8 shadow-sm">
-            <div className="w-24 h-24 gradient-primary text-white rounded-3xl flex items-center justify-center mb-6 shadow-xl shadow-primary-700/25 relative z-10">
-              <BookOpen className="w-12 h-12" />
+          <div className="bg-surface border border-border-ui rounded-xl p-12 text-center flex flex-col items-center justify-center mt-8">
+            <div className="w-14 h-14 rounded-xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 flex items-center justify-center mb-4">
+              <BookOpen className="w-7 h-7" />
             </div>
-            <h3 className="text-2xl font-black text-foreground mb-2 relative z-10">لا توجد محاضرات منشورة حالياً</h3>
-            <p className="text-muted font-medium text-sm max-w-md relative z-10">
+            <h3 className="text-xl font-bold text-foreground mb-2">لا توجد محاضرات منشورة حالياً</h3>
+            <p className="text-muted font-medium text-sm max-w-md">
               يقوم المعلم بإعداد المحاضرات وتحديثها حالياً. يرجى زيارة الصفحة لاحقاً لاستكشاف المحتوى الجديد.
             </p>
           </div>
