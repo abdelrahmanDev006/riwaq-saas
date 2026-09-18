@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
+import PageHeader from "@/components/ui/PageHeader";
+import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
 import {
   ArrowRight,
   BookOpen,
@@ -18,6 +22,17 @@ import {
   Lock,
   PlayCircle,
   Eye,
+  CheckCircle2,
+  XCircle,
+  Copy,
+  Check,
+  Mail,
+  Phone,
+  Calendar,
+  Layers,
+  GraduationCap,
+  Sparkles,
+  ShieldAlert,
 } from "lucide-react";
 
 type Tab = "overview" | "payments" | "progress" | "quizzes" | "interactions";
@@ -38,15 +53,15 @@ const fmtDuration = (seconds?: number) => {
 const statusChip = (status: string) => {
   switch (status) {
     case "APPROVED":
-      return { label: "مقبول", cls: "bg-success-50 dark:bg-success-500/10 text-success-700 dark:text-success-400" };
+      return { label: "مقبول ومفعل", cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" };
     case "PENDING":
-      return { label: "معلق", cls: "bg-warning-50 dark:bg-warning-500/10 text-warning-700 dark:text-warning-400" };
+      return { label: "قيد المراجعة", cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20" };
     case "REJECTED":
-      return { label: "مرفوض", cls: "bg-danger-50 dark:bg-danger-500/10 text-danger-700 dark:text-danger-500" };
+      return { label: "مرفوض", cls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20" };
     case "REFUNDED":
-      return { label: "مسترجع", cls: "bg-info-50 dark:bg-info-500/10 text-info-700 dark:text-info-400" };
+      return { label: "مسترجع", cls: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20" };
     default:
-      return { label: status, cls: "bg-surface-hover text-muted" };
+      return { label: status, cls: "bg-surface-hover text-muted border border-border-ui" };
   }
 };
 
@@ -60,6 +75,7 @@ export default function StudentProfilePage() {
   const [notFound, setNotFound] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   useEffect(() => {
     if (!studentId) return;
@@ -77,20 +93,40 @@ export default function StudentProfilePage() {
       .finally(() => setLoading(false));
   }, [studentId]);
 
+  const copyStudentCode = (code: string) => {
+    if (!code) return;
+    navigator.clipboard.writeText(code);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+  };
+
   if (loading) {
     return (
-      <div className="flex h-96 items-center justify-center">
-        <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-600 rounded-full animate-spin"></div>
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <div className="relative w-16 h-16">
+          <div className="absolute inset-0 rounded-full border-4 border-primary-500/20"></div>
+          <div className="absolute inset-0 rounded-full border-4 border-primary-600 border-t-transparent animate-spin"></div>
+        </div>
+        <p className="text-sm font-bold text-muted animate-pulse">جاري تحميل ملف الطالب الأكاديمي...</p>
       </div>
     );
   }
 
   if (notFound || !profile) {
     return (
-      <div className="flex flex-col items-center justify-center h-96 gap-4 text-center">
-        <p className="text-lg font-black text-foreground">لم يتم العثور على هذا الطالب في أكاديميتك.</p>
-        <Link href="/dashboard/students" className="text-primary-600 dark:text-primary-400 font-bold text-sm hover:underline">
-          رجوع لقائمة الطلاب
+      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 text-center p-8 bg-surface rounded-3xl border border-border-ui/70 my-8">
+        <div className="w-16 h-16 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
+          <ShieldAlert className="w-8 h-8" />
+        </div>
+        <div>
+          <h2 className="text-xl font-black text-foreground">لم يتم العثور على هذا الطالب</h2>
+          <p className="text-sm font-bold text-muted mt-1">قد يكون تم حذف الحساب أو نقله لأكاديمية أخرى.</p>
+        </div>
+        <Link 
+          href="/dashboard/students" 
+          className="mt-2 inline-flex items-center gap-2 px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
+        >
+          العودة لدليل الطلاب
         </Link>
       </div>
     );
@@ -101,136 +137,217 @@ export default function StudentProfilePage() {
   const fullName = `${student.firstName || ""} ${student.lastName || ""}`.trim() || "طالب";
 
   const kpiCard = (label: string, value: string, sub: string, icon: React.ReactNode, accent: string) => (
-    <div className="relative bg-surface border border-border-ui rounded-2xl overflow-hidden">
-      <span className={`absolute top-0 inset-x-0 h-0.5 ${accent}`}></span>
-      <div className="px-5 py-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-muted font-bold text-[11px]">{label}</p>
+    <div className="relative bg-surface border border-border-ui/70 rounded-2xl overflow-hidden shadow-xs p-5 transition-all hover:border-primary-500/30">
+      <span className={`absolute top-0 inset-x-0 h-1 ${accent}`}></span>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-muted font-bold text-xs">{label}</p>
+        <div className="w-8 h-8 rounded-xl bg-surface-hover flex items-center justify-center shrink-0">
           {icon}
         </div>
-        <p className="text-xl font-black tabular-nums tracking-tight mt-2">{value}</p>
-        <p className="text-[10px] font-bold text-muted mt-1">{sub}</p>
       </div>
+      <p className="text-2xl font-black tabular-nums tracking-tight mt-3 text-foreground font-mono">{value}</p>
+      <p className="text-[11px] font-bold text-muted mt-1 truncate">{sub}</p>
     </div>
   );
 
   return (
-    <div className="space-y-6 pb-16 text-foreground pt-4 animate-in fade-in duration-500">
-      {/* Header */}
-      <header className="space-y-4">
-        <Link
-          href="/dashboard/students"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-foreground transition-colors"
-        >
-          <ArrowRight className="w-3.5 h-3.5" />
-          رجوع لقائمة الطلاب
-        </Link>
-
-        <div className="bg-surface border border-border-ui rounded-2xl p-5 flex flex-wrap items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xl font-black shrink-0">
-            {fullName.charAt(0)}
-          </div>
-          <div className="flex-1 min-w-[200px]">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-black tracking-tight">{fullName}</h1>
-              <span className="text-[10px] font-black bg-surface-hover border border-border-ui px-2 py-0.5 rounded-md" dir="ltr">
-                {student.studentCode || "بدون كود"}
-              </span>
-              <span
-                className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                  student.isSuspended
-                    ? "bg-danger-50 dark:bg-danger-500/10 text-danger-600 dark:text-danger-400"
-                    : "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400"
-                }`}
-              >
-                {student.isSuspended ? "موقوف" : "نشط"}
-              </span>
-              {student.isDeleted && (
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-muted/20 text-muted">حساب محذوف</span>
-              )}
+    <div className="w-full space-y-8 pb-24 text-foreground pt-2">
+      {/* 1. Page Header */}
+      <PageHeader
+        title={
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 flex items-center justify-center text-base font-bold shrink-0 font-mono">
+              {fullName.charAt(0) || "S"}
             </div>
-            <p className="text-xs font-bold text-muted mt-1" dir="ltr">{student.email}</p>
-          </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] font-bold">
-            <span className="text-muted">الهاتف</span>
-            <span dir="ltr">{student.phone || "—"}</span>
-            <span className="text-muted">تاريخ التسجيل</span>
-            <span>{fmtDate(student.joinedAt)}</span>
-          </div>
-        </div>
-      </header>
+            <span className="truncate">{fullName}</span>
+            <button
+              type="button"
+              onClick={() => copyStudentCode(student.studentCode)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-hover border border-border-ui text-xs font-mono font-bold text-foreground hover:border-primary-500 transition-colors cursor-pointer"
+              title="نسخ كود الطالب"
+              dir="ltr"
+            >
+              <span>{student.studentCode || "بدون كود"}</span>
+              {copiedCode ? (
+                <Check className="w-3.5 h-3.5 text-emerald-500" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-muted hover:text-primary-600" />
+              )}
+            </button>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-1 bg-background border border-border-ui rounded-xl p-1 w-fit overflow-x-auto max-w-full">
+            {student.isSuspended ? (
+              <Badge variant="danger">حساب موقوف</Badge>
+            ) : (
+              <Badge variant="success">حساب نشط</Badge>
+            )}
+
+            {student.isDeleted && (
+              <Badge variant="secondary">محذوف</Badge>
+            )}
+          </div>
+        }
+        description={
+          <div className="flex items-center gap-5 flex-wrap text-xs font-medium text-muted pt-1">
+            <span className="flex items-center gap-1.5" dir="ltr">
+              <Mail className="w-3.5 h-3.5 text-primary-600" />
+              <span>{student.email}</span>
+            </span>
+            {student.phone && (
+              <span className="flex items-center gap-1.5" dir="ltr">
+                <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{student.phone}</span>
+              </span>
+            )}
+            <span className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+              <span>انضم في {fmtDate(student.joinedAt)}</span>
+            </span>
+          </div>
+        }
+        actions={
+          <Link
+            href="/dashboard/students"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border-ui text-xs font-bold text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>الرجوع لدليل الطلاب</span>
+          </Link>
+        }
+      />
+
+      {/* Modern Tabs Bar */}
+      <div className="flex items-center gap-1.5 bg-surface border border-border-ui/70 rounded-2xl p-1.5 w-fit overflow-x-auto max-w-full shadow-xs">
         {(
           [
-            { key: "overview", label: "نظرة عامة" },
-            { key: "payments", label: "المدفوعات" },
-            { key: "progress", label: "المشاهدات والتقدم" },
-            { key: "quizzes", label: "الاختبارات" },
-            { key: "interactions", label: "التفاعل" },
-          ] as { key: Tab; label: string }[]
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`px-4 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap ${
-              activeTab === tab.key ? "bg-primary-600 text-white shadow-sm" : "text-muted hover:text-foreground font-bold"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+            { key: "overview", label: "نظرة عامة", icon: Layers, count: null },
+            { key: "payments", label: "المدفوعات والإيصالات", icon: Wallet, count: profile.payments.length },
+            { key: "progress", label: "المشاهدات والتقدم", icon: PlayCircle, count: profile.courses.length },
+            { key: "quizzes", label: "نتائج الاختبارات", icon: ClipboardCheck, count: profile.quizzes.length },
+            { key: "interactions", label: "التفاعل والتقييمات", icon: MessageSquare, count: null },
+          ] as { key: Tab; label: string; icon: any; count: number | null }[]
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+                isActive
+                  ? "bg-primary-600 text-white shadow-sm"
+                  : "text-muted hover:text-foreground hover:bg-surface-hover"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+              {tab.count !== null && (
+                <span className={`px-2 py-0.5 text-[10px] rounded-full font-mono font-bold ${
+                  isActive ? "bg-white/20 text-white" : "bg-surface-hover text-muted"
+                }`}>
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Overview */}
+      {/* Tab 1: Overview */}
       {activeTab === "overview" && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-            {kpiCard("الكورسات", `${overview.coursesCount}`, `نشط: ${overview.activeCourses}`, <BookOpen className="w-4 h-4 text-primary-500" />, "bg-primary-500/60")}
-            {kpiCard(
-              "إجمالي المدفوع",
-              overview.totalPaid === null ? "مخفي" : `${fmtMoney(overview.totalPaid)} ج.م`,
-              overview.totalPaid === null ? "تحتاج صلاحية إدارة الدفعات" : `${overview.approvedReceipts} إيصال معتمد`,
-              <Wallet className="w-4 h-4 text-success-500" />,
-              "bg-success-500/60"
-            )}
-            {kpiCard("دروس مكتملة", `${overview.completedLessons}`, `وقت المشاهدة: ${fmtDuration(overview.totalWatchSeconds)}`, <PlayCircle className="w-4 h-4 text-info-500" />, "bg-info-500/60")}
-            {kpiCard("متوسط الاختبارات", overview.quizAverage === null ? "—" : `${overview.quizAverage}%`, `${overview.quizCount} اختبار`, <ClipboardCheck className="w-4 h-4 text-secondary-500" />, "bg-secondary-500/60")}
-            {kpiCard("آخر نشاط", fmtDate(overview.lastActivityAt), overview.pendingReceipts > 0 ? `${overview.pendingReceipts} إيصال معلق` : "لا توجد مدفوعات معلقة", <Clock className="w-4 h-4 text-warning-500" />, "bg-warning-500/60")}
-          </div>
+        <div className="space-y-6">
+          {/* 5 KPI Metrics */}
+          <MetricStrip
+            items={[
+              {
+                label: "الكورسات المسجلة",
+                value: `${overview.coursesCount}`,
+                hint: `منها ${overview.activeCourses} نشط حالياً`,
+              },
+              {
+                label: "إجمالي المدفوعات",
+                value: overview.totalPaid === null ? "مخفي" : `${fmtMoney(overview.totalPaid)} ج.م`,
+                tone: "positive",
+                hint: overview.totalPaid === null ? "يتطلب صلاحية مالية" : `${overview.approvedReceipts} إيصال معتمد`,
+              },
+              {
+                label: "الدروس المكتملة",
+                value: `${overview.completedLessons}`,
+                hint: `وقت المشاهدة: ${fmtDuration(overview.totalWatchSeconds)}`,
+              },
+              {
+                label: "متوسط درجات الكويز",
+                value: overview.quizAverage === null ? "—" : `${overview.quizAverage}%`,
+                tone: overview.quizAverage && overview.quizAverage >= 60 ? "positive" : "neutral",
+                hint: `من أصل ${overview.quizCount} اختبار مقدم`,
+              },
+              {
+                label: "آخر تفاعل بالمنصة",
+                value: fmtDate(overview.lastActivityAt),
+                hint: overview.pendingReceipts > 0 ? `${overview.pendingReceipts} إيصال بانتظار الاعتماد` : "لا توجد طلبات معلقة",
+              },
+            ]}
+            ariaLabel="إحصائيات الطالب"
+          />
 
-          <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-border-ui/60">
-              <h2 className="text-base font-black">الكورسات والتقدم</h2>
-              <p className="text-[11px] text-muted font-bold mt-0.5">نسبة الإكمال محسوبة من الدروس المكتملة.</p>
+          {/* Courses & Progress Summary Cards */}
+          <section className="bg-surface border border-border-ui/70 rounded-3xl overflow-hidden shadow-xs">
+            <div className="px-6 py-5 border-b border-border-ui/60 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-black text-foreground">الكورسات ونسب الإنجاز</h2>
+                <p className="text-xs text-muted font-medium mt-0.5">نسبة الإكمال محسوبة بدقة من إجمالي الدروس المكتملة ومشاهدات الفيديو.</p>
+              </div>
             </div>
+
             {profile.courses.length === 0 ? (
-              <p className="text-center text-muted font-bold py-12 text-sm">لم يشترك الطالب في أي كورس بعد.</p>
+              <div className="text-center py-16 text-muted font-bold text-sm">
+                لم يشترك الطالب في أي دورة أو محاضرة حتى الآن.
+              </div>
             ) : (
-              <div className="divide-y divide-border-ui/40">
+              <div className="divide-y divide-border-ui/50">
                 {profile.courses.map((course: any) => (
-                  <div key={course.id} className="px-5 py-4 space-y-2">
+                  <div key={course.id} className="p-6 space-y-3 hover:bg-surface-hover/40 transition-colors">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-black text-foreground">{course.title}</p>
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                          course.status === "ACTIVE"
-                            ? "bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400"
-                            : "bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400"
-                        }`}>
-                          {course.status === "ACTIVE" ? "نشط" : course.status}
-                        </span>
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-primary-500/10 text-primary-600 flex items-center justify-center font-black shrink-0">
+                          <BookOpen className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-black text-foreground">{course.title}</p>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full mt-1 inline-block ${
+                            course.status === "ACTIVE"
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                          }`}>
+                            {course.status === "ACTIVE" ? "اشتراك نشط" : course.status}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-[11px] font-bold text-muted">
-                        {course.completedLessons} / {course.totalLessons} درس • {fmtDuration(course.watchSeconds)}
-                        {course.lastActivityAt ? ` • آخر نشاط ${fmtDate(course.lastActivityAt)}` : ""}
+
+                      <div className="text-xs font-bold text-muted flex items-center gap-3">
+                        <span>{course.completedLessons} من {course.totalLessons} درس مكتمل</span>
+                        <span>•</span>
+                        <span>إجمالي المشاهدة: {fmtDuration(course.watchSeconds)}</span>
+                        {course.lastActivityAt && (
+                          <>
+                            <span>•</span>
+                            <span>آخر نشاط: {fmtDate(course.lastActivityAt)}</span>
+                          </>
+                        )}
                       </div>
                     </div>
-                    <div className="h-2 rounded-full bg-surface-hover overflow-hidden">
-                      <div className="h-full rounded-full bg-primary-500 transition-all" style={{ width: `${course.progressPercent}%` }}></div>
+
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-muted">نسبة التقدم الكلية:</span>
+                        <span className="font-mono font-black text-primary-600 dark:text-primary-400">{course.progressPercent}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-background overflow-hidden p-0.5 border border-border-ui/50">
+                        <div 
+                          className="h-full rounded-full gradient-primary transition-all duration-500 shadow-xs" 
+                          style={{ width: `${course.progressPercent}%` }}
+                        />
+                      </div>
                     </div>
-                    <p className="text-[10px] font-black text-muted">{course.progressPercent}% مكتمل</p>
                   </div>
                 ))}
               </div>
@@ -239,72 +356,76 @@ export default function StudentProfilePage() {
         </div>
       )}
 
-      {/* Payments */}
+      {/* Tab 2: Payments */}
       {activeTab === "payments" && (
-        <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-border-ui/60 flex items-center justify-between gap-2">
+        <section className="bg-surface border border-border-ui/70 rounded-3xl overflow-hidden shadow-xs space-y-0">
+          <div className="px-6 py-5 border-b border-border-ui/60 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-black">سجل المدفوعات</h2>
-              <p className="text-[11px] text-muted font-bold mt-0.5">
-                {canViewPayments ? "كل الإيصالات لهذا الطالب — مع إمكانية معاينة الصورة." : "المبالغ وصور الإيصالات مخفية لعدم امتلاكك صلاحية إدارة الدفعات."}
+              <h2 className="text-base font-black text-foreground">سجل التحويلات والمدفوعات</h2>
+              <p className="text-xs text-muted font-medium mt-0.5">
+                {canViewPayments ? "كافة إيصالات التحويل البنكي والمحافظ الإلكترونية المسجلة للطالب." : "المبالغ وصور الإيصالات مقيدة للمدراء الماليين فقط."}
               </p>
             </div>
             {!canViewPayments && (
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-black text-muted bg-surface-hover px-2 py-1 rounded-lg">
-                <Lock className="w-3 h-3" /> مقيّد
+              <span className="inline-flex items-center gap-1.5 text-xs font-black text-muted bg-surface-hover px-3 py-1 rounded-xl border border-border-ui">
+                <Lock className="w-3.5 h-3.5" /> مقيد الصلاحية
               </span>
             )}
           </div>
+
           {profile.payments.length === 0 ? (
-            <p className="text-center text-muted font-bold py-12 text-sm">لا توجد مدفوعات مسجلة لهذا الطالب.</p>
+            <div className="text-center py-16 text-muted font-bold text-sm">
+              لا توجد مدفوعات مسجلة لهذا الطالب حتى الآن.
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-start min-w-[750px]">
                 <thead>
-                  <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
-                    <th className="py-3 px-4 text-start">الكورس</th>
-                    <th className="py-3 px-4 text-start">المبلغ</th>
-                    <th className="py-3 px-4 text-start">تفاصيل الدفع</th>
-                    <th className="py-3 px-4 text-start">التاريخ</th>
-                    <th className="py-3 px-4 text-center">الإيصال</th>
-                    <th className="py-3 px-4 text-center">الحالة</th>
+                  <tr className="text-muted text-xs font-black border-b border-border-ui/60 bg-background/50">
+                    <th className="py-3.5 px-6 text-start">الكورس / المحاضرة</th>
+                    <th className="py-3.5 px-6 text-start">المبلغ</th>
+                    <th className="py-3.5 px-6 text-start">طريقة الدفع</th>
+                    <th className="py-3.5 px-6 text-start">تاريخ التحويل</th>
+                    <th className="py-3.5 px-6 text-center">صورة الإيصال</th>
+                    <th className="py-3.5 px-6 text-center">حالة الاعتماد</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-ui/40">
+                <tbody className="divide-y divide-border-ui/50">
                   {profile.payments.map((p: any) => {
                     const chip = statusChip(p.status);
                     const imageUrl = resolveStorageUrl(p.receiptImageUrl);
                     return (
                       <tr key={p.id} className="hover:bg-surface-hover/50 transition-colors">
-                        <td className="py-3.5 px-4 text-xs font-bold text-foreground">{p.course?.title || "دورة"}</td>
-                        <td className="py-3.5 px-4 text-sm font-black text-primary-700 dark:text-primary-400 tabular-nums">
+                        <td className="py-4 px-6 text-xs font-black text-foreground">{p.course?.title || "دورة تعليمية"}</td>
+                        <td className="py-4 px-6 text-sm font-mono font-black text-primary-700 dark:text-primary-300">
                           {p.amount === null ? "——" : `${fmtMoney(Number(p.amount))} ج.م`}
                         </td>
-                        <td className="py-3.5 px-4">
-                          <p className="text-[11px] font-bold text-foreground">
-                            {p.paymentMethod === "INSTAPAY" ? "إنستا باي" : p.paymentMethod === "BANK_TRANSFER" ? "تحويل بنكي" : p.paymentMethod === "PAYMOB" ? "Paymob" : "فودافون كاش"}
+                        <td className="py-4 px-6">
+                          <p className="text-xs font-bold text-foreground">
+                            {p.paymentMethod === "INSTAPAY" ? "إنستا باي (InstaPay)" : p.paymentMethod === "BANK_TRANSFER" ? "تحويل بنكي" : p.paymentMethod === "PAYMOB" ? "Paymob" : "فودافون كاش"}
                           </p>
-                          <p className="text-[10px] font-bold text-muted mt-0.5" dir="ltr">{p.senderPhone || "—"}</p>
-                          {p.referenceNumber && <p className="text-[10px] font-bold text-muted" dir="ltr">مرجع: {p.referenceNumber}</p>}
+                          <p className="text-[11px] font-bold text-muted mt-0.5" dir="ltr">{p.senderPhone || "—"}</p>
+                          {p.referenceNumber && <p className="text-[10px] font-bold text-muted font-mono" dir="ltr">مرجع: {p.referenceNumber}</p>}
                         </td>
-                        <td className="py-3.5 px-4">
-                          <p className="text-[11px] font-bold text-foreground">{fmtDate(p.createdAt)}</p>
-                          {p.reviewedAt && <p className="text-[10px] font-bold text-muted mt-0.5">اعتماد: {fmtDate(p.reviewedAt)}</p>}
+                        <td className="py-4 px-6">
+                          <p className="text-xs font-bold text-foreground">{fmtDate(p.createdAt)}</p>
+                          {p.reviewedAt && <p className="text-[10px] font-bold text-muted mt-0.5">اعتمد في: {fmtDate(p.reviewedAt)}</p>}
                         </td>
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-4 px-6 text-center">
                           {imageUrl ? (
                             <button
                               onClick={() => setSelectedImage(imageUrl)}
-                              className="px-2.5 py-1.5 bg-primary-50 dark:bg-primary-500/10 hover:bg-primary-100 dark:hover:bg-primary-500/20 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-500/30 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1.5"
+                              className="px-3 py-1.5 bg-primary-500/10 hover:bg-primary-500/20 text-primary-600 dark:text-primary-400 border border-primary-500/20 rounded-xl text-xs font-black transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                             >
-                              <Eye className="w-3.5 h-3.5" /> عرض
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>معاينة</span>
                             </button>
                           ) : (
-                            <span className="text-muted text-[11px] font-bold">—</span>
+                            <span className="text-muted text-xs font-bold">—</span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-center">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${chip.cls}`}>
+                        <td className="py-4 px-6 text-center">
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${chip.cls}`}>
                             {chip.label}
                           </span>
                         </td>
@@ -318,49 +439,60 @@ export default function StudentProfilePage() {
         </section>
       )}
 
-      {/* Progress */}
+      {/* Tab 3: Progress & Watch Time */}
       {activeTab === "progress" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {profile.courses.length === 0 ? (
-            <p className="text-center text-muted font-bold py-12 text-sm">لا يوجد تقدم مسجل بعد.</p>
+            <div className="text-center py-16 text-muted font-bold text-sm bg-surface rounded-3xl border border-border-ui/70">
+              لا يوجد نشاط مشاهدة مسجل بعد.
+            </div>
           ) : (
             profile.courses.map((course: any) => (
-              <section key={course.id} className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-border-ui/60 flex flex-wrap items-center justify-between gap-2">
+              <section key={course.id} className="bg-surface border border-border-ui/70 rounded-3xl overflow-hidden shadow-xs">
+                <div className="px-6 py-5 border-b border-border-ui/60 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-black">{course.title}</h2>
-                    <p className="text-[11px] text-muted font-bold mt-0.5">
-                      {course.completedLessons} / {course.totalLessons} درس • إجمالي المشاهدة {fmtDuration(course.watchSeconds)}
+                    <h2 className="text-base font-black text-foreground">{course.title}</h2>
+                    <p className="text-xs text-muted font-medium mt-0.5">
+                      {course.completedLessons} من {course.totalLessons} درس • إجمالي وقت المشاهدة {fmtDuration(course.watchSeconds)}
                     </p>
                   </div>
-                  <span className="text-xs font-black text-primary-600 dark:text-primary-400">{course.progressPercent}%</span>
+                  <span className="text-sm font-mono font-black text-primary-600 dark:text-primary-400 px-3 py-1 rounded-xl bg-primary-500/10 border border-primary-500/20">
+                    {course.progressPercent}% إنجاز
+                  </span>
                 </div>
+
                 {course.lessons.length === 0 ? (
-                  <p className="text-center text-muted font-bold py-8 text-xs">لا يوجد نشاط مشاهدة في هذا الكورس بعد.</p>
+                  <div className="text-center py-10 text-muted font-bold text-xs">
+                    لم يبدأ الطالب في مشاهدة هذا الكورس بعد.
+                  </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-start min-w-[600px]">
+                    <table className="w-full text-start min-w-[650px]">
                       <thead>
-                        <tr className="text-muted text-[10px] font-black border-b border-border-ui/60">
-                          <th className="py-2.5 px-4 text-start">الدرس</th>
-                          <th className="py-2.5 px-4 text-center">وقت المشاهدة</th>
-                          <th className="py-2.5 px-4 text-center">الحالة</th>
-                          <th className="py-2.5 px-4 text-end">آخر نشاط</th>
+                        <tr className="text-muted text-xs font-black border-b border-border-ui/60 bg-background/50">
+                          <th className="py-3 px-6 text-start">عنوان الدرس</th>
+                          <th className="py-3 px-6 text-center">مدة المشاهدة الفعلية</th>
+                          <th className="py-3 px-6 text-center">حالة الإكمال</th>
+                          <th className="py-3 px-6 text-end">آخر وقت مشاهدة</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border-ui/40">
+                      <tbody className="divide-y divide-border-ui/50">
                         {course.lessons.map((lesson: any) => (
                           <tr key={lesson.id} className="hover:bg-surface-hover/50 transition-colors">
-                            <td className="py-3 px-4 text-xs font-bold text-foreground">{lesson.title}</td>
-                            <td className="py-3 px-4 text-center text-xs font-bold tabular-nums text-muted">{fmtDuration(lesson.watchedSeconds)}</td>
-                            <td className="py-3 px-4 text-center">
+                            <td className="py-3.5 px-6 text-xs font-black text-foreground">{lesson.title}</td>
+                            <td className="py-3.5 px-6 text-center text-xs font-mono font-bold text-muted">{fmtDuration(lesson.watchedSeconds)}</td>
+                            <td className="py-3.5 px-6 text-center">
                               {lesson.completed ? (
-                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400">مكتمل</span>
+                                <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                  <CheckCircle2 className="w-3.5 h-3.5" /> مكتمل
+                                </span>
                               ) : (
-                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400">قيد المشاهدة</span>
+                                <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                  <Clock className="w-3.5 h-3.5" /> قيد المتابعة
+                                </span>
                               )}
                             </td>
-                            <td className="py-3 px-4 text-end text-[11px] font-bold text-muted">{fmtDate(lesson.lastActivityAt)}</td>
+                            <td className="py-3.5 px-6 text-end text-xs font-bold text-muted">{fmtDate(lesson.lastActivityAt)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -373,45 +505,54 @@ export default function StudentProfilePage() {
         </div>
       )}
 
-      {/* Quizzes */}
+      {/* Tab 4: Quizzes */}
       {activeTab === "quizzes" && (
-        <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-border-ui/60">
-            <h2 className="text-base font-black">نتائج الاختبارات</h2>
-            <p className="text-[11px] text-muted font-bold mt-0.5">التصحيح اليدوي متاح من صفحة لوحة الاختبارات.</p>
+        <section className="bg-surface border border-border-ui/70 rounded-3xl overflow-hidden shadow-xs">
+          <div className="px-6 py-5 border-b border-border-ui/60">
+            <h2 className="text-base font-black text-foreground">سجل نتائج الاختبارات والكويزات</h2>
+            <p className="text-xs text-muted font-medium mt-0.5">درجات الطالب في جميع اختبارات الفصول والدروس مع تفاصيل النقاط.</p>
           </div>
+
           {profile.quizzes.length === 0 ? (
-            <p className="text-center text-muted font-bold py-12 text-sm">لم يقدم الطالب أي اختبار بعد.</p>
+            <div className="text-center py-16 text-muted font-bold text-sm">
+              لم يقدم الطالب أي اختبار أو كويز حتى الآن.
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-start min-w-[650px]">
                 <thead>
-                  <tr className="text-muted text-[11px] font-black border-b border-border-ui/60">
-                    <th className="py-3 px-4 text-start">الاختبار</th>
-                    <th className="py-3 px-4 text-start">الدرس</th>
-                    <th className="py-3 px-4 text-center">الدرجة</th>
-                    <th className="py-3 px-4 text-center">النقاط</th>
-                    <th className="py-3 px-4 text-center">النتيجة</th>
-                    <th className="py-3 px-4 text-end">التاريخ</th>
+                  <tr className="text-muted text-xs font-black border-b border-border-ui/60 bg-background/50">
+                    <th className="py-3.5 px-6 text-start">اسم الاختبار</th>
+                    <th className="py-3.5 px-6 text-start">الدرس التابع له</th>
+                    <th className="py-3.5 px-6 text-center">النسبة المئوية</th>
+                    <th className="py-3.5 px-6 text-center">النقاط المحققة</th>
+                    <th className="py-3.5 px-6 text-center">النتيجة</th>
+                    <th className="py-3.5 px-6 text-end">تاريخ التقديم</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-ui/40">
+                <tbody className="divide-y divide-border-ui/50">
                   {profile.quizzes.map((q: any) => (
                     <tr key={q.id} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="py-3.5 px-4 text-xs font-bold text-foreground">{q.title || "اختبار"}</td>
-                      <td className="py-3.5 px-4 text-xs font-bold text-muted">{q.lessonTitle || "—"}</td>
-                      <td className="py-3.5 px-4 text-center text-sm font-black tabular-nums">{q.score}%</td>
-                      <td className="py-3.5 px-4 text-center text-xs font-bold tabular-nums text-muted">{q.earnedPoints} / {q.totalPoints}</td>
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-4 px-6 text-xs font-black text-foreground">{q.title || "اختبار تقييمي"}</td>
+                      <td className="py-4 px-6 text-xs font-bold text-muted">{q.lessonTitle || "—"}</td>
+                      <td className="py-4 px-6 text-center text-sm font-mono font-black text-foreground">{q.score}%</td>
+                      <td className="py-4 px-6 text-center text-xs font-mono font-bold text-muted">{q.earnedPoints} / {q.totalPoints}</td>
+                      <td className="py-4 px-6 text-center">
                         {q.needsGrading ? (
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-warning-50 dark:bg-warning-500/10 text-warning-600 dark:text-warning-400">بانتظار التصحيح</span>
+                          <span className="text-[11px] font-black px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                            بانتظار التصحيح
+                          </span>
                         ) : q.passed ? (
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-success-50 dark:bg-success-500/10 text-success-600 dark:text-success-400">ناجح</span>
+                          <span className="text-[11px] font-black px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            ناجح
+                          </span>
                         ) : (
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-danger-50 dark:bg-danger-500/10 text-danger-600 dark:text-danger-400">راسب</span>
+                          <span className="text-[11px] font-black px-3 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                            راسب
+                          </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-end text-[11px] font-bold text-muted">{fmtDate(q.createdAt)}</td>
+                      <td className="py-4 px-6 text-end text-xs font-bold text-muted">{fmtDate(q.createdAt)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -421,25 +562,33 @@ export default function StudentProfilePage() {
         </section>
       )}
 
-      {/* Interactions */}
+      {/* Tab 5: Interactions */}
       {activeTab === "interactions" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-border-ui/60 flex items-center justify-between gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Comments Section */}
+          <section className="bg-surface border border-border-ui/70 rounded-3xl overflow-hidden shadow-xs">
+            <div className="px-6 py-5 border-b border-border-ui/60 flex items-center justify-between gap-2">
               <h2 className="text-base font-black inline-flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-primary-500" /> التعليقات
+                <MessageSquare className="w-4 h-4 text-primary-500" />
+                <span>التعليقات والمناقشات</span>
               </h2>
-              <span className="text-[11px] font-bold text-muted">{profile.interactions.comments.length} تعليق</span>
+              <span className="text-xs font-mono font-black text-muted">{profile.interactions.comments.length} تعليق</span>
             </div>
+
             {profile.interactions.comments.length === 0 ? (
-              <p className="text-center text-muted font-bold py-10 text-xs">لا توجد تعليقات.</p>
+              <div className="text-center py-16 text-muted font-bold text-xs">
+                لا توجد تعليقات أو أسئلة من الطالب بعد.
+              </div>
             ) : (
-              <div className="divide-y divide-border-ui/40 max-h-[420px] overflow-y-auto">
+              <div className="divide-y divide-border-ui/50 max-h-[440px] overflow-y-auto">
                 {profile.interactions.comments.map((c: any) => (
-                  <div key={c.id} className="px-5 py-3.5">
+                  <div key={c.id} className="p-5 space-y-1.5 hover:bg-surface-hover/40 transition-colors">
                     <p className="text-xs font-bold text-foreground leading-relaxed">{c.content}</p>
-                    <p className="text-[10px] font-bold text-muted mt-1">
-                      {c.isReply ? "رد • " : ""}{c.lessonTitle || "درس"} • {fmtDate(c.createdAt)}
+                    <p className="text-[10px] font-bold text-muted flex items-center gap-2">
+                      {c.isReply && <span className="text-primary-600 font-black">رد</span>}
+                      <span>{c.lessonTitle || "درس"}</span>
+                      <span>•</span>
+                      <span>{fmtDate(c.createdAt)}</span>
                     </p>
                   </div>
                 ))}
@@ -447,22 +596,29 @@ export default function StudentProfilePage() {
             )}
           </section>
 
-          <div className="space-y-4">
-            <section className="bg-surface border border-border-ui rounded-2xl overflow-hidden">
-              <div className="px-5 py-4 border-b border-border-ui/60 flex items-center justify-between gap-2">
+          {/* Reviews & Likes */}
+          <div className="space-y-6">
+            <section className="bg-surface border border-border-ui/70 rounded-3xl overflow-hidden shadow-xs">
+              <div className="px-6 py-5 border-b border-border-ui/60 flex items-center justify-between gap-2">
                 <h2 className="text-base font-black inline-flex items-center gap-2">
-                  <Star className="w-4 h-4 text-warning-500" /> التقييمات
+                  <Star className="w-4 h-4 text-amber-500" />
+                  <span>التقييمات والآراء</span>
                 </h2>
-                <span className="text-[11px] font-bold text-muted">{profile.interactions.reviews.length} تقييم</span>
+                <span className="text-xs font-mono font-black text-muted">{profile.interactions.reviews.length} تقييم</span>
               </div>
+
               {profile.interactions.reviews.length === 0 ? (
-                <p className="text-center text-muted font-bold py-8 text-xs">لا توجد تقييمات.</p>
+                <div className="text-center py-12 text-muted font-bold text-xs">
+                  لا توجد تقييمات مسجلة من هذا الطالب.
+                </div>
               ) : (
-                <div className="divide-y divide-border-ui/40 max-h-[240px] overflow-y-auto">
+                <div className="divide-y divide-border-ui/50 max-h-[260px] overflow-y-auto">
                   {profile.interactions.reviews.map((r: any) => (
-                    <div key={r.id} className="px-5 py-3.5">
-                      <p className="text-xs font-bold text-warning-600 dark:text-warning-400">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</p>
-                      {r.comment && <p className="text-xs font-bold text-foreground mt-1 leading-relaxed">{r.comment}</p>}
+                    <div key={r.id} className="p-5 space-y-1 hover:bg-surface-hover/40 transition-colors">
+                      <div className="flex items-center gap-1 text-amber-500 text-sm">
+                        {"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}
+                      </div>
+                      {r.comment && <p className="text-xs font-bold text-foreground leading-relaxed mt-1">{r.comment}</p>}
                       <p className="text-[10px] font-bold text-muted mt-1">{r.courseTitle || "كورس"} • {fmtDate(r.createdAt)}</p>
                     </div>
                   ))}
@@ -470,40 +626,47 @@ export default function StudentProfilePage() {
               )}
             </section>
 
-            <section className="bg-surface border border-border-ui rounded-2xl px-5 py-4 flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-secondary-50 dark:bg-secondary-500/10 text-secondary-600 dark:text-secondary-400 flex items-center justify-center">
-                <ThumbsUp className="w-4.5 h-4.5" />
-              </span>
+            <section className="bg-surface border border-border-ui/70 rounded-3xl p-6 flex items-center gap-4 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <ThumbsUp className="w-6 h-6" />
+              </div>
               <div>
-                <p className="text-lg font-black tabular-nums">{profile.interactions.likesCount}</p>
-                <p className="text-[10px] font-bold text-muted">إعجاب بالدروس</p>
+                <p className="text-2xl font-mono font-black text-foreground">{profile.interactions.likesCount}</p>
+                <p className="text-xs font-bold text-muted mt-0.5">إعجاب بالدروس والمحتوى الأكاديمي</p>
               </div>
             </section>
           </div>
         </div>
       )}
 
-      {/* Image Preview Modal */}
+      {/* Image Preview Modal (Lightbox) */}
       {selectedImage && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-center justify-center p-6" onClick={() => setSelectedImage(null)}>
-          <div className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-4 overflow-hidden shadow-2xl space-y-4 text-foreground" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center px-4 pt-2 border-b border-border-ui/50 pb-3">
-              <h3 className="text-base font-black">معاينة إيصال التحويل</h3>
-              <button onClick={() => setSelectedImage(null)} className="w-9 h-9 flex items-center justify-center text-muted hover:text-foreground bg-surface hover:bg-surface-hover rounded-full transition-all shadow-sm">
+        <div 
+          className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" 
+          onClick={() => setSelectedImage(null)}
+        >
+          <div 
+            className="relative max-w-2xl w-full bg-surface border border-border-ui rounded-3xl p-6 overflow-hidden shadow-2xl space-y-4 text-foreground" 
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center pb-3 border-b border-border-ui/60">
+              <h3 className="text-base font-black text-foreground">معاينة إيصال التحويل المالي</h3>
+              <button 
+                onClick={() => setSelectedImage(null)} 
+                className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover rounded-xl transition-all cursor-pointer"
+              >
                 ✕
               </button>
             </div>
-            <div className="max-h-[75vh] overflow-y-auto flex items-center justify-center rounded-xl bg-background border border-border-ui p-2">
-              <img src={selectedImage} alt="إيصال الدفع" className="max-w-full h-auto rounded-xl object-contain shadow-sm" />
+            <div className="max-h-[70vh] overflow-y-auto flex items-center justify-center rounded-2xl bg-background border border-border-ui/60 p-2">
+              <img 
+                src={selectedImage} 
+                alt="إيصال التحويل" 
+                className="max-w-full h-auto rounded-xl object-contain shadow-sm" 
+              />
             </div>
           </div>
         </div>
-      )}
-
-      {!canViewPayments && activeTab === "payments" && (
-        <p className="text-[10px] font-bold text-muted inline-flex items-center gap-1.5">
-          <User className="w-3 h-3" /> للاطلاع على المبالغ وصور الإيصالات، يلزم صلاحية إدارة الدفعات.
-        </p>
       )}
     </div>
   );

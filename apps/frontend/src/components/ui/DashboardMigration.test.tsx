@@ -31,3 +31,20 @@ test("tenant operational index pages use PageHeader and DataTableShell without g
   assert.match(coursesSource, /PageHeader/);
   assert.doesNotMatch(coursesSource, /glass-card|animate-float|hover:-translate-y/);
 });
+
+test("tenant detail, settings, subscription, and support workflows use shared headers without glass decoration", () => {
+  const detailPages = [
+    "../../app/[tenant]/dashboard/courses/[courseId]/page.tsx",
+    "../../app/[tenant]/dashboard/students/[studentId]/page.tsx",
+    "../../app/[tenant]/dashboard/settings/page.tsx",
+    "../../app/[tenant]/dashboard/subscription/page.tsx",
+    "../../app/[tenant]/dashboard/support/page.tsx",
+    "../../app/[tenant]/dashboard/support/[ticketId]/page.tsx",
+  ];
+  for (const file of detailPages) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(source, /PageHeader/);
+    assert.doesNotMatch(source, /glass-card|animate-float|hover:-translate-y/);
+  }
+});
+

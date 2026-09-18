@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
+import { Bell, AlertCircle, AlertTriangle, X } from "lucide-react";
 
 type SubscriptionLifecycle = {
   phase: "ACTIVE" | "EXPIRING_SOON" | "GRACE_PERIOD" | "EXPIRED";
@@ -55,15 +56,15 @@ export default function SubscriptionLifecycleBanner() {
     return (
       <div className="w-full px-3 md:px-6 pt-3 font-sans">
         <div
-          className="max-w-7xl mx-auto flex items-center justify-between gap-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 shadow-sm"
+          className="max-w-7xl mx-auto flex items-center justify-between gap-4 p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-slate-800 dark:text-blue-100 shadow-sm"
           role="alert"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 shrink-0 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg">
-              
+            <span className="w-10 h-10 shrink-0 rounded-xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <Bell className="w-5 h-5" />
             </span>
             <div className="text-xs md:text-sm font-bold leading-relaxed">
-              <span className="font-black text-amber-700 dark:text-amber-300">تنبيه مسبق: </span>
+              <span className="font-black text-blue-600 dark:text-blue-400">تنبيه موعد التجديد: </span>
               متبقي <span className="font-black underline">{daysLabel}</span> على انتهاء اشتراك باقتك (
               {PLAN_LABELS[lifecycle.plan] || lifecycle.plan}). يرجى التجديد لضمان استمرار الخدمة دون انقطاع.
             </div>
@@ -71,16 +72,16 @@ export default function SubscriptionLifecycleBanner() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/dashboard/subscription"
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shadow-xs transition-all whitespace-nowrap"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs rounded-xl shadow-sm transition-all whitespace-nowrap"
             >
               تجديد الاشتراك
             </Link>
             <button
               onClick={() => setDismissed(true)}
-              className="w-8 h-8 rounded-lg hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center transition-colors"
+              className="w-8 h-8 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/40 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors"
               aria-label="إغلاق التنبيه"
             >
-              
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -96,25 +97,25 @@ export default function SubscriptionLifecycleBanner() {
     return (
       <div className="w-full px-3 md:px-6 pt-3 font-sans">
         <div
-          className="max-w-7xl mx-auto flex items-center justify-between gap-4 p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-500/40 text-rose-900 dark:text-rose-200 shadow-md animate-pulse"
+          className="max-w-7xl mx-auto flex items-center justify-between gap-4 p-4 rounded-2xl bg-blue-900 text-white border border-blue-700 shadow-md"
           role="alert"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 shrink-0 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg">
-              ️
+            <span className="w-10 h-10 shrink-0 rounded-xl bg-blue-800 text-blue-200 flex items-center justify-center">
+              <AlertTriangle className="w-5 h-5" />
             </span>
-            <div className="text-xs md:text-sm font-bold leading-relaxed">
-              <span className="font-black text-rose-700 dark:text-rose-300">مهلة سماح عاجلة: </span>
+            <div className="text-xs md:text-sm font-bold leading-relaxed text-blue-50">
+              <span className="font-black text-white">مهلة سماح عاجلة: </span>
               انتهت فترة اشتراكك الرسمية. تم منحك مهلة سماح{" "}
-              <span className="font-black underline">{graceDaysLabel} متبقية</span> لتجديد الاشتراك قبل تجميد
+              <span className="font-black underline text-white">{graceDaysLabel} متبقية</span> لتجديد الاشتراك قبل تجميد
               الفيديوهات وخدمات الأكاديمية تلقائياً.
             </div>
           </div>
           <Link
             href="/dashboard/subscription"
-            className="shrink-0 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl shadow-md transition-all whitespace-nowrap"
+            className="shrink-0 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl shadow-md transition-all whitespace-nowrap"
           >
-            تجديد الباقة فوراً 
+            تجديد الباقة فوراً
           </Link>
         </div>
       </div>
@@ -126,14 +127,14 @@ export default function SubscriptionLifecycleBanner() {
     return (
       <div className="w-full px-3 md:px-6 pt-3 font-sans">
         <div
-          className="max-w-7xl mx-auto flex items-center justify-between gap-4 p-4 md:p-5 rounded-2xl bg-red-600 text-white shadow-lg shadow-red-600/20"
+          className="max-w-7xl mx-auto flex items-center justify-between gap-4 p-4 md:p-5 rounded-2xl bg-slate-900 text-white border border-blue-900/50 shadow-lg shadow-blue-950/20"
           role="alert"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <span className="w-11 h-11 shrink-0 rounded-xl bg-white/20 text-white flex items-center justify-center text-xl">
-              
+            <span className="w-11 h-11 shrink-0 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl">
+              <AlertCircle className="w-6 h-6" />
             </span>
-            <div className="text-xs md:text-sm font-bold leading-relaxed">
+            <div className="text-xs md:text-sm font-bold leading-relaxed text-slate-200">
               <span className="font-black text-white text-sm md:text-base block mb-0.5">
                 خدمات الأكاديمية مجمدة مؤقتاً لانتهاء الاشتراك!
               </span>
@@ -143,7 +144,7 @@ export default function SubscriptionLifecycleBanner() {
           </div>
           <Link
             href="/dashboard/subscription"
-            className="shrink-0 px-6 py-3 bg-white text-red-700 hover:bg-slate-100 font-black text-xs md:text-sm rounded-xl shadow-md transition-all whitespace-nowrap"
+            className="shrink-0 px-6 py-3 bg-blue-600 text-white hover:bg-blue-700 font-black text-xs md:text-sm rounded-xl shadow-md transition-all whitespace-nowrap"
           >
             تجديد وفك التجميد الآن
           </Link>

@@ -3,7 +3,9 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
-import { Lock, Sparkles, Crown, ArrowLeft } from "lucide-react";
+import PlanLockScreen from "@/components/PlanLockScreen";
+import { MetricStrip } from "@/components/ui/MetricStrip";
+
 
 interface LessonStat {
   id: string;
@@ -134,76 +136,11 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
 
   if (isPlanLocked) {
     return (
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-b from-primary-950/20 via-surface to-surface border-2 border-primary-500/30 p-8 md:p-14 shadow-2xl text-center space-y-8 animate-in fade-in zoom-in-95 duration-400 max-w-4xl mx-auto my-6">
-        {/* Background glow */}
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary-500/15 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Crown & Lock Icon */}
-        <div className="relative mx-auto w-20 h-20 rounded-3xl bg-gradient-to-tr from-amber-500 to-primary-600 p-0.5 shadow-xl shadow-primary-500/20">
-          <div className="w-full h-full bg-surface rounded-[22px] flex items-center justify-center relative">
-            <Lock className="w-9 h-9 text-amber-500" />
-            <Crown className="w-5 h-5 text-amber-400 absolute -top-2 -right-2 animate-bounce" />
-          </div>
-        </div>
-
-        {/* Header Titles */}
-        <div className="space-y-3 max-w-xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>ميزة حصرية في باقة ULTRA</span>
-          </div>
-          <h2 className="text-2xl md:text-4xl font-black text-foreground tracking-tight leading-tight">
-            تحليلات المشاهدة وتفاعل الطلاب المتقدمة
-          </h2>
-          <p className="text-sm md:text-base text-muted leading-relaxed font-medium">
-            اكتشف سلوك طلابك بدقة متناهية، واعرف بالضبط من يشاهد دروسك وكم دقيقة يقضيها كل طالب ونسب الإكمال لكل محاضرة.
-          </p>
-        </div>
-
-        {/* Features Preview Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-right max-w-3xl mx-auto">
-          <div className="p-5 rounded-2xl bg-surface-hover/80 border border-border-ui space-y-2">
-            <div className="w-8 h-8 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-sm">
-              ️
-            </div>
-            <h4 className="text-xs font-black text-foreground">تتبع المشاهدات بالثواني والدقائق</h4>
-            <p className="text-[11px] text-muted leading-relaxed">
-              معرفة دقائق المشاهدة الإجمالية للكورس ولكل درس على حدة لحظة بلحظة.
-            </p>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-surface-hover/80 border border-border-ui space-y-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm">
-              
-            </div>
-            <h4 className="text-xs font-black text-foreground">سجل تفصيلي لكل طالب</h4>
-            <p className="text-[11px] text-muted leading-relaxed">
-              جدول ذكي يوضح وقت مشاهدة كل طالب، ونسبة إنجازه، وآخر موعد نشاط.
-            </p>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-surface-hover/80 border border-border-ui space-y-2">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-sm">
-              
-            </div>
-            <h4 className="text-xs font-black text-foreground">معدلات إكمال الدروس</h4>
-            <p className="text-[11px] text-muted leading-relaxed">
-              إحصائيات تفصيلية لمعدل إنهاء كل درس لتحديد أكثر الدروس جذباً لطلابك.
-            </p>
-          </div>
-        </div>
-
-        {/* Action Button */}
-        <div className="pt-2">
-          <Link
-            href="/dashboard/subscription"
-            className="inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-500 hover:to-indigo-500 text-white font-black text-sm shadow-xl shadow-primary-500/25 hover:shadow-2xl hover:shadow-primary-500/35 hover:-translate-y-0.5 transition-all"
-          >
-            <span>ترقية باقتي إلى ULTRA وتفعيل الإحصائيات الآن</span>
-            <ArrowLeft className="w-4 h-4 rtl:rotate-0" />
-          </Link>
-        </div>
-      </div>
+      <PlanLockScreen
+        title="تحليلات المشاهدة وتفاعل الطلاب المتقدمة"
+        description="اكتشف سلوك طلابك بدقة متناهية، واعرف بالضبط من يشاهد دروسك وكم دقيقة يقضيها كل طالب ونسب الإكمال لكل محاضرة."
+        planLabel="ULTRA"
+      />
     );
   }
 
@@ -246,84 +183,33 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
-      {/* 1. KPI Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Unique Viewers */}
-        <div className="bg-white dark:bg-slate-900/90 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl font-bold flex-shrink-0">
-            
-          </div>
-          <div>
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي المشاهدين</p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">{summary.uniqueViewers}</span>
-              <span className="text-xs font-bold text-slate-400">طالب</span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              من أصل {course.enrolledStudentsCount} طالب مشترك
-            </p>
-          </div>
-        </div>
-
-        {/* Total Watch Time */}
-        <div className="bg-white dark:bg-slate-900/90 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl font-bold flex-shrink-0">
-            ️
-          </div>
-          <div>
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي وقت المشاهدة</p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">
-                {formatWatchTimeKPI(summary.totalWatchedSeconds).value}
-              </span>
-              <span className="text-xs font-bold text-slate-400">
-                {formatWatchTimeKPI(summary.totalWatchedSeconds).unit}
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              {formatWatchTimeKPI(summary.totalWatchedSeconds).subtitle}
-            </p>
-          </div>
-        </div>
-
-        {/* Avg Watch Time Per Student */}
-        <div className="bg-white dark:bg-slate-900/90 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl font-bold flex-shrink-0">
-            
-          </div>
-          <div>
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">متوسط وقت الطالب</p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">
-                {formatWatchTimeKPI(summary.avgWatchedSecondsPerStudent).value}
-              </span>
-              <span className="text-xs font-bold text-slate-400">
-                {formatWatchTimeKPI(summary.avgWatchedSecondsPerStudent).unit}
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              {summary.uniqueViewers > 0 ? "لكل طالب بدأ المشاهدة" : "لم تبدأ مشاهدات بعد"}
-            </p>
-          </div>
-        </div>
-
-        {/* Completion Rate */}
-        <div className="bg-white dark:bg-slate-900/90 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl font-bold flex-shrink-0">
-            
-          </div>
-          <div>
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">معدل إكمال الكورس</p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">{summary.completionPercentage}%</span>
-              <span className="text-xs font-bold text-slate-400">إنجاز</span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              {summary.totalCompletions} درس تم إنهاؤه بالكامل
-            </p>
-          </div>
-        </div>
-      </div>
+      {/* 1. KPI Metric Strip */}
+      <MetricStrip
+        ariaLabel="مؤشرات تفاعل الطلاب مع الكورس"
+        items={[
+          {
+            label: "إجمالي المشاهدين",
+            value: `${summary.uniqueViewers} طالب`,
+            hint: `من أصل ${course.enrolledStudentsCount} طالب مشترك`,
+          },
+          {
+            label: "إجمالي وقت المشاهدة",
+            value: `${formatWatchTimeKPI(summary.totalWatchedSeconds).value} ${formatWatchTimeKPI(summary.totalWatchedSeconds).unit}`,
+            hint: formatWatchTimeKPI(summary.totalWatchedSeconds).subtitle,
+          },
+          {
+            label: "متوسط وقت الطالب",
+            value: `${formatWatchTimeKPI(summary.avgWatchedSecondsPerStudent).value} ${formatWatchTimeKPI(summary.avgWatchedSecondsPerStudent).unit}`,
+            hint: summary.uniqueViewers > 0 ? "لكل طالب بدأ المشاهدة" : "لم تبدأ مشاهدات بعد",
+          },
+          {
+            label: "معدل إكمال الكورس",
+            value: `${summary.completionPercentage}%`,
+            tone: summary.completionPercentage > 50 ? "positive" : "neutral",
+            hint: `${summary.totalCompletions} درس تم إنهاؤه بالكامل`,
+          },
+        ]}
+      />
 
       {/* 2. Per-Lesson Breakdown Section */}
       <div className="bg-white dark:bg-slate-900/90 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-6 shadow-sm space-y-6">

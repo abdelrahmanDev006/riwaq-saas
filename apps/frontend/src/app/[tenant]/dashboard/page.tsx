@@ -183,15 +183,19 @@ export default function TeacherDashboardPage() {
     }
   };
 
-  const getTimeGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "صباح الخير";
-    if (hour < 17) return "مساء الخير";
-    return "أهلاً بك";
-  };
+  const [initialTime] = useState(() => {
+    const now = new Date();
+    const hour = now.getHours();
+    let greeting = "أهلاً بك";
+    if (hour < 12) greeting = "صباح الخير";
+    else if (hour < 17) greeting = "مساء الخير";
+    return { timestamp: now.getTime(), greeting };
+  });
+
+  const getTimeGreeting = () => initialTime.greeting;
 
   const formatRelativeTime = (iso: string) => {
-    const diff = Date.now() - new Date(iso).getTime();
+    const diff = initialTime.timestamp - new Date(iso).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return "الآن";
     if (mins < 60) return `منذ ${mins} دقيقة`;

@@ -42,7 +42,7 @@ for (const [name, control] of [
 
   test(`${name} renders AA-safe dark error text`, () => {
     const html = renderToStaticMarkup(control);
-    assert.match(html, /role="alert"[^>]*class="[^"]*text-danger-600[^\"]*dark:text-danger-300/);
+    assert.match(html, /role="alert"[^>]*class="[^"]*text-danger-600[^"]*dark:text-danger-300/);
   });
 }
 
