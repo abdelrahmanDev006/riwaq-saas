@@ -488,15 +488,16 @@ export default function CouponsPage() {
       {/* Create Coupon Modal */}
       {mounted && isModalOpen && createPortal(
         <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-surface w-full max-w-lg rounded-3xl border border-border-ui/70 shadow-2xl space-y-5 relative max-h-[90vh] overflow-y-auto">
-            <div className="p-6 md:p-8 space-y-6">
+          <div className="bg-surface w-full max-w-2xl rounded-3xl border border-border-ui/70 shadow-2xl relative overflow-hidden">
+            <div className="p-5 sm:p-6 space-y-4">
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-border-ui/60 pb-4">
+              <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
                 <div>
-                  <h3 className="text-lg font-black text-foreground">إنشاء كود خصم جديد</h3>
-                  <p className="text-xs font-bold text-muted mt-0.5">حدد تفاصيل الخصم والشروط وقيمة التخفيض</p>
+                  <h3 className="text-base font-black text-foreground">إنشاء كود خصم جديد</h3>
+                  <p className="text-[11px] font-medium text-muted mt-0.5">حدد تفاصيل الخصم والشروط وقيمة التخفيض</p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setIsModalOpen(false)}
                   className="w-8 h-8 rounded-xl bg-surface-hover text-muted hover:text-foreground flex items-center justify-center transition-colors font-black text-sm cursor-pointer"
                 >
@@ -505,20 +506,20 @@ export default function CouponsPage() {
               </div>
 
               {error && (
-                <div className="flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-2xl px-4 py-3 text-xs font-bold">
+                <div className="flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-xl px-3.5 py-2 text-xs font-bold">
                   <span>{error}</span>
                 </div>
               )}
 
-              <form onSubmit={handleCreateCoupon} className="space-y-4">
+              <form onSubmit={handleCreateCoupon} className="space-y-3.5">
                 {/* Code Generation Section */}
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-black text-foreground">
-                      كود الخصم (تلقائي عشوائي) *
+                      كود الخصم *
                     </label>
                     <span className="text-[10px] font-bold text-muted bg-background px-2 py-0.5 rounded-lg border border-border-ui">
-                      10 رموز
+                      10 رموز عشوائية
                     </span>
                   </div>
 
@@ -530,7 +531,7 @@ export default function CouponsPage() {
                         value={code}
                         onChange={(e) => setCode(e.target.value.toUpperCase())}
                         placeholder="7X9K2M4P8Q"
-                        className="w-full h-full bg-background border border-border-ui focus:border-primary-500 rounded-2xl px-4 py-3 text-sm md:text-base font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest font-mono text-center focus:outline-none transition-all shadow-inner"
+                        className="w-full h-full bg-background border border-border-ui focus:border-primary-500 rounded-xl px-4 py-2 text-sm md:text-base font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest font-mono text-center focus:outline-none transition-all shadow-inner"
                         dir="ltr"
                       />
                     </div>
@@ -543,7 +544,7 @@ export default function CouponsPage() {
                         setCopiedCode(true);
                         setTimeout(() => setCopiedCode(false), 2000);
                       }}
-                      className={`px-3.5 py-3 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 border cursor-pointer ${
+                      className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 border cursor-pointer ${
                         copiedCode
                           ? "bg-emerald-500 text-white border-emerald-500 shadow-sm"
                           : "bg-surface hover:bg-surface-hover text-foreground border-border-ui shadow-xs active:scale-95"
@@ -566,35 +567,32 @@ export default function CouponsPage() {
                     <button
                       type="button"
                       onClick={() => setCode(generateRandomCouponCode())}
-                      className="px-3.5 py-3 rounded-2xl bg-surface hover:bg-surface-hover text-foreground border border-border-ui shadow-xs font-black text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-surface hover:bg-surface-hover text-foreground border border-border-ui shadow-xs font-bold text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
                       title="توليد كود عشوائي جديد"
                     >
                       <RefreshCw className="w-4 h-4 text-primary-600 dark:text-primary-400" />
                       <span className="hidden sm:inline">كود جديد</span>
                     </button>
                   </div>
-
-                  <p className="text-[11px] font-bold text-muted flex items-center gap-1.5 mt-1">
-                    <Sparkles className="w-3.5 h-3.5 text-primary-500 shrink-0" />
-                    <span>تم إنشاء الكود تلقائياً بطريقة آمنة غير قابلة للتخمين.</span>
-                  </p>
                 </div>
 
-                {/* Type & Value */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
+                {/* 2-Column Grid of Settings */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Type */}
+                  <div className="space-y-1">
                     <label className="text-[11px] font-black text-foreground ms-1">نوع الخصم *</label>
                     <select
                       value={discountType}
                       onChange={(e) => setDiscountType(e.target.value as any)}
-                      className="w-full bg-background border border-border-ui rounded-2xl px-3 py-3 text-xs font-black text-foreground focus:outline-none focus:border-primary-500"
+                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-black text-foreground focus:outline-none focus:border-primary-500"
                     >
                       <option value="PERCENTAGE">نسبة مئوية (%)</option>
                       <option value="FIXED">مبلغ ثابت (ج.م)</option>
                     </select>
                   </div>
 
-                  <div className="space-y-1.5">
+                  {/* Value */}
+                  <div className="space-y-1">
                     <label className="text-[11px] font-black text-foreground ms-1">قيمة الخصم *</label>
                     <input
                       type="number"
@@ -603,92 +601,93 @@ export default function CouponsPage() {
                       value={discountValue}
                       onChange={(e) => setDiscountValue(e.target.value)}
                       placeholder={discountType === "PERCENTAGE" ? "25" : "150"}
-                      className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm font-mono font-black text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
+                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-black text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
                     />
                   </div>
-                </div>
 
-                {/* Max Uses */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-foreground ms-1">الحد الأقصى لمرات الاستخدام</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={maxUses}
-                    onChange={(e) => setMaxUses(e.target.value)}
-                    placeholder="100"
-                    className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-sm font-mono font-black text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
-                  />
-                </div>
+                  {/* Max Uses */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-black text-foreground ms-1">الحد الأقصى لمرات الاستخدام</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={maxUses}
+                      onChange={(e) => setMaxUses(e.target.value)}
+                      placeholder="100"
+                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-black text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
+                    />
+                  </div>
 
-                {/* Specific Course */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-foreground ms-1">تخصيص لكورس معين (اختياري)</label>
-                  <select
-                    value={courseId}
-                    onChange={(e) => handleCourseChange(e.target.value)}
-                    className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
-                  >
-                    <option value="">جميع الكورسات والحصص في الأكاديمية</option>
-                    {courses.map((c: any) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  {/* Expiry Date */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-black text-foreground ms-1">تاريخ انتهاء الصلاحية (اختياري)</label>
+                    <input
+                      type="date"
+                      value={expiresAt}
+                      onChange={(e) => setExpiresAt(e.target.value)}
+                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
+                    />
+                  </div>
 
-                {/* Specific Lesson within Course */}
-                {courseId && (
-                  <div className="space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                  {/* Specific Course */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-black text-foreground ms-1">تخصيص لكورس معين (اختياري)</label>
+                    <select
+                      value={courseId}
+                      onChange={(e) => handleCourseChange(e.target.value)}
+                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
+                    >
+                      <option value="">جميع الكورسات والحصص في الأكاديمية</option>
+                      {courses.map((c: any) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Specific Lesson within Course */}
+                  <div className="space-y-1">
                     <label className="text-[11px] font-black text-foreground ms-1 flex items-center justify-between">
-                      <span>تخصيص لحصة معينة داخل الكورس (اختياري)</span>
+                      <span>تخصيص لحصة معينة (اختياري)</span>
                       {loadingLessons && (
-                        <span className="text-[10px] text-muted font-normal animate-pulse">جاري تحميل الحصص...</span>
+                        <span className="text-[10px] text-muted font-normal animate-pulse">جاري التحميل...</span>
                       )}
                     </label>
                     <select
                       value={lessonId}
                       onChange={(e) => setLessonId(e.target.value)}
-                      disabled={loadingLessons}
-                      className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 disabled:opacity-50"
+                      disabled={!courseId || loadingLessons}
+                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 disabled:opacity-50 disabled:bg-surface-hover/50"
                     >
-                      <option value="">كامل الكورس (تطبيق على الكورس بالكامل)</option>
-                      {courseLessons.map((les) => (
-                        <option key={les.id} value={les.id}>
-                          {les.title} {les.price !== null ? `(${les.price} ج.م)` : ""}
-                        </option>
-                      ))}
+                      {!courseId ? (
+                        <option value="">اختر كورساً أولاً للتخصيص</option>
+                      ) : (
+                        <>
+                          <option value="">كامل الكورس (تطبيق على الكورس بالكامل)</option>
+                          {courseLessons.map((les) => (
+                            <option key={les.id} value={les.id}>
+                              {les.title} {les.price !== null ? `(${les.price} ج.م)` : ""}
+                            </option>
+                          ))}
+                        </>
+                      )}
                     </select>
-                    {courseLessons.length === 0 && !loadingLessons && (
-                      <p className="text-[11px] text-muted">لا توجد حصص مضافة داخل هذا الكورس بعد.</p>
-                    )}
                   </div>
-                )}
-
-                {/* Expiry Date */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-foreground ms-1">تاريخ انتهاء الصلاحية (اختياري)</label>
-                  <input
-                    type="date"
-                    value={expiresAt}
-                    onChange={(e) => setExpiresAt(e.target.value)}
-                    className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
-                  />
                 </div>
 
-                <div className="pt-3 flex items-center justify-end gap-3 border-t border-border-ui/60">
+                <div className="pt-2.5 flex items-center justify-end gap-2.5 border-t border-border-ui/60">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-5 py-2.5 bg-surface-hover text-muted hover:text-foreground font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-surface-hover text-muted hover:text-foreground font-bold rounded-xl text-xs transition-colors cursor-pointer"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 active:scale-98 text-white font-bold rounded-xl text-xs shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="px-5 py-2 bg-primary-600 hover:bg-primary-700 active:scale-98 text-white font-bold rounded-xl text-xs shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {submitting ? "جاري الإنشاء..." : "حفظ وإنشاء الكود"}
                   </button>
