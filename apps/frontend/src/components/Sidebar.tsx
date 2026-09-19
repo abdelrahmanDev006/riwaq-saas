@@ -197,13 +197,11 @@ export default function Sidebar() {
     <div className="flex flex-col justify-between h-full bg-surface">
       {/* Brand Header */}
       <div className="px-4 py-3.5 border-b border-border-ui flex items-center justify-between shrink-0 bg-surface gap-2">
-        <Link href="/dashboard" className="flex items-center gap-2 min-w-0" aria-label="رِواق - لوحة إدارة المعلم">
-          <RiwaqLogo size="sm" />
-          <div className="min-w-0">
-            <span className="text-xs font-black text-foreground tracking-tight block truncate">
-              لوحة إدارة المعلم
-            </span>
-          </div>
+        <Link href="/dashboard" className="flex items-center gap-2 shrink-0 min-w-0" aria-label="رِواق - لوحة تحكم الإدارة">
+          <RiwaqLogo size="sm" className="w-16 shrink-0" />
+          <span className="text-xs font-black text-foreground tracking-tight whitespace-nowrap">
+            {profile?.role === "INSTRUCTOR" ? "لوحة المساعد" : "لوحة تحكم الإدارة"}
+          </span>
         </Link>
         <div className="flex items-center gap-1 shrink-0">
           <NotificationBell align="start" />
@@ -378,9 +376,11 @@ export default function Sidebar() {
     <>
       {/* Mobile Top Bar */}
       <header className="lg:hidden fixed top-0 inset-x-0 z-40 flex items-center justify-between px-4 py-3 bg-surface/95 border-b border-border-ui">
-        <Link href="/dashboard" className="flex items-center gap-2" aria-label="رِواق - لوحة إدارة المعلم">
-          <RiwaqLogo size="sm" />
-          <span className="font-bold text-xs text-foreground">لوحة إدارة المعلم</span>
+        <Link href="/dashboard" className="flex items-center gap-2" aria-label="رِواق - لوحة تحكم الإدارة">
+          <RiwaqLogo size="sm" className="w-16 shrink-0" />
+          <span className="font-bold text-xs text-foreground whitespace-nowrap">
+            {profile?.role === "INSTRUCTOR" ? "لوحة المساعد" : "لوحة تحكم الإدارة"}
+          </span>
         </Link>
         <div className="flex items-center gap-2">
           <NotificationBell align="start" />
@@ -406,7 +406,7 @@ export default function Sidebar() {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 bg-surface border-e border-border-ui flex-col h-screen sticky top-0 z-30 transition-all shrink-0">
+      <aside className="hidden lg:flex w-72 bg-surface border-e border-border-ui flex-col h-screen sticky top-0 z-30 transition-all shrink-0">
         {navContent}
       </aside>
     </>
