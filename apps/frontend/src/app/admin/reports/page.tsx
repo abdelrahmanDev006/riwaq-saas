@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import api from "@/lib/api";
 import { getTenantUrl } from "@/lib/tenantUrl";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
 import { DataTableShell } from "@/components/ui/DataTableShell";
 import Button from "@/components/ui/Button";
 import {
@@ -14,6 +13,12 @@ import {
   Table2,
   GraduationCap,
   ExternalLink,
+  Building2,
+  Wallet,
+  Users,
+  Clock,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 
 const PLANS: Record<string, { name: string; color: string }> = {
@@ -61,7 +66,7 @@ interface ReportData {
   }[];
 }
 
-const fmt = (n?: number) => (n || 0).toLocaleString("ar-EG");
+const fmt = (n?: number) => (Number(n) || 0).toLocaleString("en-US");
 
 const percentChange = (current: number, previous: number): number | null => {
   if (previous === 0) return current === 0 ? 0 : null;
@@ -129,39 +134,6 @@ export default function AdminReportsPage() {
   const studentsChange = percentChange(lastMonth?.students || 0, prevMonth?.students || 0);
   const grandTotal = (data.totalRevenueAllTime || 0) + (data.totalSubscriptionRevenueAllTime || 0);
 
-  const reportMetrics: MetricItem[] = [
-    {
-      label: "إيرادات اشتراكات المنصة",
-      value: `${fmt(data.totalSubscriptionRevenueAllTime)} ج.م`,
-      tone: "positive",
-      hint: `خلال المدة: ${fmt(data.totalSubscriptionRevenue)} ج.م${platformChange !== null ? ` • ${platformChange >= 0 ? "+" : ""}${platformChange}%` : ""}`,
-    },
-    {
-      label: "مبيعات الأكاديميات (الكورسات)",
-      value: `${fmt(data.totalRevenueAllTime)} ج.م`,
-      tone: "neutral",
-      hint: `خلال المدة: ${fmt(data.totalRevenue)} ج.م${academiesChange !== null ? ` • ${academiesChange >= 0 ? "+" : ""}${academiesChange}%` : ""}`,
-    },
-    {
-      label: "إجمالي الإيرادات الكلية",
-      value: `${fmt(grandTotal)} ج.م`,
-      tone: "positive",
-      hint: "اشتراكات + مبيعات (كل الوقت)",
-    },
-    {
-      label: "طلاب جدد خلال المدة",
-      value: fmt(totalStudents),
-      tone: "neutral",
-      hint: `${fmt(totalTransfers)} عملية تحويل${studentsChange !== null ? ` • ${studentsChange >= 0 ? "+" : ""}${studentsChange}%` : ""}`,
-    },
-    {
-      label: "بانتظار المراجعة",
-      value: fmt(pendingStudent + pendingSubscriptions),
-      tone: pendingStudent + pendingSubscriptions > 0 ? "danger" : "neutral",
-      hint: `طلاب: ${fmt(pendingStudent)} • اشتراكات: ${fmt(pendingSubscriptions)}`,
-    },
-  ];
-
   const exportMonthlyCsv = () => {
     downloadCsv(
       `riwaq-monthly-report-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -226,7 +198,131 @@ export default function AdminReportsPage() {
         }
       />
 
-      <MetricStrip items={reportMetrics} ariaLabel="مؤشرات أداء ونمو المنصة" />
+      {/* Executive Metric Cards (4 Balanced Cards) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: إيرادات اشتراكات المنصة */}
+        <div className="bg-surface border border-border-ui/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">اشتراكات المنصة (كل الوقت)</span>
+              <div className="w-9 h-9 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-1.5">
+              <span className="text-2xl font-black text-foreground tracking-tight" dir="ltr">
+                {fmt(data.totalSubscriptionRevenueAllTime)}
+              </span>
+              <span className="text-xs font-bold text-muted">ج.م</span>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs">
+            <span className="text-muted font-medium">
+              خلال المدة: <strong className="text-foreground" dir="ltr">{fmt(data.totalSubscriptionRevenue)}</strong> ج.م
+            </span>
+            {platformChange !== null && (
+              <span
+                className={`inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-0.5 rounded-full ${
+                  platformChange >= 0
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                }`}
+                dir="ltr"
+              >
+                {platformChange >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                {platformChange >= 0 ? "+" : ""}
+                {platformChange}%
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Card 2: مبيعات الأكاديميات */}
+        <div className="bg-surface border border-border-ui/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">مبيعات الأكاديميات (الكورسات)</span>
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-1.5">
+              <span className="text-2xl font-black text-foreground tracking-tight" dir="ltr">
+                {fmt(data.totalRevenueAllTime)}
+              </span>
+              <span className="text-xs font-bold text-muted">ج.م</span>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs">
+            <span className="text-muted font-medium">
+              خلال المدة: <strong className="text-foreground" dir="ltr">{fmt(data.totalRevenue)}</strong> ج.م
+            </span>
+            {academiesChange !== null && (
+              <span
+                className={`inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-0.5 rounded-full ${
+                  academiesChange >= 0
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                }`}
+                dir="ltr"
+              >
+                {academiesChange >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                {academiesChange >= 0 ? "+" : ""}
+                {academiesChange}%
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Card 3: إجمالي الإيرادات الكلية */}
+        <div className="bg-surface border border-border-ui/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">إجمالي الإيرادات الكلية</span>
+              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Wallet className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-1.5">
+              <span className="text-2xl font-black text-foreground tracking-tight" dir="ltr">
+                {fmt(grandTotal)}
+              </span>
+              <span className="text-xs font-bold text-muted">ج.م</span>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 text-xs text-muted font-medium">
+            اشتراكات + مبيعات المعلمين (تاريخي)
+          </div>
+        </div>
+
+        {/* Card 4: الطلاب الجدد والعمليات المعلقة */}
+        <div className="bg-surface border border-border-ui/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">الطلاب الجدد والعمليات</span>
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-2xl font-black text-foreground tracking-tight" dir="ltr">
+                {fmt(totalStudents)}
+              </span>
+              <span className="text-xs font-bold text-muted">طالب جديد</span>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs text-muted font-medium">
+            <span>{fmt(totalTransfers)} تحويل كلي</span>
+            {pendingStudent + pendingSubscriptions > 0 ? (
+              <span className="font-bold text-amber-600 dark:text-amber-400">
+                {fmt(pendingStudent + pendingSubscriptions)} معلق
+              </span>
+            ) : (
+              <span className="font-bold text-emerald-600">كل العمليات معتمدة</span>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* Revenue + Growth Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

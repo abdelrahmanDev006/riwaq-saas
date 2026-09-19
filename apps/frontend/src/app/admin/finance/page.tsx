@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getTenantHost, getTenantUrl } from "@/lib/tenantUrl";
@@ -17,6 +18,7 @@ import {
   ExternalLink,
   X,
   Eye,
+  Check,
   CreditCard,
   AlertCircle,
   Building2,
@@ -94,6 +96,10 @@ export default function AdminFinancePage() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
+  const [rejectModalItem, setRejectModalItem] = useState<any | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [activePreviewRow, setActivePreviewRow] = useState<any | null>(null);
 
   // Filters
   const [status, setStatus] = useState<Status>("");
@@ -113,6 +119,55 @@ export default function AdminFinancePage() {
       console.error("Failed to fetch finance summary", error);
     }
   }, []);
+
+  const handleApproveSubscription = async (id: string) => {
+    setProcessingId(id);
+    try {
+      await api.post(`/admin/subscriptions/${id}/approve`);
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === id ? { ...r, status: "APPROVED", reviewedAt: new Date().toISOString() } : r
+        )
+      );
+      fetchSummary();
+      if (activePreviewRow?.id === id) {
+        setActivePreviewRow((prev: any) => (prev ? { ...prev, status: "APPROVED" } : null));
+      }
+    } catch (error: any) {
+      alert(error.response?.data?.error || "فشل قبول الاشتراك");
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleRejectSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectModalItem) return;
+    if (!rejectionReason.trim()) {
+      alert("يرجى إدخال سبب الرفض");
+      return;
+    }
+    const id = rejectModalItem.id;
+    setProcessingId(id);
+    try {
+      await api.post(`/admin/subscriptions/${id}/reject`, { reason: rejectionReason.trim() });
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === id ? { ...r, status: "REJECTED", reviewedAt: new Date().toISOString() } : r
+        )
+      );
+      fetchSummary();
+      if (activePreviewRow?.id === id) {
+        setActivePreviewRow((prev: any) => (prev ? { ...prev, status: "REJECTED" } : null));
+      }
+      setRejectModalItem(null);
+      setRejectionReason("");
+    } catch (error: any) {
+      alert(error.response?.data?.error || "فشل رفض الاشتراك");
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   const fetchRows = useCallback(
     async (tab: Tab, page: number, filters: { status: Status; q: string; from: string; to: string }) => {
@@ -670,13 +725,24 @@ export default function AdminFinancePage() {
       <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-xs">
         <div className="p-5 border-b border-border-ui/70 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-black text-foreground">
-              {activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل اشتراكات الأكاديميات"}
-            </h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-base font-black text-foreground">
+                {activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل اشتراكات الأكاديميات"}
+              </h2>
+              {activeTab === "academies" && (
+                <Link
+                  href="/admin/subscriptions"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-500/10 hover:bg-primary-500/20 text-primary-600 dark:text-primary-400 text-xs font-black border border-primary-500/20 transition-all"
+                >
+                  <span>بوابة الاشتراكات السريعة</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              )}
+            </div>
             <p className="text-xs text-muted font-medium mt-0.5">
               {activeTab === "students"
                 ? "للعرض والرقابة العامة — اعتماد إيصالات الطلاب يتم بواسطة معلم كل أكاديمية."
-                : "اشتراكات الأكاديميات المدفوعة للمنصة — تُدار وتُعتمد من صفحة الاشتراكات."}
+                : "اشتراكات الأكاديميات المدفوعة للمنصة — يمكنك الاعتماد والرفض المباشر من الجدول أدناه."}
             </p>
           </div>
           <Badge variant="primary">
@@ -773,6 +839,7 @@ export default function AdminFinancePage() {
                             onClick={() => {
                               setImageError(false);
                               setSelectedImage(receiptUrl);
+                              setActivePreviewRow(r);
                             }}
                             className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
                           >
@@ -804,6 +871,7 @@ export default function AdminFinancePage() {
                   <th className="py-3.5 px-5 text-start">التاريخ</th>
                   <th className="py-3.5 px-5 text-center">الإيصال</th>
                   <th className="py-3.5 px-5 text-center">الحالة</th>
+                  <th className="py-3.5 px-5 text-end">الإجراءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
@@ -865,6 +933,7 @@ export default function AdminFinancePage() {
                             onClick={() => {
                               setImageError(false);
                               setSelectedImage(receiptUrl);
+                              setActivePreviewRow(s);
                             }}
                             className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
                           >
@@ -879,6 +948,35 @@ export default function AdminFinancePage() {
                         <Badge variant={st.variant} dot={st.dot}>
                           {st.label}
                         </Badge>
+                      </td>
+                      <td className="py-4 px-5 text-end">
+                        {s.status === "PENDING" ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => handleApproveSubscription(s.id)}
+                              disabled={processingId === s.id}
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs inline-flex items-center gap-1 shadow-xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                              title="قبول وتفعيل الباقة مباشرة"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{processingId === s.id ? "جاري..." : "قبول"}</span>
+                            </button>
+                            <button
+                              onClick={() => {
+                                setRejectModalItem(s);
+                                setRejectionReason("");
+                              }}
+                              disabled={processingId === s.id}
+                              className="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-black text-xs inline-flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                              title="رفض الطلب مع سبب"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>رفض</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-muted font-bold text-[11px]">—</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -922,7 +1020,10 @@ export default function AdminFinancePage() {
         createPortal(
           <div
             className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in"
-            onClick={() => setSelectedImage(null)}
+            onClick={() => {
+              setSelectedImage(null);
+              setActivePreviewRow(null);
+            }}
           >
             <div
               className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-5 overflow-hidden shadow-2xl space-y-4 text-foreground"
@@ -934,14 +1035,17 @@ export default function AdminFinancePage() {
                   <span>معاينة إيصال التحويل</span>
                 </div>
                 <button
-                  onClick={() => setSelectedImage(null)}
+                  onClick={() => {
+                    setSelectedImage(null);
+                    setActivePreviewRow(null);
+                  }}
                   className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover border border-border-ui rounded-full transition-all cursor-pointer"
                   aria-label="إغلاق"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="max-h-[75vh] overflow-y-auto flex items-center justify-center rounded-2xl bg-background/50 border border-border-ui p-4 min-h-[220px]">
+              <div className="max-h-[70vh] overflow-y-auto flex items-center justify-center rounded-2xl bg-background/50 border border-border-ui p-4 min-h-[220px]">
                 {imageError ? (
                   <div className="flex flex-col items-center justify-center p-8 text-center space-y-2">
                     <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
@@ -961,6 +1065,97 @@ export default function AdminFinancePage() {
                   />
                 )}
               </div>
+
+              {/* Quick Actions Footer inside Modal for Pending Subscriptions */}
+              {activePreviewRow && activePreviewRow.status === "PENDING" && activeTab === "academies" && (
+                <div className="pt-3 border-t border-border-ui/70 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs font-bold text-muted">
+                    طلب ترقية باقة <span className="text-foreground font-black">{activePreviewRow.requestedPlan}</span> بمبلغ{" "}
+                    <span className="text-primary-600 font-mono font-black" dir="ltr">{fmtNumber(activePreviewRow.amount)}</span> ج.م
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleApproveSubscription(activePreviewRow.id)}
+                      disabled={processingId === activePreviewRow.id}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>{processingId === activePreviewRow.id ? "جاري الاعتماد..." : "قبول وتفعيل الباقة"}</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setRejectModalItem(activePreviewRow);
+                        setRejectionReason("");
+                      }}
+                      disabled={processingId === activePreviewRow.id}
+                      className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-black rounded-xl inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <X className="w-4 h-4" />
+                      <span>رفض الطلب</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Reject Reason Modal */}
+      {rejectModalItem &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100000] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+            onClick={() => setRejectModalItem(null)}
+          >
+            <div
+              className="relative max-w-md w-full bg-surface border border-border-ui rounded-3xl p-6 shadow-2xl space-y-4 text-foreground"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-border-ui pb-3">
+                <div className="flex items-center gap-2 font-black text-sm text-rose-600 dark:text-rose-400">
+                  <X className="w-4 h-4" />
+                  <span>رفض طلب الاشتراك</span>
+                </div>
+                <button
+                  onClick={() => setRejectModalItem(null)}
+                  className="w-7 h-7 flex items-center justify-center text-muted hover:text-foreground rounded-full hover:bg-surface-hover transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-xs text-muted font-medium leading-relaxed">
+                أكاديمية: <strong className="text-foreground">{rejectModalItem.subscription?.tenant?.name || "المعلم"}</strong>
+                <br />
+                يرجى توضيح سبب الرفض ليظهر للمعلم:
+              </p>
+              <form onSubmit={handleRejectSubscription} className="space-y-4">
+                <textarea
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  placeholder="مثال: رقم المحول غير مطابق، الصورة غير واضحة، المبلغ ناقص..."
+                  required
+                  rows={3}
+                  className="w-full text-xs p-3.5 rounded-2xl bg-surface-hover/70 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-medium resize-none"
+                />
+                <div className="flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setRejectModalItem(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold border border-border-ui hover:bg-surface-hover transition-colors"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={processingId === rejectModalItem.id}
+                    className="px-4 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {processingId === rejectModalItem.id ? "جاري الحفظ..." : "تأكيد الرفض"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>,
           document.body

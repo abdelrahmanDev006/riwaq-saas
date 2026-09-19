@@ -66,6 +66,9 @@ export default function SuperAdminPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED">("ALL");
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [planModalTenant, setPlanModalTenant] = useState<any | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<string>("PRO");
+  const [updatingPlan, setUpdatingPlan] = useState(false);
 
   // Create Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -169,6 +172,23 @@ export default function SuperAdminPage() {
       console.error("Failed to delete tenant", error?.response?.status || error?.message);
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const handleUpdatePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!planModalTenant) return;
+    setUpdatingPlan(true);
+    try {
+      await api.post(`/admin/tenants/${planModalTenant.id}/plan`, { plan: selectedPlan });
+      setTenants((prev) =>
+        prev.map((t) => (t.id === planModalTenant.id ? { ...t, plan: selectedPlan } : t))
+      );
+      setPlanModalTenant(null);
+    } catch (err: any) {
+      alert(err.response?.data?.error || "فشل تحديث باقة الأكاديمية");
+    } finally {
+      setUpdatingPlan(false);
     }
   };
 
@@ -507,6 +527,16 @@ export default function SuperAdminPage() {
                           </span>
                         )}
                         {renderPlanBadge(t.plan)}
+                        <button
+                          onClick={() => {
+                            setPlanModalTenant(t);
+                            setSelectedPlan(t.plan || "FREE");
+                          }}
+                          className="text-[10px] text-muted hover:text-primary-600 dark:hover:text-primary-400 font-bold px-1.5 py-0.5 rounded-md hover:bg-surface-hover border border-transparent hover:border-border-ui transition-all cursor-pointer"
+                          title="تعديل وتعيين باقة الأكاديمية يدوياً"
+                        >
+                          تغيير الباقة
+                        </button>
                       </div>
 
                       <div className="flex items-center gap-3 text-xs text-muted mt-1 flex-wrap">
@@ -709,6 +739,99 @@ export default function SuperAdminPage() {
                     isLoading={creating}
                   >
                     {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية"}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Change Plan Modal */}
+      {planModalTenant &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+            onClick={() => setPlanModalTenant(null)}
+          >
+            <div
+              className="relative max-w-md w-full bg-surface border border-border-ui rounded-3xl p-6 shadow-2xl space-y-4 text-foreground"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-border-ui pb-3">
+                <div className="flex items-center gap-2 font-black text-sm">
+                  <Sparkles className="w-4 h-4 text-primary-600" />
+                  <span>تعديل باقة الأكاديمية يدوياً</span>
+                </div>
+                <button
+                  onClick={() => setPlanModalTenant(null)}
+                  className="w-7 h-7 flex items-center justify-center text-muted hover:text-foreground rounded-full hover:bg-surface-hover transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <p className="text-xs text-muted font-medium">
+                تحديد باقة اشتراك جديدة لأكاديمية <strong className="text-foreground">{planModalTenant.name}</strong>:
+              </p>
+
+              <form onSubmit={handleUpdatePlan} className="space-y-4">
+                <div className="space-y-2">
+                  {[
+                    { id: "FREE", name: "المجانية (Free Trial)", desc: "1 دورة تدريبية • حتى 25 طالب" },
+                    { id: "BASIC", name: "الأساسية (Basic)", desc: "5 دورات • حتى 150 طالب" },
+                    { id: "PRO", name: "الاحترافية (PRO)", desc: "دورات غير محدودة • طلاب غير محدودين • نطاق مخصص" },
+                    { id: "ULTRA", name: "ألترا (Ultra VIP)", desc: "كافة الميزات الاحترافية مع أولوية دعم وأعلى كفاءة" },
+                  ].map((p) => (
+                    <label
+                      key={p.id}
+                      onClick={() => setSelectedPlan(p.id)}
+                      className={`flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                        selectedPlan === p.id
+                          ? "bg-primary-500/10 border-primary-500/40 text-foreground"
+                          : "bg-surface-hover/50 border-border-ui/70 hover:border-border-ui text-muted"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="plan"
+                        value={p.id}
+                        checked={selectedPlan === p.id}
+                        onChange={() => setSelectedPlan(p.id)}
+                        className="mt-1 accent-primary-600"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <span className="font-black text-xs text-foreground">{p.name}</span>
+                          {planModalTenant.plan === p.id && (
+                            <span className="text-[10px] font-bold text-muted bg-surface px-1.5 py-0.2 rounded border border-border-ui">
+                              الحالية
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-muted mt-0.5">{p.desc}</p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border-ui">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPlanModalTenant(null)}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={updatingPlan}
+                  >
+                    {updatingPlan ? "جاري التحديث..." : "حفظ الباقة الجديدة"}
                   </Button>
                 </div>
               </form>

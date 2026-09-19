@@ -49,6 +49,8 @@ export default function SuperAdminLayout({
   const [pendingToken, setPendingToken] = useState<string>("");
   const [pendingRefreshToken, setPendingRefreshToken] = useState<string>("");
   const [copied, setCopied] = useState("");
+  const [pendingSubscriptions, setPendingSubscriptions] = useState(0);
+  const [openTickets, setOpenTickets] = useState(0);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -57,6 +59,22 @@ export default function SuperAdminLayout({
   useEffect(() => {
     checkAuth();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.get("/admin/metrics");
+        if (res.data?.metrics) {
+          setPendingSubscriptions(res.data.metrics.pendingSubscriptionsCount || 0);
+          setOpenTickets(res.data.metrics.openSupportTicketsCount || 0);
+        }
+      } catch {
+        // silent
+      }
+    }, 45000);
+    return () => clearInterval(interval);
+  }, [user]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -71,7 +89,11 @@ export default function SuperAdminLayout({
         const parsed = JSON.parse(storedUser);
         setUser(parsed);
         try {
-          await api.get("/admin/metrics");
+          const res = await api.get("/admin/metrics");
+          if (res.data?.metrics) {
+            setPendingSubscriptions(res.data.metrics.pendingSubscriptionsCount || 0);
+            setOpenTickets(res.data.metrics.openSupportTicketsCount || 0);
+          }
         } catch (e: any) {
           if (e?.response?.status === 401 || e?.response?.status === 403) {
             localStorage.removeItem("riwaq_user");
@@ -496,7 +518,21 @@ export default function SuperAdminLayout({
   const navItems = [
     { href: "/admin", label: "الأكاديميات", icon: Building2 },
     { href: "/admin/finance", label: "المالية والمبيعات", icon: Wallet },
-    { href: "/admin/support", label: "الدعم والمساعدة", icon: Headphones },
+    {
+      href: "/admin/subscriptions",
+      label: "طلبات الاشتراكات",
+      icon: CreditCard,
+      badge: pendingSubscriptions > 0 ? pendingSubscriptions : null,
+      badgeTone: "warning" as const,
+    },
+    { href: "/admin/reports", label: "التقارير والإحصائيات", icon: BarChart3 },
+    {
+      href: "/admin/support",
+      label: "الدعم والمساعدة",
+      icon: Headphones,
+      badge: openTickets > 0 ? openTickets : null,
+      badgeTone: "danger" as const,
+    },
     { href: "/admin/settings", label: "إعدادات النظام", icon: Settings },
   ];
 
@@ -549,7 +585,22 @@ export default function SuperAdminLayout({
             >
               <Icon className={`w-4 h-4 shrink-0 transition-transform ${isActive ? "text-white" : "text-muted group-hover:text-primary-600 dark:group-hover:text-primary-400"}`} />
               <span className="flex-1 truncate">{item.label}</span>
-              {isActive && <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />}
+              {item.badge !== null && item.badge !== undefined && item.badge > 0 && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 transition-all ${
+                    isActive
+                      ? "bg-white/25 text-white shadow-2xs"
+                      : item.badgeTone === "danger"
+                      ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20"
+                      : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+              {isActive && (!item.badge || item.badge <= 0) && (
+                <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
+              )}
             </Link>
           );
         })}
