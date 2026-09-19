@@ -39,24 +39,38 @@ interface DashboardStats {
 
 interface PendingEnrollment {
   id: string;
-  amount: number;
-  provider: string;
+  amount: number | string;
+  provider?: string;
+  paymentMethod?: string;
   senderPhone?: string;
   instapayReference?: string;
   receiptUrl?: string;
+  receiptImageUrl?: string;
   createdAt: string;
-  user: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
+  user?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
     phone?: string;
   };
-  course: {
+  student?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+  };
+  course?: {
     id: string;
     title: string;
     price: number;
   };
+  coupon?: {
+    code: string;
+    discountType: string;
+    discountValue: number;
+  } | null;
 }
 
 interface CourseItem {
@@ -124,8 +138,12 @@ export default function TeacherDashboardPage() {
       if (statsRes.data?.usage) setUsage(statsRes.data.usage);
       if (statsRes.data?.tenant?.subdomain) setAcademySubdomain(statsRes.data.tenant.subdomain);
 
-      const enrollmentsData = enrollmentsRes.data?.pendingEnrollments || enrollmentsRes.data || [];
-      setEnrollments(Array.isArray(enrollmentsData) ? enrollmentsData : []);
+      const rawEnrollments =
+        enrollmentsRes.data?.receipts ||
+        enrollmentsRes.data?.pendingEnrollments ||
+        enrollmentsRes.data?.enrollments ||
+        (Array.isArray(enrollmentsRes.data) ? enrollmentsRes.data : []);
+      setEnrollments(Array.isArray(rawEnrollments) ? rawEnrollments : []);
 
       const coursesData = coursesRes.data?.courses || coursesRes.data || [];
       setCourses(Array.isArray(coursesData) ? coursesData : []);
@@ -495,7 +513,20 @@ export default function TeacherDashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {enrollments.map((item) => {
               const isProcessing = processingId === item.id;
-              const providerLabel = item.provider === "VODAFONE_CASH" ? "فودافون كاش" : item.provider === "INSTAPAY" ? "إنستا باي" : item.provider;
+              const method = item.paymentMethod || item.provider;
+              const providerLabel =
+                method === "VODAFONE_CASH"
+                  ? "فودافون كاش"
+                  : method === "INSTAPAY"
+                  ? "إنستا باي"
+                  : method === "BANK_TRANSFER"
+                  ? "تحويل بنكي"
+                  : method || "تحويل يدوي";
+              const student = item.student || item.user;
+              const studentName = student?.firstName
+                ? `${student.firstName} ${student.lastName || ""}`.trim()
+                : "طالب";
+              const receiptImg = item.receiptImageUrl || item.receiptUrl;
 
               return (
                 <div
@@ -516,13 +547,13 @@ export default function TeacherDashboardPage() {
                   <div className="space-y-2">
                     <div>
                       <h4 className="text-sm font-black text-foreground">
-                        {item.user?.firstName} {item.user?.lastName}
+                        {studentName}
                       </h4>
-                      <p className="text-xs text-slate-500 truncate">{item.user?.email}</p>
-                      {item.user?.phone && (
+                      <p className="text-xs text-slate-500 truncate">{student?.email}</p>
+                      {student?.phone && (
                         <p className="text-xs font-mono text-slate-500 flex items-center gap-1 mt-0.5" dir="ltr">
                           <Phone className="w-3 h-3 text-blue-600" />
-                          <span>{item.user.phone}</span>
+                          <span>{student.phone}</span>
                         </p>
                       )}
                     </div>
@@ -536,6 +567,12 @@ export default function TeacherDashboardPage() {
                           {item.amount} ج.م
                         </span>
                       </div>
+                      {item.coupon && (
+                        <div className="pt-1 text-[11px] flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold">
+                          <span>كوبون مستخدم:</span>
+                          <span className="font-mono px-1.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/50 rounded border border-emerald-200 dark:border-emerald-800">{item.coupon.code}</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Sender phone or reference */}
@@ -553,10 +590,10 @@ export default function TeacherDashboardPage() {
 
                   {/* Receipt Preview & Action Buttons */}
                   <div className="space-y-3 pt-2">
-                    {item.receiptUrl && (
+                    {receiptImg && (
                       <button
                         onClick={() => setSelectedReceipt(item)}
-                        className="w-full py-2 px-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-black border border-blue-200 dark:border-blue-800/60 flex items-center justify-center gap-1.5 transition-all"
+                        className="w-full py-2 px-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-black border border-blue-200 dark:border-blue-800/60 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                       >
                         <Eye className="w-4 h-4 text-blue-600" />
                         <span>معاينة صورة الإيصال</span>
@@ -675,7 +712,7 @@ export default function TeacherDashboardPage() {
       </section>
 
       {/* ===== 5. RECEIPT IMAGE PREVIEW MODAL ===== */}
-      {selectedReceipt && selectedReceipt.receiptUrl && typeof document !== "undefined" && createPortal(
+      {selectedReceipt && (selectedReceipt.receiptImageUrl || selectedReceipt.receiptUrl) && typeof document !== "undefined" && createPortal(
         <div
           className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in"
           onClick={() => setSelectedReceipt(null)}
@@ -688,12 +725,12 @@ export default function TeacherDashboardPage() {
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-blue-600" />
                 <h3 className="text-sm font-black text-foreground">
-                  إيصال تحويل: {selectedReceipt.user?.firstName} {selectedReceipt.user?.lastName}
+                  إيصال تحويل: {(selectedReceipt.student || selectedReceipt.user)?.firstName} {(selectedReceipt.student || selectedReceipt.user)?.lastName}
                 </h3>
               </div>
               <button
                 onClick={() => setSelectedReceipt(null)}
-                className="w-8 h-8 rounded-xl bg-surface-hover text-slate-400 hover:text-foreground flex items-center justify-center"
+                className="w-8 h-8 rounded-xl bg-surface-hover text-slate-400 hover:text-foreground flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -701,7 +738,14 @@ export default function TeacherDashboardPage() {
 
             <div className="max-h-[60vh] overflow-y-auto rounded-2xl border border-border-ui bg-slate-950 flex items-center justify-center p-2">
               <img
-                src={resolveStorageUrl(selectedReceipt.receiptUrl)!}
+                src={
+                  (() => {
+                    const img = selectedReceipt.receiptImageUrl || selectedReceipt.receiptUrl;
+                    if (!img) return "";
+                    if (img.startsWith("http://") || img.startsWith("https://")) return img;
+                    return resolveStorageUrl(img) || "";
+                  })()
+                }
                 alt="إيصال التحويل"
                 className="max-h-[55vh] max-w-full object-contain rounded-lg"
               />

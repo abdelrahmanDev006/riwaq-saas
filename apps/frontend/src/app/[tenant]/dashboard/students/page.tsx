@@ -28,6 +28,7 @@ import {
   Copy,
   Layers,
   Eye,
+  Receipt,
 } from "lucide-react";
 
 export default function StudentsPage() {
@@ -41,6 +42,7 @@ export default function StudentsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED" | "FREE_COUPON">("ALL");
   const [userRole, setUserRole] = useState("");
+  const [pendingReceiptsCount, setPendingReceiptsCount] = useState(0);
 
   // Edit Modal State
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
@@ -79,6 +81,11 @@ export default function StudentsPage() {
       const res = await api.get(`/students?page=${p}&limit=50${qParam}`);
       setStudents(res.data.students || []);
       if (res.data.meta) setMeta(res.data.meta);
+
+      api.get("/payments/pending").then((pRes) => {
+        const list = pRes.data?.receipts || pRes.data?.pendingEnrollments || [];
+        setPendingReceiptsCount(Array.isArray(list) ? list.length : 0);
+      }).catch(() => {});
     } catch (error: any) {
       console.error("Failed to fetch students", error);
       if (error.response?.status === 401 || error.response?.status === 403) {
@@ -222,8 +229,9 @@ export default function StudentsPage() {
   const hasFreeCoupon = (s: any) => {
     return (s.payments || []).some(
       (p: any) =>
-        Number(p.amount) === 0 ||
-        (p.coupon?.discountType === "PERCENTAGE" && Number(p.coupon?.discountValue) === 100)
+        (!p.status || p.status === "APPROVED") &&
+        (Number(p.amount) === 0 ||
+          (p.coupon?.discountType === "PERCENTAGE" && Number(p.coupon?.discountValue) === 100))
     );
   };
 
@@ -275,6 +283,32 @@ export default function StudentsPage() {
         title="شؤون الطلاب"
         description="إدارة حسابات طلاب الأكاديمية، متابعة الكورسات المشتركين بها، والتحكم في صلاحيات الوصول والحسابات."
       />
+
+      {/* Pending Receipts Alert Banner */}
+      {pendingReceiptsCount > 0 && (
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 animate-in fade-in">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Receipt className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-black">
+                يوجد {pendingReceiptsCount} طلب انضمام وإيصال تحويل معلق بانتظار الاعتماد
+              </p>
+              <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                لن يتم تفعيل الكورسات للطلاب حتى تقوم باعتماد إيصالات الدفع الخاصة بهم.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/dashboard#pending-receipts"
+            className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0 transition-colors inline-flex items-center gap-2 shadow-xs"
+          >
+            <span>مراجعة واعتماد الطلبات</span>
+            <span className="font-mono bg-amber-700/80 px-1.5 py-0.5 rounded-full text-[10px]">{pendingReceiptsCount}</span>
+          </Link>
+        </div>
+      )}
 
       {/* 2. Metric Strip */}
       <MetricStrip items={studentMetrics} ariaLabel="إحصائيات الطلاب" />
@@ -495,9 +529,38 @@ export default function StudentsPage() {
                               );
                             })}
                           </div>
-                        ) : (
-                          <span className="text-muted text-[11px]">بدون اشتراكات</span>
-                        )}
+                        ) : null}
+
+                        {(() => {
+                          const pendingReceipts = (student.payments || [])
+                            .filter((p: any) => p.status === "PENDING")
+                            .concat(student.paymentReceipts || []);
+                          const hasEnrollments = student.enrollments && student.enrollments.length > 0;
+
+                          return (
+                            <>
+                              {!hasEnrollments && pendingReceipts.length === 0 && (
+                                <span className="text-muted text-[11px]">بدون اشتراكات</span>
+                              )}
+                              {pendingReceipts.length > 0 && (
+                                <div className="flex flex-col gap-1.5 mt-1 max-w-xs">
+                                  {pendingReceipts.map((pr: any) => (
+                                    <Link
+                                      key={pr.id}
+                                      href="/dashboard#pending-receipts"
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors"
+                                      title="انقر لمراجعة واعتماد الإيصال"
+                                    >
+                                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                                      <span className="truncate">طلب معلق: {pr.course?.title || "كورس"}</span>
+                                      <span className="text-[10px] font-mono px-1 py-0.2 bg-amber-100 dark:bg-amber-900/50 rounded">{pr.amount} ج.م</span>
+                                    </Link>
+                                  ))}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </td>
 
                       {/* Join Date */}

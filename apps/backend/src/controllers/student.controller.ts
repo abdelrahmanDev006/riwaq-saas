@@ -69,11 +69,20 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
             },
           },
           payments: {
-            where: { status: "APPROVED", couponId: { not: null } },
+            where: {
+              OR: [
+                { status: "APPROVED", couponId: { not: null } },
+                { status: "PENDING" },
+              ],
+            },
             select: {
               id: true,
               courseId: true,
               amount: true,
+              status: true,
+              paymentMethod: true,
+              createdAt: true,
+              course: { select: { id: true, title: true } },
               coupon: {
                 select: {
                   id: true,

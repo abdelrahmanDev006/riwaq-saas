@@ -10,6 +10,7 @@ import {
   CreditCard,
   Settings,
   Headphones,
+  Receipt,
 } from "lucide-react";
 
 export interface TenantNavItem {
@@ -72,6 +73,12 @@ export const tenantNavigationSections: TenantNavSection[] = [
         icon: Users,
         permission: "view_students",
         active: (pathname) => pathname.includes("/students"),
+      },
+      {
+        href: "/dashboard#pending-receipts",
+        label: "طلبات التحويل والإيصالات",
+        icon: Receipt,
+        active: () => false,
       },
       {
         href: "/dashboard/instructors",
