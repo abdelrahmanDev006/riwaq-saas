@@ -383,7 +383,7 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
         include: {
           users: {
             where: { role: "TENANT_ADMIN" },
-            select: { firstName: true, lastName: true, email: true },
+            select: { firstName: true, lastName: true, email: true, avatarUrl: true },
           },
           _count: {
             select: {
@@ -416,8 +416,8 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
         totalTeachers,
         totalCourses,
         totalLessons,
-        totalRevenue: approvedPayments._sum.amount || 0,
-        totalSubscriptionRevenue: approvedSubscriptionPayments._sum.amount || 0,
+        totalRevenue: Number(approvedPayments._sum.amount) || 0,
+        totalSubscriptionRevenue: Number(approvedSubscriptionPayments._sum.amount) || 0,
         pendingReceiptsCount,
         pendingSubscriptionsCount,
         openSupportTicketsCount,
@@ -709,7 +709,7 @@ export const getAllTenants = async (req: Request, res: Response, next: NextFunct
         include: {
           users: {
             where: { role: "TENANT_ADMIN" },
-            select: { firstName: true, lastName: true, email: true, phone: true },
+            select: { firstName: true, lastName: true, email: true, phone: true, avatarUrl: true },
           },
           _count: {
             select: {

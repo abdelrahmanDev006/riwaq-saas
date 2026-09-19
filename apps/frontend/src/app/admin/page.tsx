@@ -6,6 +6,7 @@ import Link from "next/link";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { getTenantUrl, getTenantHost, getRootDomain } from "@/lib/tenantUrl";
+import { resolveStorageUrl } from "@/lib/storage";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import {
@@ -356,8 +357,8 @@ export default function SuperAdminPage() {
             <div>
               <span className="text-[11px] font-bold text-muted block">إجمالي الإيرادات المحصلة</span>
               <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                  {((metrics.totalSubscriptionRevenue || 0) + (metrics.totalRevenue || 0)).toLocaleString("en-US")}
+                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-sans tracking-tight" dir="ltr">
+                  {(Number(metrics.totalSubscriptionRevenue || 0) + Number(metrics.totalRevenue || 0)).toLocaleString("en-US")}
                 </span>
                 <span className="text-xs font-bold text-muted">ج.م</span>
               </div>
@@ -466,7 +467,10 @@ export default function SuperAdminPage() {
               const teacherName = teacher
                 ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "غير معروف"
                 : "معلم الأكاديمية";
-              const firstLetter = (t.name || "؟").trim().charAt(0);
+              const rawAvatar = teacher?.avatarUrl || t.avatarUrl || null;
+              const avatar = resolveStorageUrl(rawAvatar);
+              const cleanName = (t.name || "؟").replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "").replace(/[^\p{L}\p{N}]/gu, "").trim();
+              const firstLetter = String((cleanName ? Array.from(cleanName)[0] : Array.from((t.name || "؟").trim())[0]) || "أ");
 
               return (
                 <div
@@ -475,8 +479,18 @@ export default function SuperAdminPage() {
                 >
                   {/* Right Side: Identity */}
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow-xs shrink-0">
-                      {firstLetter}
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow-xs shrink-0 overflow-hidden border border-border-ui/60 relative">
+                      <span className="select-none">{firstLetter}</span>
+                      {avatar && (
+                        <img
+                          src={avatar}
+                          alt={teacherName}
+                          className="absolute inset-0 w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLElement).style.display = "none";
+                          }}
+                        />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
