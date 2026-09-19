@@ -72,3 +72,7 @@ backups/
 *.sln
 *.sw?
 .DS_Store
+
+# Local remote server backups
+backups_remote/
+
