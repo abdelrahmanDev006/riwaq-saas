@@ -87,7 +87,7 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     const tenantId = req.tenant?.id;
     const watchedSeconds = Math.min(60 * 60 * 3, Math.max(0, Number(req.body?.watchedSeconds) || 0));
     const duration = Math.min(60 * 60 * 3, Math.max(0, Number(req.body?.duration) || 0));
-    const shouldMarkComplete = req.body?.completed === true || (duration > 5 && watchedSeconds >= duration * 0.90);
+    let shouldMarkComplete = req.body?.completed === true || (duration > 5 && watchedSeconds >= duration * 0.90);
 
     if (!studentId || !lessonId || !tenantId || typeof tenantId !== "string") {
       res.status(400).json({ error: "بيانات غير مكتملة." });
@@ -131,26 +131,38 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
 
     const existing = await prisma.lessonProgress.findUnique({
       where: { studentId_lessonId: { studentId, lessonId } },
-      select: { watchedSeconds: true },
+      select: { watchedSeconds: true, completed: true },
     });
 
     const newWatchedSeconds = Math.max(existing?.watchedSeconds || 0, watchedSeconds);
 
-    // Kept deliberately light (single upsert, no aggregates): this endpoint is
-    // called repeatedly during playback (every ~10s), unlike markLessonComplete.
+    // Fallback: If duration wasn't supplied or was 0, check against the known max watchedSeconds
+    if (!shouldMarkComplete && !existing?.completed && newWatchedSeconds > 30) {
+      const maxAgg = await prisma.lessonProgress.aggregate({
+        where: { lessonId, tenantId },
+        _max: { watchedSeconds: true },
+      });
+      const knownDuration = Math.max(duration, maxAgg._max.watchedSeconds || 0);
+      if (knownDuration > 30 && newWatchedSeconds >= Math.floor(knownDuration * 0.90)) {
+        shouldMarkComplete = true;
+      }
+    }
+
+    const finalCompleted = existing?.completed || shouldMarkComplete;
+
     const progress = await prisma.lessonProgress.upsert({
       where: { studentId_lessonId: { studentId, lessonId } },
       create: {
         studentId,
         lessonId,
         tenantId,
-        completed: shouldMarkComplete,
-        completedAt: shouldMarkComplete ? new Date() : null,
+        completed: finalCompleted,
+        completedAt: finalCompleted ? new Date() : null,
         watchedSeconds: newWatchedSeconds,
       },
       update: {
         watchedSeconds: newWatchedSeconds > 0 ? newWatchedSeconds : undefined,
-        ...(shouldMarkComplete ? { completed: true, completedAt: new Date() } : {}),
+        ...(finalCompleted ? { completed: true, completedAt: existing?.completed ? undefined : new Date() } : {}),
       },
     });
 

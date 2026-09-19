@@ -635,6 +635,7 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
             by: ["lessonId"],
             where: { tenantId, lessonId: { in: lessonIds } },
             _sum: { watchedSeconds: true },
+            _max: { watchedSeconds: true },
             _count: { studentId: true },
           })
         : [],
@@ -647,10 +648,15 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
         : [],
     ]);
 
-    const statsMap = new Map<string, { totalWatchedSeconds: number; uniqueViewers: number; completedCount: number }>();
+    const statsMap = new Map<string, { totalWatchedSeconds: number; maxWatchedSeconds: number; uniqueViewers: number; completedCount: number }>();
+    const lessonDurationMap = new Map<string, number>();
+
     for (const g of lessonProgressGrouped) {
+      const maxSec = g._max.watchedSeconds || 0;
+      lessonDurationMap.set(g.lessonId, maxSec);
       statsMap.set(g.lessonId, {
         totalWatchedSeconds: g._sum.watchedSeconds || 0,
+        maxWatchedSeconds: maxSec,
         uniqueViewers: g._count.studentId,
         completedCount: 0,
       });
@@ -663,7 +669,7 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
     }
 
     const lessonsAnalytics = allLessons.map((l) => {
-      const stats = statsMap.get(l.id) || { totalWatchedSeconds: 0, uniqueViewers: 0, completedCount: 0 };
+      const stats = statsMap.get(l.id) || { totalWatchedSeconds: 0, maxWatchedSeconds: 0, uniqueViewers: 0, completedCount: 0 };
       const viewersCount = stats.uniqueViewers;
       const targetCount = enrolledStudentsCount > 0 ? enrolledStudentsCount : Math.max(1, viewersCount);
       const lessonCompletionRate = Math.min(100, Math.round((stats.completedCount / targetCount) * 100));
@@ -716,6 +722,7 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
           },
           select: {
             studentId: true,
+            lessonId: true,
             watchedSeconds: true,
             completed: true,
             updatedAt: true,
@@ -723,25 +730,68 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
         })
       : [];
 
-    const studentWatchedMap = new Map<string, { watchedSeconds: number; completedLessonsCount: number; lastWatchedAt: Date }>();
+    const studentWatchedMap = new Map<string, {
+      watchedSeconds: number;
+      completedLessonsCount: number;
+      lessonProgressMap: Map<string, { watchedSeconds: number; completed: boolean }>;
+      lastWatchedAt: Date;
+    }>();
+
     for (const r of paginatedProgress) {
       if (!studentWatchedMap.has(r.studentId)) {
         studentWatchedMap.set(r.studentId, {
           watchedSeconds: 0,
           completedLessonsCount: 0,
+          lessonProgressMap: new Map(),
           lastWatchedAt: r.updatedAt,
         });
       }
       const entry = studentWatchedMap.get(r.studentId)!;
       entry.watchedSeconds += r.watchedSeconds || 0;
-      if (r.completed) entry.completedLessonsCount += 1;
+
+      const lessonDur = lessonDurationMap.get(r.lessonId) || 0;
+      // Mark as completed if database says so OR if student watched >= 90% of lesson duration (min 30s)
+      const isCompleted = r.completed || (lessonDur > 30 && r.watchedSeconds >= Math.floor(lessonDur * 0.90));
+
+      entry.lessonProgressMap.set(r.lessonId, {
+        watchedSeconds: r.watchedSeconds || 0,
+        completed: isCompleted,
+      });
+
+      if (isCompleted) {
+        entry.completedLessonsCount += 1;
+      }
       if (r.updatedAt > entry.lastWatchedAt) entry.lastWatchedAt = r.updatedAt;
     }
 
     const students = paginatedEnrollments.map((e) => {
       const watchedData = studentWatchedMap.get(e.studentId);
       const completedCount = watchedData?.completedLessonsCount || 0;
-      const progressPercent = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
+
+      let progressPercent = 0;
+      if (totalLessons > 0) {
+        if (completedCount >= totalLessons) {
+          progressPercent = 100;
+        } else {
+          // Calculate weighted progress across all lessons:
+          // Completed lesson = 100%. In-progress lesson = (watchedSeconds / lessonDuration) * 100 (up to 99%).
+          let totalScore = 0;
+          for (const lId of lessonIds) {
+            const lp = watchedData?.lessonProgressMap.get(lId);
+            if (!lp) continue;
+            if (lp.completed) {
+              totalScore += 100;
+            } else {
+              const dur = lessonDurationMap.get(lId) || 0;
+              if (dur > 0 && lp.watchedSeconds > 0) {
+                totalScore += Math.min(99, Math.round((lp.watchedSeconds / dur) * 100));
+              }
+            }
+          }
+          progressPercent = Math.min(99, Math.round(totalScore / totalLessons));
+        }
+      }
+
       const fullName = `${e.student.firstName || ""} ${e.student.lastName || ""}`.trim() || e.student.email;
 
       return {

@@ -57,6 +57,7 @@ export default function SecureVideoPlayer({
   const hideTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastProgressReported = useRef(0);
   const currentTimeRef = useRef(0);
+  const hasReportedCompleteRef = useRef(false);
   const onProgressRef = useRef(onProgress);
   const onEndedRef = useRef(onEnded);
   const ytIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -67,6 +68,7 @@ export default function SecureVideoPlayer({
   // Reset completion tracking whenever the source changes
   useEffect(() => {
     hasCompletedRef.current = false;
+    hasReportedCompleteRef.current = false;
     lastProgressReported.current = 0;
     currentTimeRef.current = 0;
     durationRef.current = 0;
@@ -154,6 +156,9 @@ export default function SecureVideoPlayer({
     if (onProgressRef.current && target > 0 && Math.abs(target - lastProgressReported.current) >= 1) {
       lastProgressReported.current = target;
       const isCompleted = d > 5 && (target >= d * 0.90 || (d - target) <= 5);
+      if (isCompleted) {
+        hasReportedCompleteRef.current = true;
+      }
       onProgressRef.current(target, d, isCompleted);
     }
   }, [checkAndTriggerCompletion]);
@@ -167,11 +172,19 @@ export default function SecureVideoPlayer({
     checkAndTriggerCompletion(floored, d);
 
     const lastReported = lastProgressReported.current;
-    // Report at 5s initially, then every 10s of forward playback
+    const isCompleted = d > 5 && (floored >= d * 0.90 || (d - floored) <= 5);
+
+    // Report at 5s initially, then every 10s of forward playback, OR immediately when reaching completion threshold
     if (onProgressRef.current && floored > 0) {
-      if ((lastReported === 0 && floored >= 5) || (floored - lastReported >= 10)) {
+      if (
+        (lastReported === 0 && floored >= 5) ||
+        (floored - lastReported >= 10) ||
+        (isCompleted && !hasReportedCompleteRef.current)
+      ) {
         lastProgressReported.current = floored;
-        const isCompleted = d > 5 && (floored >= d * 0.90 || (d - floored) <= 5);
+        if (isCompleted) {
+          hasReportedCompleteRef.current = true;
+        }
         onProgressRef.current(floored, d, isCompleted);
       }
     }
@@ -368,13 +381,13 @@ export default function SecureVideoPlayer({
     ytIntervalRef.current = setInterval(() => {
       if (ytPlayerRef.current && typeof ytPlayerRef.current.getCurrentTime === "function") {
         try {
-          const t = ytPlayerRef.current.getCurrentTime();
           const d = ytPlayerRef.current.getDuration();
-          if (typeof t === "number" && !isNaN(t)) {
-            handleTimeUpdate(t);
-          }
           if (typeof d === "number" && !isNaN(d) && d > 0) {
             updateDuration(d);
+          }
+          const t = ytPlayerRef.current.getCurrentTime();
+          if (typeof t === "number" && !isNaN(t)) {
+            handleTimeUpdate(t);
           }
         } catch {
           // ignore
