@@ -117,6 +117,7 @@ export default function LessonCheckoutModal({
       const res = await api.post("/coupons/validate", {
         code: couponCode.trim(),
         courseId,
+        lessonId,
       });
 
       if (res.data.valid) {

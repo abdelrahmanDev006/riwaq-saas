@@ -252,7 +252,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     let appliedCouponId: string | null = null;
 
     if (couponCode && isNonEmptyString(couponCode)) {
-      const validation = await validateAndCalculateCoupon(couponCode, tenantId, courseId, finalAmount);
+      const validation = await validateAndCalculateCoupon(couponCode, tenantId, courseId, finalAmount, lesson?.id);
       if (!validation.valid) {
         res.status(400).json({ error: validation.error });
         return;
@@ -938,7 +938,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
     let appliedCouponId: string | null = null;
 
     if (couponCode && isNonEmptyString(couponCode)) {
-      const validation = await validateAndCalculateCoupon(couponCode, tenantId, courseId, finalAmount);
+      const validation = await validateAndCalculateCoupon(couponCode, tenantId, courseId, finalAmount, lesson?.id);
       if (!validation.valid) {
         res.status(400).json({ error: validation.error });
         return;

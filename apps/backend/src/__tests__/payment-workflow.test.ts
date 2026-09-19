@@ -429,4 +429,78 @@ describe("Payment Workflow", () => {
     assert.equal(enrollments.length, 1);
     assert.equal(enrollments[0].status, "ACTIVE");
   });
+
+  it("lesson-specific coupon: validates only for target lesson and applies correct discount", async () => {
+    const { prisma } = await import("./setup");
+
+    // Upgrade tenant to ULTRA to allow per-lesson sales
+    await prisma.tenant.update({
+      where: { id: data.tenantA.id },
+      data: { plan: "ULTRA" },
+    });
+
+    // Set lesson price and individual sale
+    await prisma.lesson.update({
+      where: { id: data.lessonA.id },
+      data: { price: 50, isAvailableIndividually: true },
+    });
+
+    const adminAgent = await asAdmin();
+    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+
+    // 1. Admin creates coupon targeted specifically to lessonA
+    const createRes = await adminAgent
+      .post("/api/v1/coupons")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        code: "LESSON50OFF",
+        discountType: "PERCENTAGE",
+        discountValue: 50,
+        courseId: data.courseA.id,
+        lessonId: data.lessonA.id,
+      });
+    assert.equal(createRes.status, 201);
+    assert.equal(createRes.body.coupon.lessonId, data.lessonA.id);
+
+    // 2. Validate coupon on whole course without lessonId -> must fail
+    const validateCourseRes = await studentAgent
+      .post("/api/v1/coupons/validate")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        code: "LESSON50OFF",
+        courseId: data.courseA.id,
+      });
+    assert.equal(validateCourseRes.status, 400);
+
+    // 3. Validate coupon on correct lesson -> must succeed (50% of 50 = 25 discount, 25 final)
+    const validateLessonRes = await studentAgent
+      .post("/api/v1/coupons/validate")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        code: "LESSON50OFF",
+        courseId: data.courseA.id,
+        lessonId: data.lessonA.id,
+      });
+    assert.equal(validateLessonRes.status, 200);
+    assert.equal(validateLessonRes.body.valid, true);
+    assert.equal(validateLessonRes.body.originalPrice, 50);
+    assert.equal(validateLessonRes.body.discountAmount, 25);
+    assert.equal(validateLessonRes.body.finalAmount, 25);
+
+    // 4. Submit receipt with discounted price 25 for the lesson
+    const receiptRes = await studentAgent
+      .post("/api/v1/payments/receipts")
+      .set("x-tenant-subdomain", data.tenantA.subdomain)
+      .send({
+        courseId: data.courseA.id,
+        lessonId: data.lessonA.id,
+        amount: 25,
+        couponCode: "LESSON50OFF",
+        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/lesson-test.pdf`,
+        idempotencyKey: "lesson-coupon-flow-1",
+      });
+    assert.equal(receiptRes.status, 201);
+    assert.equal(receiptRes.body.receipt.lessonId, data.lessonA.id);
+    assert.equal(receiptRes.body.receipt.couponId, createRes.body.coupon.id);
+  });
 });

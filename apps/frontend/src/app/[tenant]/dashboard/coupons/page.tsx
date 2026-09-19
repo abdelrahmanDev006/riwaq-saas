@@ -46,6 +46,7 @@ interface Coupon {
   expiresAt: string | null;
   isActive: boolean;
   course?: { id: string; title: string } | null;
+  lesson?: { id: string; title: string } | null;
   createdAt: string;
 }
 
@@ -82,10 +83,46 @@ export default function CouponsPage() {
   const [maxUses, setMaxUses] = useState("100");
   const [expiresAt, setExpiresAt] = useState("");
   const [courseId, setCourseId] = useState("");
+  const [lessonId, setLessonId] = useState("");
+  const [courseLessons, setCourseLessons] = useState<{ id: string; title: string; price?: number | null }[]>([]);
+  const [loadingLessons, setLoadingLessons] = useState(false);
 
   // Usages Modal State
   const [selectedCouponUsages, setSelectedCouponUsages] = useState<{ coupon: any; usages: any[] } | null>(null);
   const [loadingUsages, setLoadingUsages] = useState(false);
+
+  const handleCourseChange = async (selectedCourseId: string) => {
+    setCourseId(selectedCourseId);
+    setLessonId("");
+    setCourseLessons([]);
+
+    if (!selectedCourseId) return;
+
+    try {
+      setLoadingLessons(true);
+      const res = await api.get(`/courses/${selectedCourseId}`);
+      const fetchedCourse = res.data.course;
+      if (fetchedCourse?.modules) {
+        const extractedLessons: { id: string; title: string; price?: number | null }[] = [];
+        for (const mod of fetchedCourse.modules) {
+          if (mod.lessons) {
+            for (const les of mod.lessons) {
+              extractedLessons.push({
+                id: les.id,
+                title: les.title,
+                price: les.price !== null && les.price !== undefined ? Number(les.price) : null,
+              });
+            }
+          }
+        }
+        setCourseLessons(extractedLessons);
+      }
+    } catch (err) {
+      console.error("Failed to load course lessons", err);
+    } finally {
+      setLoadingLessons(false);
+    }
+  };
 
   const fetchUsages = async (couponId: string) => {
     try {
@@ -104,6 +141,9 @@ export default function CouponsPage() {
     setSuccess("");
     setCode(generateRandomCouponCode());
     setCopiedCode(false);
+    setCourseId("");
+    setLessonId("");
+    setCourseLessons([]);
     setIsModalOpen(true);
   };
 
@@ -157,6 +197,7 @@ export default function CouponsPage() {
         maxUses: Number(maxUses) || 100,
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
         courseId: courseId || null,
+        lessonId: lessonId || null,
       });
 
       setSuccess("تم إنشاء كود الخصم بنجاح!");
@@ -165,6 +206,8 @@ export default function CouponsPage() {
       setMaxUses("100");
       setExpiresAt("");
       setCourseId("");
+      setLessonId("");
+      setCourseLessons([]);
       setIsModalOpen(false);
       fetchData();
     } catch (err: any) {
@@ -333,7 +376,19 @@ export default function CouponsPage() {
                     </td>
 
                     <td className="py-4 px-6">
-                      {coupon.course ? (
+                      {coupon.lesson ? (
+                        <div className="space-y-1 max-w-[220px]">
+                          <div className="flex items-center gap-1.5 text-xs text-foreground font-bold truncate" title={coupon.lesson.title}>
+                            <Sparkles className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
+                            <span className="truncate">{coupon.lesson.title}</span>
+                          </div>
+                          {coupon.course && (
+                            <div className="text-[11px] text-muted truncate" title={coupon.course.title}>
+                              من كورس: {coupon.course.title}
+                            </div>
+                          )}
+                        </div>
+                      ) : coupon.course ? (
                         <div className="flex items-center gap-1.5 text-xs text-foreground max-w-[200px] truncate" title={coupon.course.title}>
                           <BookOpen className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
                           <span className="truncate">{coupon.course.title}</span>
@@ -341,7 +396,7 @@ export default function CouponsPage() {
                       ) : (
                         <div className="flex items-center gap-1.5 text-xs text-muted">
                           <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span>جميع الكورسات</span>
+                          <span>جميع الكورسات والحصص</span>
                         </div>
                       )}
                     </td>
@@ -568,13 +623,13 @@ export default function CouponsPage() {
 
                 {/* Specific Course */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-black text-foreground ms-1">تخصيص لمحاضرة محددة (اختياري)</label>
+                  <label className="text-[11px] font-black text-foreground ms-1">تخصيص لكورس معين (اختياري)</label>
                   <select
                     value={courseId}
-                    onChange={(e) => setCourseId(e.target.value)}
+                    onChange={(e) => handleCourseChange(e.target.value)}
                     className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
                   >
-                    <option value="">جميع المحاضرات والكورسات في الأكاديمية</option>
+                    <option value="">جميع الكورسات والحصص في الأكاديمية</option>
                     {courses.map((c: any) => (
                       <option key={c.id} value={c.id}>
                         {c.title}
@@ -582,6 +637,34 @@ export default function CouponsPage() {
                     ))}
                   </select>
                 </div>
+
+                {/* Specific Lesson within Course */}
+                {courseId && (
+                  <div className="space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <label className="text-[11px] font-black text-foreground ms-1 flex items-center justify-between">
+                      <span>تخصيص لحصة معينة داخل الكورس (اختياري)</span>
+                      {loadingLessons && (
+                        <span className="text-[10px] text-muted font-normal animate-pulse">جاري تحميل الحصص...</span>
+                      )}
+                    </label>
+                    <select
+                      value={lessonId}
+                      onChange={(e) => setLessonId(e.target.value)}
+                      disabled={loadingLessons}
+                      className="w-full bg-background border border-border-ui rounded-2xl px-4 py-3 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 disabled:opacity-50"
+                    >
+                      <option value="">كامل الكورس (تطبيق على الكورس بالكامل)</option>
+                      {courseLessons.map((les) => (
+                        <option key={les.id} value={les.id}>
+                          {les.title} {les.price !== null ? `(${les.price} ج.م)` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {courseLessons.length === 0 && !loadingLessons && (
+                      <p className="text-[11px] text-muted">لا توجد حصص مضافة داخل هذا الكورس بعد.</p>
+                    )}
+                  </div>
+                )}
 
                 {/* Expiry Date */}
                 <div className="space-y-1.5">
@@ -709,7 +792,7 @@ export default function CouponsPage() {
                         <div className="flex items-center justify-between sm:justify-end gap-3 text-xs">
                           <div className="text-right sm:text-left">
                             <p className="font-bold text-foreground text-[11px]">
-                              {usage.course?.title || "كورس عام"}
+                              {usage.lesson ? `حصة: ${usage.lesson.title}` : (usage.course?.title || "كورس عام")}
                             </p>
                             <p className="text-[10px] text-muted font-mono">
                               {new Date(usage.createdAt).toLocaleDateString("ar-EG")}
