@@ -185,7 +185,13 @@ export default function TenantHeader({
                       </div>
                     )}
                     <div className="flex flex-col text-right leading-tight">
-                      <span className="font-bold text-xs text-foreground truncate max-w-[100px]">{name}</span>
+                      <span
+                        className="font-bold text-xs text-foreground truncate max-w-[160px] md:max-w-[220px]"
+                        dir="auto"
+                        title={name}
+                      >
+                        {name}
+                      </span>
                       {studentCode && role === "STUDENT" && (
                         <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400 dir-ltr">{studentCode}</span>
                       )}

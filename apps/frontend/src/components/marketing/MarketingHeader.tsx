@@ -111,7 +111,11 @@ export function MarketingHeader({
                   )}
                   <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-surface"></span>
                 </div>
-                <span className="hidden sm:inline text-xs font-bold truncate max-w-[100px]">
+                <span
+                  className="hidden sm:inline text-xs font-bold truncate max-w-[160px] md:max-w-[220px]"
+                  dir="auto"
+                  title={currentUser.firstName}
+                >
                   {currentUser.firstName}
                 </span>
                 <ChevronDown
