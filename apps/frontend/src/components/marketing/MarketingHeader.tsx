@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import RiwaqLogo from "@/components/RiwaqLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { resolveStorageUrl } from "@/lib/storage";
 import {
   ArrowLeft,
   ChevronDown,
@@ -60,7 +62,11 @@ export function MarketingHeader({
   resolveAvatarSrc,
   navLinks = defaultMarketingNavLinks,
 }: MarketingHeaderProps) {
-  const avatar = resolveAvatarSrc && currentUser ? resolveAvatarSrc(currentUser.avatarUrl) : currentUser?.avatarUrl;
+  const [imgError, setImgError] = useState(false);
+  const rawAvatar = currentUser?.avatarUrl;
+  const avatar = resolveAvatarSrc && currentUser
+    ? resolveAvatarSrc(rawAvatar)
+    : resolveStorageUrl(rawAvatar);
 
   return (
     <header className="sticky top-3 sm:top-4 z-50 px-4 sm:px-6 w-full max-w-7xl mx-auto transition-all">
@@ -98,11 +104,13 @@ export function MarketingHeader({
                 title="قائمة الحساب"
               >
                 <div className="relative w-7 h-7 rounded-full overflow-hidden shrink-0 border border-primary-500/30 shadow-2xs">
-                  {avatar ? (
+                  {avatar && !imgError ? (
                     <img
                       src={avatar}
                       alt={currentUser.firstName || "المستخدم"}
                       className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgError(true)}
                     />
                   ) : (
                     <div className="w-full h-full bg-primary-600 text-white font-black text-xs flex items-center justify-center">
@@ -222,11 +230,13 @@ export function MarketingHeader({
             <div className="p-3 rounded-xl bg-surface-hover/50 border border-border-ui mb-2 space-y-2">
               <div className="flex items-center gap-3 pb-2 border-b border-border-ui/60">
                 <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 border border-primary-500/30">
-                  {avatar ? (
+                  {avatar && !imgError ? (
                     <img
                       src={avatar}
                       alt={currentUser.firstName || "المستخدم"}
                       className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgError(true)}
                     />
                   ) : (
                     <div className="w-full h-full bg-primary-600 text-white font-black text-xs flex items-center justify-center">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import api, { clearLocalSession } from "@/lib/api";
 import { getTenantUrl } from "@/lib/tenantUrl";
+import { resolveStorageUrl } from "@/lib/storage";
 import Reveal from "@/components/Reveal";
 import {
   ArrowLeft,
@@ -216,6 +217,7 @@ export default function SaaSLandingPage() {
         onLogout={handleLogout}
         academyUrl={getAcademyUrl()}
         dashboardUrl={getDashboardUrl()}
+        resolveAvatarSrc={resolveStorageUrl}
       />
 
       {/* 2. HERO */}
