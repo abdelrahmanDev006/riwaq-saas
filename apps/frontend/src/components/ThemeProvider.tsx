@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect } from "react";
 
 interface ThemeContextType {
   theme: string;
@@ -21,13 +21,13 @@ export function ThemeProvider({
   enableSystem?: boolean;
   [key: string]: any;
 }) {
-  const [theme] = useState<string>("light");
-
   useEffect(() => {
     // Enforce light mode across the entire platform
     try {
       localStorage.removeItem("riwaq_theme");
-    } catch (_) {}
+    } catch {
+      // Ignore localStorage access errors in restricted environments
+    }
     const root = document.documentElement;
     root.classList.remove("dark");
   }, []);
