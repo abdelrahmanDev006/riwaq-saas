@@ -495,8 +495,8 @@ export default function SuperAdminLayout({
 
   const navItems = [
     { href: "/admin", label: "الأكاديميات", icon: Building2 },
-    { href: "/admin/finance", label: "المالية والاشتراكات", icon: Wallet },
-    { href: "/admin/support", label: "الدعم الفني", icon: Headphones },
+    { href: "/admin/finance", label: "المالية والمبيعات", icon: Wallet },
+    { href: "/admin/support", label: "الدعم والمساعدة", icon: Headphones },
     { href: "/admin/settings", label: "إعدادات النظام", icon: Settings },
   ];
 
@@ -513,7 +513,7 @@ export default function SuperAdminLayout({
                 PRO
               </span>
             </div>
-            <p className="text-[10px] text-muted font-bold mt-0.5">الإدارة العليا العامة</p>
+            <p className="text-[10px] text-muted font-bold mt-0.5">لوحة الإدارة العامة</p>
           </div>
         </Link>
         <div className="flex items-center gap-2">
@@ -530,7 +530,7 @@ export default function SuperAdminLayout({
 
       {/* Navigation Links */}
       <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto sidebar-scroll">
-        <p className="text-[10px] font-black uppercase tracking-wider text-muted px-3 py-1">الأقسام السيادية</p>
+        <p className="text-[10px] font-black uppercase tracking-wider text-muted px-3 py-1">أقسام المنصة</p>
         {navItems.map((item) => {
           const isActive =
             item.href === "/admin"

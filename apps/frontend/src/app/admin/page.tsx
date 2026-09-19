@@ -411,15 +411,15 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {/* 4. Full-Width Academies Management Table */}
-      <div className="bg-surface border border-border-ui rounded-2xl shadow-xs overflow-hidden">
-        {/* Toolbar Header */}
-        <div className="p-5 border-b border-border-ui/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface">
+      {/* 4. Academies Cards Grid (Model A) */}
+      <div className="space-y-4">
+        {/* Toolbar Header (Search & Filter Pills) */}
+        <div className="bg-surface border border-border-ui rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           {/* Status Filter Tabs */}
           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-hover border border-border-ui/60 text-xs font-bold w-fit">
             <button
               onClick={() => setStatusFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                 statusFilter === "ALL"
                   ? "bg-surface text-foreground shadow-2xs font-black"
                   : "text-muted hover:text-foreground"
@@ -429,7 +429,7 @@ export default function SuperAdminPage() {
             </button>
             <button
               onClick={() => setStatusFilter("ACTIVE")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                 statusFilter === "ACTIVE"
                   ? "bg-surface text-emerald-600 dark:text-emerald-400 shadow-2xs font-black"
                   : "text-muted hover:text-foreground"
@@ -439,7 +439,7 @@ export default function SuperAdminPage() {
             </button>
             <button
               onClick={() => setStatusFilter("SUSPENDED")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                 statusFilter === "SUSPENDED"
                   ? "bg-surface text-amber-600 dark:text-amber-400 shadow-2xs font-black"
                   : "text-muted hover:text-foreground"
@@ -451,148 +451,155 @@ export default function SuperAdminPage() {
 
           {/* Search Input */}
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-muted absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ابحث بالاسم، النطاق، أو المعلم..."
-              className="w-full text-xs py-2 ps-9 pe-3 rounded-xl bg-surface-hover border border-border-ui focus:border-primary-500 focus:outline-none transition-all font-medium"
+              placeholder="ابحث باسم الأكاديمية أو المعلم..."
+              className="w-full text-xs py-2 ps-10 pe-3 rounded-xl bg-surface-hover border border-border-ui focus:border-primary-500 focus:outline-none transition-all font-medium placeholder:text-muted"
             />
           </div>
         </div>
 
-        {/* Table View */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-start">
-            <thead>
-              <tr className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
-                <th className="py-3.5 px-5 text-start">الأكاديمية والنطاق</th>
-                <th className="py-3.5 px-5 text-start">المعلم المسؤول</th>
-                <th className="py-3.5 px-5 text-center">الباقة</th>
-                <th className="py-3.5 px-5 text-center">الطلاب</th>
-                <th className="py-3.5 px-5 text-center">الحالة</th>
-                <th className="py-3.5 px-5 text-end">التحكم السريع</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
-              {filteredTenants.length > 0 ? (
-                filteredTenants.map((t: any) => {
-                  const teacher = t.users && t.users[0];
-                  return (
-                    <tr key={t.id} className="hover:bg-surface-hover/40 transition-colors">
-                      {/* Name and Subdomain */}
-                      <td className="py-4 px-5">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 flex items-center justify-center font-black text-sm shrink-0">
-                            {(t.name || "؟").charAt(0)}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-foreground font-black text-sm truncate">{t.name}</p>
+        {/* The Cards Grid */}
+        {filteredTenants.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {filteredTenants.map((t: any) => {
+              const teacher = t.users && t.users[0];
+              const teacherName = teacher
+                ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "غير معروف"
+                : "معلم الأكاديمية";
+              const firstLetter = (t.name || "؟").trim().charAt(0);
+
+              return (
+                <div
+                  key={t.id}
+                  className="bg-surface border border-border-ui hover:border-primary-500/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
+                >
+                  {/* Top Header */}
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow-xs shrink-0">
+                          {firstLetter}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-black text-base text-foreground group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors truncate">
+                            {t.name}
+                          </h3>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            {t.status === "ACTIVE" ? (
+                              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md inline-block">
+                                ● نشطة
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md inline-block">
+                                ● موقوفة
+                              </span>
+                            )}
                             <a
                               href={tenantUrl(t.subdomain)}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex items-center gap-1 mt-0.5"
+                              className="text-muted hover:text-primary-600 dark:hover:text-primary-400 font-mono text-[11px] font-medium inline-flex items-center gap-1 truncate"
                               dir="ltr"
+                              title="زيارة رابط الأكاديمية"
                             >
                               <span>{tenantHost(t.subdomain)}</span>
-                              <ExternalLink className="w-3 h-3" />
+                              <ExternalLink className="w-3 h-3 shrink-0" />
                             </a>
                           </div>
                         </div>
-                      </td>
+                      </div>
 
-                      {/* Teacher Info */}
-                      <td className="py-4 px-5">
-                        <div className="min-w-0">
-                          <p className="text-foreground font-black text-xs truncate">
-                            {teacher
-                              ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "غير معروف"
-                              : "المعلم المسؤول"}
-                          </p>
-                          <p className="text-muted font-mono text-[11px] mt-0.5 truncate" dir="ltr">
-                            {teacher?.email || "-"}
-                          </p>
-                        </div>
-                      </td>
-
-                      {/* Subscription Plan */}
-                      <td className="py-4 px-5 text-center">
+                      <div className="shrink-0">
                         {renderPlanBadge(t.plan)}
-                      </td>
+                      </div>
+                    </div>
 
-                      {/* Students & Courses */}
-                      <td className="py-4 px-5 text-center">
-                        <div className="inline-flex items-center gap-2 font-mono font-bold">
-                          <span className="text-foreground font-black text-sm">{t._count?.users || 0}</span>
-                          <span className="text-muted text-[11px]">طالب</span>
+                    {/* Middle Details Box */}
+                    <div className="mt-4 pt-4 border-t border-border-ui/60 grid grid-cols-2 gap-2 text-xs">
+                      <div className="p-2.5 rounded-xl bg-surface-hover/70 border border-border-ui/40">
+                        <span className="text-[10px] font-bold text-muted block">المعلم المسؤول</span>
+                        <p className="font-bold text-foreground text-xs truncate mt-0.5" title={teacherName}>
+                          {teacherName}
+                        </p>
+                        <p className="text-[10px] font-mono text-muted truncate mt-0.5" dir="ltr">
+                          {teacher?.email || "-"}
+                        </p>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-surface-hover/70 border border-border-ui/40">
+                        <span className="text-[10px] font-bold text-muted block">مجتمع الأكاديمية</span>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-mono font-black text-foreground text-sm">
+                            {t._count?.users || 0}
+                          </span>
+                          <span className="text-[11px] text-muted font-bold">طالب</span>
                           <span className="text-muted">•</span>
-                          <span className="text-muted text-[11px]">{t._count?.courses || 0} دورة</span>
+                          <span className="font-mono font-black text-foreground text-sm">
+                            {t._count?.courses || 0}
+                          </span>
+                          <span className="text-[11px] text-muted font-bold">دورة</span>
                         </div>
-                      </td>
+                      </div>
+                    </div>
+                  </div>
 
-                      {/* Status */}
-                      <td className="py-4 px-5 text-center">
-                        {t.status === "ACTIVE" ? (
-                          <Badge variant="success">نشط</Badge>
-                        ) : (
-                          <Badge variant="danger">موقوف</Badge>
-                        )}
-                      </td>
+                  {/* Bottom Action Bar */}
+                  <div className="pt-2 flex items-center gap-2 border-t border-border-ui/40">
+                    {/* Impersonate 1-Click Button */}
+                    <button
+                      onClick={() => handleImpersonate(t.id, t.subdomain)}
+                      disabled={processingId === t.id}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+                      title="فتح لوحة تحكم المعلم فوراً في تبويب مستقل"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      <span>دخول كمعلم</span>
+                      <span className="text-sm">↗</span>
+                    </button>
 
-                      {/* Actions */}
-                      <td className="py-4 px-5 text-end">
-                        <div className="flex items-center justify-end gap-2">
-                          {/* Impersonate Button */}
-                          <button
-                            onClick={() => handleImpersonate(t.id, t.subdomain)}
-                            disabled={processingId === t.id}
-                            className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 active:scale-95 cursor-pointer whitespace-nowrap"
-                            title="دخول فوري بحساب المعلم"
-                          >
-                            <LogIn className="w-3.5 h-3.5" />
-                            <span>دخول كمعلم</span>
-                          </button>
+                    {/* Toggle Status */}
+                    <button
+                      onClick={() => toggleStatus(t.id, t.status)}
+                      disabled={processingId === t.id}
+                      title={t.status === "ACTIVE" ? "إيقاف الأكاديمية مؤقتاً" : "إعادة تفعيل الأكاديمية"}
+                      className={`p-2.5 rounded-xl border transition-all active:scale-95 disabled:opacity-50 cursor-pointer ${
+                        t.status === "ACTIVE"
+                          ? "text-amber-600 border-amber-500/20 bg-amber-500/10 hover:bg-amber-500 hover:text-white"
+                          : "text-emerald-600 border-emerald-500/20 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white"
+                      }`}
+                    >
+                      <Power className="w-4 h-4" />
+                    </button>
 
-                          {/* Toggle Active/Suspended */}
-                          <button
-                            onClick={() => toggleStatus(t.id, t.status)}
-                            disabled={processingId === t.id}
-                            title={t.status === "ACTIVE" ? "إيقاف الأكاديمية مؤقتاً" : "تفعيل الأكاديمية"}
-                            className={`p-2 rounded-xl border transition-all active:scale-95 disabled:opacity-50 cursor-pointer ${
-                              t.status === "ACTIVE"
-                                ? "text-amber-600 border-amber-500/20 bg-amber-500/10 hover:bg-amber-500 hover:text-white"
-                                : "text-emerald-600 border-emerald-500/20 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white"
-                            }`}
-                          >
-                            <Power className="w-4 h-4" />
-                          </button>
-
-                          {/* Delete Button */}
-                          <button
-                            onClick={() => setDeleteConfirm({ id: t.id, name: t.name })}
-                            disabled={processingId === t.id}
-                            className="p-2 text-rose-600 hover:bg-rose-500/10 border border-rose-500/20 rounded-xl transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-                            title="حذف الأكاديمية"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={6} className="py-16 text-center">
-                    <p className="text-muted font-bold text-sm">لا توجد أكاديميات مطابقة للبحث أو الفلتر المختار</p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                    {/* Delete */}
+                    <button
+                      onClick={() => setDeleteConfirm({ id: t.id, name: t.name })}
+                      disabled={processingId === t.id}
+                      className="p-2.5 text-rose-600 hover:bg-rose-500/10 border border-rose-500/20 rounded-xl transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                      title="حذف الأكاديمية"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="bg-surface border border-border-ui rounded-2xl p-12 text-center shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-surface-hover flex items-center justify-center mx-auto text-muted mb-3">
+              <Search className="w-6 h-6" />
+            </div>
+            <h3 className="font-black text-sm text-foreground">لا توجد أكاديميات مطابقة</h3>
+            <p className="text-xs text-muted font-bold mt-1">
+              جرب تغيير كلمة البحث أو اختيار فلتر آخر من الأعلى.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* CREATE ACADEMY MODAL */}
