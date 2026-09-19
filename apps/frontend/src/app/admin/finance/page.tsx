@@ -6,7 +6,6 @@ import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getTenantHost, getTenantUrl } from "@/lib/tenantUrl";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
 import { DataTableShell } from "@/components/ui/DataTableShell";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
@@ -20,6 +19,14 @@ import {
   Eye,
   CreditCard,
   AlertCircle,
+  Building2,
+  GraduationCap,
+  Clock,
+  CheckCircle2,
+  TrendingUp,
+  TrendingDown,
+  Calendar,
+  ChevronDown,
 } from "lucide-react";
 
 type Tab = "students" | "academies";
@@ -43,7 +50,7 @@ interface FinanceSummary {
 
 const PAGE_SIZE = 50;
 
-const fmt = (n?: number) => (n || 0).toLocaleString("ar-EG");
+const fmtNumber = (n?: number) => (Number(n) || 0).toLocaleString("en-US");
 const fmtDate = (value?: string | null) =>
   value
     ? new Date(value).toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" })
@@ -240,39 +247,6 @@ export default function AdminFinancePage() {
   const rejectedTotal = (platform?.rejectedCount || 0) + (academies?.rejectedCount || 0);
   const maxMonth = Math.max(...(summary?.months || []).map((m) => Math.max(m.platform, m.academies)), 1);
 
-  const financeMetrics: MetricItem[] = [
-    {
-      label: "إيرادات اشتراكات المنصة",
-      value: `${fmt(platform?.total)} ج.م`,
-      hint: `هذا الشهر: ${fmt(platform?.thisMonth)} ج.م${platform?.changePercent !== null && platform?.changePercent !== undefined ? ` • ${platform.changePercent >= 0 ? "+" : ""}${platform.changePercent}%` : ""}`,
-      tone: "neutral",
-    },
-    {
-      label: "مبيعات الأكاديميات (الكورسات)",
-      value: `${fmt(academies?.total)} ج.م`,
-      hint: `هذا الشهر: ${fmt(academies?.thisMonth)} ج.م${academies?.changePercent !== null && academies?.changePercent !== undefined ? ` • ${academies.changePercent >= 0 ? "+" : ""}${academies.changePercent}%` : ""}`,
-      tone: "neutral",
-    },
-    {
-      label: "بانتظار المراجعة",
-      value: fmt(pendingTotal),
-      hint: `اشتراكات: ${fmt(platform?.pendingCount)} • طلاب: ${fmt(academies?.pendingCount)}`,
-      tone: pendingTotal > 0 ? "warning" : "neutral",
-    },
-    {
-      label: "عمليات مقبولة",
-      value: fmt(approvedTotal),
-      hint: `اشتراكات: ${fmt(platform?.approvedCount)} • مبيعات: ${fmt(academies?.approvedCount)}`,
-      tone: "positive",
-    },
-    {
-      label: "عمليات مرفوضة",
-      value: fmt(rejectedTotal),
-      hint: `اشتراكات: ${fmt(platform?.rejectedCount)} • مبيعات: ${fmt(academies?.rejectedCount)}`,
-      tone: rejectedTotal > 0 ? "danger" : "neutral",
-    },
-  ];
-
   return (
     <div className="space-y-7 pb-16 text-foreground animate-in fade-in duration-300">
       {/* Header */}
@@ -304,91 +278,303 @@ export default function AdminFinancePage() {
         }
       />
 
-      {/* KPI Metrics */}
-      <MetricStrip items={financeMetrics} ariaLabel="مؤشرات الأداء المالي والتحويلات" />
+      {/* Executive Metric Cards (4 Balanced Cards) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: إيرادات اشتراكات المنصة */}
+        <div className="bg-surface border border-border-ui/80 hover:border-border-ui rounded-2xl p-5 shadow-xs transition-all hover:shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">إيرادات اشتراكات المنصة</span>
+              <div className="w-9 h-9 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-1.5">
+              <span className="text-2xl font-black text-foreground tracking-tight" dir="ltr">
+                {fmtNumber(platform?.total)}
+              </span>
+              <span className="text-xs font-bold text-muted">ج.م</span>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs">
+            <span className="text-muted font-medium">
+              هذا الشهر: <strong className="text-foreground" dir="ltr">{fmtNumber(platform?.thisMonth)}</strong> ج.م
+            </span>
+            {platform?.changePercent !== null && platform?.changePercent !== undefined && (
+              <span
+                className={`inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-0.5 rounded-full ${
+                  platform.changePercent >= 0
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                }`}
+                dir="ltr"
+              >
+                {platform.changePercent >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                {platform.changePercent >= 0 ? "+" : ""}
+                {platform.changePercent}%
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Card 2: مبيعات الأكاديميات */}
+        <div className="bg-surface border border-border-ui/80 hover:border-border-ui rounded-2xl p-5 shadow-xs transition-all hover:shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">مبيعات الأكاديميات (الكورسات)</span>
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-1.5">
+              <span className="text-2xl font-black text-foreground tracking-tight" dir="ltr">
+                {fmtNumber(academies?.total)}
+              </span>
+              <span className="text-xs font-bold text-muted">ج.م</span>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs">
+            <span className="text-muted font-medium">
+              هذا الشهر: <strong className="text-foreground" dir="ltr">{fmtNumber(academies?.thisMonth)}</strong> ج.م
+            </span>
+            {academies?.changePercent !== null && academies?.changePercent !== undefined && (
+              <span
+                className={`inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-0.5 rounded-full ${
+                  academies.changePercent >= 0
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                }`}
+                dir="ltr"
+              >
+                {academies.changePercent >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                {academies.changePercent >= 0 ? "+" : ""}
+                {academies.changePercent}%
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Card 3: بانتظار المراجعة */}
+        <div className="bg-surface border border-border-ui/80 hover:border-border-ui rounded-2xl p-5 shadow-xs transition-all hover:shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">بانتظار المراجعة والاعتماد</span>
+              <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span
+                className={`text-2xl font-black tracking-tight ${
+                  pendingTotal > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground"
+                }`}
+                dir="ltr"
+              >
+                {fmtNumber(pendingTotal)}
+              </span>
+              <span className="text-xs font-bold text-muted">طلب معلق</span>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs text-muted font-medium">
+            <span>اشتراكات: <strong className="text-foreground" dir="ltr">{fmtNumber(platform?.pendingCount)}</strong></span>
+            <span>طلاب: <strong className="text-foreground" dir="ltr">{fmtNumber(academies?.pendingCount)}</strong></span>
+          </div>
+        </div>
+
+        {/* Card 4: العمليات المنفذة والمرفوضة */}
+        <div className="bg-surface border border-border-ui/80 hover:border-border-ui rounded-2xl p-5 shadow-xs transition-all hover:shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-muted">العمليات المنفذة والمرفوضة</span>
+              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline gap-2 flex-wrap">
+              <div className="inline-flex items-baseline gap-1">
+                <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight" dir="ltr">
+                  {fmtNumber(approvedTotal)}
+                </span>
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">مقبولة</span>
+              </div>
+              <span className="text-border-ui font-light">|</span>
+              <div className="inline-flex items-baseline gap-1">
+                <span className="text-xl font-black text-rose-500 tracking-tight" dir="ltr">
+                  {fmtNumber(rejectedTotal)}
+                </span>
+                <span className="text-xs font-bold text-rose-600 dark:text-rose-400">مرفوضة</span>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs text-muted font-medium">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              اشتراكات: <strong className="text-foreground" dir="ltr">{fmtNumber(platform?.approvedCount)}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
+              طلاب: <strong className="text-foreground" dir="ltr">{fmtNumber(academies?.approvedCount)}</strong>
+            </span>
+          </div>
+        </div>
+      </div>
 
       {/* 6-month comparison chart */}
-      <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-xs p-6 space-y-6">
+      <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-xs p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-ui/60 pb-4">
           <div>
-            <h2 className="text-base font-black text-foreground">التدفق المالي — آخر 6 شهور</h2>
-            <p className="text-xs text-muted font-medium mt-0.5">
-              مقارنة بين اشتراكات المنصة ومبيعات الأكاديميات (إيصالات معتمدة).
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-black text-foreground">التدفق المالي — آخر 6 شهور</h2>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-surface-hover text-muted border border-border-ui">
+                مقارنة شهرية
+              </span>
+            </div>
+            <p className="text-xs text-muted font-medium mt-1">
+              مقارنة الإيرادات المحققة بين اشتراكات المنصة ومبيعات الأكاديميات (إيصالات معتمدة).
             </p>
           </div>
-          <div className="flex items-center gap-4 text-xs font-black">
-            <span className="inline-flex items-center gap-2 text-primary-600">
+          <div className="flex items-center gap-4 text-xs font-black self-start sm:self-auto">
+            <span className="inline-flex items-center gap-2 text-primary-600 dark:text-primary-400">
               <span className="w-3 h-3 rounded-md bg-primary-500 shadow-xs" />
               اشتراكات المنصة
             </span>
-            <span className="inline-flex items-center gap-2 text-emerald-600">
+            <span className="inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
               <span className="w-3 h-3 rounded-md bg-emerald-500 shadow-xs" />
               مبيعات الأكاديميات
             </span>
           </div>
         </div>
 
-        <div className="flex items-end justify-between gap-4 h-48 pt-4">
-          {(summary?.months || []).map((m, i, arr) => (
-            <div key={i} className="flex-1 flex flex-col items-center gap-2.5 min-w-0">
-              <div className="flex items-end justify-center gap-1.5 w-full max-w-16 flex-1">
-                <div
-                  className="w-1/2 rounded-t-xl bg-gradient-to-t from-primary-600 to-primary-400 hover:opacity-90 transition-all shadow-sm cursor-pointer"
-                  style={{ height: `${Math.max((m.platform / maxMonth) * 100, m.platform > 0 ? 10 : 3)}%` }}
-                  title={`اشتراكات ${m.label}: ${fmt(m.platform)} ج.م`}
-                />
-                <div
-                  className="w-1/2 rounded-t-xl bg-gradient-to-t from-emerald-600 to-emerald-400 hover:opacity-90 transition-all shadow-sm cursor-pointer"
-                  style={{ height: `${Math.max((m.academies / maxMonth) * 100, m.academies > 0 ? 10 : 3)}%` }}
-                  title={`مبيعات ${m.label}: ${fmt(m.academies)} ج.م`}
-                />
-              </div>
-              <span
-                className={`text-[11px] font-black font-mono ${
-                  i === arr.length - 1 ? "text-primary-600 dark:text-primary-400" : "text-muted"
-                }`}
-              >
-                {m.label}
-              </span>
+        {/* Chart Canvas with Guide Lines */}
+        <div className="relative pt-2">
+          {/* Background Grid Lines & Scale */}
+          <div className="absolute inset-x-0 top-2 bottom-8 flex flex-col justify-between pointer-events-none text-[10px] font-mono text-muted/60">
+            <div className="w-full border-b border-dashed border-border-ui/60 flex items-center justify-between pe-1">
+              <span>{fmtNumber(maxMonth)} ج.م</span>
             </div>
-          ))}
+            <div className="w-full border-b border-dashed border-border-ui/40 flex items-center justify-between pe-1">
+              <span>{fmtNumber(Math.round(maxMonth / 2))} ج.م</span>
+            </div>
+            <div className="w-full border-b border-border-ui/70 flex items-center justify-between pe-1">
+              <span>0 ج.م</span>
+            </div>
+          </div>
+
+          {/* Bar Columns */}
+          <div className="relative flex items-end justify-between gap-2 sm:gap-6 h-52 pt-4 pb-8 z-10">
+            {(summary?.months || []).map((m, i, arr) => {
+              const isCurrentMonth = i === arr.length - 1;
+              const pHeight = maxMonth > 0 && m.platform > 0 ? Math.max((m.platform / maxMonth) * 100, 8) : 0;
+              const aHeight = maxMonth > 0 && m.academies > 0 ? Math.max((m.academies / maxMonth) * 100, 8) : 0;
+
+              return (
+                <div key={i} className="flex-1 flex flex-col items-center h-full justify-end group min-w-0">
+                  {/* Bars Container */}
+                  <div className="flex items-end justify-center gap-1.5 sm:gap-2 w-full max-w-[72px] h-[calc(100%-28px)] px-1">
+                    {/* Platform Bar Track */}
+                    <div
+                      className="w-1/2 h-full rounded-xl bg-surface-hover/70 flex items-end justify-center p-0.5 border border-border-ui/40 group-hover:border-primary-500/40 transition-all relative"
+                      title={`اشتراكات المنصة (${m.label}): ${fmtNumber(m.platform)} ج.م`}
+                    >
+                      {m.platform > 0 ? (
+                        <div
+                          className="w-full rounded-lg bg-gradient-to-t from-primary-600 to-primary-400 shadow-xs transition-all duration-500 hover:brightness-110"
+                          style={{ height: `${pHeight}%` }}
+                        />
+                      ) : (
+                        <div className="w-full h-1 rounded-full bg-border-ui/50" />
+                      )}
+                    </div>
+
+                    {/* Academies Bar Track */}
+                    <div
+                      className="w-1/2 h-full rounded-xl bg-surface-hover/70 flex items-end justify-center p-0.5 border border-border-ui/40 group-hover:border-emerald-500/40 transition-all relative"
+                      title={`مبيعات الأكاديميات (${m.label}): ${fmtNumber(m.academies)} ج.م`}
+                    >
+                      {m.academies > 0 ? (
+                        <div
+                          className="w-full rounded-lg bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-xs transition-all duration-500 hover:brightness-110"
+                          style={{ height: `${aHeight}%` }}
+                        />
+                      ) : (
+                        <div className="w-full h-1 rounded-full bg-border-ui/50" />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Month Label */}
+                  <div className="mt-2 text-center">
+                    <span
+                      className={`text-[11px] font-black transition-colors block ${
+                        isCurrentMonth
+                          ? "text-primary-600 dark:text-primary-400 bg-primary-500/10 px-2 py-0.5 rounded-md border border-primary-500/20"
+                          : "text-muted group-hover:text-foreground"
+                      }`}
+                    >
+                      {m.label}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
       {/* Tabs & Filters */}
       <div className="space-y-4">
-        <div className="flex items-center gap-1.5 bg-surface border border-border-ui rounded-xl p-1.5 w-fit shadow-xs">
+        <div className="flex items-center gap-2 bg-surface border border-border-ui/80 rounded-2xl p-1.5 w-fit shadow-xs">
           <button
             onClick={() => setActiveTab("students")}
-            className={`px-4 py-2 rounded-lg text-xs font-black transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all inline-flex items-center gap-2 cursor-pointer ${
               activeTab === "students"
-                ? "bg-primary-600 text-white shadow-xs"
-                : "text-muted hover:text-foreground"
+                ? "bg-primary-600 text-white shadow-sm"
+                : "text-muted hover:text-foreground hover:bg-surface-hover"
             }`}
           >
-            تحويلات الطلاب ({fmt(academies?.pendingCount)} معلق)
+            <GraduationCap className="w-4 h-4" />
+            <span>تحويلات الطلاب</span>
+            {(academies?.pendingCount || 0) > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  activeTab === "students" ? "bg-white/20 text-white" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                }`}
+              >
+                {fmtNumber(academies?.pendingCount)} معلق
+              </span>
+            )}
           </button>
           <button
             onClick={() => setActiveTab("academies")}
-            className={`px-4 py-2 rounded-lg text-xs font-black transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all inline-flex items-center gap-2 cursor-pointer ${
               activeTab === "academies"
-                ? "bg-primary-600 text-white shadow-xs"
-                : "text-muted hover:text-foreground"
+                ? "bg-primary-600 text-white shadow-sm"
+                : "text-muted hover:text-foreground hover:bg-surface-hover"
             }`}
           >
-            اشتراكات الأكاديميات ({fmt(platform?.pendingCount)} معلق)
+            <Building2 className="w-4 h-4" />
+            <span>اشتراكات الأكاديميات</span>
+            {(platform?.pendingCount || 0) > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  activeTab === "academies" ? "bg-white/20 text-white" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                }`}
+              >
+                {fmtNumber(platform?.pendingCount)} معلق
+              </span>
+            )}
           </button>
         </div>
 
         {/* Filter Toolbar */}
-        <section className="bg-surface border border-border-ui/80 rounded-2xl p-5 shadow-xs">
+        <section className="bg-surface border border-border-ui/80 rounded-2xl p-4 sm:p-5 shadow-xs">
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <div className="flex items-center gap-1.5 font-black text-muted ps-1">
-              <Filter className="w-3.5 h-3.5" />
-              <span>فلترة:</span>
+              <Filter className="w-3.5 h-3.5 text-primary-600" />
+              <span>تصفية:</span>
             </div>
 
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative flex-1 min-w-[240px]">
               <Search className="w-4 h-4 text-muted absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -404,55 +590,78 @@ export default function AdminFinancePage() {
                     ? "ابحث بالطالب أو البريد أو الأكاديمية أو الكورس..."
                     : "ابحث بالأكاديمية أو النطاق أو رقم المحول..."
                 }
-                className="w-full text-xs py-2.5 ps-9 pe-4 rounded-xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-medium"
+                className="w-full text-xs py-2.5 ps-9 pe-8 rounded-xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-medium"
               />
+              {search && (
+                <button
+                  onClick={() => {
+                    setSearch("");
+                    applyFilters({ q: "" });
+                  }}
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-muted hover:text-foreground bg-border-ui/40 hover:bg-border-ui transition-colors cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
             </div>
 
-            <select
-              value={status}
-              onChange={(e) => {
-                const val = e.target.value as Status;
-                setStatus(val);
-                applyFilters({ status: val });
-              }}
-              className="bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 cursor-pointer"
-            >
-              <option value="">كل الحالات</option>
-              <option value="PENDING">معلق</option>
-              <option value="APPROVED">مقبول</option>
-              <option value="REJECTED">مرفوض</option>
-              <option value="REFUNDED">مسترجع</option>
-            </select>
-
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-muted">من:</span>
-              <input
-                type="date"
-                value={from}
+            <div className="relative">
+              <select
+                value={status}
                 onChange={(e) => {
-                  setFrom(e.target.value);
-                  applyFilters({ from: e.target.value });
+                  const val = e.target.value as Status;
+                  setStatus(val);
+                  applyFilters({ status: val });
                 }}
-                className="bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
-              />
-              <span className="text-[11px] font-bold text-muted">إلى:</span>
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value);
-                  applyFilters({ to: e.target.value });
-                }}
-                className="bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
-              />
+                className="appearance-none bg-surface-hover/60 border border-border-ui rounded-xl ps-3 pe-8 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 cursor-pointer"
+              >
+                <option value="">كل الحالات</option>
+                <option value="PENDING">معلق (بانتظار المراجعة)</option>
+                <option value="APPROVED">مقبول</option>
+                <option value="REJECTED">مرفوض</option>
+                <option value="REFUNDED">مسترجع</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-muted pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2" />
             </div>
 
-            <button
-              onClick={resetFilters}
-              className="px-4 py-2.5 bg-surface-hover hover:bg-border-ui/40 border border-border-ui text-muted hover:text-foreground font-bold rounded-xl text-xs transition-colors shadow-2xs"
-            >
-              إلغاء الفلاتر
-            </button>
+            <div className="flex items-center gap-2 bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-1.5">
+              <Calendar className="w-3.5 h-3.5 text-muted shrink-0" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-muted">من:</span>
+                <input
+                  type="date"
+                  value={from}
+                  onChange={(e) => {
+                    setFrom(e.target.value);
+                    applyFilters({ from: e.target.value });
+                  }}
+                  className="bg-transparent text-xs font-bold text-foreground focus:outline-none cursor-pointer"
+                />
+              </div>
+              <span className="text-border-ui">|</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-muted">إلى:</span>
+                <input
+                  type="date"
+                  value={to}
+                  onChange={(e) => {
+                    setTo(e.target.value);
+                    applyFilters({ to: e.target.value });
+                  }}
+                  className="bg-transparent text-xs font-bold text-foreground focus:outline-none cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {(status || search || from || to) && (
+              <button
+                onClick={resetFilters}
+                className="px-3.5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold rounded-xl text-xs transition-colors shadow-2xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>إلغاء التصفية</span>
+              </button>
+            )}
           </div>
         </section>
       </div>
@@ -471,7 +680,7 @@ export default function AdminFinancePage() {
             </p>
           </div>
           <Badge variant="primary">
-            {fmt(meta.total)} سجل
+            {fmtNumber(meta.total)} سجل
           </Badge>
         </div>
 
@@ -526,8 +735,9 @@ export default function AdminFinancePage() {
                       </td>
                       <td className="py-4 px-5">
                         <p className="text-foreground font-bold text-xs truncate">{r.course?.title || "دورة تعليمية"}</p>
-                        <p className="text-primary-600 dark:text-primary-400 font-mono font-black text-sm mt-0.5">
-                          {fmt(Number(r.amount || 0))} ج.م
+                        <p className="text-primary-600 dark:text-primary-400 font-black text-sm mt-0.5">
+                          <span dir="ltr" className="font-mono">{fmtNumber(Number(r.amount || 0))}</span>
+                          <span className="text-[11px] font-bold text-muted ms-1">ج.م</span>
                         </p>
                       </td>
                       <td className="py-4 px-5">
@@ -626,8 +836,9 @@ export default function AdminFinancePage() {
                         </p>
                       </td>
                       <td className="py-4 px-5">
-                        <p className="text-primary-600 dark:text-primary-400 font-mono font-black text-sm">
-                          {fmt(Number(s.amount || 0))} ج.م
+                        <p className="text-primary-600 dark:text-primary-400 font-black text-sm">
+                          <span dir="ltr" className="font-mono">{fmtNumber(Number(s.amount || 0))}</span>
+                          <span className="text-[11px] font-bold text-muted ms-1">ج.م</span>
                         </p>
                         <p className="text-muted font-bold text-[10px] mt-0.5">
                           {s.paymentMethod === "INSTAPAY"
@@ -681,7 +892,7 @@ export default function AdminFinancePage() {
         {!rowsLoading && rows.length > 0 && (
           <div className="p-4 border-t border-border-ui/70 flex flex-wrap items-center justify-between gap-3 bg-surface/50">
             <p className="text-xs font-bold text-muted font-mono">
-              صفحة {meta.page} من {meta.totalPages || 1} • إجمالي {fmt(meta.total)} سجل
+              صفحة {meta.page} من {meta.totalPages || 1} • إجمالي {fmtNumber(meta.total)} سجل
             </p>
             <div className="flex items-center gap-2">
               <Button
