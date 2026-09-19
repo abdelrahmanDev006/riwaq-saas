@@ -591,10 +591,14 @@ export default function SecureVideoPlayer({
     }
   };
 
-  const formatTime = (s: number) => {
-    if (!s || !isFinite(s)) return "0:00";
-    const m = Math.floor(s / 60);
+  const formatTime = (s: number, forceHours = false) => {
+    if (!s || !isFinite(s)) return forceHours ? "0:00:00" : "0:00";
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
     const sec = Math.floor(s % 60);
+    if (h > 0 || forceHours) {
+      return `${h}:${m.toString().padStart(2, "0")}:${sec.toString().padStart(2, "0")}`;
+    }
     return `${m}:${sec.toString().padStart(2, "0")}`;
   };
 
@@ -863,7 +867,7 @@ export default function SecureVideoPlayer({
 
             {/* Time */}
             <span className="text-white/85 text-xs font-mono font-bold tracking-wider ms-1 select-none" dir="ltr">
-              {formatTime(currentTime)} <span className="text-white/40">/</span> {formatTime(duration)}
+              {formatTime(currentTime, duration >= 3600)} <span className="text-white/40">/</span> {formatTime(duration)}
             </span>
           </div>
 

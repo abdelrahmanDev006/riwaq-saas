@@ -205,8 +205,12 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
   }, [secondsRemaining, isModalOpen, result, lastResult, executeSubmission]);
 
   const formatTime = (secs: number) => {
-    const mins = Math.floor(secs / 60);
+    const hours = Math.floor(secs / 3600);
+    const mins = Math.floor((secs % 3600) / 60);
     const remainderSecs = secs % 60;
+    if (hours > 0) {
+      return `${hours}:${mins.toString().padStart(2, "0")}:${remainderSecs.toString().padStart(2, "0")}`;
+    }
     return `${mins.toString().padStart(2, "0")}:${remainderSecs.toString().padStart(2, "0")}`;
   };
 
