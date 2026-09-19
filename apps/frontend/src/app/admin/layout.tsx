@@ -615,8 +615,8 @@ export default function SuperAdminLayout({
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 relative overflow-y-auto pt-16 lg:pt-0 bg-background/50">
-        <div className="p-6 md:p-8 max-w-7xl mx-auto">
+      <main className="flex-1 relative overflow-y-auto overflow-x-hidden pt-16 lg:pt-0 bg-background/50">
+        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-hidden">
           {children}
         </div>
       </main>

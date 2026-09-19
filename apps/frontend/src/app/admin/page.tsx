@@ -310,62 +310,58 @@ export default function SuperAdminPage() {
         </div>
       </div>
 
-      {/* 2. Unified 3-Metric Clean Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* KPI 1: Academies */}
-        <div className="bg-surface border border-border-ui rounded-2xl p-4 shadow-xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-muted">إجمالي الأكاديميات</span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-foreground font-mono">{metrics.totalTenants}</span>
-              <span className="text-xs text-muted font-medium">أكاديمية</span>
+      {/* 2. Slim Executive Metric Strip (No Clunky Cards, Correct Numbers) */}
+      <div className="bg-surface border border-border-ui/80 rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-border-ui/60 gap-4 sm:gap-0">
+          {/* KPI 1: Academies */}
+          <div className="flex items-center gap-3.5 sm:px-5 first:pe-5 first:ps-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/20 shrink-0">
+              <Building2 className="w-5 h-5" />
             </div>
-            <div className="flex items-center gap-2 text-[11px] font-bold">
-              <span className="text-emerald-600 dark:text-emerald-400">{metrics.activeTenants} نشطة</span>
-              <span className="text-muted">•</span>
-              <span className="text-amber-600 dark:text-amber-400">{metrics.suspendedTenants} موقوفة</span>
+            <div>
+              <span className="text-[11px] font-bold text-muted block">الأكاديميات</span>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-xl font-black text-foreground font-mono">{metrics.totalTenants}</span>
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{metrics.activeTenants} نشطة</span>
+                {metrics.suspendedTenants > 0 && (
+                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400">• {metrics.suspendedTenants} موقوفة</span>
+                )}
+              </div>
             </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/20 shrink-0">
-            <Building2 className="w-5 h-5" />
-          </div>
-        </div>
 
-        {/* KPI 2: Platform Community */}
-        <div className="bg-surface border border-border-ui rounded-2xl p-4 shadow-xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-muted">مجتمع المنصة</span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-foreground font-mono">
-                {(metrics.totalStudents || 0).toLocaleString("ar-EG")}
-              </span>
-              <span className="text-xs text-muted font-medium">طالب مسجل</span>
+          {/* KPI 2: Community */}
+          <div className="flex items-center gap-3.5 sm:px-5 pt-3 sm:pt-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 shrink-0">
+              <Users className="w-5 h-5" />
             </div>
-            <p className="text-[11px] font-bold text-muted">
-              {metrics.totalTeachers || 0} معلماً • {metrics.totalCourses || 0} دورة
-            </p>
+            <div>
+              <span className="text-[11px] font-bold text-muted block">مجتمع الطلاب والمعلمين</span>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-xl font-black text-foreground font-mono">
+                  {(metrics.totalStudents || 0).toLocaleString("en-US")}
+                </span>
+                <span className="text-xs font-bold text-muted">طالب</span>
+                <span className="text-muted">•</span>
+                <span className="text-xs font-bold text-muted">{metrics.totalTeachers || 0} معلماً</span>
+              </div>
+            </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 shrink-0">
-            <Users className="w-5 h-5" />
-          </div>
-        </div>
 
-        {/* KPI 3: Financial Summary */}
-        <div className="bg-surface border border-border-ui rounded-2xl p-4 shadow-xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-muted">إجمالي إيرادات المنصة</span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                {((metrics.totalSubscriptionRevenue || 0) + (metrics.totalRevenue || 0)).toLocaleString("ar-EG")}
-              </span>
-              <span className="text-xs text-muted font-medium">ج.م</span>
+          {/* KPI 3: Financial */}
+          <div className="flex items-center gap-3.5 sm:px-5 pt-3 sm:pt-0 last:pe-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
+              <Wallet className="w-5 h-5" />
             </div>
-            <p className="text-[11px] font-bold text-muted">
-              {(metrics.totalSubscriptionRevenue || 0).toLocaleString("ar-EG")} ج.م باقات SaaS
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
-            <Wallet className="w-5 h-5" />
+            <div>
+              <span className="text-[11px] font-bold text-muted block">إجمالي الإيرادات المحصلة</span>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                  {((metrics.totalSubscriptionRevenue || 0) + (metrics.totalRevenue || 0)).toLocaleString("en-US")}
+                </span>
+                <span className="text-xs font-bold text-muted">ج.م</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -462,9 +458,9 @@ export default function SuperAdminPage() {
           </div>
         </div>
 
-        {/* The Cards Grid */}
+        {/* Academies Horizon Rows (Zero Horizontal Scroll Guaranteed) */}
         {filteredTenants.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <div className="space-y-3 w-full">
             {filteredTenants.map((t: any) => {
               const teacher = t.users && t.users[0];
               const teacherName = teacher
@@ -475,85 +471,69 @@ export default function SuperAdminPage() {
               return (
                 <div
                   key={t.id}
-                  className="bg-surface border border-border-ui hover:border-primary-500/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
+                  className="bg-surface border border-border-ui/80 hover:border-primary-500/40 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full overflow-hidden group"
                 >
-                  {/* Top Header */}
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow-xs shrink-0">
-                          {firstLetter}
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="font-black text-base text-foreground group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors truncate">
-                            {t.name}
-                          </h3>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            {t.status === "ACTIVE" ? (
-                              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md inline-block">
-                                ● نشطة
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md inline-block">
-                                ● موقوفة
-                              </span>
-                            )}
-                            <a
-                              href={tenantUrl(t.subdomain)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-muted hover:text-primary-600 dark:hover:text-primary-400 font-mono text-[11px] font-medium inline-flex items-center gap-1 truncate"
-                              dir="ltr"
-                              title="زيارة رابط الأكاديمية"
-                            >
-                              <span>{tenantHost(t.subdomain)}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0" />
-                            </a>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0">
+                  {/* Right Side: Identity */}
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow-xs shrink-0">
+                      {firstLetter}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-black text-base text-foreground group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors truncate">
+                          {t.name}
+                        </h3>
+                        {t.status === "ACTIVE" ? (
+                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full inline-block">
+                            ● نشطة
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full inline-block">
+                            ● موقوفة
+                          </span>
+                        )}
                         {renderPlanBadge(t.plan)}
                       </div>
-                    </div>
 
-                    {/* Middle Details Box */}
-                    <div className="mt-4 pt-4 border-t border-border-ui/60 grid grid-cols-2 gap-2 text-xs">
-                      <div className="p-2.5 rounded-xl bg-surface-hover/70 border border-border-ui/40">
-                        <span className="text-[10px] font-bold text-muted block">المعلم المسؤول</span>
-                        <p className="font-bold text-foreground text-xs truncate mt-0.5" title={teacherName}>
-                          {teacherName}
-                        </p>
-                        <p className="text-[10px] font-mono text-muted truncate mt-0.5" dir="ltr">
-                          {teacher?.email || "-"}
-                        </p>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-surface-hover/70 border border-border-ui/40">
-                        <span className="text-[10px] font-bold text-muted block">مجتمع الأكاديمية</span>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="font-mono font-black text-foreground text-sm">
-                            {t._count?.users || 0}
-                          </span>
-                          <span className="text-[11px] text-muted font-bold">طالب</span>
-                          <span className="text-muted">•</span>
-                          <span className="font-mono font-black text-foreground text-sm">
-                            {t._count?.courses || 0}
-                          </span>
-                          <span className="text-[11px] text-muted font-bold">دورة</span>
-                        </div>
+                      <div className="flex items-center gap-3 text-xs text-muted mt-1 flex-wrap">
+                        <span className="font-medium">
+                          المعلم: <strong className="text-foreground font-bold">{teacherName}</strong>
+                        </span>
+                        <span>•</span>
+                        <a
+                          href={tenantUrl(t.subdomain)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary-600 dark:text-primary-400 hover:underline font-mono text-[11px] font-semibold inline-flex items-center gap-1"
+                          dir="ltr"
+                          title="زيارة رابط الأكاديمية"
+                        >
+                          <span>{tenantHost(t.subdomain)}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
                       </div>
                     </div>
                   </div>
 
-                  {/* Bottom Action Bar */}
-                  <div className="pt-2 flex items-center gap-2 border-t border-border-ui/40">
-                    {/* Impersonate 1-Click Button */}
+                  {/* Middle Stats */}
+                  <div className="flex items-center gap-4 text-xs font-bold shrink-0 self-start lg:self-center bg-surface-hover/60 px-4 py-2 rounded-xl border border-border-ui/40">
+                    <div className="text-center">
+                      <span className="text-[10px] text-muted block font-medium">الطلاب</span>
+                      <span className="font-mono font-black text-sm text-foreground">{t._count?.users || 0}</span>
+                    </div>
+                    <span className="text-border-ui">|</span>
+                    <div className="text-center">
+                      <span className="text-[10px] text-muted block font-medium">الدورات</span>
+                      <span className="font-mono font-black text-sm text-foreground">{t._count?.courses || 0}</span>
+                    </div>
+                  </div>
+
+                  {/* Left Side: Actions */}
+                  <div className="flex items-center gap-2 shrink-0 self-stretch sm:self-auto justify-end">
                     <button
                       onClick={() => handleImpersonate(t.id, t.subdomain)}
                       disabled={processingId === t.id}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+                      className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
                       title="فتح لوحة تحكم المعلم فوراً في تبويب مستقل"
                     >
                       <LogIn className="w-4 h-4" />
@@ -561,7 +541,6 @@ export default function SuperAdminPage() {
                       <span className="text-sm">↗</span>
                     </button>
 
-                    {/* Toggle Status */}
                     <button
                       onClick={() => toggleStatus(t.id, t.status)}
                       disabled={processingId === t.id}
@@ -575,7 +554,6 @@ export default function SuperAdminPage() {
                       <Power className="w-4 h-4" />
                     </button>
 
-                    {/* Delete */}
                     <button
                       onClick={() => setDeleteConfirm({ id: t.id, name: t.name })}
                       disabled={processingId === t.id}
