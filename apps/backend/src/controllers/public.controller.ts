@@ -325,10 +325,10 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
           },
         },
       }),
-      // Count actual registered students per tenant (not just active enrollments)
+      // Count actual registered students per tenant (excluding deleted accounts)
       prisma.user.groupBy({
         by: ["tenantId"],
-        where: { role: "STUDENT", tenantId: { not: null } },
+        where: { role: "STUDENT", tenantId: { not: null }, deletedAt: null },
         _count: { _all: true },
       }),
       // Aggregate review ratings directly from CourseReview per tenant

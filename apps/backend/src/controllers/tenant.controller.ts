@@ -254,8 +254,8 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
       reviewStats, ratingDistribution,
       courseRevenueRows, courseEnrollmentRows, courseQuizRows,
     ] = await Promise.all([
-      prisma.user.count({ where: { tenantId, role: "STUDENT" } }),
-      prisma.user.count({ where: { tenantId, role: "STUDENT", createdAt: { gte: monthStart } } }),
+      prisma.user.count({ where: { tenantId, role: "STUDENT", deletedAt: null } }),
+      prisma.user.count({ where: { tenantId, role: "STUDENT", createdAt: { gte: monthStart }, deletedAt: null } }),
       prisma.course.count({ where: { tenantId, deletedAt: null } }),
       prisma.enrollment.count({ where: { tenantId, status: "ACTIVE", student: { role: "STUDENT" } } }),
       prisma.paymentReceipt.aggregate({ where: { tenantId, status: "APPROVED" }, _sum: { amount: true } }),
