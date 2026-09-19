@@ -248,7 +248,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         token: accessToken,
         refreshToken,
         subdomain: resolvedSubdomain,
-        handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
+        handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName, resolvedSubdomain),
       });
     }
 
@@ -437,7 +437,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       subdomain: user.tenant?.subdomain,
       firstName: user.firstName,
       isSuspended: user.isSuspended,
-      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
+      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName, user.tenant?.subdomain),
     });
   } catch (error) {
     next(error);
@@ -531,7 +531,7 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
       subdomain: user.tenant?.subdomain,
       firstName: user.firstName,
       isSuspended: user.isSuspended,
-      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
+      handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName, user.tenant?.subdomain),
     });
   } catch (error) {
     next(error);

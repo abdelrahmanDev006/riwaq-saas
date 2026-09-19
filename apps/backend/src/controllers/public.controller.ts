@@ -150,36 +150,54 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         id: true,
         name: true,
         subdomain: true,
-        courses: {
-          where: { id: courseId, isPublished: true },
+      },
+    });
+
+    if (!tenant) {
+      res.status(404).json({ error: "Tenant not found" });
+      return;
+    }
+
+    const isStaff =
+      !!req.user &&
+      (req.user.role === "SUPER_ADMIN" ||
+        ((req.user.role === "TENANT_ADMIN" || req.user.role === "INSTRUCTOR") &&
+          req.user.tenantId === tenant.id));
+
+    const course = await prisma.course.findFirst({
+      where: {
+        id: courseId,
+        tenantId: tenant.id,
+        deletedAt: null,
+        ...(isStaff ? {} : { isPublished: true }),
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        thumbnailUrl: true,
+        price: true,
+        isPublished: true,
+        ratingAvg: true,
+        ratingCount: true,
+        modules: {
+          where: { deletedAt: null },
+          orderBy: { order: "asc" },
           select: {
             id: true,
             title: true,
-            description: true,
-            thumbnailUrl: true,
-            price: true,
-            ratingAvg: true,
-            ratingCount: true,
-            modules: {
+            order: true,
+            lessons: {
               where: { deletedAt: null },
               orderBy: { order: "asc" },
               select: {
                 id: true,
                 title: true,
+                description: true,
+                isFreePreview: true,
+                price: true,
+                isAvailableIndividually: true,
                 order: true,
-                lessons: {
-                  where: { deletedAt: null },
-                  orderBy: { order: "asc" },
-                  select: {
-                    id: true,
-                    title: true,
-                    description: true,
-                    isFreePreview: true,
-                    price: true,
-                    isAvailableIndividually: true,
-                    order: true,
-                  },
-                },
               },
             },
           },
@@ -187,14 +205,13 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
       },
     });
 
-    if (!tenant || tenant.courses.length === 0) {
+    if (!course) {
       res.status(404).json({ error: "Course not found" });
       return;
     }
 
-    const [rawCourse] = tenant.courses;
-    const { ratingAvg, ratingCount, ...courseRest } = rawCourse;
-    const course = {
+    const { ratingAvg, ratingCount, ...courseRest } = course;
+    const formattedCourse = {
       ...courseRest,
       avgRating: ratingCount > 0 ? Number(ratingAvg) : null,
       ratingCount,
@@ -205,7 +222,7 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         name: tenant.name,
         subdomain: tenant.subdomain,
       },
-      course,
+      course: formattedCourse,
     });
   } catch (error) {
     next(error);
@@ -226,35 +243,50 @@ export const getPublicCourseReviews = async (req: Request, res: Response, next: 
       where: { subdomain, status: "ACTIVE" },
       select: {
         id: true,
-        courses: {
-          where: { id: courseId, isPublished: true },
+      },
+    });
+
+    if (!tenant) {
+      res.status(404).json({ error: "Course not found" });
+      return;
+    }
+
+    const isStaff =
+      !!req.user &&
+      (req.user.role === "SUPER_ADMIN" ||
+        ((req.user.role === "TENANT_ADMIN" || req.user.role === "INSTRUCTOR") &&
+          req.user.tenantId === tenant.id));
+
+    const course = await prisma.course.findFirst({
+      where: {
+        id: courseId,
+        tenantId: tenant.id,
+        deletedAt: null,
+        ...(isStaff ? {} : { isPublished: true }),
+      },
+      select: {
+        id: true,
+        title: true,
+        ratingAvg: true,
+        ratingCount: true,
+        reviews: {
+          orderBy: { createdAt: "desc" },
+          take: 50,
           select: {
             id: true,
-            title: true,
-            ratingAvg: true,
-            ratingCount: true,
-            reviews: {
-              orderBy: { createdAt: "desc" },
-              take: 50,
-              select: {
-                id: true,
-                rating: true,
-                comment: true,
-                studentName: true,
-                createdAt: true,
-              },
-            },
+            rating: true,
+            comment: true,
+            studentName: true,
+            createdAt: true,
           },
         },
       },
     });
 
-    if (!tenant || tenant.courses.length === 0) {
+    if (!course) {
       res.status(404).json({ error: "Course not found" });
       return;
     }
-
-    const [course] = tenant.courses;
 
     const reviews = course.reviews.map((r) => ({
       id: r.id,

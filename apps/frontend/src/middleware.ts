@@ -10,6 +10,7 @@ export const config = {
 const ROOT_PATHS = new Set([
   "",
   "admin",
+  "dashboard",
   "login",
   "register",
   "pricing",

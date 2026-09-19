@@ -21,6 +21,7 @@ type PublicCourseResponse = {
     description: string | null;
     thumbnailUrl: string | null;
     price: number | string;
+    isPublished?: boolean;
     avgRating?: number | null;
     ratingCount?: number;
     modules: CourseModule[];
@@ -208,6 +209,13 @@ export default async function CourseDetailsPage({
       <div className="relative z-20">
         <TenantHeader tenantName={tenant.name} />
       </div>
+
+      {course.isPublished === false && (
+        <div className="bg-amber-500/10 border-b border-amber-500/20 text-amber-800 dark:text-amber-300 py-2.5 px-4 text-center text-xs font-bold flex items-center justify-center gap-2 relative z-20">
+          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+          <span>وضع المعاينة الخاصة (طاقم التدريس) — هذا الكورس مسودة قيد الإعداد وغير منشور للطلاب حتى الآن.</span>
+        </div>
+      )}
 
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-16 space-y-8 relative z-10">
         
