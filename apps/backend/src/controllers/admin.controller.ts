@@ -1108,6 +1108,7 @@ export const getAllPlatformPayments = async (req: Request, res: Response, next: 
         include: {
           student: { select: { id: true, firstName: true, lastName: true, email: true } },
           course: { select: { id: true, title: true, price: true } },
+          lesson: { select: { id: true, title: true, price: true } },
           tenant: { select: { id: true, name: true, subdomain: true } },
         },
       }),
@@ -1152,8 +1153,40 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
         });
       }
 
-      if (status !== "APPROVED" || !receipt.courseId) {
-        return { receipt, enrollment: null };
+      if (status !== "APPROVED") {
+        return { receipt, enrollment: null, lessonEnrollment: null };
+      }
+
+      if (receipt.lessonId) {
+        const lesson = await tx.lesson.findFirst({
+          where: { id: receipt.lessonId, tenantId: receipt.tenantId },
+          select: { id: true },
+        });
+
+        if (!lesson) {
+          throw new Error("Lesson not found or does not belong to the receipt tenant");
+        }
+
+        const lessonEnrollment = await tx.lessonEnrollment.upsert({
+          where: {
+            studentId_lessonId: {
+              studentId: receipt.studentId,
+              lessonId: receipt.lessonId,
+            },
+          },
+          update: {},
+          create: {
+            studentId: receipt.studentId,
+            lessonId: receipt.lessonId,
+            tenantId: receipt.tenantId,
+          },
+        });
+
+        return { receipt, enrollment: null, lessonEnrollment };
+      }
+
+      if (!receipt.courseId) {
+        return { receipt, enrollment: null, lessonEnrollment: null };
       }
 
       const course = await tx.course.findFirst({
@@ -1181,7 +1214,7 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
         },
       });
 
-      return { receipt, enrollment };
+      return { receipt, enrollment, lessonEnrollment: null };
     });
 
     if (!result) {
@@ -1193,8 +1226,10 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       receiptId: result.receipt.id,
       studentId: result.receipt.studentId,
       courseId: result.receipt.courseId,
+      lessonId: result.receipt.lessonId,
       newStatus: status,
       enrollmentId: result.enrollment?.id ?? null,
+      lessonEnrollmentId: (result as any).lessonEnrollment?.id ?? null,
     });
 
     res.json({
@@ -1202,7 +1237,10 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       ...result,
     });
   } catch (error: any) {
-    if (error.message === "Course is not published or does not belong to the receipt tenant") {
+    if (
+      error.message === "Course is not published or does not belong to the receipt tenant" ||
+      error.message === "Lesson not found or does not belong to the receipt tenant"
+    ) {
       res.status(400).json({ error: error.message });
       return;
     }

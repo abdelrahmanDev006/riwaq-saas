@@ -175,6 +175,8 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
                     title: true,
                     description: true,
                     isFreePreview: true,
+                    price: true,
+                    isAvailableIndividually: true,
                     order: true,
                   },
                 },

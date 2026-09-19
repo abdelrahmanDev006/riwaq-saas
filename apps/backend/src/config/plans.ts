@@ -8,6 +8,7 @@ export interface PlanLimit {
   allowAdvancedAnalytics: boolean;
   allowRefunds: boolean;
   allowYouTubeVideos: boolean;
+  allowPerLessonSales: boolean;
 }
 
 export const planHierarchy: Record<string, number> = {
@@ -28,6 +29,7 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
     allowAdvancedAnalytics: false,
     allowRefunds: false,
     allowYouTubeVideos: false,
+    allowPerLessonSales: false,
   },
   BASIC: {
     maxCourses: 3,
@@ -39,6 +41,7 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
     allowAdvancedAnalytics: false,
     allowRefunds: true,
     allowYouTubeVideos: false,
+    allowPerLessonSales: false,
   },
   PRO: {
     maxCourses: 10,
@@ -50,6 +53,7 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
     allowAdvancedAnalytics: false,
     allowRefunds: true,
     allowYouTubeVideos: false,
+    allowPerLessonSales: false,
   },
   ULTRA: {
     maxCourses: 20,
@@ -61,6 +65,7 @@ export const PLAN_LIMITS: Record<string, PlanLimit> = {
     allowAdvancedAnalytics: true,
     allowRefunds: true,
     allowYouTubeVideos: true,
+    allowPerLessonSales: true,
   },
 };
 

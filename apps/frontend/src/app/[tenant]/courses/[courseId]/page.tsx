@@ -251,7 +251,12 @@ export default async function CourseDetailsPage({
             <h2 className="text-xl md:text-2xl font-bold text-foreground">محتوى المحاضرة والدروس</h2>
             <p className="text-sm text-muted mt-1 font-normal">تصفح الوحدات والدروس المتضمنة في هذا الكورس</p>
           </div>
-          <CourseCurriculum courseId={course.id} modules={course.modules} coursePrice={Number(course.price)} />
+          <CourseCurriculum
+            courseId={course.id}
+            courseTitle={course.title}
+            modules={course.modules}
+            coursePrice={Number(course.price)}
+          />
         </div>
 
         <div className="pt-8 border-t border-border-ui">

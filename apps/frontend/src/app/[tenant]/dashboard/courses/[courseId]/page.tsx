@@ -77,6 +77,7 @@ export default function CourseBuilderPage() {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
   }, []);
 
+  const [allowPerLessonSales, setAllowPerLessonSales] = useState<boolean>(false);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<"CONTENT" | "ANALYTICS">("CONTENT");
   
@@ -92,10 +93,16 @@ export default function CourseBuilderPage() {
 
   const fetchCourse = async (id: string) => {
     try {
-      const res = await api.get(`/courses/${id}`);
+      const [res, statsRes] = await Promise.all([
+        api.get(`/courses/${id}`),
+        api.get("/tenant/stats").catch(() => ({ data: null })),
+      ]);
       if (res.data.course) {
         setCourse(res.data.course);
         setModules(res.data.course.modules || []);
+      }
+      if (statsRes?.data?.planLimits?.allowPerLessonSales) {
+        setAllowPerLessonSales(true);
       }
     } catch (error) {
       console.error("Failed to fetch course", error);
@@ -383,6 +390,8 @@ export default function CourseBuilderPage() {
             title: lesson.title,
             description: lesson.description || "",
             isFreePreview: !!lesson.isFreePreview,
+            price: lesson.price !== undefined && lesson.price !== null && lesson.price !== "" ? Number(lesson.price) : null,
+            isAvailableIndividually: !!lesson.isAvailableIndividually,
           });
         }
       }
@@ -769,6 +778,72 @@ export default function CourseBuilderPage() {
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
+                        </div>
+
+                        {/* Per-Lesson Sale (ULTRA Feature) */}
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          {allowPerLessonSales ? (
+                            <div className="flex flex-wrap items-center gap-3 bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/20 px-3.5 py-1.5 rounded-xl">
+                              <label className="flex items-center gap-2 cursor-pointer text-xs font-black text-foreground select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={!!lesson.isAvailableIndividually}
+                                  onChange={(e) => {
+                                    const newModules = [...modules];
+                                    newModules[index].lessons[lIndex].isAvailableIndividually = e.target.checked;
+                                    if (!e.target.checked) {
+                                      newModules[index].lessons[lIndex].price = null;
+                                    } else if (!newModules[index].lessons[lIndex].price) {
+                                      newModules[index].lessons[lIndex].price = 50;
+                                    }
+                                    setModules(newModules);
+                                  }}
+                                  className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer accent-purple-600"
+                                />
+                                <span className={lesson.isAvailableIndividually ? "text-purple-700 dark:text-purple-300 font-black" : "text-muted"}>
+                                  إتاحة بيع الحصة بشكل منفصل
+                                </span>
+                              </label>
+
+                              {lesson.isAvailableIndividually && (
+                                <div className="flex items-center gap-1.5 ms-auto sm:ms-0">
+                                  <span className="text-[11px] font-bold text-muted">سعر الحصة:</span>
+                                  <div className="relative flex items-center">
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      step="1"
+                                      dir="ltr"
+                                      value={lesson.price ?? ""}
+                                      onChange={(e) => {
+                                        const newModules = [...modules];
+                                        const val = e.target.value === "" ? null : Number(e.target.value);
+                                        newModules[index].lessons[lIndex].price = val;
+                                        setModules(newModules);
+                                      }}
+                                      className="w-20 px-2 py-1 text-xs font-black font-mono text-foreground bg-surface border border-border-ui rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                                      placeholder="0"
+                                    />
+                                    <span className="text-[10px] font-black text-muted me-1.5 ms-1">ج.م</span>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/15 text-[11px] text-muted">
+                              <Sparkles className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                              <span>بيع الحصة بشكل منفصل</span>
+                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                                باقة Ultra
+                              </span>
+                              <Link
+                                href={`/${tenant}/dashboard/subscription#plans`}
+                                className="text-[10px] font-bold text-purple-600 hover:text-purple-700 dark:text-purple-400 underline ms-0.5"
+                              >
+                                ترقية
+                              </Link>
+                            </div>
+                          )}
                         </div>
 
                         {/* Middle Row: Description */}

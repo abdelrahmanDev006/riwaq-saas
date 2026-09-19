@@ -4,11 +4,12 @@ import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { X } from "lucide-react";
+import { X, Lock, Sparkles, CheckCircle2, ShoppingBag, ArrowRight } from "lucide-react";
 import api from "@/lib/api";
 import StudentLessonInteractions from "./StudentLessonInteractions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import SecureVideoPlayer from "@/components/SecureVideoPlayer";
+import LessonCheckoutModal from "@/components/LessonCheckoutModal";
 
 type StreamState = "LOADING" | "AUTHORIZED" | "DENIED" | "NO_VIDEO" | "SUSPENDED" | "ACADEMY_EXPIRED" | "ERROR";
 
@@ -20,6 +21,16 @@ export default function LessonViewerPage() {
   const [course, setCourse] = useState<any>(null);
   const [currentLessonId, setCurrentLessonId] = useState<string>("");
   const [courseId, setCourseId] = useState<string>("");
+
+  // Paywall & Modular lesson checkout state
+  const [paywallData, setPaywallData] = useState<{
+    isAvailableIndividually?: boolean;
+    lessonPrice?: number | null;
+    coursePrice?: number | null;
+    courseId?: string;
+    lessonTitle?: string;
+  } | null>(null);
+  const [isLessonCheckoutOpen, setIsLessonCheckoutOpen] = useState(false);
 
   // Real Dynamic Progress Tracking State
   const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
@@ -33,97 +44,100 @@ export default function LessonViewerPage() {
   const [ratingSubmitted, setRatingSubmitted] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    const initViewer = async () => {
-      try {
-        const resolvedCourseId = typeof params.courseId === "string" ? params.courseId : "";
-        const resolvedLessonId = typeof params.lessonId === "string" ? params.lessonId : "";
+  const initViewer = useCallback(async () => {
+    try {
+      const resolvedCourseId = typeof params.courseId === "string" ? params.courseId : "";
+      const resolvedLessonId = typeof params.lessonId === "string" ? params.lessonId : "";
 
-        if (!resolvedCourseId || !resolvedLessonId) {
-          setStreamState("ERROR");
-          return;
-        }
-
-        setCurrentLessonId(resolvedLessonId);
-        setCourseId(resolvedCourseId);
-
-        // Independent data is fetched in parallel:
-        // progress, profile (watermark), curriculum and the secure stream URL.
-        const [progressRes, meRes, courseRes, streamRes] = await Promise.allSettled([
-          api.get(`/progress/courses/${resolvedCourseId}`),
-          api.get("/auth/me"),
-          api.get(`/courses/${resolvedCourseId}`),
-          api.get(`/lessons/${resolvedLessonId}/stream-url`),
-        ]);
-
-        if (meRes.status === "fulfilled" && meRes.value.data?.user) {
-          setUserProfile(meRes.value.data.user);
-          // Load user-scoped saved rating if present
-          try {
-            const currentUid = meRes.value.data.user.id;
-            const savedRating = localStorage.getItem(`riwaq_rating_${currentUid}_${resolvedCourseId}`);
-            if (savedRating) {
-              const parsed = JSON.parse(savedRating);
-              setUserRating(parsed.rating || 5);
-              setReviewComment(parsed.comment || "");
-              setRatingSubmitted(true);
-            }
-          } catch {
-            // Ignore rating parse error
-          }
-        }
-
-        // Server is the sole authority for lesson progress. Never merge with stale
-        // local storage from previous sessions or accounts.
-        if (progressRes.status === "fulfilled" && progressRes.value.data?.progress) {
-          const serverCompleted: string[] = progressRes.value.data.progress
-            .filter((p: any) => p.completed)
-            .map((p: any) => p.lessonId);
-          setCompletedLessonIds(serverCompleted);
-        }
-
-        if (courseRes.status === "fulfilled" && courseRes.value.data?.course) {
-          setCourse(courseRes.value.data.course);
-          setCurriculum(courseRes.value.data.course.modules || []);
-        } else {
-          // Fallback: load the course from the student course list.
-          try {
-            const coursesRes = await api.get("/courses");
-            const currentCourse = coursesRes.data?.courses?.find((c: any) => c.id === resolvedCourseId) || coursesRes.data?.courses?.[0];
-            if (currentCourse) {
-              setCourse(currentCourse);
-              setCurriculum(currentCourse.modules || []);
-            }
-          } catch {
-            // Ignore: header still renders with the course id only.
-          }
-        }
-
-        if (streamRes.status === "fulfilled") {
-          setVideoUrl(streamRes.value.data.streamUrl);
-          setStreamState("AUTHORIZED");
-        } else {
-          const err: any = streamRes.reason;
-          if (err?.response?.data?.code === "ACADEMY_SUBSCRIPTION_EXPIRED" || err?.response?.data?.isExpired) {
-            setStreamState("ACADEMY_EXPIRED");
-          } else if (err?.response?.data?.isSuspended) {
-            setStreamState("SUSPENDED");
-          } else if (err?.response?.status === 403) {
-            setStreamState("DENIED");
-          } else if (err?.response?.status === 404) {
-            setStreamState("NO_VIDEO");
-          } else {
-            setStreamState("ERROR");
-          }
-        }
-      } catch (error) {
+      if (!resolvedCourseId || !resolvedLessonId) {
         setStreamState("ERROR");
-        console.error("Initialization failed", error);
+        return;
       }
-    };
 
-    initViewer();
+      setCurrentLessonId(resolvedLessonId);
+      setCourseId(resolvedCourseId);
+
+      // Independent data is fetched in parallel:
+      // progress, profile (watermark), curriculum and the secure stream URL.
+      const [progressRes, meRes, courseRes, streamRes] = await Promise.allSettled([
+        api.get(`/progress/courses/${resolvedCourseId}`),
+        api.get("/auth/me"),
+        api.get(`/courses/${resolvedCourseId}`),
+        api.get(`/lessons/${resolvedLessonId}/stream-url`),
+      ]);
+
+      if (meRes.status === "fulfilled" && meRes.value.data?.user) {
+        setUserProfile(meRes.value.data.user);
+        // Load user-scoped saved rating if present
+        try {
+          const currentUid = meRes.value.data.user.id;
+          const savedRating = localStorage.getItem(`riwaq_rating_${currentUid}_${resolvedCourseId}`);
+          if (savedRating) {
+            const parsed = JSON.parse(savedRating);
+            setUserRating(parsed.rating || 5);
+            setReviewComment(parsed.comment || "");
+            setRatingSubmitted(true);
+          }
+        } catch {
+          // Ignore rating parse error
+        }
+      }
+
+      // Server is the sole authority for lesson progress. Never merge with stale
+      // local storage from previous sessions or accounts.
+      if (progressRes.status === "fulfilled" && progressRes.value.data?.progress) {
+        const serverCompleted: string[] = progressRes.value.data.progress
+          .filter((p: any) => p.completed)
+          .map((p: any) => p.lessonId);
+        setCompletedLessonIds(serverCompleted);
+      }
+
+      if (courseRes.status === "fulfilled" && courseRes.value.data?.course) {
+        setCourse(courseRes.value.data.course);
+        setCurriculum(courseRes.value.data.course.modules || []);
+      } else {
+        // Fallback: load the course from the student course list.
+        try {
+          const coursesRes = await api.get("/courses");
+          const currentCourse = coursesRes.data?.courses?.find((c: any) => c.id === resolvedCourseId) || coursesRes.data?.courses?.[0];
+          if (currentCourse) {
+            setCourse(currentCourse);
+            setCurriculum(currentCourse.modules || []);
+          }
+        } catch {
+          // Ignore: header still renders with the course id only.
+        }
+      }
+
+      if (streamRes.status === "fulfilled") {
+        setVideoUrl(streamRes.value.data.streamUrl);
+        setStreamState("AUTHORIZED");
+      } else {
+        const err: any = streamRes.reason;
+        if (err?.response?.data?.code === "ACADEMY_SUBSCRIPTION_EXPIRED" || err?.response?.data?.isExpired) {
+          setStreamState("ACADEMY_EXPIRED");
+        } else if (err?.response?.data?.isSuspended) {
+          setStreamState("SUSPENDED");
+        } else if (err?.response?.status === 403) {
+          setStreamState("DENIED");
+          if (err?.response?.data) {
+            setPaywallData(err.response.data);
+          }
+        } else if (err?.response?.status === 404) {
+          setStreamState("NO_VIDEO");
+        } else {
+          setStreamState("ERROR");
+        }
+      }
+    } catch (error) {
+      setStreamState("ERROR");
+      console.error("Initialization failed", error);
+    }
   }, [params]);
+
+  useEffect(() => {
+    initViewer();
+  }, [initViewer]);
 
   // Calculate Progress Stats
   const allLessons = curriculum.flatMap((m: any) => m.lessons || []);
@@ -275,16 +289,103 @@ export default function LessonViewerPage() {
           )}
 
           {streamState === "DENIED" && (
-             <div className="w-full max-w-2xl glass-card rounded-[3rem] p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8">
-                <div className="absolute inset-0 bg-danger-500/5 mix-blend-overlay pointer-events-none"></div>
-                <div className="w-24 h-24 bg-danger-500/10 text-danger-500 rounded-full flex items-center justify-center mb-8 border border-danger-500/20 shadow-inner group-hover:scale-110 transition-transform duration-500">
-                  <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+            <div className="w-full max-w-2xl glass-card rounded-[2.5rem] p-8 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8 border border-border-ui/60">
+              <div className="absolute inset-0 bg-primary-500/5 mix-blend-overlay pointer-events-none"></div>
+              <div className="w-20 h-20 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-3xl flex items-center justify-center mb-6 border border-amber-500/20 shadow-inner group-hover:scale-105 transition-transform duration-500">
+                <Lock className="w-10 h-10" />
+              </div>
+              <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight relative z-10">
+                هذا المحتوى مقفل يتطلب الاشتراك
+              </h2>
+              <p className="text-muted font-medium mt-3 max-w-lg leading-relaxed text-sm relative z-10">
+                {paywallData?.isAvailableIndividually && paywallData?.lessonPrice
+                  ? "يمكنك الآن إما شراء هذه الحصة بشكل منفرد لمشاهدتها فوراً، أو الاشتراك في الكورس بالكامل للوصول لكافة المحاضرات والميزات."
+                  : "عذراً، يتطلب فتح هذا الدرس الاشتراك في الكورس الكامل. انضم الآن للوصول لكافة المحاضرات والمواد التعليمية."}
+              </p>
+
+              {/* Paywall Options */}
+              {paywallData?.isAvailableIndividually && paywallData?.lessonPrice ? (
+                <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8 relative z-10">
+                  {/* Option 1: Buy this lesson */}
+                  <div className="flex flex-col justify-between p-5 rounded-2xl bg-surface border-2 border-primary-500/30 hover:border-primary-500 transition-all text-start relative group/card">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20">
+                          حصة منفردة
+                        </span>
+                        <ShoppingBag className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                      </div>
+                      <h3 className="text-base font-bold text-foreground">
+                        {paywallData.lessonTitle || "هذه الحصة"}
+                      </h3>
+                      <p className="text-xs text-muted leading-relaxed">
+                        وصول كامل وفوري ومباشر لهذه الحصة فقط بكافة مرفقاتها.
+                      </p>
+                      <div className="text-2xl font-black text-primary-600 dark:text-primary-400 pt-2" dir="ltr">
+                        {paywallData.lessonPrice.toLocaleString("en-US")} <span className="text-xs font-bold">EGP</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsLessonCheckoutOpen(true)}
+                      className="mt-5 w-full py-3 px-4 rounded-xl gradient-primary text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>شراء الحصة الآن</span>
+                    </button>
+                  </div>
+
+                  {/* Option 2: Buy Full Course */}
+                  <div className="flex flex-col justify-between p-5 rounded-2xl bg-surface border-2 border-amber-500/30 hover:border-amber-500/60 transition-all text-start relative group/card">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" />
+                          <span>أفضل قيمة</span>
+                        </span>
+                        <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      </div>
+                      <h3 className="text-base font-bold text-foreground">
+                        الكورس بالكامل
+                      </h3>
+                      <p className="text-xs text-muted leading-relaxed">
+                        وصول دائم وشامل لجميع الوحدات والدروس السابقة والقادمة.
+                      </p>
+                      <div className="text-2xl font-black text-foreground pt-2" dir="ltr">
+                        {Number(paywallData.coursePrice ?? course?.price ?? 0).toLocaleString("en-US")} <span className="text-xs font-bold text-muted">EGP</span>
+                      </div>
+                    </div>
+
+                    <Link
+                      href={`/courses/${courseId}`}
+                      className="mt-5 w-full py-3 px-4 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground font-bold text-sm border border-border-ui transition-all flex items-center justify-center gap-2 text-center"
+                    >
+                      <span>الانضمام للكورس</span>
+                      <ArrowRight className="w-4 h-4 rotate-180" />
+                    </Link>
+                  </div>
                 </div>
-                <h2 className="text-4xl font-black text-foreground tracking-tight relative z-10">الوصول مرفوض</h2>
-                <p className="text-muted font-medium mt-4 max-w-md leading-relaxed relative z-10">
-                  عذراً، ليس لديك اشتراك فعال في هذه الدورة. يرجى الانضمام للدورة أو التأكد من إتمام عملية الدفع لتتمكن من مشاهدة المحتوى.
-                </p>
-             </div>
+              ) : (
+                <div className="w-full max-w-md mt-8 relative z-10">
+                  <div className="p-6 rounded-2xl bg-surface border border-border-ui text-center space-y-4">
+                    <div className="text-2xl font-black text-foreground" dir="ltr">
+                      {Number(course?.price ?? paywallData?.coursePrice ?? 0).toLocaleString("en-US")} <span className="text-xs font-bold text-muted">EGP</span>
+                    </div>
+                    <p className="text-xs text-muted">
+                      انضم للكورس الكامل للوصول إلى كافة الدروس والمواد الملحقة والمتابعة مع المعلم.
+                    </p>
+                    <Link
+                      href={`/courses/${courseId}`}
+                      className="w-full py-3.5 px-6 rounded-xl gradient-primary text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>الاشتراك في الكورس بالكامل</span>
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
 
           {streamState === "SUSPENDED" && (
@@ -556,6 +657,23 @@ export default function LessonViewerPage() {
           <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
           <span className="text-sm">{toastMessage}</span>
         </div>
+      )}
+
+      {/* Modular Lesson Checkout Modal */}
+      {isLessonCheckoutOpen && paywallData?.lessonPrice && (
+        <LessonCheckoutModal
+          isOpen={isLessonCheckoutOpen}
+          onClose={() => setIsLessonCheckoutOpen(false)}
+          courseId={courseId}
+          courseTitle={course?.title || ""}
+          lessonId={currentLessonId}
+          lessonTitle={paywallData.lessonTitle || allLessons.find((l: any) => l.id === currentLessonId)?.title || "هذه الحصة"}
+          lessonPrice={paywallData.lessonPrice}
+          onSuccess={() => {
+            setIsLessonCheckoutOpen(false);
+            initViewer();
+          }}
+        />
       )}
     </div>
   );

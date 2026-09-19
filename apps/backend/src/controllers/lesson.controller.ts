@@ -38,8 +38,11 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       where: { id: lessonId, tenantId, deletedAt: null },
       select: {
         id: true,
+        title: true,
         videoUrl: true,
         isFreePreview: true,
+        price: true,
+        isAvailableIndividually: true,
         moduleId: true,
         module: {
           select: {
@@ -90,7 +93,15 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     // Free preview lessons or free courses (price = 0) are accessible to all non-suspended users
     if (!lesson.isFreePreview && !isCourseFree) {
       if (!effectiveUserId || !effectiveRole) {
-        res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
+        res.status(403).json({
+          error: "Access Denied. You do not have an active enrollment for this course or lesson.",
+          code: "ENROLLMENT_REQUIRED",
+          isAvailableIndividually: lesson.isAvailableIndividually,
+          lessonPrice: lesson.price ? Number(lesson.price) : null,
+          coursePrice: lesson.module.course?.price ? Number(lesson.module.course.price) : null,
+          courseId: lesson.module.courseId,
+          lessonTitle: lesson.title,
+        });
         return;
       }
 
@@ -105,8 +116,27 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         });
 
         if (!enrollment) {
-          res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
-          return;
+          const lessonEnrollment = await prisma.lessonEnrollment.findFirst({
+            where: {
+              studentId: effectiveUserId,
+              lessonId,
+              tenantId,
+              status: "ACTIVE",
+            },
+          });
+
+          if (!lessonEnrollment) {
+            res.status(403).json({
+              error: "Access Denied. You do not have an active enrollment for this course or lesson.",
+              code: "ENROLLMENT_REQUIRED",
+              isAvailableIndividually: lesson.isAvailableIndividually,
+              lessonPrice: lesson.price ? Number(lesson.price) : null,
+              coursePrice: lesson.module.course?.price ? Number(lesson.module.course.price) : null,
+              courseId: lesson.module.courseId,
+              lessonTitle: lesson.title,
+            });
+            return;
+          }
         }
       } else if (!["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(effectiveRole)) {
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });

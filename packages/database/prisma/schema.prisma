@@ -143,6 +143,7 @@ model Tenant {
   notifications       Notification[]
   subscriptionPayments SubscriptionPayment[]
   emailJobs           EmailJob[]
+  lessonEnrollments   LessonEnrollment[]
 
   // subdomain is already indexed by its @unique constraint.
 }
@@ -203,6 +204,7 @@ model User {
   assignedTickets SupportTicket[] @relation("AssignedTickets")
   supportMessages SupportMessage[]
   notifications   Notification[]
+  lessonEnrollments LessonEnrollment[]
 
   @@unique([email, tenantId])
   @@index([tenantId])
@@ -318,6 +320,8 @@ model Lesson {
   description   String?  @db.Text
   videoUrl      String?  // S3 Object Key (for generating presigned GET URLs)
   isFreePreview Boolean  @default(false)
+  price         Decimal? @db.Decimal(10, 2)
+  isAvailableIndividually Boolean @default(false)
   order         Int      @default(0)
   // Soft delete: deleting a lesson must not destroy student progress history.
   deletedAt     DateTime?
@@ -334,6 +338,8 @@ model Lesson {
   likes         LessonLike[]
   quiz          Quiz?
   progress      LessonProgress[]
+  lessonEnrollments LessonEnrollment[]
+  payments      PaymentReceipt[]
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -466,6 +472,30 @@ model Enrollment {
   @@index([tenantId, courseId, status, createdAt])
 }
 
+model LessonEnrollment {
+  id          String           @id @default(uuid())
+  status      EnrollmentStatus @default(ACTIVE)
+
+  studentId   String
+  student     User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  lessonId    String
+  lesson      Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  // Strict Tenant Isolation
+  tenantId    String
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([studentId, lessonId])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, studentId, status])
+  @@index([tenantId, lessonId])
+}
+
 model PaymentReceipt {
   id              String        @id @default(uuid())
   amount          Decimal       @db.Decimal(10, 2)
@@ -482,6 +512,9 @@ model PaymentReceipt {
 
   courseId        String?
   course          Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  lessonId        String?
+  lesson          Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
 
   couponId        String?
   coupon          Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
@@ -511,6 +544,7 @@ model PaymentReceipt {
   @@index([status])
   @@index([createdAt])
   @@index([courseId])
+  @@index([lessonId])
   @@index([couponId])
   @@unique([tenantId, idempotencyKey])
   // Paymob identifiers must be unique per tenant: the webhook resolves receipts

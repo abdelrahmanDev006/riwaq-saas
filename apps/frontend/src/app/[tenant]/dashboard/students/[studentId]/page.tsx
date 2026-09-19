@@ -430,7 +430,16 @@ export default function StudentProfilePage() {
                     const imageUrl = resolveStorageUrl(p.receiptImageUrl);
                     return (
                       <tr key={p.id} className="hover:bg-surface-hover/50 transition-colors">
-                        <td className="py-4 px-6 text-xs font-black text-foreground">{p.course?.title || "دورة تعليمية"}</td>
+                        <td className="py-4 px-6">
+                          <div className="space-y-1">
+                            <p className="text-xs font-black text-foreground">{p.course?.title || "دورة تعليمية"}</p>
+                            {p.lesson && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/60">
+                                حصة: {p.lesson.title}
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="py-4 px-6 text-sm font-mono font-black text-primary-700 dark:text-primary-300">
                           {p.amount === null ? (
                             "——"

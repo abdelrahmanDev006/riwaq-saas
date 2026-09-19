@@ -152,6 +152,7 @@ export const getStudentProfile = async (req: Request, res: Response, next: NextF
         where: { studentId, tenantId },
         include: {
           course: { select: { id: true, title: true } },
+          lesson: { select: { id: true, title: true, price: true } },
           coupon: {
             select: {
               id: true,
@@ -300,6 +301,8 @@ export const getStudentProfile = async (req: Request, res: Response, next: NextF
           id: receipt.id,
           courseId: receipt.courseId,
           course: receipt.course,
+          lessonId: receipt.lessonId,
+          lesson: (receipt as any).lesson,
           coupon: receipt.coupon,
           status: receipt.status,
           createdAt: receipt.createdAt,

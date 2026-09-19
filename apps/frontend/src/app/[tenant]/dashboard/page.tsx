@@ -66,6 +66,12 @@ interface PendingEnrollment {
     title: string;
     price: number;
   };
+  lessonId?: string | null;
+  lesson?: {
+    id: string;
+    title: string;
+    price?: number | null;
+  } | null;
   coupon?: {
     code: string;
     discountType: string;
@@ -558,9 +564,32 @@ export default function TeacherDashboardPage() {
                       )}
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-border-ui space-y-1">
-                      <p className="text-[11px] text-slate-500">الكورس المطلوب:</p>
-                      <p className="text-xs font-black text-foreground line-clamp-1">{item.course?.title}</p>
+                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-border-ui space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-slate-500">نوع الطلب:</span>
+                        {item.lesson ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/60">
+                            حصة منفردة
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60">
+                            كورس كامل
+                          </span>
+                        )}
+                      </div>
+
+                      {item.lesson && (
+                        <div>
+                          <p className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">الحصة المطلوبة:</p>
+                          <p className="text-xs font-black text-foreground line-clamp-1">{item.lesson.title}</p>
+                        </div>
+                      )}
+
+                      <div>
+                        <p className="text-[11px] text-slate-500">{item.lesson ? "من كورس:" : "الكورس المطلوب:"}</p>
+                        <p className="text-xs font-black text-foreground line-clamp-1">{item.course?.title}</p>
+                      </div>
+
                       <div className="flex items-center justify-between pt-1 text-xs">
                         <span className="text-slate-500 font-bold">المبلغ المطلوب:</span>
                         <span className="font-black text-blue-600 dark:text-blue-400 font-mono text-sm">
@@ -724,8 +753,13 @@ export default function TeacherDashboardPage() {
             <div className="flex items-center justify-between border-b border-border-ui pb-3">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-blue-600" />
-                <h3 className="text-sm font-black text-foreground">
-                  إيصال تحويل: {(selectedReceipt.student || selectedReceipt.user)?.firstName} {(selectedReceipt.student || selectedReceipt.user)?.lastName}
+                <h3 className="text-sm font-black text-foreground flex items-center gap-2 flex-wrap">
+                  <span>إيصال تحويل: {(selectedReceipt.student || selectedReceipt.user)?.firstName} {(selectedReceipt.student || selectedReceipt.user)?.lastName}</span>
+                  {selectedReceipt.lesson && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/60">
+                      حصة: {selectedReceipt.lesson.title}
+                    </span>
+                  )}
                 </h3>
               </div>
               <button

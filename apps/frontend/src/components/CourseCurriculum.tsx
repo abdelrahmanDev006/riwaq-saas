@@ -3,36 +3,49 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import api, { isAuthenticated } from "@/lib/api";
+import LessonCheckoutModal from "./LessonCheckoutModal";
 
 export default function CourseCurriculum({ 
   courseId, 
+  courseTitle,
   modules,
   coursePrice = 0
 }: { 
   courseId: string; 
+  courseTitle?: string;
   modules: any[];
   coursePrice?: number;
 }) {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isSuspended, setIsSuspended] = useState(false);
+  const [enrolledLessonIds, setEnrolledLessonIds] = useState<string[]>([]);
+  const [selectedLessonForCheckout, setSelectedLessonForCheckout] = useState<{
+    id: string;
+    title: string;
+    price: number;
+  } | null>(null);
+
+  const checkStatus = async () => {
+    if (typeof window !== "undefined" && !isAuthenticated()) {
+      return;
+    }
+    try {
+      const res = await api.get(`/courses/${courseId}/enrollment-status`);
+      if (res.data.isSuspended) {
+        setIsSuspended(true);
+        setIsEnrolled(false);
+      } else if (res.data.isEnrolled) {
+        setIsEnrolled(true);
+      }
+      if (Array.isArray(res.data.enrolledLessonIds)) {
+        setEnrolledLessonIds(res.data.enrolledLessonIds);
+      }
+    } catch (err) {
+      console.error("Failed to check enrollment status in curriculum", err);
+    }
+  };
 
   useEffect(() => {
-    const checkStatus = async () => {
-      if (typeof window !== "undefined" && !isAuthenticated()) {
-        return;
-      }
-      try {
-        const res = await api.get(`/courses/${courseId}/enrollment-status`);
-        if (res.data.isSuspended) {
-          setIsSuspended(true);
-          setIsEnrolled(false);
-        } else if (res.data.isEnrolled) {
-          setIsEnrolled(true);
-        }
-      } catch (err) {
-        console.error("Failed to check enrollment status in curriculum", err);
-      }
-    };
     checkStatus();
   }, [courseId]);
 
@@ -68,11 +81,12 @@ export default function CourseCurriculum({
                 {mod.lessons && mod.lessons.length > 0 ? (
                   mod.lessons.map((lesson: any) => {
                     globalLessonCounter += 1;
-                    const canAccess = !isSuspended && (isEnrolled || lesson.isFreePreview || Number(coursePrice) === 0);
+                    const isLessonEnrolled = enrolledLessonIds.includes(lesson.id);
+                    const canAccess = !isSuspended && (isEnrolled || isLessonEnrolled || lesson.isFreePreview || Number(coursePrice) === 0);
                     const formattedIndex = String(globalLessonCounter).padStart(2, '0');
 
                     const content = (
-                      <div className={`group flex flex-col sm:flex-row sm:items-center justify-between p-4 md:p-5 rounded-xl border transition-colors ${canAccess ? 'border-border-ui bg-surface hover:border-primary-500 cursor-pointer' : 'bg-surface-hover/50 border-border-ui/60 opacity-70'}`}>
+                      <div className={`group flex flex-col sm:flex-row sm:items-center justify-between p-4 md:p-5 rounded-xl border transition-colors ${canAccess ? 'border-border-ui bg-surface hover:border-primary-500 cursor-pointer' : 'bg-surface-hover/50 border-border-ui/60 opacity-90'}`}>
                         <div className="flex items-center gap-4 md:gap-5">
                           <span className={`text-xs font-bold w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${canAccess ? 'bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20' : 'bg-surface text-muted border border-border-ui'}`}>
                             {formattedIndex}
@@ -85,7 +99,7 @@ export default function CourseCurriculum({
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                               </svg>
 
-                              <span className={`font-bold text-sm md:text-base transition-colors ${canAccess ? 'text-foreground group-hover:text-primary-600 dark:group-hover:text-primary-400' : 'text-muted'}`}>
+                              <span className={`font-bold text-sm md:text-base transition-colors ${canAccess ? 'text-foreground group-hover:text-primary-600 dark:group-hover:text-primary-400' : 'text-foreground'}`}>
                                 {lesson.title}
                               </span>
                             </div>
@@ -93,6 +107,18 @@ export default function CourseCurriculum({
                             {lesson.isFreePreview && !isEnrolled && (
                               <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 w-fit">
                                 مجاني 
+                              </span>
+                            )}
+
+                            {isLessonEnrolled && !isEnrolled && (
+                              <span className="text-[10px] font-black text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2.5 py-0.5 rounded-full border border-purple-200 dark:border-purple-800 w-fit">
+                                تم شراء الحصة ✓
+                              </span>
+                            )}
+
+                            {!canAccess && lesson.isAvailableIndividually && lesson.price && (
+                              <span className="text-[10px] font-black text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30 px-2 py-0.5 rounded-md border border-purple-200 dark:border-purple-800/50 w-fit font-mono" dir="ltr">
+                                {lesson.price} ج.م
                               </span>
                             )}
                           </div>
@@ -104,6 +130,25 @@ export default function CourseCurriculum({
                               <span>شاهد الدرس</span>
                               <svg className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
                             </span>
+                          ) : lesson.isAvailableIndividually && lesson.price && Number(lesson.price) > 0 ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setSelectedLessonForCheckout({
+                                  id: lesson.id,
+                                  title: lesson.title,
+                                  price: Number(lesson.price),
+                                });
+                              }}
+                              className="text-xs font-black bg-purple-600 hover:bg-purple-700 text-white px-3.5 py-2 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] cursor-pointer"
+                            >
+                              <span>شراء الحصة</span>
+                              <span className="font-mono bg-purple-700 px-1.5 py-0.5 rounded text-[11px]" dir="ltr">
+                                {lesson.price} ج.م
+                              </span>
+                            </button>
                           ) : (
                             <div className="flex items-center justify-center sm:justify-start gap-1.5 text-muted text-xs font-medium bg-surface-hover px-3.5 py-2 rounded-xl border border-border-ui w-full sm:w-auto min-h-[44px]">
                               <svg className="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
@@ -139,6 +184,21 @@ export default function CourseCurriculum({
           <h3 className="text-base font-bold text-foreground">جاري إعداد المنهج</h3>
           <p className="text-muted font-medium text-xs mt-1">المعلم يقوم بإعداد الدروس حالياً، يرجى العودة لاحقاً.</p>
         </div>
+      )}
+
+      {selectedLessonForCheckout && (
+        <LessonCheckoutModal
+          isOpen={!!selectedLessonForCheckout}
+          onClose={() => setSelectedLessonForCheckout(null)}
+          courseId={courseId}
+          courseTitle={courseTitle}
+          lessonId={selectedLessonForCheckout.id}
+          lessonTitle={selectedLessonForCheckout.title}
+          lessonPrice={selectedLessonForCheckout.price}
+          onSuccess={() => {
+            checkStatus();
+          }}
+        />
       )}
     </div>
   );
