@@ -216,4 +216,95 @@ describeLearning("Learning Domain Hardening", () => {
     assert.equal(dbRecord?.completed, true);
     assert.ok(dbRecord?.completedAt);
   });
+
+  it("SEQUENTIAL LOCK: student cannot stream next lesson until previous quiz is solved, while instructor bypasses", async () => {
+    await resetDatabase();
+    const seed = await seedTestData();
+
+    // Enable sequential quiz lock on course
+    await prisma.course.update({
+      where: { id: seed.courseA.id },
+      data: { requireQuizToUnlockNextLesson: true },
+    });
+
+    // Ensure lesson 1 has order: 1 and a video
+    await prisma.lesson.update({
+      where: { id: seed.lessonA.id },
+      data: { order: 1, videoUrl: `tenants/${seed.tenantA.id}/courses/${seed.courseA.id}/lesson1.mp4` },
+    });
+
+    // Create quiz on lesson 1
+    const quiz1 = await prisma.quiz.create({
+      data: {
+        lessonId: seed.lessonA.id,
+        tenantId: seed.tenantA.id,
+        title: "اختبار الدرس الأول",
+      },
+    });
+
+    // Create lesson 2 (order: 2) in the same module
+    const lesson2 = await prisma.lesson.create({
+      data: {
+        title: "الدرس الثاني",
+        order: 2,
+        videoUrl: `tenants/${seed.tenantA.id}/courses/${seed.courseA.id}/lesson2.mp4`,
+        moduleId: seed.moduleA.id,
+        tenantId: seed.tenantA.id,
+      },
+    });
+
+    // Enroll student in the course
+    await prisma.enrollment.create({
+      data: {
+        studentId: seed.studentA.id,
+        courseId: seed.courseA.id,
+        tenantId: seed.tenantA.id,
+        status: "ACTIVE",
+      },
+    });
+
+    const studentAgent = createAgent();
+    await login(studentAgent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
+
+    // 1. Student can stream lesson 1 (first lesson is never locked by a preceding quiz)
+    const streamL1 = await studentAgent
+      .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(streamL1.status, 200);
+
+    // 2. Student tries to stream lesson 2 without having solved quiz 1 -> MUST be blocked
+    const streamL2Blocked = await studentAgent
+      .get(`/api/v1/lessons/${lesson2.id}/stream-url`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(streamL2Blocked.status, 403);
+    assert.equal(streamL2Blocked.body.code, "PREVIOUS_QUIZ_REQUIRED");
+    assert.equal(streamL2Blocked.body.requiredLessonId, seed.lessonA.id);
+    assert.equal(streamL2Blocked.body.requiredQuizId, quiz1.id);
+
+    // 3. Instructor/staff previews lesson 2 -> MUST be allowed without taking quiz
+    const instructorAgent = createAgent();
+    await login(instructorAgent, seed.instructorA.email, seed.instructorA.password, seed.tenantA.subdomain);
+    const streamL2Staff = await instructorAgent
+      .get(`/api/v1/lessons/${lesson2.id}/stream-url`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(streamL2Staff.status, 200);
+
+    // 4. Student solves quiz 1
+    await prisma.quizResult.create({
+      data: {
+        quizId: quiz1.id,
+        studentId: seed.studentA.id,
+        tenantId: seed.tenantA.id,
+        score: 85,
+        passed: true,
+      },
+    });
+
+    // 5. Student streams lesson 2 -> NOW UNLOCKED!
+    const streamL2Unlocked = await studentAgent
+      .get(`/api/v1/lessons/${lesson2.id}/stream-url`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(streamL2Unlocked.status, 200);
+  });
 });
+

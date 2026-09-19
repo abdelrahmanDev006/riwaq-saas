@@ -300,6 +300,11 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("riwaq_theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}`,
+          }}
+        />
       </head>
       <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
         <ThemeProvider defaultTheme="light">

@@ -259,6 +259,7 @@ model Course {
   thumbnailUrl String?  // Direct S3/R2 reference
   price        Decimal  @db.Decimal(10, 2)
   isPublished  Boolean  @default(false)
+  requireQuizToUnlockNextLesson Boolean @default(false)
   // Soft delete: preserves enrollments, progress, quiz results and payment
   // attribution. Deleted courses are filtered out of every read path.
   deletedAt    DateTime?

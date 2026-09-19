@@ -45,6 +45,7 @@ const courseListSelect = {
   thumbnailUrl: true,
   price: true,
   isPublished: true,
+  requireQuizToUnlockNextLesson: true,
   createdAt: true,
   updatedAt: true,
   modules: {
@@ -61,7 +62,7 @@ const courseListSelect = {
 
 export const createCourse = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { title, description, price, thumbnailUrl } = req.body;
+    const { title, description, price, thumbnailUrl, requireQuizToUnlockNextLesson } = req.body;
     const tenantId = getTenantId(req);
     const parsedPrice = Number(price);
 
@@ -118,6 +119,7 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
         description: isNonEmptyString(description) ? description.trim() : null,
         price: parsedPrice,
         thumbnailUrl: thumbnail,
+        requireQuizToUnlockNextLesson: Boolean(requireQuizToUnlockNextLesson),
         tenantId,
       },
     });
@@ -315,7 +317,7 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
 export const updateCourse = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const courseId = getParam(req, "courseId");
-    const { title, description, price, isPublished, thumbnailUrl } = req.body;
+    const { title, description, price, isPublished, thumbnailUrl, requireQuizToUnlockNextLesson } = req.body;
     const tenantId = getTenantId(req);
 
     if (!tenantId || !courseId) {
@@ -360,6 +362,7 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
           ...(thumbnailUrl !== undefined && { thumbnailUrl: isNonEmptyString(thumbnailUrl) ? thumbnailUrl.trim() : null }),
           ...(parsedPrice !== undefined && { price: parsedPrice }),
           ...(typeof isPublished === "boolean" && { isPublished }),
+          ...(typeof requireQuizToUnlockNextLesson === "boolean" && { requireQuizToUnlockNextLesson }),
         },
       });
     });

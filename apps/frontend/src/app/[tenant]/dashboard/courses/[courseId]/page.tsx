@@ -453,7 +453,8 @@ export default function CourseBuilderPage() {
         title: course.title,
         price: Number(course.price || 0),
         description: course.description || "",
-        thumbnailUrl: course.thumbnailUrl || null
+        thumbnailUrl: course.thumbnailUrl || null,
+        requireQuizToUnlockNextLesson: Boolean(course.requireQuizToUnlockNextLesson),
       });
 
       for (const mod of modules) {
@@ -739,6 +740,59 @@ export default function CourseBuilderPage() {
                     }}
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Sequential Lesson Progression / Quiz Lock Setting */}
+            <div className="pt-5 border-t border-border-ui/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-hover/40 p-4 sm:p-5 rounded-2xl border border-border-ui/80">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
+                  course?.requireQuizToUnlockNextLesson
+                    ? "bg-primary-500/10 border-primary-500/30 text-primary-600 dark:text-primary-400"
+                    : "bg-surface border-border-ui text-muted"
+                }`}>
+                  <FileQuestion className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-black text-foreground">
+                      إلزام حل اختبار كل درس لفتح الدرس التالي (تسلسل دراسي إجباري)
+                    </span>
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20">
+                      اختياري للمعلم
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted leading-relaxed max-w-2xl">
+                    عند التفعيل، لن يتمكن الطالب من فتح أو مشاهدة أي درس لاحق إلا بعد تقديم حل لاختبار الدرس الحالي (إذا كان الدرس يحتوي على اختبار). المعلم والمساعدون مستثنون ويمكنهم المعاينة دائماً.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                <span className={`text-xs font-black ${
+                  course?.requireQuizToUnlockNextLesson ? "text-primary-600 dark:text-primary-400" : "text-muted"
+                }`}>
+                  {course?.requireQuizToUnlockNextLesson ? "مفعل" : "معطل"}
+                </span>
+                <button
+                  type="button"
+                  dir="ltr"
+                  role="switch"
+                  aria-checked={Boolean(course?.requireQuizToUnlockNextLesson)}
+                  onClick={() => setCourse({
+                    ...course,
+                    requireQuizToUnlockNextLesson: !course?.requireQuizToUnlockNextLesson
+                  })}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${
+                    course?.requireQuizToUnlockNextLesson ? "bg-primary-600" : "bg-neutral-300 dark:bg-neutral-700"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                      course?.requireQuizToUnlockNextLesson ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
               </div>
             </div>
           </div>

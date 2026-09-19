@@ -33,6 +33,13 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
 
   useEffect(() => {
     fetchInteractions();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam === "quiz" || tabParam === "comments" || tabParam === "attachments" || tabParam === "overview") {
+        setActiveTab(tabParam);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 

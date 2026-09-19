@@ -47,7 +47,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         module: {
           select: {
             courseId: true,
-            course: { select: { price: true, deletedAt: true } },
+            course: { select: { price: true, deletedAt: true, requireQuizToUnlockNextLesson: true } },
           },
         },
       },
@@ -141,6 +141,64 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       } else if (!["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(effectiveRole)) {
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
         return;
+      }
+    }
+
+    // Sequential quiz enforcement: when enabled, students must complete previous lesson quizzes
+    const isStaff = Boolean(effectiveRole && ["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(effectiveRole));
+    if (lesson.module.course?.requireQuizToUnlockNextLesson && !isStaff) {
+      const allModules = await prisma.module.findMany({
+        where: { courseId: lesson.module.courseId, deletedAt: null },
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+        include: {
+          lessons: {
+            where: { deletedAt: null },
+            orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+            include: {
+              quiz: {
+                select: { id: true, title: true, deletedAt: true },
+              },
+            },
+          },
+        },
+      });
+
+      const flatLessons = allModules.flatMap((m) => m.lessons);
+      const currentIndex = flatLessons.findIndex((l) => l.id === lessonId);
+
+      if (currentIndex > 0) {
+        if (!effectiveUserId) {
+          res.status(403).json({
+            error: "يجب تسجيل الدخول وحل اختبار الدرس السابق لتتمكن من متابعة هذا الدرس.",
+            code: "AUTH_REQUIRED",
+          });
+          return;
+        }
+
+        for (let i = 0; i < currentIndex; i++) {
+          const prevLesson = flatLessons[i];
+          if (prevLesson.quiz && !prevLesson.quiz.deletedAt) {
+            const quizResult = await prisma.quizResult.findFirst({
+              where: {
+                quizId: prevLesson.quiz.id,
+                studentId: effectiveUserId,
+              },
+              select: { id: true },
+            });
+
+            if (!quizResult) {
+              res.status(403).json({
+                error: `يجب حل اختبار الدرس السابق (${prevLesson.title}) أولاً لتتمكن من متابعة هذا الدرس.`,
+                code: "PREVIOUS_QUIZ_REQUIRED",
+                requiredLessonId: prevLesson.id,
+                requiredLessonTitle: prevLesson.title,
+                requiredQuizId: prevLesson.quiz.id,
+                requiredQuizTitle: prevLesson.quiz.title,
+              });
+              return;
+            }
+          }
+        }
       }
     }
 
