@@ -14,7 +14,7 @@ import LessonCommentsModal from "./LessonCommentsModal";
 import QuizBuilderModal from "./QuizBuilderModal";
 import CourseEngagementAnalytics from "./CourseEngagementAnalytics";
 import { uploadVideoMultipart } from "@/lib/multipartUpload";
-import { extractYouTubeVideoId } from "@/components/SecureVideoPlayer";
+import SecureVideoPlayer, { extractYouTubeVideoId } from "@/components/SecureVideoPlayer";
 import {
   FileQuestion,
   MessageSquare,
@@ -24,6 +24,7 @@ import {
   RefreshCw,
   Trash2,
   PlayCircle,
+  Play,
   Plus,
   Layers,
   Link2,
@@ -69,6 +70,22 @@ export default function CourseBuilderPage() {
   const [youTubeModalLesson, setYouTubeModalLesson] = useState<{ moduleId: string; lessonId: string; currentUrl?: string; lessonTitle: string } | null>(null);
   const [youTubeInputUrl, setYouTubeInputUrl] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [previewModal, setPreviewModal] = useState<{
+    isOpen: boolean;
+    lessonId: string;
+    lessonTitle: string;
+    streamUrl: string;
+    loading: boolean;
+    error: string | null;
+  }>({
+    isOpen: false,
+    lessonId: "",
+    lessonTitle: "",
+    streamUrl: "",
+    loading: false,
+    error: null,
+  });
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -76,6 +93,23 @@ export default function CourseBuilderPage() {
   useEffect(() => () => {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
   }, []);
+
+  useEffect(() => {
+    api.get("/auth/me").then(res => {
+      if (res.data?.user) setCurrentUser(res.data.user);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!previewModal.isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPreviewModal(prev => ({ ...prev, isOpen: false, streamUrl: "" }));
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [previewModal.isOpen]);
 
   const [allowPerLessonSales, setAllowPerLessonSales] = useState<boolean>(false);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
@@ -256,6 +290,45 @@ export default function CourseBuilderPage() {
         });
       } else {
         alert(error.response?.data?.error || "تعذر حفظ رابط اليوتيوب.");
+      }
+    }
+  };
+
+  const handleOpenPreview = async (lessonId: string, lessonTitle: string, videoUrl?: string) => {
+    setPreviewModal({
+      isOpen: true,
+      lessonId,
+      lessonTitle,
+      streamUrl: "",
+      loading: true,
+      error: null,
+    });
+
+    try {
+      const res = await api.get(`/lessons/${lessonId}/stream-url`);
+      if (res.data?.streamUrl) {
+        setPreviewModal(prev => ({
+          ...prev,
+          streamUrl: res.data.streamUrl,
+          loading: false,
+        }));
+      } else {
+        throw new Error("لم يتم العثور على رابط بث الفيديو");
+      }
+    } catch (err: any) {
+      console.error("Failed to load stream url for preview", err);
+      if (videoUrl && extractYouTubeVideoId(videoUrl)) {
+        setPreviewModal(prev => ({
+          ...prev,
+          streamUrl: videoUrl,
+          loading: false,
+        }));
+      } else {
+        setPreviewModal(prev => ({
+          ...prev,
+          loading: false,
+          error: err.response?.data?.error || "تعذر تحميل رابط بث الفيديو للمعاينة.",
+        }));
       }
     }
   };
@@ -890,6 +963,16 @@ export default function CourseBuilderPage() {
                                       <div className="flex items-center gap-2 pt-2 border-t border-red-500/10">
                                         <button
                                           type="button"
+                                          onClick={() => handleOpenPreview(lesson.id, lesson.title, lesson.videoUrl)}
+                                          className="px-3.5 py-2 bg-red-600 hover:bg-red-700 active:scale-98 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0"
+                                          title="معاينة الفيديو مباشرة"
+                                        >
+                                          <Play className="w-3.5 h-3.5 fill-current" />
+                                          <span>معاينة الفيديو</span>
+                                        </button>
+
+                                        <button
+                                          type="button"
                                           onClick={() => {
                                             setYouTubeModalLesson({ moduleId: mod.id, lessonId: lesson.id, currentUrl: lesson.videoUrl, lessonTitle: lesson.title });
                                             setYouTubeInputUrl(lesson.videoUrl || "");
@@ -930,6 +1013,16 @@ export default function CourseBuilderPage() {
                                     </div>
 
                                     <div className="flex items-center gap-2 pt-2 border-t border-emerald-500/10">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenPreview(lesson.id, lesson.title, uploadState?.key || lesson.videoUrl)}
+                                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0"
+                                        title="معاينة الفيديو مباشرة"
+                                      >
+                                        <Play className="w-3.5 h-3.5 fill-current" />
+                                        <span>معاينة الفيديو</span>
+                                      </button>
+
                                       <label className="flex-1 py-2 bg-surface hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition-all border border-border-ui flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98">
                                         <RefreshCw className="w-3.5 h-3.5 text-primary-500" />
                                         <span>تغيير الفيديو</span>
@@ -1270,6 +1363,94 @@ export default function CourseBuilderPage() {
                 className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-red-600/20 cursor-pointer"
               >
                 حفظ وتفعيل الفيديو المحمي ️
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Studio Video Quick-Preview Modal */}
+      {previewModal.isOpen && mounted && createPortal(
+        <div 
+          className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setPreviewModal(prev => ({ ...prev, isOpen: false, streamUrl: "" }))}
+        >
+          <div 
+            className="bg-surface w-full max-w-4xl rounded-3xl border border-border-ui shadow-2xl overflow-hidden flex flex-col relative animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-border-ui flex items-center justify-between bg-surface/90">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-primary-600/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
+                  <Play className="w-4 h-4 fill-current" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black text-foreground truncate">
+                      {previewModal.lessonTitle || "معاينة الفيديو"}
+                    </h3>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
+                      معاينة خاصة (طاقم التدريس)
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted truncate">
+                    معاينة فورية مباشرة من لوحة التحكم دون الحاجة لنشر الكورس للطلاب
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewModal(prev => ({ ...prev, isOpen: false, streamUrl: "" }))}
+                className="w-8 h-8 rounded-xl bg-surface-hover text-muted hover:text-foreground flex items-center justify-center transition-colors font-black text-sm cursor-pointer shrink-0 ms-2"
+                title="إغلاق (Esc)"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
+              {previewModal.loading ? (
+                <div className="flex flex-col items-center gap-3 text-white">
+                  <div className="w-10 h-10 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin"></div>
+                  <p className="text-xs font-bold text-neutral-300">جاري تجهيز مشغل الفيديو الآمن...</p>
+                </div>
+              ) : previewModal.error ? (
+                <div className="p-6 text-center space-y-3 max-w-md">
+                  <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-500 mx-auto flex items-center justify-center">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <p className="text-xs font-bold text-rose-400">{previewModal.error}</p>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenPreview(previewModal.lessonId, previewModal.lessonTitle)}
+                    className="px-4 py-2 bg-surface hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold border border-border-ui transition-all cursor-pointer"
+                  >
+                    إعادة المحاولة
+                  </button>
+                </div>
+              ) : previewModal.streamUrl ? (
+                <SecureVideoPlayer
+                  src={previewModal.streamUrl}
+                  studentName={currentUser ? `${currentUser.firstName} ${currentUser.lastName || ""}` : "طاقم التدريس"}
+                  studentEmail={currentUser?.email || "معاينة خاصة"}
+                  studentPhone={currentUser?.phone || ""}
+                />
+              ) : null}
+            </div>
+
+            <div className="px-5 py-3 border-t border-border-ui bg-surface-hover/30 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-muted text-[11px]">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>مشغل فيديو رِواق المشفر والمحمي ضد التحميل المباشر</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewModal(prev => ({ ...prev, isOpen: false, streamUrl: "" }))}
+                className="px-4 py-1.5 bg-surface hover:bg-surface-hover text-foreground border border-border-ui rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                إغلاق المعاينة
               </button>
             </div>
           </div>
