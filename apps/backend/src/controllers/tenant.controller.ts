@@ -750,8 +750,9 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       entry.watchedSeconds += r.watchedSeconds || 0;
 
       const lessonDur = lessonDurationMap.get(r.lessonId) || 0;
-      // Mark as completed if database says so OR if student watched >= 90% of lesson duration (min 30s)
-      const isCompleted = r.completed || (lessonDur > 30 && r.watchedSeconds >= Math.floor(lessonDur * 0.90));
+      // A video lesson is considered completed ONLY if the student watched to the end (within 15s or >= 99%)
+      const reachedEnd = lessonDur > 30 ? ((lessonDur - r.watchedSeconds) <= 15 || r.watchedSeconds >= Math.floor(lessonDur * 0.99)) : true;
+      const isCompleted = lessonDur > 30 ? reachedEnd : r.completed;
 
       entry.lessonProgressMap.set(r.lessonId, {
         watchedSeconds: r.watchedSeconds || 0,

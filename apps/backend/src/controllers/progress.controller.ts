@@ -87,7 +87,8 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     const tenantId = req.tenant?.id;
     const watchedSeconds = Math.min(60 * 60 * 3, Math.max(0, Number(req.body?.watchedSeconds) || 0));
     const duration = Math.min(60 * 60 * 3, Math.max(0, Number(req.body?.duration) || 0));
-    let shouldMarkComplete = req.body?.completed === true || (duration > 5 && watchedSeconds >= duration * 0.90);
+    const isNearEnd = duration > 10 && ((duration - watchedSeconds) <= 10 || watchedSeconds >= Math.floor(duration * 0.99));
+    let shouldMarkComplete = req.body?.completed === true || isNearEnd;
 
     if (!studentId || !lessonId || !tenantId || typeof tenantId !== "string") {
       res.status(400).json({ error: "بيانات غير مكتملة." });
@@ -143,7 +144,7 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
         _max: { watchedSeconds: true },
       });
       const knownDuration = Math.max(duration, maxAgg._max.watchedSeconds || 0);
-      if (knownDuration > 30 && newWatchedSeconds >= Math.floor(knownDuration * 0.90)) {
+      if (knownDuration > 30 && ((knownDuration - newWatchedSeconds) <= 10 || newWatchedSeconds >= Math.floor(knownDuration * 0.99))) {
         shouldMarkComplete = true;
       }
     }

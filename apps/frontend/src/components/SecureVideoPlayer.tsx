@@ -86,8 +86,8 @@ export default function SecureVideoPlayer({
   const checkAndTriggerCompletion = useCallback((t: number, totalDur?: number) => {
     const d = totalDur || durationRef.current;
     if (d > 5 && !hasCompletedRef.current) {
-      // Auto-complete if student watched 90% of the video OR is within the last 5 seconds
-      if (t >= d * 0.90 || (d - t) <= 5) {
+      // Auto-complete ONLY when student finishes the video to the end (within last 10 seconds or >= 99%)
+      if ((d - t) <= 10 || t >= Math.floor(d * 0.99)) {
         hasCompletedRef.current = true;
         if (onEndedRef.current) {
           onEndedRef.current(Math.floor(d));
@@ -155,7 +155,7 @@ export default function SecureVideoPlayer({
     checkAndTriggerCompletion(target, d);
     if (onProgressRef.current && target > 0 && Math.abs(target - lastProgressReported.current) >= 1) {
       lastProgressReported.current = target;
-      const isCompleted = d > 5 && (target >= d * 0.90 || (d - target) <= 5);
+      const isCompleted = d > 5 && ((d - target) <= 10 || target >= Math.floor(d * 0.99));
       if (isCompleted) {
         hasReportedCompleteRef.current = true;
       }
@@ -172,7 +172,7 @@ export default function SecureVideoPlayer({
     checkAndTriggerCompletion(floored, d);
 
     const lastReported = lastProgressReported.current;
-    const isCompleted = d > 5 && (floored >= d * 0.90 || (d - floored) <= 5);
+    const isCompleted = d > 5 && ((d - floored) <= 10 || floored >= Math.floor(d * 0.99));
 
     // Report at 5s initially, then every 10s of forward playback, OR immediately when reaching completion threshold
     if (onProgressRef.current && floored > 0) {
@@ -197,7 +197,7 @@ export default function SecureVideoPlayer({
       const d = Math.floor(durationRef.current);
       if (onProgressRef.current && t > lastProgressReported.current) {
         const floored = Math.floor(t);
-        const isCompleted = d > 5 && (floored >= d * 0.90 || (d - floored) <= 5);
+        const isCompleted = d > 5 && ((d - floored) <= 10 || floored >= Math.floor(d * 0.99));
         onProgressRef.current(floored, d, isCompleted);
       }
     };
