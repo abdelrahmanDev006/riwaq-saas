@@ -350,6 +350,9 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
       approvedPayments,
       approvedSubscriptionPayments,
       pendingReceiptsCount,
+      pendingSubscriptionsCount,
+      openSupportTicketsCount,
+      planCountsRaw,
       recentTenants,
     ] = await Promise.all([
       prisma.tenant.count(),
@@ -368,8 +371,14 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
         _sum: { amount: true },
       }),
       prisma.paymentReceipt.count({ where: { status: "PENDING" } }),
+      prisma.subscriptionPayment.count({ where: { status: "PENDING" } }),
+      prisma.supportTicket.count({ where: { status: "OPEN" } }),
+      prisma.tenant.groupBy({
+        by: ["plan"],
+        _count: { _all: true },
+      }),
       prisma.tenant.findMany({
-        take: 5,
+        take: 6,
         orderBy: { createdAt: "desc" },
         include: {
           users: {
@@ -386,6 +395,18 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
       }),
     ]);
 
+    const planCounts: Record<string, number> = {
+      FREE: 0,
+      BASIC: 0,
+      PRO: 0,
+      ULTRA: 0,
+    };
+    for (const item of planCountsRaw) {
+      if (item.plan) {
+        planCounts[item.plan] = (planCounts[item.plan] || 0) + item._count._all;
+      }
+    }
+
     res.json({
       metrics: {
         totalTenants,
@@ -398,6 +419,9 @@ export const getPlatformMetrics = async (_req: Request, res: Response, next: Nex
         totalRevenue: approvedPayments._sum.amount || 0,
         totalSubscriptionRevenue: approvedSubscriptionPayments._sum.amount || 0,
         pendingReceiptsCount,
+        pendingSubscriptionsCount,
+        openSupportTicketsCount,
+        planCounts,
         recentTenants: recentTenants.map(sanitizeTenantSecrets),
       },
     });
