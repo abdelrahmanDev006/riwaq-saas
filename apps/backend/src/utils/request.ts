@@ -10,8 +10,26 @@ export const getTenantId = (req: Request): string | undefined => req.tenant?.id;
 
 export const normalizeEmail = (email: unknown): string | undefined => {
   if (typeof email !== "string") return undefined;
-  const normalized = email.trim().toLowerCase();
-  return normalized.includes("@") ? normalized : undefined;
+  const trimmed = email.trim().toLowerCase();
+  if (!trimmed.includes("@")) return undefined;
+
+  const atIndex = trimmed.lastIndexOf("@");
+  let localPart = trimmed.slice(0, atIndex);
+  let domain = trimmed.slice(atIndex + 1);
+
+  if (!localPart || !domain) return undefined;
+
+  // Normalize Gmail and Googlemail addresses:
+  // - Google ignores dots in the username (e.g. user.name@gmail.com -> username@gmail.com)
+  // - Google ignores plus suffixes (e.g. user+tag@gmail.com -> user@gmail.com)
+  // - googlemail.com is an alias for gmail.com
+  if (domain === "gmail.com" || domain === "googlemail.com") {
+    domain = "gmail.com";
+    localPart = localPart.split("+")[0].replace(/\./g, "");
+    if (!localPart) return undefined;
+  }
+
+  return `${localPart}@${domain}`;
 };
 
 export const isNonEmptyString = (value: unknown): value is string => {

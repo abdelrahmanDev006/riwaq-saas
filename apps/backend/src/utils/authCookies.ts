@@ -60,10 +60,12 @@ export const getRequestToken = (req: Request): string | undefined => {
 };
 
 export const getRefreshToken = (req: Request): string | undefined => {
+  const headerToken = req.headers["x-refresh-token"] as string | undefined;
+  const bodyToken = (req.body && typeof req.body.refreshToken === "string") ? req.body.refreshToken : undefined;
   if (req.baseUrl.endsWith("/admin")) {
-    return getCookie(req, ADMIN_REFRESH_COOKIE_NAME);
+    return req.cookies?.riwaq_admin_refresh || getCookie(req, ADMIN_REFRESH_COOKIE_NAME) || headerToken || bodyToken;
   }
-  return getCookie(req, REFRESH_COOKIE_NAME);
+  return req.cookies?.riwaq_refresh || getCookie(req, REFRESH_COOKIE_NAME) || headerToken || bodyToken;
 };
 
 export const setAuthCookie = (res: Response, token: string): void => {

@@ -551,6 +551,35 @@ describe("Adversarial Security Verification", () => {
       assert.equal(res.status, 403, "Registration beyond plan limit must be rejected");
     });
 
+    it("REGRESSION: rejects duplicate student registration using Gmail dot and plus aliases", async () => {
+      await resetDatabase();
+      const data = await seedTestData();
+
+      const firstReg = await request(app)
+        .post("/api/v1/auth/register")
+        .set("x-tenant-subdomain", data.tenantA.subdomain)
+        .send({
+          email: "student.test@gmail.com",
+          password: "SecurePassword123!",
+          firstName: "Ahmed",
+          lastName: "Ali",
+        });
+      assert.equal(firstReg.status, 201, "First registration must succeed");
+
+      // Same email without dot and with plus-alias
+      const aliasReg = await request(app)
+        .post("/api/v1/auth/register")
+        .set("x-tenant-subdomain", data.tenantA.subdomain)
+        .send({
+          email: "studenttest+bonus@googlemail.com",
+          password: "SecurePassword123!",
+          firstName: "Ahmed",
+          lastName: "Ali",
+        });
+      assert.equal(aliasReg.status, 400, "Registration with Gmail alias must be rejected as duplicate");
+      assert.match(aliasReg.body.error, /مسجل بالفعل/);
+    });
+
     it("REGRESSION: oversized input fields are rejected", async () => {
       await resetDatabase();
       const data = await seedTestData();

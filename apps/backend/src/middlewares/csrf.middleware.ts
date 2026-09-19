@@ -31,6 +31,7 @@ const NONCE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const EXEMPT_PATHS = new Set([
   "/api/v1/auth/google/callback",
   "/api/v1/payments/paymob/webhook",
+  "/api/v1/auth/handoff",
 ]);
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -81,7 +82,7 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
     });
   }
 
-  const token = deriveToken(nonce);
+  const token = `${nonce}.${deriveToken(nonce)}`;
   res.setHeader(CSRF_HEADER_NAME, token);
 
   // Remove the legacy domain-wide token cookie on sight.
@@ -98,6 +99,7 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
   // part of the platform (or the configured CORS list).
   const origin = req.headers.origin;
   if (typeof origin === "string" && origin.length > 0 && !isOriginAllowed(origin)) {
+    console.warn(`[CSRF] Origin not allowed: ${origin}`);
     res.status(403).json({ error: "CSRF token missing or invalid." });
     return;
   }
@@ -105,14 +107,37 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction):
   const headerToken = req.headers[CSRF_HEADER_NAME];
 
   if (!headerToken || typeof headerToken !== "string") {
+    console.warn(`[CSRF] Header token missing for ${req.method} ${req.path}. Header keys:`, Object.keys(req.headers));
     res.status(403).json({ error: "CSRF token missing or invalid." });
     return;
   }
 
-  if (!timingSafeEqualString(headerToken, token)) {
-    res.status(403).json({ error: "CSRF token missing or invalid." });
+  // 1. Check signed token format: <nonce>.<signature>
+  const dotIndex = headerToken.indexOf(".");
+  if (dotIndex > 0) {
+    const tokenNonce = headerToken.slice(0, dotIndex);
+    const tokenSig = headerToken.slice(dotIndex + 1);
+    const expectedSig = deriveToken(tokenNonce);
+    if (timingSafeEqualString(tokenSig, expectedSig)) {
+      const cookieNonce = req.cookies?.[CSRF_NONCE_COOKIE_NAME];
+      if (cookieNonce && !timingSafeEqualString(tokenNonce, cookieNonce)) {
+        console.warn(`[CSRF] Nonce mismatch between cookie and token for ${req.method} ${req.path}`);
+        res.status(403).json({ error: "CSRF token missing or invalid." });
+        return;
+      }
+      next();
+      return;
+    }
+  }
+
+  // 2. Check legacy raw HMAC against cookie nonce
+  const rawToken = deriveToken(nonce);
+  if (timingSafeEqualString(headerToken, rawToken)) {
+    next();
     return;
   }
 
-  next();
+  console.warn(`[CSRF] Token validation failed for ${req.method} ${req.path}`);
+  res.status(403).json({ error: "CSRF token missing or invalid." });
+  return;
 };

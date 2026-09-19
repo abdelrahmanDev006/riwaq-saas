@@ -6,6 +6,15 @@ export default function ServiceWorkerRegister() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
 
+    if (process.env.NODE_ENV !== "production") {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) {
+          registration.unregister();
+        }
+      });
+      return;
+    }
+
     // When an updated service worker takes control (e.g. after a deploy), reload
     // exactly once so stale cached assets from the previous version are dropped.
     let refreshed = false;

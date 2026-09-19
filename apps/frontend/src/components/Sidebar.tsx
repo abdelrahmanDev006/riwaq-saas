@@ -171,11 +171,17 @@ export default function Sidebar() {
   const badge = planInfo ? getPlanBadge(planInfo.plan) : getPlanBadge("FREE");
   const isCoursesMaxed = planInfo ? planInfo.coursesUsed >= planInfo.coursesLimit && planInfo.coursesLimit < 999 : false;
 
+  const PLAN_ARABIC: Record<string, string> = {
+    ULTRA: "ألترا",
+    PRO: "برو",
+    BASIC: "أساسية",
+  };
+
   const lockBadge = (label: string) => (
-    <span className="ms-auto inline-flex items-center gap-1 opacity-75 group-hover:opacity-100 transition-opacity" title="غير متاحة في باقتك الحالية">
+    <span className="ms-auto inline-flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity" title="غير متاحة في باقتك الحالية">
       <Lock className="w-3 h-3 text-muted" />
-      <span className="text-[9px] font-bold bg-secondary-100 dark:bg-secondary-800 text-secondary-600 dark:text-secondary-400 border border-border-ui px-1.5 py-0.5 rounded-md font-mono">
-        {label}
+      <span className="text-[10px] font-bold bg-secondary-100 dark:bg-secondary-800 text-secondary-600 dark:text-secondary-400 border border-border-ui px-1.5 py-0.5 rounded-md">
+        {PLAN_ARABIC[label] || label}
       </span>
     </span>
   );
@@ -190,17 +196,16 @@ export default function Sidebar() {
   const navContent = (
     <div className="flex flex-col justify-between h-full bg-surface">
       {/* Brand Header */}
-      <div className="px-5 pt-4 pb-3.5 border-b border-border-ui flex items-center justify-between shrink-0 bg-surface">
-        <Link href="/dashboard" className="flex items-center gap-3">
+      <div className="px-4 py-3.5 border-b border-border-ui flex items-center justify-between shrink-0 bg-surface gap-2">
+        <Link href="/dashboard" className="flex items-center gap-2 min-w-0" aria-label="رِواق - لوحة إدارة المعلم">
           <RiwaqLogo size="sm" />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-black text-foreground tracking-tight leading-tight truncate">
-              منصة رِواق
-            </h2>
-            <p className="text-[10px] font-bold text-muted truncate">لوحة إدارة الأكاديمية</p>
+          <div className="min-w-0">
+            <span className="text-xs font-black text-foreground tracking-tight block truncate">
+              لوحة إدارة المعلم
+            </span>
           </div>
         </Link>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 shrink-0">
           <NotificationBell align="start" />
           <ThemeToggle />
           <button
@@ -278,7 +283,7 @@ export default function Sidebar() {
               </span>
               <button
                 onClick={() => router.push("/dashboard/subscription")}
-                className="text-[10px] font-bold text-primary-600 hover:underline"
+                className="text-[10px] font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
               >
                 ترقية الباقة
               </button>
@@ -373,12 +378,12 @@ export default function Sidebar() {
     <>
       {/* Mobile Top Bar */}
       <header className="lg:hidden fixed top-0 inset-x-0 z-40 flex items-center justify-between px-4 py-3 bg-surface/95 border-b border-border-ui">
-        <div className="flex items-center gap-2.5">
+        <Link href="/dashboard" className="flex items-center gap-2" aria-label="رِواق - لوحة إدارة المعلم">
           <RiwaqLogo size="sm" />
-          <span className="font-bold text-sm text-foreground">منصة رِواق</span>
-        </div>
+          <span className="font-bold text-xs text-foreground">لوحة إدارة المعلم</span>
+        </Link>
         <div className="flex items-center gap-2">
-          <NotificationBell align="end" />
+          <NotificationBell align="start" />
           <ThemeToggle />
           <button
             onClick={() => setMobileOpen(true)}

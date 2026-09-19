@@ -8,13 +8,12 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: "dark",
+  theme: "light",
   setTheme: () => {},
 });
 
 export function ThemeProvider({
   children,
-  defaultTheme = "dark",
 }: {
   children: React.ReactNode;
   defaultTheme?: string;
@@ -22,33 +21,25 @@ export function ThemeProvider({
   enableSystem?: boolean;
   [key: string]: any;
 }) {
-  const [theme, setThemeState] = useState<string>("dark");
+  const [theme] = useState<string>("light");
 
   useEffect(() => {
-    const stored = localStorage.getItem("riwaq_theme");
-    const activeTheme = stored || defaultTheme || "dark";
-    setThemeState(activeTheme);
+    // Enforce light mode across the entire platform
+    try {
+      localStorage.removeItem("riwaq_theme");
+    } catch (_) {}
     const root = document.documentElement;
-    if (activeTheme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [defaultTheme]);
+    root.classList.remove("dark");
+  }, []);
 
-  const setTheme = (newTheme: string) => {
-    setThemeState(newTheme);
-    localStorage.setItem("riwaq_theme", newTheme);
+  const setTheme = () => {
+    // Locked to light mode
     const root = document.documentElement;
-    if (newTheme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
+    root.classList.remove("dark");
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ThemeContext.Provider value={{ theme: "light", setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -254,7 +254,7 @@ export default function InstructorQuizSubmissionsPage() {
                         size="sm"
                         onClick={() => handleOpenGradeModal(sub)}
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-primary-600" />
+                        <Edit3 className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
                         <span>مراجعة الدرجة</span>
                       </Button>
                     </td>

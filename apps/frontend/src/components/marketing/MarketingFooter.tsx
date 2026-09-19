@@ -21,8 +21,8 @@ export function MarketingFooter() {
           <h4 className="font-bold text-sm mb-4 text-white">المنصة</h4>
           <ul className="space-y-2.5 text-xs font-medium text-white/70">
             <li><a href="#features" className="hover:text-white transition-colors">المميزات</a></li>
-            <li><a href="#simulator" className="hover:text-white transition-colors">حاسبة الأرباح والتوفير</a></li>
             <li><a href="#how-it-works" className="hover:text-white transition-colors">طريقة العمل</a></li>
+            <li><a href="#top-teachers" className="hover:text-white transition-colors">أفضل المعلمين</a></li>
             <li><a href="#pricing" className="hover:text-white transition-colors">باقات الاشتراك</a></li>
           </ul>
         </div>

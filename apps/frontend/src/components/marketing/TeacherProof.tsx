@@ -43,7 +43,7 @@ export function TeacherProof({ teachers, loading }: TeacherProofProps) {
   }
 
   return (
-    <section id="top-teachers" className="py-20 border-b border-border-ui bg-surface">
+    <section id="top-teachers" className="py-20 border-b border-border-ui bg-surface scroll-mt-20">
       <div className="max-w-7xl mx-auto px-5">
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <p className="text-xs font-black text-primary-600 uppercase tracking-wider">

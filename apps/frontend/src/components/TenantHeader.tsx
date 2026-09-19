@@ -7,7 +7,7 @@ import RiwaqLogo from "./RiwaqLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import NotificationBell from "./NotificationBell";
 import ProfileCompletionBanner from "./ProfileCompletionBanner";
-import { ArrowLeft, BookOpen, GraduationCap, Menu, ShieldAlert, User, LogOut, X, LayoutDashboard, Clock, Headphones } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Home, Menu, ShieldAlert, User, LogOut, X, LayoutDashboard, Clock, Headphones } from "lucide-react";
 import { resolveStorageUrl } from "@/lib/storage";
 
 export default function TenantHeader({
@@ -288,7 +288,7 @@ export default function TenantHeader({
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
             >
-              <RiwaqLogo className="w-4 h-4 shrink-0" />
+              <Home className="w-4 h-4 text-primary-600 shrink-0" />
               <span>الرئيسية</span>
             </Link>
 

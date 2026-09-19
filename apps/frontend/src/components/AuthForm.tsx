@@ -114,9 +114,15 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
     }
   }, []);
 
-  const persistSession = (role: string, firstName?: string, _token?: string, subdomain?: string) => {
+  const persistSession = (role: string, firstName?: string, token?: string, subdomain?: string, refreshToken?: string) => {
     localStorage.setItem("riwaq_role", role);
     localStorage.setItem("riwaq_name", firstName || "");
+    if (token) {
+      localStorage.setItem("riwaq_token", token);
+    }
+    if (refreshToken) {
+      localStorage.setItem("riwaq_refresh_token", refreshToken);
+    }
     if (subdomain) {
       localStorage.setItem("riwaq_subdomain", subdomain);
     }
@@ -141,8 +147,14 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   };
 
   const finishAuth = (data: any) => {
-    persistSession(data.role, data.firstName, data.token, data.subdomain);
+    persistSession(data.role, data.firstName, data.token, data.subdomain, data.refreshToken);
     if (data.role === "SUPER_ADMIN") {
+      if (data.token) {
+        localStorage.setItem("riwaq_admin_token", data.token);
+      }
+      if (data.refreshToken) {
+        localStorage.setItem("riwaq_admin_refresh_token", data.refreshToken);
+      }
       localStorage.setItem("riwaq_user", JSON.stringify({ role: "SUPER_ADMIN", firstName: data.firstName }));
       window.location.href = "/admin";
       return;
@@ -315,12 +327,18 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         finishAuth(res.data);
       }
     } catch (err: any) {
+      console.error("Auth submit error:", err);
       if (err.response?.data?.code === "EMAIL_NOT_VERIFIED") {
         setVerifyEmail(err.response.data.email || formData.email);
         setError(err.response.data.error || "");
         setVerifyStep(true);
       } else {
-        setError(err.response?.data?.error || "حدث خطأ غير متوقع.");
+        const message =
+          err.response?.data?.error ||
+          err.response?.data?.message ||
+          (err.message === "Network Error" ? "تعذر الاتصال بالخادم. تأكد من تشغيل السيرفر." : err.message) ||
+          "حدث خطأ غير متوقع.";
+        setError(message);
       }
     } finally {
       setLoading(false);

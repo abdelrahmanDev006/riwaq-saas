@@ -52,7 +52,9 @@ export function MetricStrip({ items, ariaLabel = "ملخص الإحصائيات"
       className={cn(
         "grid grid-cols-1 divide-y border-y",
         grid,
-        inverse ? "divide-white/15 border-white/20 sm:divide-x sm:divide-x-reverse sm:divide-y-0" : "divide-border-ui border-border-ui sm:divide-x sm:divide-x-reverse sm:divide-y-0",
+        inverse
+          ? "divide-white/15 border-white/20 sm:divide-x sm:divide-x-reverse sm:divide-y-0"
+          : "divide-border-ui border-border-ui sm:divide-x sm:divide-x-reverse sm:divide-y-0",
         className
       )}
       {...props}

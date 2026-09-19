@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -428,124 +429,127 @@ export default function SuperAdminPage() {
       </section>
 
       {/* CREATE ACADEMY MODAL */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-secondary-950/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
-          <div className="bg-surface border border-border-ui rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-xl space-y-6 text-foreground relative">
-            <div className="flex items-center justify-between border-b border-border-ui/70 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 flex items-center justify-center">
-                  <Building2 className="w-5 h-5" />
+      {showCreateModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[99999] bg-secondary-950/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
+            <div className="bg-surface border border-border-ui rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl space-y-6 text-foreground relative">
+              <div className="flex items-center justify-between border-b border-border-ui/70 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 flex items-center justify-center">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-foreground">إنشاء أكاديمية جديدة</h3>
                 </div>
-                <h3 className="text-base font-bold text-foreground">إنشاء أكاديمية جديدة</h3>
-              </div>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover rounded-lg transition-colors"
-                aria-label="إغلاق"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {createError && (
-              <div className="bg-danger-500/10 border border-danger-500/25 text-danger-600 p-4 rounded-xl text-xs font-bold animate-in fade-in">
-                {createError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateTenant} className="space-y-4 text-xs">
-              <div className="space-y-1.5">
-                <label className="block font-bold text-foreground/80 ms-1">اسم الأكاديمية (الاسم التجاري)</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="مثال: أكاديمية النخبة للفيزياء"
-                  required
-                  className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-medium"
-                />
+                <button
+                  onClick={() => setShowCreateModal(false)}
+                  className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover rounded-lg transition-colors cursor-pointer"
+                  aria-label="إغلاق"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block font-bold text-foreground/80 ms-1">النطاق الفرعي (الرابط)</label>
-                <div className="flex items-center rounded-xl bg-surface border border-border-ui focus-within:border-primary-500 px-3.5 py-2 transition-colors">
-                  <input
-                    type="text"
-                    value={subdomain}
-                    onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                    placeholder="el-nokhba"
-                    required
-                    className="w-full bg-transparent border-none text-xs font-black font-mono focus:outline-none text-foreground"
-                    dir="ltr"
-                  />
-                  <span className="text-xs text-muted font-mono font-bold shrink-0" dir="ltr">
-                    {hostSuffix}
-                  </span>
+              {createError && (
+                <div className="bg-danger-500/10 border border-danger-500/25 text-danger-600 p-4 rounded-xl text-xs font-bold animate-in fade-in">
+                  {createError}
                 </div>
-              </div>
+              )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <form onSubmit={handleCreateTenant} className="space-y-4 text-xs">
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-foreground/80 ms-1">اسم المعلم</label>
+                  <label className="block font-bold text-foreground/80 ms-1">اسم الأكاديمية (الاسم التجاري)</label>
                   <input
                     type="text"
-                    value={teacherName}
-                    onChange={(e) => setTeacherName(e.target.value)}
-                    placeholder="أحمد علي"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="مثال: أكاديمية النخبة للفيزياء"
                     required
                     className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-medium"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-foreground/80 ms-1">البريد الإلكتروني للمعلم</label>
+                  <label className="block font-bold text-foreground/80 ms-1">النطاق الفرعي (الرابط)</label>
+                  <div className="flex items-center rounded-xl bg-surface border border-border-ui focus-within:border-primary-500 px-3.5 py-2 transition-colors">
+                    <input
+                      type="text"
+                      value={subdomain}
+                      onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                      placeholder="el-nokhba"
+                      required
+                      className="w-full bg-transparent border-none text-xs font-black font-mono focus:outline-none text-foreground"
+                      dir="ltr"
+                    />
+                    <span className="text-xs text-muted font-mono font-bold shrink-0" dir="ltr">
+                      {hostSuffix}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-foreground/80 ms-1">اسم المعلم</label>
+                    <input
+                      type="text"
+                      value={teacherName}
+                      onChange={(e) => setTeacherName(e.target.value)}
+                      placeholder="أحمد علي"
+                      required
+                      className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-medium"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-foreground/80 ms-1">البريد الإلكتروني للمعلم</label>
+                    <input
+                      type="email"
+                      value={teacherEmail}
+                      onChange={(e) => setTeacherEmail(e.target.value)}
+                      placeholder="teacher@elnokhba.com"
+                      required
+                      className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-mono"
+                      dir="ltr"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-foreground/80 ms-1">كلمة المرور الافتراضية للمعلم</label>
                   <input
-                    type="email"
-                    value={teacherEmail}
-                    onChange={(e) => setTeacherEmail(e.target.value)}
-                    placeholder="teacher@elnokhba.com"
+                    type="text"
+                    value={teacherPassword}
+                    onChange={(e) => setTeacherPassword(e.target.value)}
                     required
+                    placeholder="Password123"
                     className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-mono"
                     dir="ltr"
                   />
                 </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label className="block font-bold text-foreground/80 ms-1">كلمة المرور الافتراضية للمعلم</label>
-                <input
-                  type="text"
-                  value={teacherPassword}
-                  onChange={(e) => setTeacherPassword(e.target.value)}
-                  required
-                  placeholder="Password123"
-                  className="w-full text-xs py-2.5 px-3.5 rounded-xl bg-surface border border-border-ui focus:border-primary-500 focus:outline-none transition-colors font-mono"
-                  dir="ltr"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-ui/70">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowCreateModal(false)}
-                >
-                  إلغاء
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  isLoading={creating}
-                >
-                  {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-ui/70">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowCreateModal(false)}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    isLoading={creating}
+                  >
+                    {creating ? "جاري الإنشاء..." : "إنشاء الأكاديمية"}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Custom Confirm Modal for Delete */}
       <ConfirmModal

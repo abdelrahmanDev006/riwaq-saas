@@ -16,15 +16,15 @@ const securityHeaders = [
       // In development, uploaded files (avatars, receipts) are served over
       // HTTP from the backend on localhost:4000, so img-src must allow it
       // (same as media-src below). In production everything is served over https:.
-      `img-src 'self' data: blob: https: https://img.youtube.com https://i.ytimg.com${isDevelopment ? " http://localhost:* http://127.0.0.1:*" : ""}`,
+      `img-src 'self' data: blob: https: https://img.youtube.com https://i.ytimg.com${isDevelopment ? " http://localhost:* http://127.0.0.1:* http://*.localhost:*" : ""}`,
       // In development, lesson videos and uploads are served over HTTP from
       // the backend on localhost:4000, so media-src must allow it (same as
       // connect-src below). In production everything is served over https:.
-      `media-src 'self' blob: https:${isDevelopment ? " http://localhost:* http://127.0.0.1:*" : ""}`,
+      `media-src 'self' blob: https:${isDevelopment ? " http://localhost:* http://127.0.0.1:* http://*.localhost:*" : ""}`,
       "font-src 'self' https: data:",
       // In development the frontend (localhost:3000) calls the API on
       // localhost:4000, so it must be allowed in the CSP connect-src.
-      `connect-src 'self' https:${isDevelopment ? " http://localhost:* ws://localhost:*" : ""}`,
+      `connect-src 'self' https:${isDevelopment ? " http://localhost:* ws://localhost:* http://*.localhost:* ws://*.localhost:*" : ""}`,
       "frame-src 'self' https://accounts.google.com https://www.youtube-nocookie.com https://www.youtube.com https://youtube.com",
       "object-src 'none'",
       "base-uri 'self'",

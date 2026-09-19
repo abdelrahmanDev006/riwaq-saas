@@ -512,7 +512,7 @@ export default function CourseBuilderPage() {
           <span className={`px-2 py-0.5 text-[10px] rounded-full font-black ${
             activeTab === "ANALYTICS" ? "bg-amber-400 text-amber-950" : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
           }`}>
-            ULTRA
+            ألترا
           </span>
         </button>
       </div>
@@ -608,7 +608,7 @@ export default function CourseBuilderPage() {
                           type="button"
                           onClick={() => thumbnailInputRef.current?.click()}
                           disabled={uploadingThumbnail}
-                          className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-900 rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
+                          className="px-3 py-2 bg-surface hover:bg-surface-hover text-foreground border border-border-ui rounded-xl text-xs font-black shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Camera className="w-3.5 h-3.5" />
                           <span>تغيير</span>
@@ -617,7 +617,7 @@ export default function CourseBuilderPage() {
                           type="button"
                           onClick={handleRemoveThumbnail}
                           disabled={uploadingThumbnail}
-                          className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
+                          className="px-3 py-2 bg-danger-600 hover:bg-danger-700 text-white border border-danger-600 rounded-xl text-xs font-black shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>إزالة</span>

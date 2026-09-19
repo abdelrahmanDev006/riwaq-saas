@@ -6,7 +6,7 @@ import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, normalizeEmail } from "../utils/request";
-import { clearAdminAuthCookie, clearAuthCookie, getCookie, getImpersonationRefreshJtiCookie, REFRESH_COOKIE_NAME, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
+import { clearAdminAuthCookie, clearAuthCookie, getCookie, getImpersonationRefreshJtiCookie, getRefreshToken, REFRESH_COOKIE_NAME, setAuthCookie, setImpersonationRefreshJtiCookie, setRefreshCookie } from "../utils/authCookies";
 import { sendEmailVerificationCode, sendResetPasswordEmail } from "../utils/email";
 import { notifyTeacherNewStudent } from "../utils/email";
 import { notifyTenantStaff } from "../utils/notification";
@@ -246,6 +246,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         role: user.role, 
         firstName: user.firstName,
         token: accessToken,
+        refreshToken,
         subdomain: resolvedSubdomain,
         handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
       });
@@ -429,6 +430,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     res.json({
       message: "Login successful",
       token: accessToken,
+      refreshToken,
       role: user.role,
       permissions: user.permissions ?? [],
       tenantId: user.tenantId,
@@ -523,6 +525,7 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
     res.json({
       message: "تم تأكيد بريدك الإلكتروني بنجاح",
       token: accessToken,
+      refreshToken,
       role: user.role,
       tenantId: user.tenantId,
       subdomain: user.tenant?.subdomain,
@@ -625,7 +628,7 @@ export const logout = async (req: Request, res: Response, next: NextFunction): P
 
 export const refreshAccessToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const rawRefreshToken = req.cookies?.riwaq_refresh;
+    const rawRefreshToken = getRefreshToken(req);
     if (!rawRefreshToken || typeof rawRefreshToken !== "string") {
       res.status(401).json({ error: "Unauthorized: Refresh token missing" });
       return;
@@ -757,6 +760,7 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     res.json({
       message: "Token refreshed successfully",
       token: accessToken,
+      refreshToken: newRefreshToken,
       role: user.role,
       tenantId: user.tenantId,
       firstName: user.firstName,
@@ -1162,6 +1166,7 @@ export const redeemHandoff = async (req: Request, res: Response, next: NextFunct
 
     res.json({
       token: entry.accessToken,
+      refreshToken: entry.refreshToken,
       role: entry.role,
       firstName: entry.firstName,
       subdomain: entry.subdomain,

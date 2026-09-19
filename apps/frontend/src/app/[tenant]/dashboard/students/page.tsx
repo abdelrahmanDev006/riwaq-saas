@@ -39,7 +39,7 @@ export default function StudentsPage() {
 
   // Filter & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED" | "FREE_COUPON">("ALL");
   const [userRole, setUserRole] = useState("");
 
   // Edit Modal State
@@ -218,11 +218,23 @@ export default function StudentsPage() {
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
+  // Helper to check if a student registered with any free coupon
+  const hasFreeCoupon = (s: any) => {
+    return (s.payments || []).some(
+      (p: any) =>
+        Number(p.amount) === 0 ||
+        (p.coupon?.discountType === "PERCENTAGE" && Number(p.coupon?.discountValue) === 100)
+    );
+  };
+
+  const freeCouponCount = students.filter(hasFreeCoupon).length;
+
   // Filter students
   const filteredStudents = students.filter((s) => {
     const isSusp = s.isSuspended || (s.enrollments && s.enrollments.some((e: any) => e.status === "SUSPENDED"));
     if (statusFilter === "ACTIVE") return !isSusp;
     if (statusFilter === "SUSPENDED") return isSusp;
+    if (statusFilter === "FREE_COUPON") return hasFreeCoupon(s);
     return true;
   });
 
@@ -303,6 +315,20 @@ export default function StudentsPage() {
           >
             الموقوفون ({suspendedCount})
           </button>
+
+          <button
+            onClick={() => setStatusFilter("FREE_COUPON")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              statusFilter === "FREE_COUPON"
+                ? "bg-surface text-emerald-700 dark:text-emerald-400 shadow-xs font-bold"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            <span>🎁 كود مجاني</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-mono font-bold">
+              {freeCouponCount}
+            </span>
+          </button>
         </div>
 
         {/* Search Box */}
@@ -319,7 +345,7 @@ export default function StudentsPage() {
                 fetchStudents(1, value);
               }, 350);
             }}
-            placeholder="ابحث بالاسم، الكود (STU-)، البريد، أو الهاتف..."
+            placeholder="ابحث بالاسم، الكود (STU-)، البريد، أو كود الكوبون..."
             className="w-full bg-surface border border-border-ui rounded-xl pr-10 pl-8 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500 transition-colors shadow-xs"
           />
           {searchQuery && (
@@ -376,13 +402,20 @@ export default function StudentsPage() {
                             {student.firstName ? student.firstName[0] : "ط"}
                           </div>
                           <div>
-                            <Link
-                              href={`/dashboard/students/${student.id}`}
-                              className="font-black text-foreground text-xs hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-                              title="فتح ملف الطالب"
-                            >
-                              {student.firstName} {student.lastName}
-                            </Link>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Link
+                                href={`/dashboard/students/${student.id}`}
+                                className="font-black text-foreground text-xs hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                                title="فتح ملف الطالب"
+                              >
+                                {student.firstName} {student.lastName}
+                              </Link>
+                              {hasFreeCoupon(student) && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black">
+                                  🎁 كود مجاني
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="text-[11px] text-muted flex items-center gap-1 font-mono" dir="ltr">
                                 <Mail className="w-3 h-3 text-muted" />
@@ -422,16 +455,45 @@ export default function StudentsPage() {
                       {/* Enrollments */}
                       <td className="py-4 px-4">
                         {student.enrollments && student.enrollments.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5 max-w-xs">
-                            {student.enrollments.map((enr: any) => (
-                              <span
-                                key={enr.id}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-surface-hover border border-border-ui text-foreground font-bold text-[11px]"
-                              >
-                                <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
-                                <span className="truncate max-w-[140px]">{enr.course?.title || "كورس"}</span>
-                              </span>
-                            ))}
+                          <div className="flex flex-col gap-2 max-w-xs">
+                            {student.enrollments.map((enr: any) => {
+                              const couponPayment = (student.payments || []).find(
+                                (p: any) =>
+                                  (p.courseId === enr.courseId || p.courseId === enr.course?.id) &&
+                                  p.coupon
+                              );
+                              const coupon = couponPayment?.coupon;
+                              const isFree =
+                                couponPayment &&
+                                (Number(couponPayment.amount) === 0 ||
+                                  (coupon?.discountType === "PERCENTAGE" &&
+                                    Number(coupon?.discountValue) === 100));
+
+                              return (
+                                <div key={enr.id} className="space-y-1">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-surface-hover border border-border-ui text-foreground font-bold text-[11px]">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0"></span>
+                                    <span className="truncate max-w-[140px]">{enr.course?.title || "كورس"}</span>
+                                  </span>
+                                  {coupon && (
+                                    <div>
+                                      <span
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border ${
+                                          isFree
+                                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
+                                            : "bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-300 dark:border-primary-800"
+                                        }`}
+                                      >
+                                        <span>{isFree ? "🎁 كود مجاني:" : "🏷️ كود خصم:"}</span>
+                                        <span className="font-mono font-bold" dir="ltr">
+                                          {coupon.code}
+                                        </span>
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         ) : (
                           <span className="text-muted text-[11px]">بدون اشتراكات</span>
@@ -481,7 +543,7 @@ export default function StudentsPage() {
                               className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all border active:scale-95 ${
                                 isSuspended
                                   ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs"
-                                  : "bg-surface-hover hover:bg-rose-500/10 text-muted hover:text-rose-600 border-border-ui"
+                                  : "bg-surface-hover hover:bg-rose-500/10 text-muted hover:text-rose-600 dark:hover:text-rose-400 border-border-ui"
                               }`}
                               title={isSuspended ? "تنشيط الحساب" : "إيقاف الحساب مؤقتاً"}
                             >
@@ -522,7 +584,7 @@ export default function StudentsPage() {
 
       {/* ===== EDIT STUDENT MODAL ===== */}
       {editingStudent && mounted && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-surface rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-border-ui text-foreground space-y-4 animate-in zoom-in-95 duration-150">
             <div className="flex justify-between items-center border-b border-border-ui pb-3.5">
               <div className="flex items-center gap-2.5">

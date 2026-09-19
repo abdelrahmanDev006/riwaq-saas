@@ -125,11 +125,11 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
       <div className="p-8 space-y-6 animate-pulse">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-slate-100 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-800" />
+            <div key={i} className="h-28 bg-surface-hover rounded-2xl border border-border-ui" />
           ))}
         </div>
-        <div className="h-64 bg-slate-100 dark:bg-slate-800/60 rounded-3xl border border-slate-200/80 dark:border-slate-800" />
-        <div className="h-80 bg-slate-100 dark:bg-slate-800/60 rounded-3xl border border-slate-200/80 dark:border-slate-800" />
+        <div className="h-64 bg-surface-hover rounded-3xl border border-border-ui" />
+        <div className="h-80 bg-surface-hover rounded-3xl border border-border-ui" />
       </div>
     );
   }
@@ -150,11 +150,11 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
         <div className="w-12 h-12 rounded-2xl bg-danger-500/20 text-danger-500 flex items-center justify-center mx-auto text-2xl font-bold">
           !
         </div>
-        <h3 className="text-lg font-black text-slate-900 dark:text-white">حدث خطأ</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{error || "لم نتمكن من جلب البيانات"}</p>
+        <h3 className="text-lg font-black text-foreground">حدث خطأ</h3>
+        <p className="text-xs text-muted">{error || "لم نتمكن من جلب البيانات"}</p>
         <button
           onClick={fetchAnalytics}
-          className="px-5 py-2.5 bg-primary-600 hover:bg-primary-500 text-white font-bold text-xs rounded-xl shadow-md transition-transform active:scale-95 cursor-pointer"
+          className="px-5 py-2.5 bg-primary-600 hover:bg-primary-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
         >
           إعادة المحاولة
         </button>
@@ -212,39 +212,39 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
       />
 
       {/* 2. Per-Lesson Breakdown Section */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-6 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800/80 pb-4">
+      <div className="bg-surface rounded-3xl border border-border-ui p-6 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border-ui pb-4">
           <div>
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-black text-foreground flex items-center gap-2">
               <span> إحصائيات كل درس في الكورس</span>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 font-bold border border-primary-500/20">
                 {lessons.length} درس
               </span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-muted mt-1">
               تتبع نسبة المشاهدات والإكمال ومجموع الدقائق لكل محاضرة على حدة
             </p>
           </div>
         </div>
 
         {lessons.length === 0 ? (
-          <p className="text-xs text-center py-8 text-slate-400">لا توجد دروس مضافة في هذا الكورس حتى الآن.</p>
+          <p className="text-xs text-center py-8 text-muted">لا توجد دروس مضافة في هذا الكورس حتى الآن.</p>
         ) : (
           <div className="space-y-3">
             {lessons.map((lesson, idx) => (
               <div
                 key={lesson.id}
-                className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800/70 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all hover:border-primary-500/30"
+                className="p-4 rounded-2xl bg-surface-hover/50 border border-border-ui flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all hover:border-primary-500/40"
               >
                 <div className="flex items-center gap-3.5 min-w-[240px]">
-                  <span className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300 flex items-center justify-center font-black text-xs flex-shrink-0">
+                  <span className="w-8 h-8 rounded-xl bg-surface-hover text-foreground border border-border-ui flex items-center justify-center font-black text-xs flex-shrink-0">
                     {idx + 1}
                   </span>
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-1">
+                    <h4 className="text-sm font-bold text-foreground line-clamp-1">
                       {lesson.title}
                     </h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                    <p className="text-[11px] text-muted flex items-center gap-2 mt-0.5">
                       <span>{lesson.moduleTitle}</span>
                       {lesson.isFreePreview && (
                         <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold">
@@ -259,16 +259,16 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                 <div className="flex flex-wrap items-center gap-4 md:gap-6 flex-1 justify-between md:justify-end">
                   {/* Viewers */}
                   <div className="text-center min-w-[70px]">
-                    <p className="text-[10px] font-bold text-slate-400">المشاهدات</p>
-                    <p className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
+                    <p className="text-[10px] font-bold text-muted">المشاهدات</p>
+                    <p className="text-sm font-black text-foreground mt-0.5">
                       {lesson.viewersCount}{" "}
-                      <span className="text-[10px] font-normal text-slate-400">طالب</span>
+                      <span className="text-[10px] font-normal text-muted">طالب</span>
                     </p>
                   </div>
 
                   {/* Watch Time */}
                   <div className="text-center min-w-[80px]">
-                    <p className="text-[10px] font-bold text-slate-400">وقت المشاهدة</p>
+                    <p className="text-[10px] font-bold text-muted">وقت المشاهدة</p>
                     <p className="text-sm font-black text-primary-600 dark:text-primary-400 mt-0.5">
                       {formatCompactWatchTime(lesson.totalWatchedSeconds)}
                     </p>
@@ -276,7 +276,7 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
 
                   {/* Completions */}
                   <div className="text-center min-w-[70px]">
-                    <p className="text-[10px] font-bold text-slate-400">أكملوا الدرس</p>
+                    <p className="text-[10px] font-bold text-muted">أكملوا الدرس</p>
                     <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
                       {lesson.completedCount}
                     </p>
@@ -285,10 +285,10 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                   {/* Completion Rate Bar */}
                   <div className="w-full md:w-36 space-y-1">
                     <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className="text-slate-400 text-[10px]">نسبة الإكمال</span>
-                      <span className="text-slate-900 dark:text-white font-mono">{lesson.completionRate}%</span>
+                      <span className="text-muted text-[10px]">نسبة الإكمال</span>
+                      <span className="text-foreground font-mono">{lesson.completionRate}%</span>
                     </div>
-                    <div className="h-2 w-full bg-slate-200 dark:bg-slate-700/80 rounded-full overflow-hidden">
+                    <div className="h-2 w-full bg-border-ui rounded-full overflow-hidden">
                       <div
                         className="h-full bg-gradient-to-r from-primary-500 to-emerald-400 rounded-full transition-all duration-500"
                         style={{ width: `${Math.max(2, lesson.completionRate)}%` }}
@@ -303,16 +303,16 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
       </div>
 
       {/* 3. Detailed Student Watch Table */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-6 shadow-sm space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800/80 pb-4">
+      <div className="bg-surface rounded-3xl border border-border-ui p-6 shadow-xs space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-ui pb-4">
           <div>
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-black text-foreground flex items-center gap-2">
               <span>‍ سجل مشاهدات الطلاب وتفاعلهم</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold border border-blue-500/20">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 font-bold border border-primary-500/20">
                 {filteredStudents.length} طالب
               </span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-muted mt-1">
               متابعة دقيقة لكل طالب: الوقت المقضي، عدد الدروس المكتملة، وتاريخ آخر مشاهدة
             </p>
           </div>
@@ -325,16 +325,16 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                 placeholder="بحث بالاسم أو الإيميل أو الهاتف..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-3 pr-9 py-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white rounded-xl focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full pl-3 pr-9 py-2 bg-background border border-border-ui text-xs text-foreground placeholder:text-muted rounded-xl focus:outline-none focus:border-primary-500 transition-colors"
               />
-              <span className="absolute right-3 top-2.5 text-slate-400 text-xs pointer-events-none"></span>
+              <span className="absolute right-3 top-2.5 text-muted text-xs pointer-events-none"></span>
             </div>
 
             <select
               value={filterStatus}
               onChange={(e: any) => setFilterStatus(e.target.value)}
               aria-label="تصفية الطلاب حسب حالة الإنجاز"
-              className="py-2 px-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 font-bold rounded-xl focus:outline-none focus:border-primary-500 transition-colors cursor-pointer"
+              className="py-2 px-3 bg-surface-hover border border-border-ui text-xs text-foreground font-bold rounded-xl focus:outline-none focus:border-primary-500 transition-colors cursor-pointer"
             >
               <option value="ALL">جميع الحالات</option>
               <option value="COMPLETED">أكمل الكورس 100%</option>
@@ -345,7 +345,7 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
         </div>
 
         {filteredStudents.length === 0 ? (
-          <div className="text-center py-12 text-slate-400 space-y-2">
+          <div className="text-center py-12 text-muted space-y-2">
             <p className="text-3xl"></p>
             <p className="text-xs font-bold">لا يوجد طلاب يطابقون خيارات البحث.</p>
           </div>
@@ -353,7 +353,7 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold">
+                <tr className="border-b border-border-ui text-muted font-bold">
                   <th className="pb-3 pr-2">الطالب</th>
                   <th className="pb-3 px-3">التواصل</th>
                   <th className="pb-3 px-3 text-center">وقت المشاهدة</th>
@@ -362,9 +362,9 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                   <th className="pb-3 ps-2 text-start">آخر نشاط</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+              <tbody className="divide-y divide-border-ui/60">
                 {filteredStudents.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+                  <tr key={s.id} className="hover:bg-surface-hover/60 transition-colors">
                     {/* Student Info */}
                     <td className="py-3.5 pr-2">
                       <div className="flex items-center gap-2.5">
@@ -376,9 +376,9 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                           )}
                         </div>
                         <div>
-                          <p className="font-bold text-slate-900 dark:text-white line-clamp-1">{s.name}</p>
+                          <p className="font-bold text-foreground line-clamp-1">{s.name}</p>
                           {s.studentCode && (
-                            <span className="font-mono text-[10px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
+                            <span className="font-mono text-[10px] text-muted bg-surface-hover border border-border-ui px-1.5 py-0.2 rounded">
                               {s.studentCode}
                             </span>
                           )}
@@ -388,9 +388,9 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
 
                     {/* Contact */}
                     <td className="py-3.5 px-3">
-                      <p className="font-mono text-slate-600 dark:text-slate-300 text-[11px] line-clamp-1">{s.email}</p>
+                      <p className="font-mono text-muted text-[11px] line-clamp-1">{s.email}</p>
                       {s.phoneNumber && (
-                        <p className="font-mono text-slate-400 text-[10px] mt-0.5">{s.phoneNumber}</p>
+                        <p className="font-mono text-muted text-[10px] mt-0.5">{s.phoneNumber}</p>
                       )}
                     </td>
 
@@ -402,21 +402,21 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                     </td>
 
                     {/* Completed Lessons */}
-                    <td className="py-3.5 px-3 text-center font-bold text-slate-700 dark:text-slate-300">
+                    <td className="py-3.5 px-3 text-center font-bold text-foreground">
                       <span className="text-emerald-600 dark:text-emerald-400 font-mono font-black">{s.completedLessonsCount}</span>
-                      <span className="text-slate-400"> / {course.totalLessons}</span>
+                      <span className="text-muted"> / {course.totalLessons}</span>
                     </td>
 
                     {/* Progress Percentage */}
                     <td className="py-3.5 px-3 min-w-[120px]">
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-[10px] font-bold">
-                          <span className="font-mono text-slate-700 dark:text-slate-300">{s.progressPercent}%</span>
+                          <span className="font-mono text-foreground">{s.progressPercent}%</span>
                           {s.progressPercent === 100 && (
                             <span className="text-[9px] text-emerald-500 font-bold">مكتمل </span>
                           )}
                         </div>
-                        <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-700/80 rounded-full overflow-hidden">
+                        <div className="h-1.5 w-full bg-border-ui rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
                               s.progressPercent === 100
@@ -432,7 +432,7 @@ export default function CourseEngagementAnalytics({ courseId }: { courseId: stri
                     </td>
 
                     {/* Last Activity */}
-                    <td className="py-3.5 ps-2 text-start font-mono text-[11px] text-slate-400">
+                    <td className="py-3.5 ps-2 text-start font-mono text-[11px] text-muted">
                       {new Date(s.lastWatchedAt).toLocaleDateString("ar-EG", {
                         month: "short",
                         day: "numeric",

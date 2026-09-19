@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getTenantHost, getTenantUrl } from "@/lib/tenantUrl";
@@ -18,6 +19,7 @@ import {
   X,
   Eye,
   CreditCard,
+  AlertCircle,
 } from "lucide-react";
 
 type Tab = "students" | "academies";
@@ -83,6 +85,7 @@ export default function AdminFinancePage() {
   const [loading, setLoading] = useState(true);
   const [rowsLoading, setRowsLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [imageError, setImageError] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   // Filters
@@ -446,7 +449,7 @@ export default function AdminFinancePage() {
 
             <button
               onClick={resetFilters}
-              className="px-4 py-2.5 bg-surface-hover hover:bg-border-ui/40 text-muted font-bold rounded-xl text-xs transition-colors"
+              className="px-4 py-2.5 bg-surface-hover hover:bg-border-ui/40 border border-border-ui text-muted hover:text-foreground font-bold rounded-xl text-xs transition-colors shadow-2xs"
             >
               إلغاء الفلاتر
             </button>
@@ -551,10 +554,17 @@ export default function AdminFinancePage() {
                         )}
                       </td>
                       <td className="py-4 px-5 text-center">
-                        {receiptUrl ? (
+                        {r.receiptImageUrl === "AUTO_APPROVED_COUPON" ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-black border border-emerald-500/20">
+                            اعتماد تلقائي للكود
+                          </span>
+                        ) : receiptUrl ? (
                           <button
-                            onClick={() => setSelectedImage(receiptUrl)}
-                            className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95"
+                            onClick={() => {
+                              setImageError(false);
+                              setSelectedImage(receiptUrl);
+                            }}
+                            className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>معاينة</span>
@@ -641,8 +651,11 @@ export default function AdminFinancePage() {
                       <td className="py-4 px-5 text-center">
                         {receiptUrl ? (
                           <button
-                            onClick={() => setSelectedImage(receiptUrl)}
-                            className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95"
+                            onClick={() => {
+                              setImageError(false);
+                              setSelectedImage(receiptUrl);
+                            }}
+                            className="px-3 py-1.5 bg-surface-hover hover:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-border-ui rounded-xl text-xs font-black transition-all inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>معاينة</span>
@@ -693,37 +706,54 @@ export default function AdminFinancePage() {
       </section>
 
       {/* Image Preview Modal */}
-      {selectedImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in"
-          onClick={() => setSelectedImage(null)}
-        >
+      {selectedImage &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-5 overflow-hidden shadow-xl space-y-4 text-foreground"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in"
+            onClick={() => setSelectedImage(null)}
           >
-            <div className="flex justify-between items-center pb-3 border-b border-border-ui/70">
-              <div className="flex items-center gap-2 font-black text-sm">
-                <CreditCard className="w-4 h-4 text-primary-600" />
-                <span>معاينة إيصال التحويل</span>
+            <div
+              className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-5 overflow-hidden shadow-2xl space-y-4 text-foreground"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-between items-center pb-3 border-b border-border-ui/70">
+                <div className="flex items-center gap-2 font-black text-sm">
+                  <CreditCard className="w-4 h-4 text-primary-600" />
+                  <span>معاينة إيصال التحويل</span>
+                </div>
+                <button
+                  onClick={() => setSelectedImage(null)}
+                  className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover border border-border-ui rounded-full transition-all cursor-pointer"
+                  aria-label="إغلاق"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                onClick={() => setSelectedImage(null)}
-                className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover rounded-full transition-all"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="max-h-[75vh] overflow-y-auto flex items-center justify-center rounded-2xl bg-background/50 border border-border-ui p-4 min-h-[220px]">
+                {imageError ? (
+                  <div className="flex flex-col items-center justify-center p-8 text-center space-y-2">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
+                      <AlertCircle className="w-6 h-6" />
+                    </div>
+                    <p className="text-sm font-black text-foreground">تعذر تحميل صورة الإيصال</p>
+                    <p className="text-xs text-muted max-w-xs">
+                      قد يكون الإيصال معتمداً تلقائياً عبر كوبون أو أن ملف الصورة غير متوفر.
+                    </p>
+                  </div>
+                ) : (
+                  <img
+                    src={selectedImage}
+                    alt="إيصال الدفع"
+                    onError={() => setImageError(true)}
+                    className="max-w-full h-auto rounded-xl object-contain shadow-sm"
+                  />
+                )}
+              </div>
             </div>
-            <div className="max-h-[75vh] overflow-y-auto flex items-center justify-center rounded-2xl bg-background/50 border border-border-ui p-2">
-              <img
-                src={selectedImage}
-                alt="إيصال الدفع"
-                className="max-w-full h-auto rounded-xl object-contain shadow-sm"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

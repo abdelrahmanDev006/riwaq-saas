@@ -3,11 +3,23 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 export const getApiBaseUrl = (): string => {
   if (typeof window !== "undefined") {
     const hostname = window.location.hostname;
-    if (hostname !== "localhost" && hostname !== "127.0.0.1" && !hostname.endsWith(".localhost")) {
-      const parts = hostname.split(".");
-      const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : hostname;
-      return `https://api.${rootDomain}/api/v1`;
+    // In local development, always talk to the backend on localhost:4000
+    // (regardless of whether the frontend is accessed via localhost, 127.0.0.1, or *.localhost).
+    // Tenant context is conveyed via the x-tenant-subdomain request header.
+    // This avoids DNS resolution failures for *.localhost:4000 and matches CSP connect-src.
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname.endsWith(".localhost")
+    ) {
+      return "http://localhost:4000/api/v1";
     }
+    if (/^192\.168\.\d+\.\d+$/.test(hostname) || /^10\.\d+\.\d+\.\d+$/.test(hostname)) {
+      return `${window.location.protocol}//${hostname}:4000/api/v1`;
+    }
+    const parts = hostname.split(".");
+    const rootDomain = parts.length > 2 ? parts.slice(-2).join(".") : hostname;
+    return `https://api.${rootDomain}/api/v1`;
   }
   return process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "https://api.riwaq-academy.org/api/v1" : "http://localhost:4000/api/v1");
 };
@@ -32,7 +44,7 @@ const api = axios.create({
 // name) is mirrored to localStorage for rendering.
 export const isAuthenticated = (): boolean => {
   if (typeof window === "undefined") return false;
-  return !!(localStorage.getItem("riwaq_role") || localStorage.getItem("riwaq_user"));
+  return !!(localStorage.getItem("riwaq_role") || localStorage.getItem("riwaq_user") || localStorage.getItem("riwaq_token"));
 };
 
 export const clearLocalSession = (admin = false): void => {
@@ -41,9 +53,11 @@ export const clearLocalSession = (admin = false): void => {
   localStorage.removeItem("riwaq_user");
   localStorage.removeItem("riwaq_subdomain");
   localStorage.removeItem("riwaq_token");
+  localStorage.removeItem("riwaq_refresh_token");
   if (admin) {
     localStorage.removeItem("riwaq_admin_role");
     localStorage.removeItem("riwaq_admin_token");
+    localStorage.removeItem("riwaq_admin_refresh_token");
   }
   // Clean up any cached course progress and ratings to prevent data bleed across accounts
   try {
@@ -74,6 +88,8 @@ if (typeof window !== 'undefined') {
     // Redeem the code for real tokens via API — tokens are set as httpOnly cookies
     handoffPromise = api.post('/auth/handoff', { code: handoffCode })
       .then((res) => {
+        if (res.data?.token) localStorage.setItem('riwaq_token', res.data.token);
+        if (res.data?.refreshToken) localStorage.setItem('riwaq_refresh_token', res.data.refreshToken);
         if (res.data?.role) localStorage.setItem('riwaq_role', res.data.role);
         if (res.data?.firstName) localStorage.setItem('riwaq_name', res.data.firstName);
         if (res.data?.subdomain) localStorage.setItem('riwaq_subdomain', res.data.subdomain);
@@ -178,6 +194,24 @@ api.interceptors.request.use(async (config) => {
     }
 
     const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
+
+    // Attach Authorization header fallback from localStorage if present
+    const token = isAdminPath
+      ? (localStorage.getItem('riwaq_admin_token') || localStorage.getItem('riwaq_token'))
+      : (localStorage.getItem('riwaq_token') || localStorage.getItem('riwaq_admin_token'));
+    if (token && !config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    // Attach refresh token header if calling refresh endpoint
+    if (config.url?.includes('/refresh')) {
+      const refreshToken = isAdminPath
+        ? (localStorage.getItem('riwaq_admin_refresh_token') || localStorage.getItem('riwaq_refresh_token'))
+        : (localStorage.getItem('riwaq_refresh_token') || localStorage.getItem('riwaq_admin_refresh_token'));
+      if (refreshToken && !config.headers['x-refresh-token']) {
+        config.headers['x-refresh-token'] = refreshToken;
+      }
+    }
 
     // SEC-04: Attach CSRF token for state-changing requests
     const method = (config.method || 'get').toUpperCase();
@@ -313,25 +347,56 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       const refreshUrl = url.startsWith('/admin') ? '/admin/refresh' : '/auth/refresh';
+      const storedRefreshToken = url.startsWith('/admin')
+        ? (localStorage.getItem('riwaq_admin_refresh_token') || localStorage.getItem('riwaq_refresh_token'))
+        : (localStorage.getItem('riwaq_refresh_token') || localStorage.getItem('riwaq_admin_refresh_token'));
 
       try {
+        let refreshedToken: string | undefined;
+        let newRefreshToken: string | undefined;
+
+        const doRefresh = async () => {
+          const refreshRes = await api.post(
+            refreshUrl,
+            { refreshToken: storedRefreshToken },
+            {
+              _retry: true,
+              headers: storedRefreshToken ? { 'x-refresh-token': storedRefreshToken } : {},
+            } as unknown as InternalAxiosRequestConfig
+          );
+          refreshedToken = refreshRes.data?.token;
+          newRefreshToken = refreshRes.data?.refreshToken;
+        };
+
         // Coordinate refresh across tabs via Web Locks if available
         if (typeof navigator !== 'undefined' && navigator.locks) {
           await navigator.locks.request('riwaq_refresh_lock', async () => {
             const lastRefresh = Number(localStorage.getItem('riwaq_last_refresh_time') || 0);
             if (Date.now() - lastRefresh < 5000) {
-              // Another tab has just refreshed the tokens within the last 5 seconds.
-              // Skip calling /refresh again to avoid revoking the newly issued token.
+              refreshedToken = (url.startsWith('/admin')
+                ? localStorage.getItem('riwaq_admin_token')
+                : localStorage.getItem('riwaq_token')) || undefined;
               return;
             }
-            await api.post(refreshUrl, {}, { _retry: true } as unknown as InternalAxiosRequestConfig);
+            await doRefresh();
             localStorage.setItem('riwaq_last_refresh_time', String(Date.now()));
           });
         } else {
-          await api.post(refreshUrl, {}, { _retry: true } as unknown as InternalAxiosRequestConfig);
+          await doRefresh();
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('riwaq_last_refresh_time', String(Date.now()));
           }
+        }
+
+        if (refreshedToken && typeof localStorage !== 'undefined') {
+          if (url.startsWith('/admin')) {
+            localStorage.setItem('riwaq_admin_token', refreshedToken);
+            if (newRefreshToken) localStorage.setItem('riwaq_admin_refresh_token', newRefreshToken);
+          } else {
+            localStorage.setItem('riwaq_token', refreshedToken);
+            if (newRefreshToken) localStorage.setItem('riwaq_refresh_token', newRefreshToken);
+          }
+          originalRequest.headers.Authorization = `Bearer ${refreshedToken}`;
         }
         processQueue(null);
         return api(originalRequest);

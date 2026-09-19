@@ -19,10 +19,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F172A" },
-  ],
+  themeColor: "#F8FAFC",
 };
 
 export const metadata: Metadata = {
@@ -305,7 +302,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider defaultTheme="light">
           <ServiceWorkerRegister />
           {children}
           <InstallAppPrompt />

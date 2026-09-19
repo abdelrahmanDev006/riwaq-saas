@@ -133,7 +133,7 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
           </span>
         </div>
 
-        <label className={`text-xs font-black px-3 py-1.5 rounded-xl border transition-all flex items-center gap-1.5 ${uploading ? 'bg-primary-100 text-primary-400 border-primary-200 cursor-not-allowed' : 'bg-primary-50 hover:bg-primary-600 text-primary-700 hover:text-white border-primary-200 cursor-pointer shadow-sm active:scale-95'}`}>
+        <label className={`text-xs font-black px-3 py-1.5 rounded-xl border transition-colors flex items-center gap-1.5 ${uploading ? 'bg-primary-100 dark:bg-primary-950/40 text-primary-400 border-primary-200 dark:border-primary-800 cursor-not-allowed' : 'bg-primary-50 dark:bg-primary-500/10 hover:bg-primary-600 text-primary-700 dark:text-primary-300 hover:text-white border-primary-200 dark:border-primary-500/20 cursor-pointer shadow-2xs'}`}>
           {uploading ? (
             <>
               <div className="w-3.5 h-3.5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>

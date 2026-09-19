@@ -3,17 +3,19 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getTenantUrl } from "@/lib/tenantUrl";
-import { DashboardBrandBand } from "@/components/dashboard/DashboardBrandBand";
-import type { MetricItem } from "@/components/ui/MetricStrip";
-import { SectionHeader } from "@/components/ui/SectionHeader";
-import Badge from "@/components/ui/Badge";
-import Button from "@/components/ui/Button";
 import {
+  Users,
   BookOpen,
+  Wallet,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  TrendingUp,
   Plus,
   ExternalLink,
   Phone,
@@ -21,12 +23,12 @@ import {
   Check,
   X,
   Receipt,
+  ChevronLeft,
   ShieldCheck,
   Loader2,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
+  Sparkles,
   ArrowUpRight,
+  Star,
 } from "lucide-react";
 
 interface DashboardStats {
@@ -75,6 +77,7 @@ interface UsageLimits {
 
 export default function TeacherDashboardPage() {
   const params = useParams();
+  const router = useRouter();
   const tenant = (params?.tenant as string) || "";
 
   const [stats, setStats] = useState<DashboardStats>({
@@ -140,7 +143,7 @@ export default function TeacherDashboardPage() {
       setEnrollments((prev) => prev.filter((e) => e.id !== id));
       if (selectedReceipt?.id === id) setSelectedReceipt(null);
       const statsRes = await api.get("/tenant/stats");
-      if (statsRes.data?.stats) setStats(statsRes.data.stats);
+      if (statsRes.data.stats) setStats(statsRes.data.stats);
       if (statsRes.data?.usage) {
         setUsage(statsRes.data.usage);
         window.dispatchEvent(new Event("riwaq:planUpdated"));
@@ -183,19 +186,16 @@ export default function TeacherDashboardPage() {
     }
   };
 
-  const [initialTime] = useState(() => {
-    const now = new Date();
-    const hour = now.getHours();
-    let greeting = "أهلاً بك";
-    if (hour < 12) greeting = "صباح الخير";
-    else if (hour < 17) greeting = "مساء الخير";
-    return { timestamp: now.getTime(), greeting };
-  });
-
-  const getTimeGreeting = () => initialTime.greeting;
+  const getTimeGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "صباح الخير";
+    if (hour < 17) return "مساء الخير";
+    return "أهلاً بك";
+  };
 
   const formatRelativeTime = (iso: string) => {
-    const diff = initialTime.timestamp - new Date(iso).getTime();
+    // eslint-disable-next-line react-hooks/purity
+    const diff = Date.now() - new Date(iso).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return "الآن";
     if (mins < 60) return `منذ ${mins} دقيقة`;
@@ -209,34 +209,33 @@ export default function TeacherDashboardPage() {
   const Modal = () => {
     if (!modalState) return null;
     return createPortal(
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-secondary-950/60 backdrop-blur-xs">
-        <div className="max-w-sm w-full p-6 rounded-2xl bg-surface border border-border-ui shadow-xl text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-xl flex items-center justify-center">
+      <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="max-w-sm w-full p-6 rounded-3xl bg-surface border border-border-ui shadow-2xl text-center space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center">
             {modalState.type === "success" && (
-              <div className="w-full h-full rounded-xl bg-success-50 text-success-600 dark:bg-success-950 dark:text-success-400 border border-success-200 dark:border-success-800 flex items-center justify-center">
+              <div className="w-full h-full rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
             )}
             {modalState.type === "error" && (
-              <div className="w-full h-full rounded-xl bg-danger-50 text-danger-600 dark:bg-danger-950 dark:text-danger-400 border border-danger-200 dark:border-danger-800 flex items-center justify-center">
+              <div className="w-full h-full rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center">
                 <XCircle className="w-6 h-6" />
               </div>
             )}
             {modalState.type === "info" && (
-              <div className="w-full h-full rounded-xl bg-secondary-100 dark:bg-secondary-800 text-secondary-700 dark:text-secondary-300 border border-border-ui flex items-center justify-center">
+              <div className="w-full h-full rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-border-ui flex items-center justify-center">
                 <AlertCircle className="w-6 h-6" />
               </div>
             )}
           </div>
           <h3 className="text-base font-black text-foreground">{modalState.title}</h3>
-          <p className="text-xs font-medium text-muted leading-relaxed">{modalState.message}</p>
-          <Button
-            variant="primary"
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-relaxed">{modalState.message}</p>
+          <button
             onClick={() => setModalState(null)}
-            className="w-full"
+            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs"
           >
             حسناً، فهمت
-          </Button>
+          </button>
         </div>
       </div>,
       document.body
@@ -245,52 +244,119 @@ export default function TeacherDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 w-full animate-pulse">
-        <div className="h-32 bg-surface-hover rounded-2xl border border-border-ui" />
-        <div className="h-24 bg-surface-hover rounded-xl border border-border-ui" />
-        <div className="h-72 bg-surface-hover rounded-xl border border-border-ui" />
+      <div className="space-y-6 w-full animate-pulse font-sans">
+        <div className="h-28 bg-surface-hover/70 rounded-3xl border border-border-ui/60" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-36 bg-surface-hover/70 rounded-3xl border border-border-ui/60" />
+          ))}
+        </div>
+        <div className="h-80 bg-surface-hover/70 rounded-3xl border border-border-ui/60" />
       </div>
     );
   }
 
-  const metrics: MetricItem[] = [
-    {
-      label: "إجمالي الطلاب",
-      value: stats.totalStudents.toLocaleString("ar-EG"),
-      hint: usage && usage.studentsLimit < 999999 ? `${usage.studentsUsed} من سعة ${usage.studentsLimit}` : undefined,
-    },
-    {
-      label: "الدورات المنشورة",
-      value: stats.totalCourses.toLocaleString("ar-EG"),
-      hint: usage && usage.coursesLimit < 999999 ? `${usage.coursesUsed} من باقة ${usage.coursesLimit}` : undefined,
-    },
-    {
-      label: "طلبات الانضمام",
-      value: enrollments.length.toLocaleString("ar-EG"),
-      tone: enrollments.length > 0 ? "warning" : "neutral",
-      hint: enrollments.length > 0 ? "بانتظار مراجعة الإيصالات" : "محدثة بالكامل",
-    },
-    {
-      label: "إجمالي الإيراد",
-      value: `${stats.totalRevenue.toLocaleString("ar-EG")} ج.م`,
-      tone: "positive",
-      hint: "تحصيل مباشر 100%",
-    },
+  // 100% Riwaq Blue KPI Cards - No mixed rainbow colors
+  const kpiCards = [
+    ...(userRole !== "INSTRUCTOR"
+      ? [
+          {
+            label: "إجمالي المبيعات المؤكدة",
+            value: `${stats.totalRevenue.toLocaleString()}`,
+            suffix: "ج.م",
+            badge: "تحصيل مباشر 100%",
+            badgeClass: "bg-blue-600 text-white shadow-2xs",
+            icon: Wallet,
+            href: "/dashboard/subscription",
+            linkText: "التحصيلات والاشتراك",
+            progress: null,
+            subtext: "إجمالي أرباح الدورات المحصلة",
+          },
+        ]
+      : []),
+    ...(userRole !== "INSTRUCTOR" || userPermissions.includes("view_students")
+      ? [
+          {
+            label: "الطلاب المشتركين",
+            value: stats.totalStudents,
+            suffix: usage && usage.studentsLimit < 999999 ? `/ ${usage.studentsLimit}` : "",
+            badge: usage && usage.studentsLimit < 999999 ? `مستخدم ${usage.studentsUsed}` : "غير محدود",
+            badgeClass: "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60",
+            icon: Users,
+            href: "/dashboard/students",
+            linkText: "شؤون الطلاب",
+            progress: usage && usage.studentsLimit < 999999 ? Math.min(100, (usage.studentsUsed / usage.studentsLimit) * 100) : null,
+            isMaxed: usage ? usage.studentsUsed >= usage.studentsLimit && usage.studentsLimit < 999999 : false,
+            subtext: usage && usage.studentsLimit < 999999 ? `المتبقي: ${Math.max(0, usage.studentsLimit - usage.studentsUsed)} طالب في باقتك` : "جميع الطلاب المسجلين بالأكاديمية",
+          },
+        ]
+      : []),
+    ...(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")
+      ? [
+          {
+            label: "الدورات والمحاضرات",
+            value: usage ? usage.coursesUsed : courses.length,
+            suffix: usage && usage.coursesLimit < 999999 ? `/ ${usage.coursesLimit}` : "",
+            badge: `${courses.filter((c) => c.isPublished).length} دورات منشورة`,
+            badgeClass: "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60",
+            icon: BookOpen,
+            href: "/dashboard/courses",
+            linkText: "إدارة الكورسات",
+            progress: usage && usage.coursesLimit < 999999 ? Math.min(100, (usage.coursesUsed / (usage.coursesLimit || 1)) * 100) : null,
+            isMaxed: usage ? usage.coursesUsed >= usage.coursesLimit && usage.coursesLimit < 999999 : false,
+            subtext: `${courses.length} كورس إجمالي في الأكاديمية`,
+          },
+        ]
+      : []),
+    ...(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_payments")
+      ? [
+          {
+            label: "طلبات التحويل المعلقة",
+            value: enrollments.length,
+            suffix: "طلب",
+            badge: enrollments.length > 0 ? "بانتظار التأكيد" : "محدث بالكامل",
+            badgeClass: enrollments.length > 0 ? "bg-blue-600 text-white animate-pulse shadow-xs shadow-blue-600/30" : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300",
+            icon: Clock,
+            href: enrollments.length > 0 ? "#pending-receipts" : undefined,
+            linkText: "مراجعة الإيصالات",
+            progress: null,
+            subtext: enrollments.length > 0 ? "يوجد تحويلات يدوية تحتاج موافقتك" : "لا توجد طلبات متأخرة أو معلقة",
+          },
+        ]
+      : []),
   ];
 
   return (
-    <div className="w-full space-y-8">
-      {/* 1. Brand Context Band with Cardless Metrics */}
-      <DashboardBrandBand
-        eyebrow="لوحة الأكاديمية"
-        title={`${getTimeGreeting()}، ${teacherName || "المعلم"}`}
-        description="لوحة تحكم منصة رِواق الذكية. تابع أداء طلابك، راجع إيصالات التحويل (كاش وإنستا باي)، وأدر دوراتك الأكاديمية."
-        actions={
-          <div className="flex flex-wrap items-center gap-2.5">
+    <div className="w-full space-y-6 sm:space-y-8 font-sans">
+      {/* ===== 1. 100% RIWAQ BLUE HERO BANNER ===== */}
+      <section className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-surface border border-blue-200/60 dark:border-blue-950/80 shadow-sm">
+        {/* Subtle Blue Brand Ambient Glow */}
+        <div className="absolute top-0 end-0 w-80 h-80 bg-blue-600/8 dark:bg-blue-600/12 rounded-full blur-3xl pointer-events-none -me-20 -mt-20" />
+        <div className="absolute bottom-0 start-1/3 w-60 h-60 bg-blue-400/5 rounded-full blur-2xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          {/* Greeting info */}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-foreground tracking-tight">
+                {getTimeGreeting()}، {teacherName || "المعلم"}
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60 text-xs font-black">
+                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+                الأكاديمية متصلة ومباشرة
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-xl leading-relaxed">
+              لوحة تحكم منصة رِواق الذكية. تابع أداء طلابك، راجع إيصالات التحويل (كاش وإنستا باي)، وأدر دوراتك الأكاديمية بنقرة واحدة.
+            </p>
+          </div>
+
+          {/* Quick Blue CTAs */}
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
             {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")) && (
               <Link
                 href="/dashboard/courses"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-bold transition-colors shadow-xs"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-98 text-white text-xs font-black shadow-sm shadow-blue-600/25 transition-all duration-150"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
                 <span>إضافة كورس جديد</span>
@@ -300,7 +366,7 @@ export default function TeacherDashboardPage() {
             {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_coupons")) && (
               <Link
                 href="/dashboard/coupons"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors border border-white/20"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all border border-border-ui hover:border-blue-300 dark:hover:border-blue-900 active:scale-98"
               >
                 <span>إنشاء كوبون</span>
               </Link>
@@ -311,37 +377,117 @@ export default function TeacherDashboardPage() {
                 href={getTenantUrl(academySubdomain)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors border border-white/20"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold transition-all border border-blue-200/80 dark:border-blue-900/50 active:scale-98"
                 title="معاينة واجهة متجر الطلاب"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
                 <span>متجر الأكاديمية</span>
               </a>
             )}
           </div>
-        }
-        metrics={metrics}
-      />
+        </div>
+      </section>
 
-      {/* 2. Pending Transfers Review Center */}
-      <section id="pending-receipts" className="space-y-4 pt-2">
-        <SectionHeader
-          title="طلبات التحويل والإيصالات المعلقة"
-          description="تحويلات فودافون كاش وإنستا باي اليدوية التي تنتظر مراجعة الإيصال واعتماد الكورس"
-          badge={
-            enrollments.length > 0 ? (
-              <Badge variant="warning">{enrollments.length} طلب معلق</Badge>
-            ) : undefined
-          }
-        />
+      {/* ===== 2. 4 UNIFIED RIWAQ BLUE KPI CARDS ===== */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpiCards.map((card, i) => {
+          const IconComp = card.icon;
+          return (
+            <div
+              key={i}
+              className="group p-5 rounded-3xl bg-surface border border-border-ui shadow-2xs hover:border-blue-500/40 hover:shadow-md hover:shadow-blue-600/5 transition-all duration-200 flex flex-col justify-between space-y-4"
+            >
+              {/* Header: Unified Blue Icon & Badge */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                    <IconComp className="w-5 h-5 stroke-[2.5]" />
+                  </div>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{card.label}</span>
+                </div>
+
+                <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full shrink-0 ${card.badgeClass}`}>
+                  {card.badge}
+                </span>
+              </div>
+
+              {/* Value & Suffix */}
+              <div className="space-y-1">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl sm:text-3xl font-black text-foreground font-mono tabular-nums tracking-tight">
+                    {card.value}
+                  </span>
+                  {card.suffix && (
+                    <span className="text-xs font-bold text-slate-500 font-mono">{card.suffix}</span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{card.subtext}</p>
+              </div>
+
+              {/* Bottom: Progress or Link */}
+              <div className="pt-2 border-t border-border-ui/60">
+                {card.progress !== null ? (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[10px] font-bold text-slate-500 font-mono">
+                      <span>نسبة الاستهلاك</span>
+                      <span>{Math.round(card.progress)}%</span>
+                    </div>
+                    <div className="w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          card.isMaxed ? "bg-rose-500" : "bg-blue-600"
+                        }`}
+                        style={{ width: `${Math.max(4, card.progress)}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  card.href && (
+                    <Link
+                      href={card.href}
+                      className="inline-flex items-center gap-1 text-xs font-black text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors group/link"
+                    >
+                      <span>{card.linkText}</span>
+                      <ChevronLeft className="w-3.5 h-3.5 transition-transform group-hover/link:-translate-x-1" />
+                    </Link>
+                  )
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* ===== 3. PENDING TRANSFERS REVIEW CENTER ===== */}
+      <section id="pending-receipts" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-xs shadow-blue-600/25">
+              <Receipt className="w-4.5 h-4.5 stroke-[2.5]" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight flex items-center gap-2">
+                <span>طلبات التحويل والإيصالات المعلقة</span>
+                {enrollments.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black font-mono">
+                    {enrollments.length}
+                  </span>
+                )}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                تحويلات فودافون كاش وإنستا باي اليدوية التي تنتظر مراجعة الإيصال واعتماد الكورس
+              </p>
+            </div>
+          </div>
+        </div>
 
         {enrollments.length === 0 ? (
-          <div className="p-8 sm:p-12 rounded-2xl bg-surface border border-border-ui text-center space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-xl bg-success-50 dark:bg-success-950 text-success-600 dark:text-success-400 border border-success-200 dark:border-success-800 flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6 stroke-[2]" />
+          <div className="p-8 sm:p-12 rounded-3xl bg-surface border border-border-ui text-center space-y-3">
+            <div className="w-14 h-14 mx-auto rounded-3xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center justify-center">
+              <ShieldCheck className="w-7 h-7 stroke-[2]" />
             </div>
-            <h3 className="text-base font-bold text-foreground">جميع التحويلات والاشتراكات مؤكدة</h3>
-            <p className="text-xs text-muted max-w-md mx-auto leading-relaxed">
+            <h3 className="text-base font-black text-foreground">جميع التحويلات والاشتراكات مؤكدة</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
               لا توجد أي إيصالات تحويل معلقة حالياً. عند قيام أي طالب بالتحويل عبر فودافون كاش أو إنستا باي، ستظهر بياناته وصورة الإيصال هنا فوراً للاعتماد.
             </p>
           </div>
@@ -354,87 +500,87 @@ export default function TeacherDashboardPage() {
               return (
                 <div
                   key={item.id}
-                  className="p-5 rounded-2xl bg-surface border border-border-ui flex flex-col justify-between space-y-4"
+                  className="p-5 rounded-3xl bg-surface border border-border-ui hover:border-blue-500/40 shadow-2xs hover:shadow-md hover:shadow-blue-600/5 transition-all flex flex-col justify-between space-y-4"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-border-ui pb-3">
-                    <Badge variant="primary">{providerLabel}</Badge>
-                    <span className="text-[10px] font-medium text-muted font-mono">
+                  {/* Top Bar: Method & Time */}
+                  <div className="flex items-center justify-between gap-2 border-b border-border-ui/60 pb-3">
+                    <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60">
+                      {providerLabel}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 font-mono">
                       {formatRelativeTime(item.createdAt)}
                     </span>
                   </div>
 
+                  {/* Student & Course Details */}
                   <div className="space-y-2">
                     <div>
-                      <h4 className="text-sm font-bold text-foreground">
+                      <h4 className="text-sm font-black text-foreground">
                         {item.user?.firstName} {item.user?.lastName}
                       </h4>
-                      <p className="text-xs text-muted truncate">{item.user?.email}</p>
+                      <p className="text-xs text-slate-500 truncate">{item.user?.email}</p>
                       {item.user?.phone && (
-                        <p className="text-xs font-mono text-muted flex items-center gap-1 mt-0.5" dir="ltr">
-                          <Phone className="w-3 h-3 text-primary-600" />
+                        <p className="text-xs font-mono text-slate-500 flex items-center gap-1 mt-0.5" dir="ltr">
+                          <Phone className="w-3 h-3 text-blue-600" />
                           <span>{item.user.phone}</span>
                         </p>
                       )}
                     </div>
 
-                    <div className="p-3 rounded-xl bg-surface-hover border border-border-ui space-y-1">
-                      <p className="text-[11px] text-muted">الكورس المطلوب:</p>
-                      <p className="text-xs font-bold text-foreground line-clamp-1">{item.course?.title}</p>
+                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-border-ui space-y-1">
+                      <p className="text-[11px] text-slate-500">الكورس المطلوب:</p>
+                      <p className="text-xs font-black text-foreground line-clamp-1">{item.course?.title}</p>
                       <div className="flex items-center justify-between pt-1 text-xs">
-                        <span className="text-muted font-medium">المبلغ المطلوب:</span>
-                        <span className="font-black text-primary-600 dark:text-primary-400 font-mono text-sm">
+                        <span className="text-slate-500 font-bold">المبلغ المطلوب:</span>
+                        <span className="font-black text-blue-600 dark:text-blue-400 font-mono text-sm">
                           {item.amount} ج.م
                         </span>
                       </div>
                     </div>
 
+                    {/* Sender phone or reference */}
                     {item.senderPhone && (
-                      <p className="text-[11px] text-muted font-mono">
-                        رقم المحول: <span className="font-bold text-foreground">{item.senderPhone}</span>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+                        رقم المحول: <span className="font-bold">{item.senderPhone}</span>
                       </p>
                     )}
                     {item.instapayReference && (
-                      <p className="text-[11px] text-muted font-mono">
-                        مرجع إنستا باي: <span className="font-bold text-foreground">{item.instapayReference}</span>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+                        مرجع إنستا باي: <span className="font-bold">{item.instapayReference}</span>
                       </p>
                     )}
                   </div>
 
-                  <div className="space-y-2.5 pt-2">
+                  {/* Receipt Preview & Action Buttons */}
+                  <div className="space-y-3 pt-2">
                     {item.receiptUrl && (
                       <button
-                        type="button"
                         onClick={() => setSelectedReceipt(item)}
-                        className="w-full min-h-11 py-2 px-3 rounded-xl bg-surface-hover hover:bg-secondary-200 dark:hover:bg-secondary-800 text-foreground text-xs font-bold border border-border-ui flex items-center justify-center gap-1.5 transition-colors"
+                        className="w-full py-2 px-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-black border border-blue-200 dark:border-blue-800/60 flex items-center justify-center gap-1.5 transition-all"
                       >
-                        <Eye className="w-4 h-4 text-primary-600" />
+                        <Eye className="w-4 h-4 text-blue-600" />
                         <span>معاينة صورة الإيصال</span>
                       </button>
                     )}
 
                     <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        variant="primary"
-                        size="sm"
+                      <button
                         disabled={isProcessing}
-                        isLoading={isProcessing}
                         onClick={() => handleApprove(item.id)}
-                        className="w-full"
+                        className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
                       >
-                        <Check className="w-4 h-4 stroke-[3]" />
-                        <span>اعتماد</span>
-                      </Button>
+                        {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 stroke-[3]" />}
+                        <span>تأكيد واعتماد</span>
+                      </button>
 
-                      <Button
-                        variant="danger"
-                        size="sm"
+                      <button
                         disabled={isProcessing}
                         onClick={() => handleReject(item.id)}
-                        className="w-full"
+                        className="py-2.5 px-3 rounded-xl bg-surface hover:bg-rose-500/10 text-slate-600 dark:text-slate-300 hover:text-rose-600 border border-border-ui text-xs font-bold flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
                       >
-                        <X className="w-4 h-4 stroke-[2]" />
+                        {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4 stroke-[2]" />}
                         <span>رفض</span>
-                      </Button>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -444,31 +590,42 @@ export default function TeacherDashboardPage() {
         )}
       </section>
 
-      {/* 3. Courses Quick Access */}
-      <section className="space-y-4 pt-4 border-t border-border-ui">
-        <SectionHeader
-          title="أحدث الدورات والمحاضرات"
-          description="متابعة سريعة لحالة نشر الكورسات والطلاب المسجلين"
-          actions={
-            <Link
-              href="/dashboard/courses"
-              className="text-xs font-bold text-primary-600 hover:underline"
-            >
-              عرض كافة الدورات ←
-            </Link>
-          }
-        />
+      {/* ===== 4. COURSES PERFORMANCE & QUICK ACCESS ===== */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3 px-1">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
+              <BookOpen className="w-4.5 h-4.5 stroke-[2.5]" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight">
+                أحدث الدورات والمحاضرات
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                متابعة سريعة لحالة نشر الكورسات والطلاب المسجلين
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/dashboard/courses"
+            className="text-xs font-black text-blue-600 dark:text-blue-400 hover:text-blue-700 flex items-center gap-1"
+          >
+            <span>عرض كافة الدورات</span>
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </Link>
+        </div>
 
         {courses.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-surface border border-border-ui text-center space-y-3">
-            <BookOpen className="w-10 h-10 text-muted mx-auto" />
-            <h3 className="text-sm font-bold text-foreground">لم تقم بإنشاء أي دورات بعد</h3>
-            <p className="text-xs text-muted max-w-sm mx-auto">
+          <div className="p-8 rounded-3xl bg-surface border border-border-ui text-center space-y-3">
+            <BookOpen className="w-10 h-10 text-slate-400 mx-auto" />
+            <h3 className="text-sm font-black text-foreground">لم تقم بإنشاء أي دورات بعد</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
               ابدأ الآن بإنشاء أول دورة تعليمية، وقم برفع الدروس وتحديد سعرها للطلاب.
             </p>
             <Link
               href="/dashboard/courses"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-xs font-bold shadow-xs hover:bg-primary-500"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black shadow-xs"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               <span>إضافة كورس جديد</span>
@@ -479,27 +636,33 @@ export default function TeacherDashboardPage() {
             {courses.slice(0, 6).map((c) => (
               <div
                 key={c.id}
-                className="p-5 rounded-2xl bg-surface border border-border-ui flex flex-col justify-between space-y-3"
+                className="p-5 rounded-3xl bg-surface border border-border-ui hover:border-blue-500/40 shadow-2xs hover:shadow-md hover:shadow-blue-600/5 transition-all flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant={c.isPublished ? "success" : "default"} dot>
-                      {c.isPublished ? "منشور للطلاب" : "مسودة"}
-                    </Badge>
-                    <span className="text-xs font-bold text-primary-600 dark:text-primary-400 font-mono">
+                    <span
+                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
+                        c.isPublished
+                          ? "bg-blue-600 text-white shadow-2xs"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                      }`}
+                    >
+                      {c.isPublished ? "منشور للطلاب" : "مسودة غير منشورة"}
+                    </span>
+                    <span className="text-xs font-black text-blue-600 dark:text-blue-400 font-mono">
                       {c.price > 0 ? `${c.price} ج.م` : "مجاني"}
                     </span>
                   </div>
-                  <h3 className="text-sm font-bold text-foreground line-clamp-1">{c.title}</h3>
+                  <h3 className="text-sm font-black text-foreground line-clamp-1">{c.title}</h3>
                 </div>
 
-                <div className="pt-2 border-t border-border-ui flex items-center justify-between text-xs">
-                  <span className="text-muted font-medium">
-                    {c.enrollmentsCount !== undefined ? `${c.enrollmentsCount} طالب مسجل` : "نشط"}
+                <div className="pt-2 border-t border-border-ui/60 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 font-bold">
+                    {c.enrollmentsCount !== undefined ? `${c.enrollmentsCount} طالب مسجل` : "الدورة نشطة"}
                   </span>
                   <Link
                     href={`/dashboard/courses/${c.id}`}
-                    className="inline-flex items-center gap-1 font-bold text-primary-600 hover:text-primary-700"
+                    className="inline-flex items-center gap-1 font-black text-blue-600 hover:text-blue-700"
                   >
                     <span>إدارة المحتوى</span>
                     <ArrowUpRight className="w-3.5 h-3.5 rtl:rotate-90" />
@@ -511,33 +674,32 @@ export default function TeacherDashboardPage() {
         )}
       </section>
 
-      {/* 4. Receipt Image Preview Modal */}
-      {selectedReceipt && selectedReceipt.receiptUrl && (
+      {/* ===== 5. RECEIPT IMAGE PREVIEW MODAL ===== */}
+      {selectedReceipt && selectedReceipt.receiptUrl && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-secondary-950/80 backdrop-blur-xs"
+          className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in"
           onClick={() => setSelectedReceipt(null)}
         >
           <div
-            className="max-w-2xl w-full p-6 rounded-2xl bg-surface border border-border-ui shadow-2xl space-y-4 relative"
+            className="max-w-2xl w-full p-6 rounded-3xl bg-surface border border-border-ui shadow-2xl space-y-4 relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border-ui pb-3">
               <div className="flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-primary-600" />
-                <h3 className="text-sm font-bold text-foreground">
+                <Receipt className="w-5 h-5 text-blue-600" />
+                <h3 className="text-sm font-black text-foreground">
                   إيصال تحويل: {selectedReceipt.user?.firstName} {selectedReceipt.user?.lastName}
                 </h3>
               </div>
               <button
-                type="button"
                 onClick={() => setSelectedReceipt(null)}
-                className="w-8 h-8 rounded-lg bg-surface-hover text-muted hover:text-foreground flex items-center justify-center"
+                className="w-8 h-8 rounded-xl bg-surface-hover text-slate-400 hover:text-foreground flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto rounded-xl border border-border-ui bg-secondary-950 flex items-center justify-center p-2">
+            <div className="max-h-[60vh] overflow-y-auto rounded-2xl border border-border-ui bg-slate-950 flex items-center justify-center p-2">
               <img
                 src={resolveStorageUrl(selectedReceipt.receiptUrl)!}
                 alt="إيصال التحويل"
@@ -547,33 +709,31 @@ export default function TeacherDashboardPage() {
 
             <div className="flex items-center justify-between gap-3 pt-2">
               <div className="text-xs font-mono">
-                <span className="text-muted">المبلغ: </span>
-                <span className="font-black text-primary-600 text-sm">{selectedReceipt.amount} ج.م</span>
+                <span className="text-slate-500">المبلغ: </span>
+                <span className="font-black text-blue-600 text-sm">{selectedReceipt.amount} ج.م</span>
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="primary"
-                  size="sm"
+                <button
                   disabled={processingId === selectedReceipt.id}
-                  isLoading={processingId === selectedReceipt.id}
                   onClick={() => handleApprove(selectedReceipt.id)}
+                  className="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Check className="w-4 h-4 stroke-[3]" />
                   <span>اعتماد الانضمام</span>
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
+                </button>
+                <button
                   disabled={processingId === selectedReceipt.id}
                   onClick={() => handleReject(selectedReceipt.id)}
+                  className="py-2 px-4 rounded-xl bg-surface hover:bg-rose-500/10 text-rose-600 border border-border-ui text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <X className="w-4 h-4" />
                   <span>رفض الطلب</span>
-                </Button>
+                </button>
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <Modal />

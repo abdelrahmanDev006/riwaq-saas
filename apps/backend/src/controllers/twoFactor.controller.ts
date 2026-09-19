@@ -56,9 +56,10 @@ const issueSession = async (
   return { accessToken, refreshToken };
 };
 
-const buildAdminLoginPayload = (accessToken: string, user: SessionUser) => ({
+const buildAdminLoginPayload = (accessToken: string, refreshToken: string, user: SessionUser) => ({
   message: "تم تسجيل الدخول كمدير للنظام بنجاح",
   token: accessToken,
+  refreshToken,
   user: {
     id: user.id,
     email: user.email,
@@ -74,6 +75,7 @@ const buildAppLoginPayload = (
 ) => ({
   message: "Login successful",
   token: accessToken,
+  refreshToken,
   role: user.role,
   permissions: user.permissions ?? [],
   tenantId: user.tenantId,
@@ -90,7 +92,7 @@ const buildLoginPayload = (
   user: SessionUser,
 ) =>
   audience === "admin"
-    ? buildAdminLoginPayload(accessToken, user)
+    ? buildAdminLoginPayload(accessToken, refreshToken, user)
     : buildAppLoginPayload(accessToken, refreshToken, user);
 
 /**

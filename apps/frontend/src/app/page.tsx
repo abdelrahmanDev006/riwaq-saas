@@ -7,10 +7,7 @@ import { getTenantUrl } from "@/lib/tenantUrl";
 import Reveal from "@/components/Reveal";
 import {
   ArrowLeft,
-  Check,
   Sparkles,
-  Users,
-  Wallet,
 } from "lucide-react";
 import {
   MarketingHeader,
@@ -206,22 +203,6 @@ export default function SaaSLandingPage() {
     window.location.href = "/login";
   };
 
-  // ROI Calculator State
-  const [studentCount, setStudentCount] = useState<number>(200);
-  const [coursePrice, setCoursePrice] = useState<number>(350);
-  const [commissionRate, setCommissionRate] = useState<number>(20);
-
-  // Accurate Calculations
-  const monthlyGross = studentCount * coursePrice;
-  const traditionalCommission = Math.round(monthlyGross * (commissionRate / 100));
-  const traditionalNetProfit = monthlyGross - traditionalCommission;
-
-  // Plan pricing
-  const riwaqCost = studentCount <= 500 ? 499 : 999;
-  const riwaqPlanName = studentCount <= 500 ? "الباقة الأساسية" : "الباقة الاحترافية (PRO)";
-  const riwaqNetProfit = Math.max(0, monthlyGross - riwaqCost);
-  const monthlySavings = Math.max(0, traditionalCommission - riwaqCost);
-  const yearlySavings = monthlySavings * 12;
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary-500/20 overflow-x-hidden" dir="rtl">
@@ -252,183 +233,7 @@ export default function SaaSLandingPage() {
       {/* 6. TOP TEACHERS SHOWCASE */}
       <TeacherProof teachers={topTeachers} loading={loadingTeachers} />
 
-      {/* 7. INTERACTIVE ROI SIMULATOR */}
-      <section id="simulator" className="py-20 border-b border-border-ui bg-surface scroll-mt-20">
-        <div className="max-w-5xl mx-auto px-4 sm:px-5">
-          <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-            <p className="text-xs font-black text-primary-600 uppercase tracking-wider">
-              حاسبة النمو والأرباح
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground text-balance">
-              كم ستوفر وتربح مع رِواق شهرياً؟
-            </h2>
-            <p className="text-base text-muted font-medium leading-relaxed text-pretty">
-              قارن بين رِواق (0% عمولة) والمنصات والسناتر التقليدية التي تقتطع نسبة من كل طالب.
-            </p>
-          </div>
 
-          <div className="bg-surface-hover/30 p-5 sm:p-8 md:p-10 rounded-2xl border border-border-ui shadow-sm">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-              {/* Sliders Area */}
-              <div className="lg:col-span-7 space-y-7">
-                {/* Slider 1: Students */}
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Users className="w-4 h-4 text-primary-600" />
-                      عدد الطلاب المشتركين شهرياً:
-                    </label>
-                    <span className="text-base font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50 px-3.5 py-1 rounded-xl border border-primary-500/20 font-mono">
-                      {studentCount.toLocaleString("en-US")} طالب
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="10"
-                    max="1500"
-                    step="10"
-                    value={studentCount}
-                    onChange={(e) => setStudentCount(Number(e.target.value))}
-                    className="w-full h-2.5 bg-surface-hover rounded-lg appearance-none cursor-pointer accent-primary-600"
-                  />
-                  <div className="flex justify-between text-[11px] font-bold text-muted mt-1.5 font-mono">
-                    <span>10 طلاب</span>
-                    <span>500 طالب</span>
-                    <span>1,500 طالب</span>
-                  </div>
-                </div>
-
-                {/* Slider 2: Course Price */}
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Wallet className="w-4 h-4 text-primary-600" />
-                      متوسط سعر الكورس أو الاشتراك الشهري:
-                    </label>
-                    <span className="text-base font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/50 px-3.5 py-1 rounded-xl border border-primary-500/20 font-mono">
-                      {coursePrice.toLocaleString("en-US")} ج.م
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="50"
-                    max="2000"
-                    step="25"
-                    value={coursePrice}
-                    onChange={(e) => setCoursePrice(Number(e.target.value))}
-                    className="w-full h-2.5 bg-surface-hover rounded-lg appearance-none cursor-pointer accent-primary-600"
-                  />
-                  <div className="flex justify-between text-[11px] font-bold text-muted mt-1.5 font-mono">
-                    <span>50 ج.م</span>
-                    <span>1,000 ج.م</span>
-                    <span>2,000 ج.م</span>
-                  </div>
-                </div>
-
-                {/* Commission Selector */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-muted">
-                      نسبة عمولة المنصات التقليدية / السنتر للمقارنة:
-                    </label>
-                    <span className="text-xs font-black text-danger-600 dark:text-danger-400 font-mono">
-                      {commissionRate}%
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[15, 20, 25, 30].map((rate) => (
-                      <button
-                        key={rate}
-                        type="button"
-                        onClick={() => setCommissionRate(rate)}
-                        className={`py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                          commissionRate === rate
-                            ? "bg-danger-600 text-white shadow-xs"
-                            : "bg-surface border border-border-ui text-muted hover:text-foreground"
-                        }`}
-                      >
-                        {rate}% عمولة
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-surface border border-border-ui text-xs font-medium text-foreground flex items-start gap-3">
-                  <Check className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                  <p className="leading-relaxed">
-                    مع رِواق، تستقبل <strong className="font-bold text-emerald-600">100% من مبيعاتك مباشرة في محفظتك</strong> (إنستا باي، فودافون كاش) مقابل اشتراك شهري ثابت وبدون أي نسبة مقتطعة من أرباحك.
-                  </p>
-                </div>
-              </div>
-
-              {/* Results Card */}
-              <div className="lg:col-span-5 rounded-2xl bg-secondary-900 text-white p-7 md:p-8 shadow-lg space-y-6">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-primary-300">
-                    إجمالي مبيعاتك الشهرية الكلية
-                  </span>
-                  <p className="text-3xl md:text-4xl font-black mt-1 text-white font-mono">
-                    {monthlyGross.toLocaleString("en-US")}{" "}
-                    <span className="text-sm font-bold text-white/70">ج.م</span>
-                  </p>
-                </div>
-
-                <div className="space-y-3 pt-4 border-t border-white/15 text-xs">
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
-                    <div className="flex justify-between text-white/70">
-                      <span>مع المنصات التقليدية ({commissionRate}% عمولة):</span>
-                      <span className="font-mono font-bold text-danger-400">
-                        -{traditionalCommission.toLocaleString("en-US")} ج.م
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-white/90 font-bold">
-                      <span>صافي دخلك المتبقي:</span>
-                      <span className="font-mono text-white">
-                        {traditionalNetProfit.toLocaleString("en-US")} ج.م
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-primary-950/40 border border-primary-500/30 space-y-1.5">
-                    <div className="flex justify-between text-primary-200">
-                      <span>مع رِواق ({riwaqPlanName}):</span>
-                      <span className="font-mono font-bold text-primary-300">
-                        {riwaqCost} ج.م فقط (0% عمولة)
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-white font-black">
-                      <span>صافي ما تستلمه في محفظتك:</span>
-                      <span className="font-mono text-emerald-400 text-sm">
-                        {riwaqNetProfit.toLocaleString("en-US")} ج.م
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/15">
-                  <p className="text-xs font-bold text-primary-200">صافي ما توفره وتربحه إضافياً مع رِواق:</p>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-3xl md:text-4xl font-black text-emerald-400 font-mono">
-                      +{monthlySavings.toLocaleString("en-US")}
-                    </span>
-                    <span className="text-xs font-bold text-white/80">ج.م شهرياً</span>
-                  </div>
-                  <p className="text-xs text-white/70 font-medium mt-1">
-                    (يعادل توفير <strong className="text-white font-mono">+{yearlySavings.toLocaleString("en-US")} ج.م</strong> سنوياً في جيبك)
-                  </p>
-                </div>
-
-                <Link
-                  href={`/register?plan=${studentCount <= 150 ? "BASIC" : studentCount <= 500 ? "PRO" : "ULTRA"}`}
-                  className="block w-full text-center py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm shadow-xs transition-colors"
-                >
-                  ابدأ تجربتك المجانية واحتفظ بكامل أرباحك
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* 8. PRICING SECTION */}
       <section id="pricing" className="py-20 border-b border-border-ui bg-surface-hover/20 scroll-mt-20">
@@ -463,29 +268,29 @@ export default function SaaSLandingPage() {
       {/* 11. CALL TO ACTION BANNER */}
       <section className="px-5 py-20 border-b border-border-ui bg-surface">
         <Reveal>
-          <div className="max-w-6xl mx-auto rounded-3xl bg-secondary-900 px-8 py-14 md:px-16 md:py-16 text-center text-white shadow-xl">
-            <div className="max-w-2xl mx-auto space-y-5">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold">
-                <Sparkles className="w-3.5 h-3.5 text-primary-300" />
-                <span>انضم اليوم لأكثر من 300 أكاديمية ناجحة</span>
+          <div className="max-w-6xl mx-auto rounded-3xl bg-gradient-to-r from-primary-600 via-primary-700 to-indigo-700 px-8 py-14 md:px-16 md:py-16 text-center text-white shadow-xl shadow-primary-600/20 relative overflow-hidden">
+            <div className="max-w-2xl mx-auto space-y-6">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold shadow-2xs">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>انضم اليوم لأكثر من 350 أكاديمية ناجحة</span>
               </div>
-              <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white text-balance">
+              <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white text-balance leading-tight">
                 جاهز لبناء أكاديميتك ومضاعفة أرباحك؟
               </h2>
-              <p className="text-sm md:text-base text-white/80 font-medium leading-relaxed max-w-xl mx-auto">
+              <p className="text-sm md:text-base text-white/90 font-medium leading-relaxed max-w-xl mx-auto">
                 ابدأ الآن تجربتك المجانية لمدة 7 أيام بكامل الصلاحيات وبدون الحاجة لبطاقة بنكية.
               </p>
-              <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3.5">
                 <Link
                   href="/register"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-8 py-3.5 text-sm font-black text-white shadow-xs transition-colors"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-white/95 text-primary-900 px-8 py-4 text-sm font-black shadow-md hover:scale-[1.01] active:scale-[0.98] transition-all"
                 >
                   <span>ابدأ تجربتك المجانية</span>
-                  <ArrowLeft className="w-4 h-4 rtl:rotate-0" />
+                  <ArrowLeft className="w-4 h-4 rtl:rotate-0 text-primary-700" />
                 </Link>
                 <Link
                   href="/pricing"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 hover:bg-white/10 px-8 py-3.5 text-sm font-bold text-white transition-colors"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-white/30 hover:bg-white/10 px-8 py-4 text-sm font-bold text-white transition-colors"
                 >
                   <span>استكشف كافة الباقات</span>
                 </Link>

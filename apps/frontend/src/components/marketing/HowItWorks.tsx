@@ -1,24 +1,29 @@
+import { UserPlus, UploadCloud, Rocket, ArrowLeft } from "lucide-react";
+
 export function HowItWorks() {
   const steps = [
     {
       num: "01",
+      icon: UserPlus,
       title: "أنشئ أكاديميتك في 60 ثانية",
-      description: "سجّل مجاناً، واختر اسم أكاديميتك ونطاقك الخاص بدون الحاجة لبطاقة بنكية وبدون تعقيد تقني.",
+      description: "سجّل مجاناً، واختر اسم أكاديميتك ونطاقك الخاص بدون الحاجة لبطاقة بنكية وبدون أي تعقيد تقني.",
     },
     {
       num: "02",
+      icon: UploadCloud,
       title: "ارفع محاضراتك وحدد وسائل الدفع",
-      description: "نظّم الدروس والوحدات والاختبارات، وحدد أرقام فودافون كاش وإنستا باي لاستقبال الدفعات المباشرة.",
+      description: "نظّم الدروس والوحدات والاختبارات، وحدد أرقام فودافون كاش وإنستا باي لاستقبال الدفعات المباشرة فوراً.",
     },
     {
       num: "03",
+      icon: Rocket,
       title: "انشر الرابط واستقبل طلابك",
-      description: "شارك رابط الأكاديمية الخاص بك واعتمد اشتراكات الطلاب فوراً بنقرة واحدة وتابع أرباحك الصافية.",
+      description: "شارك رابط الأكاديمية الخاص بك واعتمد اشتراكات الطلاب فوراً بنقرة واحدة وتابع أرباحك الصافية 100%.",
     },
   ];
 
   return (
-    <section id="how-it-works" className="py-20 border-b border-border-ui bg-surface-hover/20">
+    <section id="how-it-works" className="py-20 border-b border-border-ui bg-surface-hover/30">
       <div className="max-w-7xl mx-auto px-5">
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <p className="text-xs font-black text-primary-600 uppercase tracking-wider">
@@ -32,21 +37,29 @@ export function HowItWorks() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {steps.map((step) => (
-            <div
-              key={step.num}
-              className="rounded-2xl border border-border-ui bg-surface p-7 space-y-4 shadow-xs"
-            >
-              <div className="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 font-black text-xl flex items-center justify-center border border-primary-500/20">
-                {step.num}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+          {steps.map((step) => {
+            const Icon = step.icon;
+            return (
+              <div
+                key={step.num}
+                className="rounded-3xl border border-border-ui bg-surface p-7 sm:p-8 space-y-5 shadow-sm hover:border-primary-300 transition-all hover:shadow-md group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-12 h-12 rounded-2xl bg-primary-50 text-primary-600 border border-primary-200 flex items-center justify-center group-hover:bg-primary-600 group-hover:text-white transition-colors shadow-2xs">
+                    <Icon className="w-6 h-6" />
+                  </div>
+                  <span className="text-2xl font-black font-mono text-primary-600/40 group-hover:text-primary-600 transition-colors">
+                    {step.num}
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-foreground">{step.title}</h3>
+                <p className="text-sm text-muted leading-relaxed font-medium">
+                  {step.description}
+                </p>
               </div>
-              <h3 className="text-lg font-black text-foreground">{step.title}</h3>
-              <p className="text-sm text-muted leading-relaxed font-medium">
-                {step.description}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

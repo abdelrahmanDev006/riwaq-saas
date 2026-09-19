@@ -16,6 +16,7 @@ const ROOT_PATHS = new Set([
   "forgot-password",
   "reset-password",
   "payment-result",
+  "design-system",
 ]);
 
 export default function middleware(req: NextRequest) {

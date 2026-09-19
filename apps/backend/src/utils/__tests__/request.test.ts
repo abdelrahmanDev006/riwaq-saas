@@ -7,6 +7,15 @@ describe("request utilities", () => {
   describe("normalizeEmail", () => {
     it("normalizes valid emails", () => {
       assert.equal(normalizeEmail("  Test@Example.COM  "), "test@example.com");
+      assert.equal(normalizeEmail("first.last@company.org"), "first.last@company.org");
+    });
+
+    it("normalizes Gmail addresses by removing dots, plus-aliases, and aliasing googlemail.com", () => {
+      assert.equal(normalizeEmail("ahmed.ali@gmail.com"), "ahmedali@gmail.com");
+      assert.equal(normalizeEmail("a.h.m.e.d.ali@gmail.com"), "ahmedali@gmail.com");
+      assert.equal(normalizeEmail("ahmedali+test@gmail.com"), "ahmedali@gmail.com");
+      assert.equal(normalizeEmail("ahmed.ali+student1@googlemail.com"), "ahmedali@gmail.com");
+      assert.equal(normalizeEmail("John.Doe+Promo10@GMAIL.COM"), "johndoe@gmail.com");
     });
 
     it("rejects missing or invalid emails", () => {
@@ -14,6 +23,7 @@ describe("request utilities", () => {
       assert.equal(normalizeEmail("not-an-email"), undefined);
       assert.equal(normalizeEmail(""), undefined);
       assert.equal(normalizeEmail(123 as any), undefined);
+      assert.equal(normalizeEmail(".+test@gmail.com"), undefined);
     });
   });
 

@@ -1,129 +1,152 @@
-import { Check, Globe, ShieldCheck, Users, Wallet } from "lucide-react";
+import {
+  CheckCircle2,
+  Globe,
+  ShieldCheck,
+  Award,
+  Wallet,
+  Zap,
+} from "lucide-react";
 
 export function FeatureRows() {
-  const rows = [
+  const features = [
     {
-      id: "launch",
+      id: "identity",
       icon: Globe,
-      eyebrow: "الهوية والاستقلالية",
-      title: "أكاديمية مستقلة بالكامل ونطاق خاص باسمك",
+      badge: "استقلال تام 100%",
+      badgeColor: "bg-primary-50 text-primary-700 border-primary-200/60",
+      iconBg: "bg-primary-50 text-primary-600 border-primary-100",
+      title: "أكاديميتك برابطك وهوية علامتك التجارية",
       description:
-        "احصل على منصة تعليمية متكاملة برابط خاص بك وعزل تام لبياناتك، مع إمكانية وضع شعارك وألوانك المعتمدة ليخوض طلابك تجربة احترافية خاصة بك وحدك.",
-      highlights: [
-        "نطاق فرعي رسمي مخصص باسم أكاديميتك",
-        "عزل تام لقواعد البيانات وسجلات الطلاب والمحاضرات",
-        "واجهة عرض عصرية سريعة التحميل على الهواتف والأجهزة اللوحية",
+        "منصة تعليمية متكاملة بنطاق رسمي مخصص باسمك مع شعارك وألوانك المعتمدة، وعزل كامل لقواعد بياناتك وطلابك دون أي ظهور لاسم منصة وسيطة.",
+      benefits: [
+        "نطاق فرعي رسمي مخصص لأكاديميتك مجاناً (YourName.riwaq-academy.org)",
+        "تخصيص كامل للشعار والاسم وألوان المنصة وصفحات تسجيل الطلاب",
+        "عزل تام وسحابي مشفر لقواعد البيانات وسجلات طلابك ومحاضراتك",
       ],
-      reverse: false,
+      tags: ["نطاق مخصص مجاناً", "شهادة SSL مشفرة", "بدون إعلانات خارجية"],
     },
     {
-      id: "protect",
+      id: "security",
       icon: ShieldCheck,
-      eyebrow: "الأمان وحماية الملكية",
-      title: "مشغل فيديو محمي بعلامة مائية ديناميكية تمنع التسريب",
+      badge: "حماية DRM نشطة",
+      badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200/60",
+      iconBg: "bg-emerald-50 text-emerald-600 border-emerald-100",
+      title: "مشغل فيديو ذكي يمنع التسريب وتصوير الشاشة",
       description:
-        "توقف عن القلق من تسجيل الشاشة وتسريب المحتوى. يدمج مشغل الفيديو المشفر اسم الطالب وهاتفه كعلامة مائية متحركة باستمرار تمنع أي محاولة لتداول دروسك.",
-      highlights: [
-        "علامة مائية ثلاثية (الاسم، الهاتف، الرقم التعريفي) متحركة عشوائياً",
-        "تشفير روابط الفيديو ضد برامج التحميل التلقائي",
-        "رصد أدوات تصوير الشاشة وتأمين الحسابات ضد المشاركة المتعددة",
+        "تشفير متقدم لروابط المحاضرات مع علامة مائية ذكية تدمج كود الطالب وهاتفه وتتحرك باستمرار لمنع أي محاولة لتسجيل الشاشة أو تداول دروسك.",
+      benefits: [
+        "علامة مائية ثلاثية (الاسم، الهاتف، الكود) تتحرك عشوائياً فوق الفيديو",
+        "حظر تلقائي لأدوات وبرامج تصوير وتسجيل الشاشة وOBS",
+        "منع مشاركة الحسابات وحظر الفتح المتزامن من أكثر من جهاز",
       ],
-      reverse: true,
-    },
-    {
-      id: "learners",
-      icon: Users,
-      eyebrow: "إدارة الطلاب والتعليم",
-      title: "متابعة تقدم الطلاب واختبارات قياس الفهم الذكية",
-      description:
-        "لوحة متابعة فورية تمنحك إحصائيات دقيقة عن كل طالب: نسب المشاهدة، تواريخ إتمام المحاضرات، ونتائج الاختبارات التفاعلية مع دعم الأسئلة والاستفسارات المباشرة.",
-      highlights: [
-        "تتبع تقدم لحظي لكل درس واختبار لكل طالب على حدة",
-        "اختبارات تفاعلية بتصحيح آلي وتحديد درجات النجاح",
-        "نظام مناقشات وأسئلة واستفسارات مخصص لكل محاضرة",
-      ],
-      reverse: false,
+      tags: ["علامة مائية ديناميكية", "حظر لقطات الشاشة", "منع الحسابات المشتركة"],
     },
     {
       id: "revenue",
       icon: Wallet,
-      eyebrow: "المالية والأرباح",
-      title: "دفع مباشر في حسابك بدون أي اقتطاع للعمولات",
+      badge: "0% عمولة للمنصة",
+      badgeColor: "bg-amber-50 text-amber-800 border-amber-200/60",
+      iconBg: "bg-amber-50 text-amber-600 border-amber-100",
+      title: "استقبل كامل أرباحك فوراً في محفظتك",
       description:
-        "أرباحك ملك لك بالكامل. نتيح لطلابك الدفع المباشر عبر محافظ فودافون كاش وإنستا باي والبطاقات إلى حسابك الشخصي دون وسيط وبدون اقتطاع أي نسبة من مبيعاتك.",
-      highlights: [
-        "0% نسبة مقتطعة من مبيعات دوراتك للمنصة",
-        "دعم كامل لوسائل الدفع المحلية الشائعة (فودافون كاش وإنستا باي)",
-        "أكواد وكوبونات خصم تسويقية مرنة لزيادة مبيعاتك",
+        "أرباح دوراتك ملك لك وحدك بنسبة 100%. يستقبل حسابك تحويلات الطلاب مباشرة عبر إنستا باي وفودافون كاش دون وسيط وبدون اقتطاع أي نسبة.",
+      benefits: [
+        "0% نسبة مقتطعة من مبيعاتك (لا نأخذ أي عمولة على اشتراكات الطلاب)",
+        "تحويل لحظي فوري لمحفظتك البنكية أو المحفظة الإلكترونية",
+        "إنشاء كوبونات وخصومات ترويجية مرنة لزيادة مبيعاتك",
       ],
-      reverse: true,
+      tags: ["دعم إنستا باي والمحافظ", "تحويل فوري لحظي", "بدون فترات تسوية"],
+    },
+    {
+      id: "learning",
+      icon: Award,
+      badge: "تصحيح آلي فوري ⚡",
+      badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200/60",
+      iconBg: "bg-indigo-50 text-indigo-600 border-indigo-100",
+      title: "متابعة حضور الطلاب واختبارات ذاتية التصحيح",
+      description:
+        "لوحة تحكم ذكية تمنحك إحصائيات دقيقة عن تقدم كل طالب: نسب مشاهدة المحاضرات، تواريخ الحضور، مع بنك أسئلة واختبارات بتصحيح فوري دون جهد يدوي.",
+      benefits: [
+        "تتبع لحظي لنسبة إتمام ومشاهدة كل درس لكل طالب على حدة",
+        "اختبارات تفاعلية بتصحيح آلي فوري مع تحديد درجات النجاح",
+        "مساحة نقاشات وأسئلة واستفسارات مخصصة تحت كل محاضرة",
+      ],
+      tags: ["تقارير تقدم لحظية", "اختبارات تفاعلية", "أسئلة واستفسارات الدروس"],
     },
   ];
 
   return (
-    <section id="features" className="py-20 border-b border-border-ui bg-surface">
-      <div className="max-w-7xl mx-auto px-5">
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-          <p className="text-xs font-black text-primary-600 uppercase tracking-wider">
-            قدرات المنصة
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground text-balance">
-            كل ما تحتاجه لإدارة أكاديميتك في منصة واحدة
+    <section id="features" className="py-20 sm:py-24 border-b border-border-ui bg-surface">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        {/* Section Header */}
+        <div className="text-center max-w-3xl mx-auto mb-16 space-y-3.5">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-50 text-primary-700 text-xs font-bold border border-primary-200/60 shadow-2xs">
+            <Zap className="w-3.5 h-3.5 text-primary-600" />
+            <span>مميزات نظام رِواق السحابي</span>
+          </div>
+          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-black tracking-tight text-foreground text-balance leading-tight">
+            أربع ركائز أساسية صُممت لنجاح أكاديميتك
           </h2>
-          <p className="text-base text-muted font-medium leading-relaxed text-pretty">
-            حلول برمجية متكاملة مصممة خصيصاً لتمنحك الأمان الكامل، تجربة طالب سلسة، وأرباحاً دون عمولات.
+          <p className="text-base sm:text-lg text-muted font-medium leading-relaxed text-pretty">
+            حلول متكاملة تمنحك الاستقلالية الكاملة، أعلى معايير الأمان ضد التسريب، وأرباحاً بدون اقتطاع.
           </p>
         </div>
 
-        <div className="space-y-16">
-          {rows.map((row) => {
-            const Icon = row.icon;
+        {/* 2x2 High-Readability Bento Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {features.map((f) => {
+            const Icon = f.icon;
             return (
               <div
-                key={row.id}
-                className={`grid grid-cols-1 lg:grid-cols-12 gap-8 items-center ${
-                  row.reverse ? "lg:flex-row-reverse" : ""
-                }`}
+                key={f.id}
+                className="rounded-3xl border border-border-ui bg-surface p-7 sm:p-9 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-6 group"
               >
-                <div
-                  className={`lg:col-span-7 space-y-4 ${
-                    row.reverse ? "lg:order-2" : "lg:order-1"
-                  }`}
-                >
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 text-xs font-bold">
-                    <Icon className="w-4 h-4 text-primary-600" />
-                    <span>{row.eyebrow}</span>
+                <div className="space-y-4">
+                  {/* Top Row: Large Icon + Badge */}
+                  <div className="flex items-center justify-between">
+                    <div
+                      className={`w-13 h-13 rounded-2xl flex items-center justify-center border shadow-xs ${f.iconBg}`}
+                    >
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold border ${f.badgeColor}`}
+                    >
+                      {f.badge}
+                    </span>
                   </div>
-                  <h3 className="text-2xl sm:text-3xl font-black text-foreground text-balance">
-                    {row.title}
-                  </h3>
-                  <p className="text-base text-muted font-medium leading-relaxed text-pretty">
-                    {row.description}
-                  </p>
-                  <ul className="space-y-2.5 pt-2">
-                    {row.highlights.map((h, i) => (
-                      <li key={i} className="flex items-center gap-2.5 text-sm font-bold text-foreground">
-                        <Check className="w-4 h-4 text-primary-600 shrink-0" />
-                        <span>{h}</span>
+
+                  {/* Title & Description */}
+                  <div className="space-y-2.5 pt-1">
+                    <h3 className="text-xl sm:text-2xl font-black text-foreground text-balance leading-snug">
+                      {f.title}
+                    </h3>
+                    <p className="text-sm sm:text-base text-muted font-medium leading-relaxed text-pretty">
+                      {f.description}
+                    </p>
+                  </div>
+
+                  {/* Checklist Points */}
+                  <ul className="space-y-3 pt-2">
+                    {f.benefits.map((benefit, i) => (
+                      <li key={i} className="flex items-start gap-2.5 text-xs sm:text-sm font-bold text-foreground">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span className="leading-normal">{benefit}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div
-                  className={`lg:col-span-5 ${
-                    row.reverse ? "lg:order-1" : "lg:order-2"
-                  }`}
-                >
-                  <div className="rounded-2xl border border-border-ui bg-surface-hover/30 p-6 sm:p-8 space-y-4">
-                    <div className="w-12 h-12 rounded-xl bg-primary-600 text-white flex items-center justify-center shadow-xs">
-                      <Icon className="w-6 h-6" />
-                    </div>
-                    <p className="text-lg font-black text-foreground">{row.title}</p>
-                    <p className="text-xs text-muted leading-relaxed font-medium">
-                      منظومة مصممة لتوفير أعلى معايير الاستقرار والأداء العالي للأكاديمية والطلاب على مدار الساعة.
-                    </p>
-                  </div>
+                {/* Bottom Tags Strip */}
+                <div className="pt-4 border-t border-border-ui/70 flex flex-wrap items-center gap-2">
+                  {f.tags.map((tag, i) => (
+                    <span
+                      key={i}
+                      className="px-2.5 py-1 rounded-lg bg-surface-hover/70 border border-border-ui text-[11px] font-bold text-muted"
+                    >
+                      {tag}
+                    </span>
+                  ))}
                 </div>
               </div>
             );

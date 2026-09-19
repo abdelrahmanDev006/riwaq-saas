@@ -49,11 +49,12 @@ function wordmark(fill) {
 }
 
 function icon(size) {
-  const scale = (size * 0.64) / (mark.bounds.maxX - mark.bounds.minX);
+  const targetWidth = size * 0.92;
+  const scale = targetWidth / (mark.bounds.maxX - mark.bounds.minX);
   const markHeight = (mark.bounds.maxY - mark.bounds.minY) * scale;
-  return svg(size, size,
-    `<rect width="${size}" height="${size}" fill="${royalBlue}"/>` +
-    placed(mark, white, size * 0.18, (size - markHeight) / 2, scale));
+  const x = (size - targetWidth) / 2;
+  const y = (size - markHeight) / 2;
+  return svg(size, size, placed(mark, royalBlue, x, y, scale));
 }
 
 async function write(relativePath, content) {

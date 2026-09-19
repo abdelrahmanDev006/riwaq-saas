@@ -273,7 +273,7 @@ export default function SuperAdminLayout({
               </div>
 
               <div className="flex items-start gap-4 p-4 rounded-2xl bg-surface/60 border border-border-ui/80 backdrop-blur-sm shadow-xs">
-                <div className="w-11 h-11 shrink-0 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-emerald-500/20">
+                <div className="w-11 h-11 shrink-0 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20">
                   <Wallet className="w-5 h-5" />
                 </div>
                 <div>
@@ -285,7 +285,7 @@ export default function SuperAdminLayout({
               </div>
 
               <div className="flex items-start gap-4 p-4 rounded-2xl bg-surface/60 border border-border-ui/80 backdrop-blur-sm shadow-xs">
-                <div className="w-11 h-11 shrink-0 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-indigo-500/20">
+                <div className="w-11 h-11 shrink-0 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -543,11 +543,11 @@ export default function SuperAdminLayout({
               href={item.href}
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-black transition-all group relative ${
                 isActive
-                  ? "bg-blue-600 text-white shadow-sm shadow-blue-600/25"
+                  ? "bg-primary-600 text-white shadow-xs"
                   : "text-muted hover:bg-surface-hover hover:text-foreground"
               }`}
             >
-              <Icon className={`w-4 h-4 shrink-0 transition-transform ${isActive ? "text-white" : "text-muted group-hover:text-primary-600"}`} />
+              <Icon className={`w-4 h-4 shrink-0 transition-transform ${isActive ? "text-white" : "text-muted group-hover:text-primary-600 dark:group-hover:text-primary-400"}`} />
               <span className="flex-1 truncate">{item.label}</span>
               {isActive && <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />}
             </Link>
@@ -616,7 +616,7 @@ export default function SuperAdminLayout({
 
       {/* Main Content Area */}
       <main className="flex-1 relative overflow-y-auto pt-16 lg:pt-0 bg-background/50">
-        <div className="relative z-10 p-6 md:p-8 max-w-7xl mx-auto">
+        <div className="p-6 md:p-8 max-w-7xl mx-auto">
           {children}
         </div>
       </main>

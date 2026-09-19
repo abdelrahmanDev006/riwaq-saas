@@ -43,6 +43,15 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
           { email: { contains: q, mode: "insensitive" as const } },
           { phone: { contains: q } },
           { studentCode: { contains: q, mode: "insensitive" as const } },
+          {
+            payments: {
+              some: {
+                coupon: {
+                  code: { contains: q, mode: "insensitive" as const },
+                },
+              },
+            },
+          },
         ],
       } : {}),
     };
@@ -57,6 +66,22 @@ export const getTenantStudents = async (req: Request, res: Response, next: NextF
               id: true,
               status: true,
               course: { select: { id: true, title: true } },
+            },
+          },
+          payments: {
+            where: { status: "APPROVED", couponId: { not: null } },
+            select: {
+              id: true,
+              courseId: true,
+              amount: true,
+              coupon: {
+                select: {
+                  id: true,
+                  code: true,
+                  discountType: true,
+                  discountValue: true,
+                },
+              },
             },
           },
         },
@@ -116,7 +141,17 @@ export const getStudentProfile = async (req: Request, res: Response, next: NextF
       }),
       prisma.paymentReceipt.findMany({
         where: { studentId, tenantId },
-        include: { course: { select: { id: true, title: true } } },
+        include: {
+          course: { select: { id: true, title: true } },
+          coupon: {
+            select: {
+              id: true,
+              code: true,
+              discountType: true,
+              discountValue: true,
+            },
+          },
+        },
         orderBy: { createdAt: "desc" },
         take: 100,
       }),
@@ -154,6 +189,12 @@ export const getStudentProfile = async (req: Request, res: Response, next: NextF
       thumbnailUrl: string | null;
       status: string;
       enrolledAt: Date;
+      coupon?: {
+        code: string;
+        discountType: string;
+        discountValue: number;
+        isFree: boolean;
+      } | null;
       totalLessons: number;
       completedLessons: number;
       watchSeconds: number;
@@ -172,12 +213,28 @@ export const getStudentProfile = async (req: Request, res: Response, next: NextF
     const courseMap = new Map<string, CourseProgress>();
     for (const enrollment of enrollments) {
       const totalLessons = enrollment.course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+      const receiptForCourse = receipts.find(
+        (r) => r.courseId === enrollment.course.id && r.status === "APPROVED" && r.coupon
+      );
+      const couponInfo = receiptForCourse?.coupon
+        ? {
+            code: receiptForCourse.coupon.code,
+            discountType: receiptForCourse.coupon.discountType,
+            discountValue: Number(receiptForCourse.coupon.discountValue),
+            isFree:
+              Number(receiptForCourse.amount) === 0 ||
+              (receiptForCourse.coupon.discountType === "PERCENTAGE" &&
+                Number(receiptForCourse.coupon.discountValue) === 100),
+          }
+        : null;
+
       courseMap.set(enrollment.course.id, {
         id: enrollment.course.id,
         title: enrollment.course.title,
         thumbnailUrl: enrollment.course.thumbnailUrl,
         status: enrollment.status,
         enrolledAt: enrollment.createdAt,
+        coupon: couponInfo,
         totalLessons,
         completedLessons: 0,
         watchSeconds: 0,
@@ -234,6 +291,7 @@ export const getStudentProfile = async (req: Request, res: Response, next: NextF
           id: receipt.id,
           courseId: receipt.courseId,
           course: receipt.course,
+          coupon: receipt.coupon,
           status: receipt.status,
           createdAt: receipt.createdAt,
           reviewedAt: receipt.reviewedAt,

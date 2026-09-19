@@ -7,10 +7,6 @@ import { resolveStorageUrl } from "@/lib/storage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PaginationBar from "@/components/PaginationBar";
-import PageHeader from "@/components/ui/PageHeader";
-import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
-import Badge from "@/components/ui/Badge";
-import Button from "@/components/ui/Button";
 import {
   BookOpen,
   Plus,
@@ -272,46 +268,89 @@ export default function CoursesListPage() {
     );
   }
 
-  const courseMetrics: MetricItem[] = [
-    {
-      label: "إجمالي الدورات",
-      value: courses.length.toLocaleString("ar-EG"),
-      hint: "كورس ومحاضرة مسجلة",
-    },
-    {
-      label: "المنشور للطلاب",
-      value: publishedCount.toLocaleString("ar-EG"),
-      tone: "positive",
-      hint: "متاحة للشراء والمشاهدة",
-    },
-    {
-      label: "المسودات المؤقتة",
-      value: draftCount.toLocaleString("ar-EG"),
-      hint: "قيد الإعداد والإضافة",
-    },
-    {
-      label: "إجمالي الدروس",
-      value: totalLessonsCount.toLocaleString("ar-EG"),
-      hint: "فيديو ومحاضرة تعليمية",
-    },
-  ];
-
   return (
-    <div className="w-full space-y-8 font-sans">
-      {/* 1. Page Header */}
-      <PageHeader
-        title="المحاضرات والدورات"
-        description="أنشئ ونظم دوراتك التدريبية، قسمها إلى فصول ووحدات، وارفع الفيديوهات التعليمية للطلاب بسهولة."
-        actions={
-          <Button onClick={handleOpenCreate}>
-            <Plus className="w-4 h-4" />
-            <span>إضافة محاضرة جديدة</span>
-          </Button>
-        }
-      />
+    <div className="w-full space-y-6 sm:space-y-8 font-sans">
+      {/* ===== 1. HEADER BAR ===== */}
+      <section className="relative overflow-hidden p-6 sm:p-7 rounded-3xl bg-surface border border-border-ui shadow-2xs">
+        <div className="absolute -top-16 -end-16 w-56 h-56 bg-blue-600/8 dark:bg-blue-600/12 rounded-full blur-2xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
+                المحاضرات والدورات
+              </h1>
+              <span className="text-xs font-black bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-3 py-1 rounded-full border border-blue-200 dark:border-blue-900/60 font-mono">
+                {courses.length} دورة
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-muted font-medium max-w-xl leading-relaxed">
+              أنشئ ونظم دوراتك التدريبية، قسمها إلى فصول ووحدات، وارفع الفيديوهات التعليمية للطلاب بسهولة.
+            </p>
+          </div>
 
-      {/* 2. Metric Strip */}
-      <MetricStrip items={courseMetrics} ariaLabel="إحصائيات الدورات والمحاضرات" />
+          <button
+            onClick={handleOpenCreate}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-primary-600 hover:bg-primary-700 active:scale-98 text-white text-xs font-black shadow-xs hover:shadow-primary-600/20 transition-all shrink-0"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>إضافة محاضرة جديدة</span>
+          </button>
+        </div>
+      </section>
+
+      {/* ===== 2. COURSES SUMMARY STATS ===== */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Total Courses */}
+        <div className="group p-5 rounded-3xl bg-surface border border-border-ui shadow-2xs hover:border-blue-500/40 hover:shadow-xs transition-all duration-200 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">إجمالي الدورات</span>
+            <div className="w-9 h-9 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center group-hover:scale-105 transition-transform">
+              <BookOpen className="w-4.5 h-4.5" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-foreground font-mono tabular-nums">{courses.length}</p>
+          <p className="text-[11px] text-muted font-medium">كورس ومحاضرة مسجلة في الأكاديمية</p>
+        </div>
+
+        {/* Published */}
+        <div className="group p-5 rounded-3xl bg-surface border border-border-ui shadow-2xs hover:border-blue-500/40 hover:shadow-xs transition-all duration-200 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">المنشور للطلاب</span>
+            <div className="w-9 h-9 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center group-hover:scale-105 transition-transform">
+              <CheckCircle2 className="w-4.5 h-4.5" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-blue-600 dark:text-blue-400 font-mono tabular-nums">{publishedCount}</p>
+          <p className="text-[11px] text-muted font-medium">متاحة للشراء ومشاهدة الطلاب</p>
+        </div>
+
+        {/* Drafts */}
+        <div className="group p-5 rounded-3xl bg-surface border border-border-ui shadow-2xs hover:border-blue-500/40 hover:shadow-xs transition-all duration-200 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">المسودات المؤقتة</span>
+            <div className="w-9 h-9 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center group-hover:scale-105 transition-transform">
+              <EyeOff className="w-4.5 h-4.5" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-slate-700 dark:text-slate-300 font-mono tabular-nums">{draftCount}</p>
+          <p className="text-[11px] text-muted font-medium">قيد الإعداد والإضافة، غير منشورة</p>
+        </div>
+
+        {/* Total Lessons */}
+        <div className="group p-5 rounded-3xl bg-surface border border-border-ui shadow-2xs hover:border-blue-500/40 hover:shadow-xs transition-all duration-200 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-muted">إجمالي الدروس</span>
+            <div className="w-9 h-9 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center group-hover:scale-105 transition-transform">
+              <Video className="w-4.5 h-4.5" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-foreground font-mono tabular-nums">{totalLessonsCount}</p>
+          <p className="text-[11px] text-muted font-medium">فيديو ومحاضرة تعليمية مسجلة</p>
+        </div>
+      </section>
 
       {/* ===== 3. FILTER AND SEARCH BAR ===== */}
       <section className="p-4 sm:p-5 rounded-3xl bg-surface border border-border-ui shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -406,7 +445,7 @@ export default function CoursesListPage() {
             return (
               <div
                 key={course.id}
-                className="rounded-2xl bg-surface border border-border-ui shadow-xs hover:border-primary-500/40 transition-all flex flex-col justify-between overflow-hidden group"
+                className="rounded-3xl bg-surface border border-border-ui shadow-2xs hover:shadow-xs hover:border-blue-500/40 transition-all duration-200 flex flex-col justify-between overflow-hidden group"
               >
                 <div>
                   {/* Thumbnail / Header Preview */}
@@ -418,24 +457,33 @@ export default function CoursesListPage() {
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                     ) : (
-                      <div className="w-full h-full bg-surface-hover flex flex-col items-center justify-center text-muted gap-2">
-                        <BookOpen className="w-10 h-10 opacity-30 text-primary-600" />
+                      <div className="w-full h-full bg-gradient-to-tr from-primary-950/20 via-surface-hover to-indigo-950/20 flex flex-col items-center justify-center text-muted gap-2">
+                        <BookOpen className="w-10 h-10 opacity-30 text-primary-500" />
                         <span className="text-[11px] font-bold opacity-60">لا يوجد غلاف محدد</span>
                       </div>
                     )}
 
                     {/* Publication Status Badge */}
                     <div className="absolute top-3 right-3 z-10">
-                      {course.isPublished ? (
-                        <Badge variant="success">منشور للطلاب</Badge>
-                      ) : (
-                        <Badge variant="secondary">مسودة خاصة</Badge>
-                      )}
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black shadow-xs backdrop-blur-md border ${
+                          course.isPublished
+                            ? "bg-emerald-500/90 text-white border-emerald-400/50"
+                            : "bg-slate-900/85 text-slate-200 border-white/20"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            course.isPublished ? "bg-white animate-pulse" : "bg-slate-400"
+                          }`}
+                        />
+                        {course.isPublished ? "منشور للطلاب" : "مسودة خاصة"}
+                      </span>
                     </div>
 
                     {/* Price Tag Badge */}
                     <div className="absolute top-3 left-3 z-10">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface text-foreground border border-border-ui shadow-xs font-mono">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-surface/90 text-foreground backdrop-blur-md border border-border-ui shadow-2xs font-mono">
                         {course.price ? `${course.price} ج.م` : "مجاني"}
                       </span>
                     </div>
@@ -444,7 +492,7 @@ export default function CoursesListPage() {
                   {/* Course Body Info */}
                   <div className="p-5 space-y-3">
                     <div>
-                      <h3 className="font-bold text-foreground text-base group-hover:text-primary-600 transition-colors line-clamp-1">
+                      <h3 className="font-black text-foreground text-base group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors line-clamp-1">
                         {course.title}
                       </h3>
                       <p className="text-xs text-muted line-clamp-2 mt-1 leading-relaxed">
@@ -472,7 +520,7 @@ export default function CoursesListPage() {
                   <div className="flex items-center gap-2">
                     <Link
                       href={`/dashboard/courses/${course.id}`}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-primary-600 hover:bg-primary-700 active:scale-98 text-white text-xs font-bold shadow-xs transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-primary-600 hover:bg-primary-700 active:scale-98 text-white text-xs font-black shadow-xs transition-all"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>تعديل وبناء المحتوى</span>
@@ -480,10 +528,10 @@ export default function CoursesListPage() {
 
                     <button
                       onClick={() => togglePublish(course.id, course.isPublished)}
-                      className={`p-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                      className={`p-2.5 rounded-2xl border text-xs font-bold transition-all active:scale-95 ${
                         course.isPublished
-                          ? "bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/40 hover:bg-amber-100"
-                          : "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/40 hover:bg-emerald-100"
+                          ? "bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/20"
+                          : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
                       }`}
                       title={course.isPublished ? "إخفاء الدورة عن الطلاب" : "نشر الدورة للطلاب"}
                     >
@@ -492,7 +540,7 @@ export default function CoursesListPage() {
 
                     <button
                       onClick={() => handleDelete(course.id, course.title)}
-                      className="p-2 rounded-xl bg-danger-50 dark:bg-danger-950/20 hover:bg-danger-100 text-danger-600 dark:text-danger-400 border border-danger-200 dark:border-danger-900/40 transition-colors cursor-pointer"
+                      className="p-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-all active:scale-95"
                       title="حذف الدورة نهائياً"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -510,7 +558,7 @@ export default function CoursesListPage() {
 
       {/* ===== CREATE COURSE MODAL ===== */}
       {showCreateModal && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-surface border border-border-ui rounded-3xl p-6 sm:p-7 max-w-lg w-full shadow-2xl space-y-4 text-foreground animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-border-ui pb-3.5">
               <div className="flex items-center gap-2.5">
@@ -671,7 +719,7 @@ export default function CoursesListPage() {
 
       {/* ===== COURSE LIMIT MODAL ===== */}
       {showLimitModal && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-surface border border-border-ui rounded-3xl p-6 sm:p-7 max-w-sm w-full shadow-2xl space-y-4 text-foreground text-center animate-in zoom-in-95 duration-150">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center">
               <Zap className="w-6 h-6" />
@@ -708,7 +756,7 @@ export default function CoursesListPage() {
 
       {/* ===== CONFIRMATION MODAL ===== */}
       {confirmAction && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-surface border border-border-ui rounded-3xl p-6 sm:p-7 max-w-sm w-full shadow-2xl space-y-4 text-foreground text-center animate-in zoom-in-95 duration-150">
             <div className="w-12 h-12 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center mx-auto">
               <Trash2 className="w-6 h-6" />

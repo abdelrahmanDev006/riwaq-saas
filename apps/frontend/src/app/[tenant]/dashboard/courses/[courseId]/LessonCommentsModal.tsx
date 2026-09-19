@@ -54,8 +54,8 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 md:p-6 animate-in fade-in">
-      <div className="bg-surface border border-border-ui rounded-[2.5rem] w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl glass-panel">
+    <div className="fixed inset-0 z-[99999] bg-secondary-950/60 backdrop-blur-xs flex items-center justify-center p-4 md:p-6 animate-in fade-in">
+      <div className="bg-surface border border-border-ui rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-ui p-6">
           <h3 className="text-xl font-black text-foreground">
             نقاشات درس: <span className="text-primary-600">{lessonTitle}</span>
@@ -82,19 +82,19 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
                     <p className="text-xs text-muted mb-2">{(comment.user.role === "STUDENT") ? "طالب" : "معلم"}</p>
                     <p className="text-sm text-foreground/90 font-medium whitespace-pre-wrap leading-relaxed">{comment.content}</p>
                   </div>
-                  <button onClick={() => setDeleteConfirmId(comment.id)} className="text-rose-500 hover:text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 rounded-xl transition-colors text-xs font-bold">حذف</button>
+                  <button onClick={() => setDeleteConfirmId(comment.id)} className="text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-xl transition-colors text-xs font-bold">حذف</button>
                 </div>
 
                 {/* Replies */}
                 {comment.replies && comment.replies.length > 0 && (
-                  <div className="ms-8 md:ms-12 space-y-3 mt-4 border-r-2 border-primary-100 pr-4">
+                  <div className="ms-8 md:ms-12 space-y-3 mt-4 border-r-2 border-primary-200 dark:border-primary-800 pr-4">
                     {comment.replies.map((reply: any) => (
                       <div key={reply.id} className="bg-background border border-border-ui p-4 rounded-xl flex justify-between gap-4">
                         <div>
-                          <h6 className="font-bold text-xs text-foreground">{reply.user.firstName} {reply.user.lastName} <span className="text-primary-600 px-2 py-0.5 bg-primary-50 rounded-full text-[10px]">رد</span></h6>
+                          <h6 className="font-bold text-xs text-foreground">{reply.user.firstName} {reply.user.lastName} <span className="text-primary-700 dark:text-primary-300 px-2 py-0.5 bg-primary-50 dark:bg-primary-500/15 border border-primary-200 dark:border-primary-500/20 rounded-full text-[10px]">رد</span></h6>
                           <p className="text-sm text-foreground/80 mt-1">{reply.content}</p>
                         </div>
-                        <button onClick={() => setDeleteConfirmId(reply.id)} className="text-rose-500 hover:text-rose-600 text-xs font-bold">حذف</button>
+                        <button onClick={() => setDeleteConfirmId(reply.id)} className="text-rose-600 dark:text-rose-400 hover:text-rose-700 text-xs font-bold">حذف</button>
                       </div>
                     ))}
                   </div>
@@ -112,10 +112,10 @@ export default function LessonCommentsModal({ lessonId, lessonTitle, onClose }: 
                       autoFocus
                     />
                     <button onClick={() => handleReply(comment.id)} className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition-colors">إرسال</button>
-                    <button onClick={() => { setReplyingTo(null); setReplyContent(""); }} className="bg-surface-hover text-muted px-4 py-2 rounded-xl text-sm font-bold transition-colors">إلغاء</button>
+                    <button onClick={() => { setReplyingTo(null); setReplyContent(""); }} className="bg-surface-hover hover:bg-border-ui/40 text-muted hover:text-foreground border border-border-ui px-4 py-2 rounded-xl text-sm font-bold transition-colors shadow-2xs">إلغاء</button>
                   </div>
                 ) : (
-                  <button onClick={() => setReplyingTo(comment.id)} className="text-primary-600 text-sm font-bold hover:underline mt-2 flex items-center gap-1">
+                  <button onClick={() => setReplyingTo(comment.id)} className="text-primary-600 dark:text-primary-400 text-sm font-bold hover:underline mt-2 flex items-center gap-1">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
                     إضافة رد
                   </button>

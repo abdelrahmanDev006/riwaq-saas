@@ -242,12 +242,12 @@ export default function NotificationBell({
       {/* Notifications Dropdown */}
       {isOpen && (
         <div
-          className={`absolute mt-2.5 w-[calc(100vw-2rem)] sm:w-96 max-w-sm sm:max-w-md rounded-2xl bg-surface border border-border-ui shadow-2xl z-[100] overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+          className={`fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-full sm:mt-2.5 w-auto sm:w-96 max-w-sm sm:max-w-md rounded-2xl bg-surface border border-border-ui shadow-2xl z-[100] overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
             align === "start"
-              ? "start-0"
+              ? "sm:start-0"
               : align === "end"
-              ? "end-0"
-              : "start-0 sm:start-auto sm:end-0"
+              ? "sm:end-0"
+              : "sm:start-0"
           }`}
         >
           {/* Header */}

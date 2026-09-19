@@ -11,6 +11,7 @@ import {
   clearAdminAuthCookie,
   clearImpersonationCookies,
   getImpersonationRefreshJtiCookie,
+  getRefreshToken,
   setAdminAuthCookie,
   setAdminRefreshCookie,
   setImpersonationCookie,
@@ -172,6 +173,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     res.json({
       message: "تم تسجيل الدخول كمدير للنظام بنجاح",
       token: accessToken,
+      refreshToken,
       user: {
         id: admin.id,
         email: admin.email,
@@ -186,7 +188,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
 
 export const refreshAdminAccessToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const rawRefreshToken = req.cookies?.riwaq_admin_refresh;
+    const rawRefreshToken = getRefreshToken(req);
     if (!rawRefreshToken || typeof rawRefreshToken !== "string") {
       res.status(401).json({ error: "Unauthorized: Admin refresh token missing" });
       return;
@@ -296,6 +298,7 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
     res.json({
       message: "Admin token refreshed",
       token: accessToken,
+      refreshToken: newRefreshToken,
       role: user.role,
       firstName: user.firstName,
     });

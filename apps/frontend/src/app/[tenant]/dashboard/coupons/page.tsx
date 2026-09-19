@@ -291,7 +291,7 @@ export default function CouponsPage() {
                         {copiedCouponId === coupon.id ? (
                           <Check className="w-3.5 h-3.5 text-emerald-500" />
                         ) : (
-                          <Copy className="w-3.5 h-3.5 text-muted hover:text-primary-600" />
+                          <Copy className="w-3.5 h-3.5 text-muted hover:text-primary-600 dark:hover:text-primary-400" />
                         )}
                       </button>
                     </td>
@@ -300,12 +300,12 @@ export default function CouponsPage() {
                       <div className="flex items-center gap-2 font-mono font-bold text-xs text-foreground">
                         {coupon.discountType === "PERCENTAGE" ? (
                           <span className="inline-flex items-center gap-1">
-                            <Percent className="w-3.5 h-3.5 text-primary-600" />
+                            <Percent className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
                             <span>{coupon.discountValue}%</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1">
-                            <Coins className="w-3.5 h-3.5 text-amber-500" />
+                            <Coins className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
                             <span>{Number(coupon.discountValue).toLocaleString("ar-EG")} ج.م</span>
                           </span>
                         )}
@@ -315,12 +315,12 @@ export default function CouponsPage() {
                     <td className="py-4 px-6">
                       {coupon.course ? (
                         <div className="flex items-center gap-1.5 text-xs text-foreground max-w-[200px] truncate" title={coupon.course.title}>
-                          <BookOpen className="w-3.5 h-3.5 text-primary-600 shrink-0" />
+                          <BookOpen className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
                           <span className="truncate">{coupon.course.title}</span>
                         </div>
                       ) : (
                         <div className="flex items-center gap-1.5 text-xs text-muted">
-                          <Globe className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>جميع الكورسات</span>
                         </div>
                       )}
@@ -359,8 +359,8 @@ export default function CouponsPage() {
                           onClick={() => handleToggleStatus(coupon.id)}
                           className={`p-2 rounded-lg text-xs font-bold transition-colors border cursor-pointer ${
                             isActive
-                              ? "text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 border-border-ui"
-                              : "text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border-border-ui"
+                              ? "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 border-border-ui"
+                              : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border-border-ui"
                           }`}
                           title={isActive ? "إيقاف الكود مؤقتاً" : "تفعيل الكود"}
                         >
@@ -368,7 +368,7 @@ export default function CouponsPage() {
                         </button>
                         <button
                           onClick={() => setDeleteConfirmId(coupon.id)}
-                          className="p-2 text-muted hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-950/20 rounded-lg transition-colors cursor-pointer"
+                          className="p-2 text-muted hover:text-danger-600 dark:hover:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-950/20 border border-transparent hover:border-danger-500/20 rounded-lg transition-colors cursor-pointer"
                           title="حذف الكوبون"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
