@@ -40,6 +40,10 @@ require_env() {
   if [ -n "${!name:-}" ]; then ok "$name is set"; else bad "$name is missing"; fi
 }
 
+if [ -z "${CORS_ORIGIN:-}" ] && [ -n "${ROOT_DOMAIN:-}" ]; then
+  export CORS_ORIGIN="https://${ROOT_DOMAIN},https://api.${ROOT_DOMAIN}"
+fi
+
 if [ "${NODE_ENV:-}" = "production" ]; then ok "NODE_ENV=production"; else bad "NODE_ENV must be 'production' (found '${NODE_ENV:-unset}')"; fi
 require_env DATABASE_URL
 require_env JWT_SECRET
@@ -137,7 +141,15 @@ if command -v redis-cli >/dev/null 2>&1 && [ -n "${REDIS_URL:-}" ]; then
     bad "Redis did not respond to PING ($REDIS_URL)"
   fi
 elif command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^riwaq-redis$'; then
-  if docker exec riwaq-redis redis-cli ping 2>/dev/null | grep -q PONG; then ok "Redis container responded to PING"; else bad "Redis container did not respond"; fi
+  REDIS_AUTH_FLAG=""
+  if [ -n "${REDIS_PASSWORD:-}" ]; then
+    REDIS_AUTH_FLAG="-a ${REDIS_PASSWORD}"
+  fi
+  if docker exec riwaq-redis redis-cli ${REDIS_AUTH_FLAG} ping 2>/dev/null | grep -q PONG; then
+    ok "Redis container responded to PING"
+  else
+    bad "Redis container did not respond"
+  fi
 else
   bad "Cannot verify Redis (no redis-cli and no riwaq-redis container)"
 fi
