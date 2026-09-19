@@ -242,3 +242,69 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
     next(error);
   }
 };
+
+export const getCouponUsages = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req);
+    const couponId = getParam(req, "couponId");
+
+    if (!tenantId || !couponId) {
+      res.status(400).json({ error: "Missing required parameters." });
+      return;
+    }
+
+    const coupon = await prisma.coupon.findFirst({
+      where: { id: couponId, tenantId },
+      select: {
+        id: true,
+        code: true,
+        discountType: true,
+        discountValue: true,
+        maxUses: true,
+        usedCount: true,
+        course: { select: { id: true, title: true } },
+      },
+    });
+
+    if (!coupon) {
+      res.status(404).json({ error: "كود الخصم غير موجود." });
+      return;
+    }
+
+    const usages = await prisma.paymentReceipt.findMany({
+      where: {
+        couponId,
+        tenantId,
+        status: { in: ["APPROVED", "PENDING"] },
+      },
+      select: {
+        id: true,
+        amount: true,
+        status: true,
+        paymentMethod: true,
+        createdAt: true,
+        student: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            studentCode: true,
+          },
+        },
+        course: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    res.json({ coupon, usages });
+  } catch (error) {
+    next(error);
+  }
+};

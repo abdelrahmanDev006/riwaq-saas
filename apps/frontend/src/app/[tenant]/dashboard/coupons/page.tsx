@@ -29,7 +29,11 @@ import {
   ArrowRight,
   TrendingUp,
   Percent,
-  Coins
+  Coins,
+  Users,
+  Phone,
+  Mail,
+  ExternalLink
 } from "lucide-react";
 
 interface Coupon {
@@ -78,6 +82,22 @@ export default function CouponsPage() {
   const [maxUses, setMaxUses] = useState("100");
   const [expiresAt, setExpiresAt] = useState("");
   const [courseId, setCourseId] = useState("");
+
+  // Usages Modal State
+  const [selectedCouponUsages, setSelectedCouponUsages] = useState<{ coupon: any; usages: any[] } | null>(null);
+  const [loadingUsages, setLoadingUsages] = useState(false);
+
+  const fetchUsages = async (couponId: string) => {
+    try {
+      setLoadingUsages(true);
+      const res = await api.get(`/coupons/${couponId}/usages`);
+      setSelectedCouponUsages(res.data);
+    } catch (err: any) {
+      console.error("Failed to fetch coupon usages", err);
+    } finally {
+      setLoadingUsages(false);
+    }
+  };
 
   const handleOpenModal = () => {
     setError("");
@@ -327,7 +347,7 @@ export default function CouponsPage() {
                     </td>
 
                     <td className="py-4 px-6">
-                      <div className="space-y-1 min-w-[120px] max-w-[150px] mx-auto">
+                      <div className="space-y-1.5 min-w-[120px] max-w-[150px] mx-auto">
                         <div className="flex justify-between text-[11px] font-mono font-bold text-muted">
                           <span>{coupon.usedCount}</span>
                           <span>من {coupon.maxUses}</span>
@@ -338,6 +358,19 @@ export default function CouponsPage() {
                             style={{ width: `${usagePercent}%` }}
                           />
                         </div>
+                        {coupon.usedCount > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => fetchUsages(coupon.id)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer pt-0.5"
+                            title="عرض الطلاب الذين استخدموا هذا الكوبون"
+                          >
+                            <Users className="w-3 h-3" />
+                            <span>عرض الطلاب ({coupon.usedCount})</span>
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-muted block text-center">لم يُستخدم بعد</span>
+                        )}
                       </div>
                     </td>
 
@@ -355,7 +388,18 @@ export default function CouponsPage() {
 
                     <td className="py-4 px-6 text-center">
                       <div className="inline-flex items-center gap-1.5">
+                        {coupon.usedCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => fetchUsages(coupon.id)}
+                            className="p-2 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/40 border border-border-ui rounded-lg transition-colors cursor-pointer"
+                            title="عرض الطلاب الذين استخدموا هذا الكود"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
+                          type="button"
                           onClick={() => handleToggleStatus(coupon.id)}
                           className={`p-2 rounded-lg text-xs font-bold transition-colors border cursor-pointer ${
                             isActive
@@ -367,6 +411,7 @@ export default function CouponsPage() {
                           <Power className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => setDeleteConfirmId(coupon.id)}
                           className="p-2 text-muted hover:text-danger-600 dark:hover:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-950/20 border border-transparent hover:border-danger-500/20 rounded-lg transition-colors cursor-pointer"
                           title="حذف الكوبون"
@@ -583,6 +628,131 @@ export default function CouponsPage() {
         onConfirm={executeDeleteCoupon}
         onClose={() => setDeleteConfirmId(null)}
       />
+
+      {/* View Coupon Usages Modal */}
+      {mounted && selectedCouponUsages && createPortal(
+        <div 
+          className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setSelectedCouponUsages(null)}
+        >
+          <div 
+            className="bg-surface w-full max-w-2xl rounded-3xl border border-border-ui shadow-2xl space-y-5 relative max-h-[85vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="p-6 border-b border-border-ui flex items-center justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-black text-foreground">
+                    الطلاب الذين استخدموا كود:
+                  </h3>
+                  <span className="px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 font-mono font-black text-sm border border-primary-200 dark:border-primary-800" dir="ltr">
+                    {selectedCouponUsages.coupon.code}
+                  </span>
+                </div>
+                <p className="text-xs text-muted">
+                  إجمالي مرات الاستخدام: {selectedCouponUsages.usages.length} طالب
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedCouponUsages(null)}
+                className="w-8 h-8 rounded-xl bg-surface-hover text-muted hover:text-foreground flex items-center justify-center transition-colors font-black text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Content / Students List */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-3">
+              {selectedCouponUsages.usages.length === 0 ? (
+                <div className="text-center py-12 text-muted text-xs">
+                  لا توجد سجلات استخدام لهذا الكود حتى الآن.
+                </div>
+              ) : (
+                <div className="divide-y divide-border-ui rounded-2xl border border-border-ui overflow-hidden bg-background">
+                  {selectedCouponUsages.usages.map((usage: any) => {
+                    const student = usage.student;
+                    const fullName = student ? `${student.firstName || ""} ${student.lastName || ""}`.trim() : "طالب";
+
+                    return (
+                      <div key={usage.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-hover/50 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-primary-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            {student?.firstName ? student.firstName[0] : "ط"}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-xs font-black text-foreground">{fullName}</h4>
+                              {student?.studentCode && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface border border-border-ui text-muted" dir="ltr">
+                                  {student.studentCode}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted mt-0.5">
+                              {student?.phone && (
+                                <span className="font-mono flex items-center gap-1" dir="ltr">
+                                  <Phone className="w-3 h-3 text-primary-500" />
+                                  <span>{student.phone}</span>
+                                </span>
+                              )}
+                              {student?.email && (
+                                <span className="flex items-center gap-1">
+                                  <Mail className="w-3 h-3 text-muted" />
+                                  <span>{student.email}</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-3 text-xs">
+                          <div className="text-right sm:text-left">
+                            <p className="font-bold text-foreground text-[11px]">
+                              {usage.course?.title || "كورس عام"}
+                            </p>
+                            <p className="text-[10px] text-muted font-mono">
+                              {new Date(usage.createdAt).toLocaleDateString("ar-EG")}
+                            </p>
+                          </div>
+                          {student?.id && (
+                            <Link
+                              href={`/dashboard/students/${student.id}`}
+                              className="px-2.5 py-1.5 rounded-xl bg-surface hover:bg-surface-hover border border-border-ui text-foreground text-xs font-bold transition-colors inline-flex items-center gap-1 shrink-0"
+                              title="فتح ملف الطالب"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">الملف</span>
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-surface border-t border-border-ui flex items-center justify-between">
+              <Link
+                href={`/dashboard/students?q=${encodeURIComponent(selectedCouponUsages.coupon.code)}`}
+                className="inline-flex items-center gap-2 text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 hover:underline"
+              >
+                <span>عرض وتصفية جميع هؤلاء الطلاب في صفحة شؤون الطلاب</span>
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+              </Link>
+              <button
+                onClick={() => setSelectedCouponUsages(null)}
+                className="px-4 py-2 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground text-xs font-bold transition-colors cursor-pointer"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

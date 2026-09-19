@@ -58,7 +58,15 @@ export default function StudentsPage() {
 
   useEffect(() => {
     setMounted(true);
-    fetchStudents(1, "");
+    let initialQ = "";
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      initialQ = params.get("q") || "";
+      if (initialQ) {
+        setSearchQuery(initialQ);
+      }
+    }
+    fetchStudents(1, initialQ);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
