@@ -494,13 +494,10 @@ export default function SuperAdminLayout({
   }
 
   const navItems = [
-    { href: "/admin", label: "لوحة القيادة والمؤشرات", icon: LayoutDashboard },
-    { href: "/admin/tenants", label: "إدارة الأكاديميات", icon: Building2 },
-    { href: "/admin/finance", label: "المالية والتحويلات", icon: Wallet },
-    { href: "/admin/subscriptions", label: "الاشتراكات والباقات", icon: CreditCard },
-    { href: "/admin/reports", label: "التقارير والإحصائيات", icon: BarChart3 },
-    { href: "/admin/support", label: "تذاكر الدعم الفني", icon: Headphones },
-    { href: "/admin/settings", label: "إعدادات النظام والأمان", icon: Settings },
+    { href: "/admin", label: "الأكاديميات", icon: Building2 },
+    { href: "/admin/finance", label: "المالية والاشتراكات", icon: Wallet },
+    { href: "/admin/support", label: "الدعم الفني", icon: Headphones },
+    { href: "/admin/settings", label: "إعدادات النظام", icon: Settings },
   ];
 
   const sidebarNav = (
@@ -535,7 +532,10 @@ export default function SuperAdminLayout({
       <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto sidebar-scroll">
         <p className="text-[10px] font-black uppercase tracking-wider text-muted px-3 py-1">الأقسام السيادية</p>
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive =
+            item.href === "/admin"
+              ? pathname === "/admin" || pathname.startsWith("/admin/tenants")
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
           return (
             <Link
