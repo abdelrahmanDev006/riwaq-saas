@@ -134,6 +134,11 @@ export default function AdminReportsPage() {
   const studentsChange = percentChange(lastMonth?.students || 0, prevMonth?.students || 0);
   const grandTotal = (data.totalRevenueAllTime || 0) + (data.totalSubscriptionRevenueAllTime || 0);
 
+  const topAcademies = [...(data.topAcademies || [])]
+    .filter((t) => t.revenue > 0)
+    .sort((a, b) => b.revenue - a.revenue || b.students - a.students);
+  const maxTopRevenue = Math.max(...topAcademies.map((a) => a.revenue), 1);
+
   const exportMonthlyCsv = () => {
     downloadCsv(
       `riwaq-monthly-report-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -153,8 +158,8 @@ export default function AdminReportsPage() {
   const exportTopAcademiesCsv = () => {
     downloadCsv(
       `riwaq-top-academies-${new Date().toISOString().slice(0, 10)}.csv`,
-      ["الأكاديمية", "النطاق", "الباقة", "الحالة", "الطلاب", "الإيرادات"],
-      data.topAcademies.map((t) => [t.name, t.subdomain, PLANS[t.plan]?.name || t.plan, t.status, t.students, t.revenue])
+      ["الترتيب", "الأكاديمية", "النطاق", "الباقة", "الحالة", "الطلاب", "الإيرادات"],
+      topAcademies.map((t, i) => [i + 1, t.name, t.subdomain, PLANS[t.plan]?.name || t.plan, t.status, t.students, t.revenue])
     );
   };
 
@@ -390,7 +395,7 @@ export default function AdminReportsPage() {
                     />
                   </div>
                   <span
-                    className={`text-[11px] font-black font-mono ${
+                    className={`text-[11px] font-black ${
                       isCurrent ? "text-primary-600 dark:text-primary-400" : "text-muted"
                     }`}
                   >
@@ -437,7 +442,7 @@ export default function AdminReportsPage() {
                     title={`معلمين ${m.label}: ${m.teachers}`}
                   />
                 </div>
-                <span className="text-[11px] font-black font-mono text-muted">{m.label}</span>
+                <span className="text-[11px] font-black text-muted">{m.label}</span>
               </div>
             ))}
           </div>
@@ -490,7 +495,7 @@ export default function AdminReportsPage() {
           <div className="p-6 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             {data.months.map((m, i) => (
               <div key={i} className="bg-surface-hover/50 border border-border-ui rounded-xl p-4 space-y-2.5">
-                <p className="text-xs font-black text-foreground font-mono">{m.label}</p>
+                <p className="text-xs font-black text-foreground">{m.label}</p>
                 <div className="space-y-1.5 text-[11px] font-bold">
                   <div className="flex justify-between gap-2">
                     <span className="text-muted">اشتراكات</span>
@@ -543,7 +548,7 @@ export default function AdminReportsPage() {
               <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
                 {data.months.map((m, i) => (
                   <tr key={i} className="hover:bg-surface-hover/40 transition-colors">
-                    <td className="py-4 px-5 text-sm font-black text-foreground font-mono">{m.label}</td>
+                    <td className="py-4 px-5 text-sm font-black text-foreground">{m.label}</td>
                     <td className="py-4 px-5 font-mono font-black text-primary-600 dark:text-primary-400">
                       {fmt(m.subscriptionRevenue)} ج.م
                     </td>
@@ -605,10 +610,15 @@ export default function AdminReportsPage() {
         <section className="bg-surface border border-border-ui rounded-2xl p-6 shadow-xs space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-ui/60 pb-4">
             <div>
-              <h2 className="text-base font-black text-foreground">الأعلى إيراداً</h2>
-              <p className="text-xs text-muted font-medium mt-0.5">إيصالات كورسات معتمدة</p>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-black text-foreground">الأعلى إيراداً</h2>
+                <span className="text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                  {topAcademies.length} أكاديمية
+                </span>
+              </div>
+              <p className="text-xs text-muted font-medium mt-0.5">أكاديميات حققت مبيعات كورسات معتمدة</p>
             </div>
-            {data.topAcademies.length > 0 && (
+            {topAcademies.length > 0 && (
               <button
                 onClick={exportTopAcademiesCsv}
                 className="p-2 rounded-xl bg-surface-hover hover:bg-border-ui/40 text-muted transition-colors"
@@ -618,28 +628,44 @@ export default function AdminReportsPage() {
               </button>
             )}
           </div>
+
+          {topAcademies.length > 0 && (
+            <div className="flex items-center justify-between text-[11px] font-black text-muted px-2 pb-1 border-b border-border-ui/40">
+              <span>الأكاديمية والترتيب</span>
+              <div className="flex items-center gap-6 sm:gap-10">
+                <span>الطلاب</span>
+                <span className="w-24 text-end">إيراد المبيعات</span>
+              </div>
+            </div>
+          )}
+
           <div className="divide-y divide-border-ui/50">
-            {data.topAcademies.length === 0 ? (
-              <p className="text-center text-muted font-bold py-12 text-sm">لا توجد إيرادات معتمدة بعد.</p>
+            {topAcademies.length === 0 ? (
+              <p className="text-center text-muted font-bold py-12 text-sm">لا توجد مبيعات كورسات معتمدة حتى الآن.</p>
             ) : (
-              data.topAcademies.map((t, i) => (
+              topAcademies.map((t, i) => (
                 <div key={t.id} className="flex items-center gap-3 py-3 hover:bg-surface-hover/40 transition-colors rounded-xl px-2">
                   <span
-                    className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
                       i === 0
-                        ? "bg-amber-500/15 text-amber-600 border border-amber-500/25"
+                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 ring-2 ring-amber-500/10 shadow-xs"
                         : i === 1
-                        ? "bg-slate-500/15 text-slate-600 border border-slate-500/25"
-                        : "bg-surface-hover text-muted"
+                        ? "bg-slate-400/15 text-slate-700 dark:text-slate-300 border border-slate-400/30 ring-1 ring-slate-400/10"
+                        : i === 2
+                        ? "bg-orange-500/15 text-orange-700 dark:text-orange-400 border border-orange-500/30"
+                        : "bg-surface-hover text-muted border border-border-ui/50"
                     }`}
+                    title={i === 0 ? "المركز الأول" : i === 1 ? "المركز الثاني" : i === 2 ? "المركز الثالث" : `المركز ${i + 1}`}
                   >
-                    {i + 1}
+                    {i === 0 ? "🥇 1" : i === 1 ? "🥈 2" : i === 2 ? "🥉 3" : i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="text-xs font-black text-foreground truncate">{t.name}</p>
+                      <bdi className="text-xs font-black text-foreground truncate block max-w-[180px] sm:max-w-xs" title={t.name}>
+                        {t.name}
+                      </bdi>
                       <span
-                        className={`text-[9px] font-black px-1.5 py-0.5 rounded text-white ${
+                        className={`text-[9px] font-black px-1.5 py-0.5 rounded text-white shrink-0 ${
                           PLAN_COLORS[t.plan] || "bg-muted"
                         }`}
                       >
@@ -657,14 +683,24 @@ export default function AdminReportsPage() {
                       <ExternalLink className="w-2.5 h-2.5" />
                     </a>
                   </div>
-                  <div className="text-center shrink-0 pe-2">
-                    <p className="text-xs font-mono font-black text-foreground">{t.students}</p>
-                    <p className="text-[10px] font-bold text-muted">طالب</p>
+                  <div className="text-center shrink-0 px-2.5 py-1 rounded-lg bg-surface-hover/70 border border-border-ui/60">
+                    <span className="text-xs font-mono font-black text-foreground">{fmt(t.students)}</span>
+                    <span className="text-[10px] font-bold text-muted ms-1">طالب</span>
                   </div>
-                  <div className="text-end shrink-0 w-28">
-                    <p className="text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
-                      {fmt(t.revenue)} ج.م
-                    </p>
+                  <div className="text-end shrink-0 min-w-[110px] flex flex-col items-end">
+                    <div className="flex items-baseline gap-1" dir="ltr">
+                      <span className="text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
+                        {fmt(t.revenue)}
+                      </span>
+                      <span className="text-[10px] font-bold text-muted">ج.م</span>
+                    </div>
+                    <div className="w-20 h-1.5 rounded-full bg-surface-hover mt-1.5 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: `${Math.max(Math.round((t.revenue / maxTopRevenue) * 100), 8)}%` }}
+                        title={`${Math.round((t.revenue / maxTopRevenue) * 100)}% من إجمالي المتصدر`}
+                      />
+                    </div>
                   </div>
                 </div>
               ))

@@ -616,6 +616,7 @@ export const getPlatformReports = async (req: Request, res: Response, next: Next
 
     const tenantRevenue = new Map(approvedByTenant.map((t) => [t.tenantId, Number(t._sum.amount || 0)]));
     const topTenantIds = [...tenantRevenue.entries()]
+      .filter(([, rev]) => rev > 0)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
       .map(([id]) => id);
@@ -678,15 +679,17 @@ export const getPlatformReports = async (req: Request, res: Response, next: Next
           studentTransfers: toStatusMap(receiptsByStatus),
           academySubscriptions: toStatusMap(subscriptionPaymentsByStatus),
         },
-        topAcademies: topTenants.map((t) => ({
-          id: t.id,
-          name: t.name,
-          subdomain: t.subdomain,
-          plan: t.plan,
-          status: t.status,
-          students: t._count.users,
-          revenue: tenantRevenue.get(t.id) || 0,
-        })),
+        topAcademies: topTenants
+          .map((t) => ({
+            id: t.id,
+            name: t.name,
+            subdomain: t.subdomain,
+            plan: t.plan,
+            status: t.status,
+            students: t._count.users,
+            revenue: tenantRevenue.get(t.id) || 0,
+          }))
+          .sort((a, b) => b.revenue - a.revenue || b.students - a.students),
       },
     };
 
