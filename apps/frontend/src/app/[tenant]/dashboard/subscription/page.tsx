@@ -39,7 +39,7 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
       "حتى 50 طالباً مسجلاً",
       "نطاق فرعي رسمي لأكاديميتك (subdomain)",
       "مشغل فيديو محمي بعلامة مائية باسم ورقم الطالب",
-      "استقبال وتأكيد إيصالات التحويل (فودافون كاش وإنستا باي)",
+      "استقبال وتأكيد إيصالات التحويل (محفظة إلكترونية وإنستا باي)",
       "كود تعريفي تلقائي لكل طالب (STU-XXXX)",
       "نظام التعليقات والأسئلة المباشرة على الدروس",
     ],
@@ -105,7 +105,7 @@ const PLAN_ORDER = ["BASIC", "PRO", "ULTRA"];
 
 const METHOD_META: Record<string, { label: string; icon: string }> = {
   VODAFONE_CASH: {
-    label: "فودافون كاش",
+    label: "محفظة إلكترونية",
     icon: "📱",
   },
   INSTAPAY: {
@@ -568,7 +568,7 @@ export default function SubscriptionPage() {
                         onClick={() => copyText("vodafone", platformSettings.vodafoneCashNumber)}
                         className="inline-flex items-center gap-2 bg-surface hover:bg-surface-hover border border-border-ui rounded-xl px-4 py-2.5 text-xs font-bold text-foreground transition-all cursor-pointer shadow-xs"
                       >
-                        <span>📱 فودافون كاش:</span>
+                        <span>📱 محفظة إلكترونية:</span>
                         <span className="font-mono font-black text-emerald-600 dark:text-emerald-400" dir="ltr">{platformSettings.vodafoneCashNumber}</span>
                         {copiedTextKey === "vodafone" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-muted" />}
                       </button>

@@ -49,7 +49,7 @@ export function TrustStrip({ stats = defaultTrustStats }: TrustStripProps) {
               إنستا باي (InstaPay)
             </span>
             <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
-              فودافون كاش ومحافظ الهاتف
+              محافظ إلكترونية وهاتف
             </span>
             <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
               كروت ميزة والبطاقات البنكية

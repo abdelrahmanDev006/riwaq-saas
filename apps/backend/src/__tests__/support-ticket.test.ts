@@ -92,7 +92,7 @@ describe("Support & Ticketing System", () => {
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
         subject: "استفسار عن الاشتراك",
-        description: "كيف يمكنني الدفع فودافون كاش؟",
+        description: "كيف يمكنني الدفع عبر المحفظة الإلكترونية؟",
         category: "FINANCIAL",
         priority: "MEDIUM",
       });
@@ -104,7 +104,7 @@ describe("Support & Ticketing System", () => {
       .post(`/api/v1/support/tickets/${ticketId}/messages`)
       .set("x-tenant-subdomain", data.tenantA.subdomain)
       .send({
-        message: "أهلاً بك، يمكنك التحويل على رقم فودافون كاش الموضح في صفحة الدفع.",
+        message: "أهلاً بك، يمكنك التحويل على رقم المحفظة الإلكترونية الموضح في صفحة الدفع.",
       });
 
     assert.equal(replyRes.status, 201);

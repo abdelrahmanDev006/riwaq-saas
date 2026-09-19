@@ -194,7 +194,7 @@ export default function AdminSubscriptionsPage() {
                           {s.amount.toLocaleString()} ج.م
                         </p>
                         <p className="text-muted font-bold text-[10px] mt-0.5">
-                          {s.paymentMethod === "INSTAPAY" ? "إنستا باي" : "فودافون كاش"}
+                          {s.paymentMethod === "INSTAPAY" ? "إنستا باي" : "محفظة إلكترونية"}
                         </p>
                       </td>
 

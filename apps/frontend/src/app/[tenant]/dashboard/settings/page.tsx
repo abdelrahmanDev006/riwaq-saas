@@ -305,7 +305,7 @@ export default function TeacherSettingsPage() {
             <div>
               <h2 className="text-base font-black text-foreground">بيانات الأكاديمية وطرق التحويل اليدوي</h2>
               <p className="text-xs text-muted font-medium mt-0.5">
-                الاسم العام للأكاديمية والتحويل المباشر عبر فودافون كاش وإنستا باي (InstaPay).
+                الاسم العام للأكاديمية والتحويل المباشر عبر المحفظة الإلكترونية وإنستا باي (InstaPay).
               </p>
             </div>
           </div>
@@ -350,7 +350,7 @@ export default function TeacherSettingsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2">
-              <label className="text-xs font-black text-foreground">رقم فودافون كاش / محفظة إلكترونية للتحويل</label>
+              <label className="text-xs font-black text-foreground">رقم المحفظة الإلكترونية للتحويل</label>
               <input
                 type="text"
                 value={vodafoneCashNumber}

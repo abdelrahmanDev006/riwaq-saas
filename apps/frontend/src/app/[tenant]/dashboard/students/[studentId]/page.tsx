@@ -475,7 +475,7 @@ export default function StudentProfilePage() {
                                   ? "تحويل بنكي"
                                   : p.paymentMethod === "PAYMOB"
                                   ? "Paymob"
-                                  : "فودافون كاش"}
+                                  : "محفظة إلكترونية"}
                               </p>
                               {p.referenceNumber && (
                                 <p className="text-[10px] font-bold text-muted font-mono" dir="ltr">
@@ -492,7 +492,7 @@ export default function StudentProfilePage() {
                                   ? "تحويل بنكي"
                                   : p.paymentMethod === "PAYMOB"
                                   ? "Paymob"
-                                  : "فودافون كاش"}
+                                  : "محفظة إلكترونية"}
                               </p>
                               <p className="text-[11px] font-bold text-muted mt-0.5" dir="ltr">
                                 {p.senderPhone || "—"}

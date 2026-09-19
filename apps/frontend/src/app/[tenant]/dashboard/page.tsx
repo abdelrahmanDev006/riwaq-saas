@@ -365,7 +365,7 @@ export default function TeacherDashboardPage() {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-xl leading-relaxed">
-              لوحة تحكم منصة رِواق الذكية. تابع أداء طلابك، راجع إيصالات التحويل (كاش وإنستا باي)، وأدر دوراتك الأكاديمية بنقرة واحدة.
+              لوحة تحكم منصة رِواق الذكية. تابع أداء طلابك، راجع إيصالات التحويل (محفظة إلكترونية وإنستا باي)، وأدر دوراتك الأكاديمية بنقرة واحدة.
             </p>
           </div>
 
@@ -493,7 +493,7 @@ export default function TeacherDashboardPage() {
                 )}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                تحويلات فودافون كاش وإنستا باي اليدوية التي تنتظر مراجعة الإيصال واعتماد الكورس
+                تحويلات المحفظة الإلكترونية وإنستا باي اليدوية التي تنتظر مراجعة الإيصال واعتماد الكورس
               </p>
             </div>
           </div>
@@ -506,7 +506,7 @@ export default function TeacherDashboardPage() {
             </div>
             <h3 className="text-base font-black text-foreground">جميع التحويلات والاشتراكات مؤكدة</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-              لا توجد أي إيصالات تحويل معلقة حالياً. عند قيام أي طالب بالتحويل عبر فودافون كاش أو إنستا باي، ستظهر بياناته وصورة الإيصال هنا فوراً للاعتماد.
+              لا توجد أي إيصالات تحويل معلقة حالياً. عند قيام أي طالب بالتحويل عبر المحفظة الإلكترونية أو إنستا باي، ستظهر بياناته وصورة الإيصال هنا فوراً للاعتماد.
             </p>
           </div>
         ) : (
@@ -516,7 +516,7 @@ export default function TeacherDashboardPage() {
               const method = item.paymentMethod || item.provider;
               const providerLabel =
                 method === "VODAFONE_CASH"
-                  ? "فودافون كاش"
+                  ? "محفظة إلكترونية"
                   : method === "INSTAPAY"
                   ? "إنستا باي"
                   : method === "BANK_TRANSFER"

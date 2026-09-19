@@ -60,7 +60,7 @@ const PERMISSION_OPTIONS = [
     key: "manage_payments",
     label: "مراجعة واعتماد الاشتراكات",
     tag: "المدفوعات",
-    description: "فحص إيصالات فودافون كاش وإنستاباي وقبول أو رفض طلبات الانضمام",
+    description: "فحص إيصالات المحافظ الإلكترونية وإنستاباي وقبول أو رفض طلبات الانضمام",
   },
   {
     key: "view_students",

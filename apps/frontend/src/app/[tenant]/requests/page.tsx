@@ -155,7 +155,7 @@ export default function StudentRequestsPage({
       case "VODAFONE_CASH":
       default:
         return {
-          label: "فودافون كاش / محفظة",
+          label: "محفظة إلكترونية",
           icon: <Wallet className="w-3.5 h-3.5" />,
           classes:
             "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400 border-rose-200 dark:border-rose-500/20",

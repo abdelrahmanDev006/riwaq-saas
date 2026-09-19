@@ -372,13 +372,13 @@ export default function AdminSettingsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block font-black text-foreground/80 ms-1">رقم فودافون كاش للمنصة</label>
+              <label className="block font-black text-foreground/80 ms-1">رقم المحفظة الإلكترونية للمنصة</label>
               <input
                 type="text"
                 value={formData.vodafoneCashNumber}
                 onChange={(e) => setFormData({ ...formData, vodafoneCashNumber: e.target.value })}
                 className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
-                placeholder="010XXXXXXXX"
+                placeholder="01XXXXXXXXX"
                 dir="ltr"
               />
             </div>

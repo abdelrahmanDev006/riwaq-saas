@@ -536,7 +536,7 @@ export default function AdminFinancePage() {
                             ? "إنستا باي"
                             : r.paymentMethod === "BANK_TRANSFER"
                             ? "تحويل بنكي"
-                            : "فودافون كاش"}
+                            : "محفظة إلكترونية"}
                         </p>
                         <p className="text-muted font-mono text-[11px] mt-0.5" dir="ltr">
                           {r.senderPhone || "—"}
@@ -634,7 +634,7 @@ export default function AdminFinancePage() {
                             ? "إنستا باي"
                             : s.paymentMethod === "BANK_TRANSFER"
                             ? "تحويل بنكي"
-                            : "فودافون كاش"}
+                            : "محفظة إلكترونية"}
                         </p>
                       </td>
                       <td className="py-4 px-5">

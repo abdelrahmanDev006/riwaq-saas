@@ -617,14 +617,14 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
                   {paymentSettings?.vodafoneCashNumber && (
                     <div className="bg-surface-hover/40 p-3.5 rounded-xl border border-border-ui flex items-center justify-between">
                       <div>
-                        <span className="text-[10px] font-semibold text-muted block">فودافون كاش / محفظة</span>
+                        <span className="text-[10px] font-semibold text-muted block">محفظة إلكترونية</span>
                         <span className="text-sm font-bold font-mono text-foreground" dir="ltr">{paymentSettings.vodafoneCashNumber}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => copyToClipboard(paymentSettings.vodafoneCashNumber!, "vf")}
                         className="p-2 bg-surface border border-border-ui rounded-lg text-muted hover:text-primary-600 hover:border-primary-400 transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center"
-                        aria-label="نسخ رقم فودافون كاش"
+                        aria-label="نسخ رقم المحفظة الإلكترونية"
                       >
                         {copiedText === "vf" ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                       </button>
@@ -664,7 +664,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
                     onChange={(e) => setPaymentMethod(e.target.value)}
                     className="w-full bg-surface border border-border-ui rounded-xl px-3.5 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:border-primary-500 min-h-[44px]"
                   >
-                    <option value="VODAFONE_CASH">فودافون كاش / محفظة إلكترونية</option>
+                    <option value="VODAFONE_CASH">محفظة إلكترونية</option>
                     <option value="INSTAPAY">إنستا باي (InstaPay)</option>
                     <option value="BANK_TRANSFER">تحويل بنكي</option>
                   </select>
