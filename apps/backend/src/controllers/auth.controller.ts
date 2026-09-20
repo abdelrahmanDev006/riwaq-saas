@@ -95,13 +95,43 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
+      const existingUser = await prisma.user.findFirst({
+        where: { email, tenantId: tenant.id },
+      });
+
+      if (existingUser) {
+        if (env.REQUIRE_EMAIL_VERIFICATION && !existingUser.emailVerifiedAt) {
+          const code = generateEmailVerifyCode();
+          await prisma.user.update({
+            where: { id: existingUser.id },
+            data: {
+              emailVerifyCode: hashEmailVerifyCode(email, code),
+              emailVerifyExpiry: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+              emailVerifyAttempts: 0,
+              emailVerifyLockedUntil: null,
+            },
+          });
+          sendEmailVerificationCode(email, code);
+
+          res.status(200).json({
+            needsVerification: true,
+            email,
+            message: "حسابك مسجل بالفعل ولكن لم يتم تفعيله بعد. تم إرسال كود التحقق مجدداً إلى بريدك.",
+          });
+          return;
+        }
+
+        res.status(400).json({ error: "هذا البريد الإلكتروني مسجل بالفعل في هذه الأكاديمية. يرجى تسجيل الدخول بدلاً من ذلك." });
+        return;
+      }
+
       const limits = getPlanLimits(tenant.plan);
       try {
         user = await prisma.$transaction(async (tx) => {
-          const existingUser = await tx.user.findFirst({
+          const existingUserInTx = await tx.user.findFirst({
             where: { email, tenantId: tenant.id },
           });
-          if (existingUser) {
+          if (existingUserInTx) {
             throw new Error("STUDENT_EXISTS");
           }
 

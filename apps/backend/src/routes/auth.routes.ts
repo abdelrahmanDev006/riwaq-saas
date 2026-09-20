@@ -4,18 +4,20 @@ import { googleAuth } from "../controllers/google.controller";
 import { googleOAuthStart, googleOAuthCallback } from "../controllers/google-oauth.controller";
 import { resendLoginOtp, verifyTwoFactorLogin } from "../controllers/twoFactor.controller";
 import { authenticateJWT, optionalAuthenticateJWT } from "../middlewares/auth.middleware";
-import { authRateLimiter, oauthRateLimiter, refreshRateLimiter, tenantCreationRateLimiter, otpVerificationRateLimiter, twoFactorRateLimiter, loginOtpSendRateLimiter } from "../middlewares/rateLimit.middleware";
+import { authRateLimiter, registerRateLimiter, conditionalTenantCreationRateLimiter, oauthRateLimiter, refreshRateLimiter, tenantCreationRateLimiter, otpVerificationRateLimiter, twoFactorRateLimiter, loginOtpSendRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
 
 // Brute-force protection applies only to credential-bearing endpoints.
 // Refresh and OAuth are governed by their own dedicated limiters.
-// SEC-03: register has an extra tenantCreationRateLimiter (3/hr) to prevent spam.
-router.post("/register", authRateLimiter, tenantCreationRateLimiter, register);
+// Registration uses dedicated registerRateLimiter (50/15min) so students on shared carrier NAT
+// IPs don't get locked out. conditionalTenantCreationRateLimiter enforces the academy creation limit
+// only when creating a new academy (bypassed for student signups under an existing academy).
+router.post("/register", registerRateLimiter, conditionalTenantCreationRateLimiter, register);
 router.post("/login", authRateLimiter, login);
-// SEC-05: OTP routes have an extra otpVerificationRateLimiter (5/15min, fail-closed).
-router.post("/verify-email", authRateLimiter, otpVerificationRateLimiter, verifyEmail);
-router.post("/resend-verification", authRateLimiter, otpVerificationRateLimiter, resendEmailVerification);
+// SEC-05: OTP routes have dedicated limiters (fail-closed).
+router.post("/verify-email", otpVerificationRateLimiter, verifyEmail);
+router.post("/resend-verification", loginOtpSendRateLimiter, resendEmailVerification);
 router.post("/google", oauthRateLimiter, googleAuth);
 // Email second factor: verify the emailed code (or a backup code) and resend it.
 // Both only accept a short-lived challenge token issued after a correct password.

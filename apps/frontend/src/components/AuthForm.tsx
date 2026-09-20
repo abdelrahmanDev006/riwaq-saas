@@ -48,6 +48,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   const [verifyCode, setVerifyCode] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
+  const [verifyInfoMessage, setVerifyInfoMessage] = useState("");
 
   useEffect(() => {
     if (!verifyStep || resendCountdown <= 0) return;
@@ -306,6 +307,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         if (res.data.needsVerification) {
           setVerifyEmail(res.data.email || formData.email);
           setResendCountdown(60);
+          setVerifyInfoMessage(res.data.message || "");
           setVerifyStep(true);
           return;
         }
@@ -511,6 +513,12 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         {error && (
           <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
             {error}
+          </div>
+        )}
+
+        {verifyInfoMessage && !error && (
+          <div className="mb-5 p-4 bg-primary-50 dark:bg-primary-500/10 border border-primary-200 dark:border-primary-500/20 rounded-xl text-primary-700 dark:text-primary-300 font-bold text-xs text-center animate-in fade-in">
+            {verifyInfoMessage}
           </div>
         )}
 

@@ -1,5 +1,5 @@
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
 import RedisStore from "rate-limit-redis";
 import Redis from "ioredis";
 import { prisma } from "@riwaq/database";
@@ -156,12 +156,23 @@ const createRateLimiter = (
   });
 };
 
+// Registration rate limiter: higher threshold (50 attempts per 15m window per IP)
+// to support multiple student signups from shared networks (carrier CGNAT, campus Wi-Fi)
+// while keeping brute-force abuse under control.
+export const registerRateLimiter = createRateLimiter(
+  15 * 60 * 1000, // 15 minutes
+  50, // 50 attempts per window
+  "لقد تجاوزت عدد محاولات التسجيل المسموح بها مؤقتاً. يرجى الانتظار بضع دقائق ثم المحاولة مجدداً.",
+  "registerRateLimit",
+  { failClosed: true, keyBy: "ip" },
+);
+
 // Stricter limits for authentication endpoints. Fail closed if the store is
 // unavailable so an outage can never silently disable brute-force protection.
 export const authRateLimiter = createRateLimiter(
   15 * 60 * 1000, // 15 minutes
   10, // 10 attempts per window
-  "Too many authentication attempts. Please try again later.",
+  "لقد تجاوزت عدد محاولات تسجيل الدخول المسموح بها. يرجى الانتظار 15 دقيقة ثم المحاولة مجدداً.",
   "authRateLimit",
   { failClosed: true, keyBy: "ip" },
 );
@@ -170,7 +181,7 @@ export const authRateLimiter = createRateLimiter(
 export const loginOtpSendRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   10,
-  "Too many code requests. Please try again later.",
+  "لقد تجاوزت عدد طلبات إعادة إرسال الرمز. يرجى الانتظار قليلاً ثم المحاولة مجدداً.",
   "loginOtpSendRateLimit",
   { failClosed: true, keyBy: "ip" },
 );
@@ -179,7 +190,7 @@ export const loginOtpSendRateLimiter = createRateLimiter(
 export const twoFactorRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   20,
-  "Too many verification attempts. Please try again later.",
+  "لقد تجاوزت عدد محاولات التحقق. يرجى الانتظار 15 دقيقة ثم المحاولة مجدداً.",
   "twoFactorRateLimit",
   { failClosed: true, keyBy: "ip" },
 );
@@ -188,7 +199,7 @@ export const twoFactorRateLimiter = createRateLimiter(
 export const oauthRateLimiter = createRateLimiter(
   15 * 60 * 1000,
   100,
-  "Too many authentication attempts. Please try again later.",
+  "لقد تجاوزت عدد محاولات تسجيل الدخول. يرجى الانتظار قليلاً ثم المحاولة مجدداً.",
   "oauthRateLimit",
   { keyBy: "ip" },
 );
@@ -284,18 +295,29 @@ export const couponValidateRateLimiter = createRateLimiter(
 // SEC-03: Strict limit for academy/tenant creation to prevent mass spam signups.
 export const tenantCreationRateLimiter = createRateLimiter(
   60 * 60 * 1000, // 1 hour
-  3, // 3 academies per hour per IP
-  "Too many academy creation attempts. Please try again later.",
+  10, // 10 academies per hour per IP
+  "لقد تجاوزت الحد المسموح به لإنشاء الأكاديميات في الساعة. يرجى المحاولة لاحقاً.",
   "tenantCreationRateLimit",
   { failClosed: true, keyBy: "ip" },
 );
+
+// Conditional middleware: only applies tenantCreationRateLimiter when creating a new academy.
+// When a student is registering on an academy subdomain (x-tenant-subdomain header present),
+// academy creation rate limiting is bypassed.
+export const conditionalTenantCreationRateLimiter = (req: Request, res: Response, next: NextFunction) => {
+  const tenantSubdomain = req.headers["x-tenant-subdomain"];
+  if (tenantSubdomain) {
+    return next();
+  }
+  return tenantCreationRateLimiter(req, res, next);
+};
 
 // SEC-05: Strict limit for email verification OTP to prevent brute-force
 // guessing the 6-digit code (1M possibilities).
 export const otpVerificationRateLimiter = createRateLimiter(
   15 * 60 * 1000, // 15 minutes
-  5, // 5 attempts per window
-  "Too many verification attempts. Please try again later.",
+  10, // 10 attempts per window
+  "لقد تجاوزت عدد محاولات إدخال رمز التحقق. يرجى الانتظار 15 دقيقة ثم المحاولة مجدداً.",
   "otpVerificationRateLimit",
   { failClosed: true, keyBy: "ip" },
 );
