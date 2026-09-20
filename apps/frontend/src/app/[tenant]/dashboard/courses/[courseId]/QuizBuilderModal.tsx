@@ -88,7 +88,12 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     setError("");
     setSuccess("");
     try {
-      const res = await api.get(`/lessons/${lessonId}/quiz`);
+      let res;
+      try {
+        res = await api.get(`/lessons/${lessonId}/quiz/admin`);
+      } catch {
+        res = await api.get(`/lessons/${lessonId}/quiz`);
+      }
       if (res.data.quiz) {
         setTitle(res.data.quiz.title || "اختبار تقييم استيعاب الدرس");
         setPassingScore(res.data.quiz.passingScore || 70);
@@ -105,7 +110,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               options: (q.options || []).map((opt: any) => ({
                 id: opt.id,
                 optionText: opt.optionText,
-                isCorrect: !!opt.isCorrect,
+                isCorrect: Boolean(opt.isCorrect),
               })),
             }))
           );
@@ -287,12 +292,29 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
 
     setSaving(true);
     try {
-      await api.post(`/lessons/${lessonId}/quiz`, {
+      const saveRes = await api.post(`/lessons/${lessonId}/quiz`, {
         title,
         passingScore,
         timeLimitMinutes: Math.max(0, Number(timeLimitMinutes) || 0),
         questions,
       });
+      if (saveRes.data?.quiz?.questions && saveRes.data.quiz.questions.length > 0) {
+        setQuestions(
+          saveRes.data.quiz.questions.map((q: any) => ({
+            id: q.id,
+            questionText: q.questionText,
+            imageUrl: q.imageUrl || null,
+            type: q.type || "MCQ",
+            points: q.points || 1,
+            sampleAnswer: q.sampleAnswer || "",
+            options: (q.options || []).map((opt: any) => ({
+              id: opt.id,
+              optionText: opt.optionText,
+              isCorrect: Boolean(opt.isCorrect),
+            })),
+          }))
+        );
+      }
       setSuccess("تم حفظ الاختبار بنجاح!");
       setTimeout(() => {
         onClose();

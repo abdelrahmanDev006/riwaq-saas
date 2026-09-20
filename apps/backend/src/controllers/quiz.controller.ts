@@ -76,6 +76,11 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       }
     }
 
+    const isStaff =
+      req.user?.role === "SUPER_ADMIN" ||
+      req.user?.role === "TENANT_ADMIN" ||
+      (req.user?.role === "INSTRUCTOR" && (req.user?.permissions || []).includes("manage_quizzes"));
+
     const quiz = await prisma.quiz.findFirst({
       where: { lessonId, tenantId, deletedAt: null },
       select: {
@@ -88,19 +93,21 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
         createdAt: true,
         updatedAt: true,
         questions: {
+          orderBy: { createdAt: "asc" },
           select: {
             id: true,
             questionText: true,
             imageUrl: true,
             type: true,
             points: true,
-            // sampleAnswer is deliberately NOT selected: it is the answer key
-            // for ESSAY auto-grading and must never reach a student client.
+            sampleAnswer: isStaff,
             options: {
+              orderBy: { createdAt: "asc" },
               select: {
                 id: true,
                 optionText: true,
                 questionId: true,
+                isCorrect: isStaff,
                 createdAt: true,
                 updatedAt: true,
               },
@@ -152,8 +159,11 @@ export const getQuizForAdmin = async (req: Request, res: Response, next: NextFun
       where: { lessonId, tenantId, deletedAt: null },
       include: {
         questions: {
+          orderBy: { createdAt: "asc" },
           include: {
-            options: true,
+            options: {
+              orderBy: { createdAt: "asc" },
+            },
           },
         },
       },
@@ -233,6 +243,17 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
         const hasCorrect = q.options.some((opt: any) => opt.isCorrect);
         if (!hasCorrect) {
           res.status(400).json({ error: "يجب تحديد إجابة صحيحة واحدة على الأقل لكل سؤال MCQ." });
+          return;
+        }
+      }
+      if (q.type === "TRUE_FALSE") {
+        if (!Array.isArray(q.options) || q.options.length < 2) {
+          res.status(400).json({ error: "أسئلة صح وخطأ يجب أن تحتوي على خيارين." });
+          return;
+        }
+        const hasCorrect = q.options.some((opt: any) => opt.isCorrect);
+        if (!hasCorrect) {
+          res.status(400).json({ error: "يجب تحديد الإجابة الصحيحة (صح أم خطأ) لكل سؤال." });
           return;
         }
       }
@@ -384,7 +405,16 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
 
       return tx.quiz.findFirst({
         where: { id: currentQuizId, tenantId },
-        include: { questions: { include: { options: true } } },
+        include: {
+          questions: {
+            orderBy: { createdAt: "asc" },
+            include: {
+              options: {
+                orderBy: { createdAt: "asc" },
+              },
+            },
+          },
+        },
       });
     });
 
