@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
   Play,
   Send,
+  ShieldCheck,
   Sparkles,
   Target,
   Timer,
@@ -65,7 +66,6 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
-  const [showReview, setShowReview] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -103,7 +103,6 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
       if (res.data.lastResult) {
         setLastResult(res.data.lastResult);
         setResult(res.data.lastResult);
-        setShowReview(true);
         if (res.data.lastResult.answers) {
           setAnswers(res.data.lastResult.answers);
         }
@@ -121,9 +120,8 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
     setIsTimeUp(false);
     setErrorMessage(null);
 
-    // If quiz is already submitted, open directly in review/results mode
+    // If quiz is already submitted, open directly in results mode
     if (lastResult || result) {
-      setShowReview(true);
       return;
     }
 
@@ -168,7 +166,6 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
         const res = await api.post(`/lessons/${lessonId}/quiz/submit`, { answers });
         setResult(res.data.result);
         setLastResult(res.data.result);
-        setShowReview(true);
       } catch (err: any) {
         const errMsg = err.response?.data?.error || "فشل إرسال نتائج الاختبار. يرجى المحاولة لاحقاً.";
         setErrorMessage(errMsg);
@@ -312,13 +309,13 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
           >
             {lastResult ? (
               <>
-                <Eye className="w-4 h-4" />
-                <span>عرض نتيجتي ومراجعة الإجابات </span>
+                <Award className="w-4 h-4" />
+                <span>عرض نتيجتي في الاختبار 🏆</span>
               </>
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>بدء الاختبار في وضع التركيز </span>
+                <span>بدء الاختبار في وضع التركيز 🎯</span>
               </>
             )}
           </button>
@@ -423,11 +420,11 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
           )}
 
           {/* Main Modal Stage */}
-          <main className="flex-1 overflow-y-auto p-4 sm:p-8 flex items-center justify-center custom-scrollbar">
-            <div className="w-full max-w-3xl mx-auto">
+          <main className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar flex flex-col items-center">
+            <div className="w-full max-w-2xl mx-auto my-auto py-6 space-y-6">
               {/* ===== RESULT SCREEN ===== */}
               {result ? (
-                <div className="space-y-8 animate-in fade-in zoom-in-95 duration-300">
+                <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
                   <div
                     className={`p-8 sm:p-12 rounded-3xl border text-center space-y-6 relative overflow-hidden shadow-2xl ${
                       result.passed
@@ -436,23 +433,27 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                     }`}
                   >
                     <div
-                      className={`w-24 h-24 mx-auto rounded-full flex items-center justify-center text-4xl shadow-xl border-4 ${
+                      className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl shadow-xl border-4 ${
                         result.passed
                           ? "bg-emerald-500 text-white border-emerald-200 dark:border-emerald-700 shadow-emerald-500/20"
                           : "bg-amber-500 text-white border-amber-200 dark:border-amber-700 shadow-amber-500/20"
                       }`}
                     >
-                      {result.passed ? "" : ""}
+                      {result.passed ? (
+                        <Award className="w-10 h-10 text-white" />
+                      ) : (
+                        <AlertTriangle className="w-10 h-10 text-white" />
+                      )}
                     </div>
 
                     <div className="space-y-2">
                       <h3 className="text-2xl sm:text-3xl font-black text-foreground">
-                        {result.passed ? "تهانينا! لقد اجتزت الاختبار بنجاح " : "تم إنهاء الاختبار وتسجيل النتيجة"}
+                        {result.passed ? "تهانينا! لقد اجتزت الاختبار بنجاح 🎉" : "تم إنهاء الاختبار وتسجيل النتيجة 📝"}
                       </h3>
                       <p className="text-sm font-medium text-muted max-w-lg mx-auto leading-relaxed">
                         {result.passed
-                          ? "أداء متميز واستيعاب رائع للمحتوى! تم حفظ نتيجتك بنجاح ويمكنك المتابعة في الدورة."
-                          : `درجة النجاح المطلوبة هي ${quiz.passingScore}%. لقد حصلت على ${result.score}%. يمكنك مراجعة الأسئلة وتصحيح الإجابات النموذجية أدناه.`}
+                          ? "أداء متميز واستيعاب رائع للمحتوى! تم حفظ نتيجتك بنجاح واعتمادها في سجل دورتك."
+                          : `درجة النجاح المطلوبة هي ${quiz.passingScore}%. لقد حصلت على ${result.score}%. تم تسجيل نتيجتك وحفظ محاولتك لدى المعلم.`}
                       </p>
                     </div>
 
@@ -488,132 +489,23 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                       </div>
                     </div>
 
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-border-ui text-[11px] font-bold text-muted mx-auto">
-                      <span> تم تسجيل محاولتك النهائية بنجاح (مسموح بمحاولة واحدة فقط)</span>
+                    {/* Security Notice: Answers Sealed */}
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-surface border border-border-ui text-xs font-bold text-muted mx-auto shadow-2xs">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>تم تسجيل محاولتك واعتماد النتيجة نهائياً • تم حجب تفاصيل الأسئلة لضمان سرية ونزاهة الاختبار</span>
                     </div>
 
                     {/* Actions */}
-                    <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
-                      <button
-                        onClick={() => setShowReview(!showReview)}
-                        className="px-6 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow-md shadow-primary-600/20 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
-                      >
-                        <HelpCircle className="w-4 h-4" />
-                        <span>{showReview ? "إخفاء مراجعة الأسئلة" : "مراجعة إجابات الأسئلة"}</span>
-                      </button>
-
+                    <div className="pt-2 flex justify-center">
                       <button
                         onClick={handleCloseModal}
-                        className="px-6 py-3 rounded-xl bg-surface-hover text-foreground hover:bg-border-ui font-black text-xs border border-border-ui"
+                        className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-primary-600 hover:bg-primary-700 text-white font-black text-sm shadow-lg shadow-primary-600/25 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        العودة للدرس
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>العودة للدرس ومتابعة الدورة</span>
                       </button>
                     </div>
                   </div>
-
-                  {/* Detailed Review Breakdown */}
-                  {showReview && (
-                    <div className="space-y-4 pt-2">
-                      <div className="flex items-center gap-2 pb-2">
-                        <Award className="w-5 h-5 text-primary-600" />
-                        <h4 className="text-base font-black text-foreground">تفاصيل ومراجعة أسئلة الاختبار:</h4>
-                      </div>
-
-                      {quiz.questions.map((q, idx) => {
-                        const studentAns = result.answers?.[q.id];
-
-                        return (
-                          <div
-                            key={q.id}
-                            className="p-5 rounded-2xl bg-surface border border-border-ui space-y-3.5 text-xs font-medium shadow-xs"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-start gap-2.5">
-                                <span className="w-6 h-6 rounded-lg bg-primary-600 text-white flex items-center justify-center text-[11px] font-black shrink-0">
-                                  {idx + 1}
-                                </span>
-                                <p className="font-bold text-foreground text-sm leading-snug">{q.questionText}</p>
-                              </div>
-                              <span className="px-2 py-0.5 rounded-md bg-surface-hover text-muted border border-border-ui text-[10px] font-bold shrink-0">
-                                {q.type === "MCQ" ? "اختياري" : q.type === "TRUE_FALSE" ? "صح/خطأ" : "سؤال مقالي"}
-                              </span>
-                            </div>
-
-                            {q.imageUrl && (
-                              <div className="ps-8 pt-1">
-                                <div
-                                  className="relative inline-block rounded-xl overflow-hidden border border-border-ui cursor-zoom-in group/revimg bg-background/50"
-                                  onClick={() => setZoomedImage(resolveStorageUrl(q.imageUrl) || null)}
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={resolveStorageUrl(q.imageUrl) || ""}
-                                    alt="صورة السؤال"
-                                    className="h-28 sm:h-36 w-auto max-w-full object-contain rounded-lg group-hover/revimg:opacity-90 transition-opacity"
-                                    onError={(e) => {
-                                      e.currentTarget.style.display = "none";
-                                      const fb = e.currentTarget.parentElement?.querySelector(".quiz-revimg-fallback");
-                                      if (fb) (fb as HTMLElement).classList.remove("hidden");
-                                    }}
-                                  />
-                                  <div className="quiz-revimg-fallback hidden h-28 sm:h-36 w-40 bg-surface-hover flex flex-col items-center justify-center text-muted text-[11px] p-2 text-center font-bold">
-                                    <ImageIcon className="w-5 h-5 mb-1 opacity-50" />
-                                    <span>تعذر التحميل</span>
-                                  </div>
-                                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/revimg:opacity-100 flex items-center justify-center text-white transition-opacity">
-                                    <ZoomIn className="w-4 h-4" />
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-
-                            {(q.type === "MCQ" || q.type === "TRUE_FALSE") && (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 ps-8">
-                                {q.options.map((opt) => {
-                                  const isStudentPick = studentAns === opt.id || studentAns === opt.optionText;
-
-                                  return (
-                                    <div
-                                      key={opt.id}
-                                      className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
-                                        isStudentPick
-                                          ? "bg-primary-50 dark:bg-primary-500/10 border-primary-500 text-primary-900 dark:text-primary-200 font-bold"
-                                          : "bg-surface-hover/40 border-border-ui/60 text-muted"
-                                      }`}
-                                    >
-                                      <span>{opt.optionText}</span>
-                                      {isStudentPick && (
-                                        <span className="text-[10px] font-black text-primary-600 dark:text-primary-400 bg-surface px-1.5 py-0.5 rounded border border-primary-300">
-                                          إجابتك
-                                        </span>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {q.type === "ESSAY" && (
-                              <div className="space-y-2 ps-8">
-                                <div className="p-3 bg-surface-hover/50 rounded-xl border border-border-ui">
-                                  <span className="text-[10px] font-bold text-muted block mb-1">إجابتك المدخلة:</span>
-                                  <p className="text-foreground font-sans whitespace-pre-wrap">{studentAns || "لم تتم الإجابة"}</p>
-                                </div>
-                                {q.sampleAnswer && (
-                                  <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl border border-emerald-200 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-200">
-                                    <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 block mb-1">
-                                      إجابة المعلم النموذجية:
-                                    </span>
-                                    <p className="font-sans whitespace-pre-wrap">{q.sampleAnswer}</p>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               ) : (
                 /* ===== ACTIVE QUESTION CARD ===== */
