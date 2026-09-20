@@ -17,9 +17,14 @@ import {
 interface StudentLessonInteractionsProps {
   lessonId: string;
   lessonDescription?: string;
+  onQuizSubmitted?: (result: any) => void;
 }
 
-export default function StudentLessonInteractions({ lessonId, lessonDescription }: StudentLessonInteractionsProps) {
+export default function StudentLessonInteractions({
+  lessonId,
+  lessonDescription,
+  onQuizSubmitted,
+}: StudentLessonInteractionsProps) {
   const [activeTab, setActiveTab] = useState<"overview" | "quiz" | "attachments" | "comments">("overview");
   const [comments, setComments] = useState<any[]>([]);
   const [attachments, setAttachments] = useState<any[]>([]);
@@ -187,14 +192,14 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
           </div>
 
           {/* Dedicated Quiz Trigger Banner */}
-          <StudentQuizView lessonId={lessonId} />
+          <StudentQuizView lessonId={lessonId} onQuizSubmitted={onQuizSubmitted} />
         </div>
       )}
 
       {/* ===== TAB CONTENT: QUIZ ===== */}
       {activeTab === "quiz" && (
         <div className="animate-in fade-in duration-200">
-          <StudentQuizView lessonId={lessonId} />
+          <StudentQuizView lessonId={lessonId} onQuizSubmitted={onQuizSubmitted} />
         </div>
       )}
 

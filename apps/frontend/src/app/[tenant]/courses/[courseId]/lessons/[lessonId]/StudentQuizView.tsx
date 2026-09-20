@@ -56,9 +56,15 @@ interface StudentQuizViewProps {
   lessonId: string;
   autoOpenModal?: boolean;
   onModalStateChange?: (isOpen: boolean) => void;
+  onQuizSubmitted?: (result: any) => void;
 }
 
-export default function StudentQuizView({ lessonId, autoOpenModal = false, onModalStateChange }: StudentQuizViewProps) {
+export default function StudentQuizView({
+  lessonId,
+  autoOpenModal = false,
+  onModalStateChange,
+  onQuizSubmitted,
+}: StudentQuizViewProps) {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [lastResult, setLastResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -74,8 +80,9 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const [isTimeUp, setIsTimeUp] = useState(false);
 
-  // Custom Professional Confirmation & Error Modals State (Replacing browser window.confirm & alert)
+  // Custom Professional Confirmation & Error Modals State
   const [confirmSubmitModalOpen, setConfirmSubmitModalOpen] = useState(false);
+  const [confirmLeaveModalOpen, setConfirmLeaveModalOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
@@ -95,6 +102,20 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpenModal, quiz]);
+
+  // Warn student before closing tab or reloading while exam is in progress
+  useEffect(() => {
+    if (!isModalOpen || result || lastResult) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "مغادرة الصفحة ستؤدي إلى إنهاء وقت الاختبار وتسليمه.";
+      return e.returnValue;
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isModalOpen, result, lastResult]);
 
   const fetchQuiz = async () => {
     setLoading(true);
@@ -132,9 +153,23 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
       return;
     }
 
-    // Initialize Timer if quiz has timeLimitMinutes > 0 and no result yet
+    // Initialize Timer with persistence: do not reset clock on refresh or re-open
     if (quiz && quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0) {
-      setSecondsRemaining(quiz.timeLimitMinutes * 60);
+      const totalSecs = quiz.timeLimitMinutes * 60;
+      let initialSecs = totalSecs;
+      try {
+        const storageKey = `riwaq_quiz_start_${quiz.id}`;
+        const savedStart = localStorage.getItem(storageKey);
+        if (savedStart) {
+          const elapsed = Math.floor((Date.now() - Number(savedStart)) / 1000);
+          initialSecs = Math.max(0, totalSecs - elapsed);
+        } else {
+          localStorage.setItem(storageKey, String(Date.now()));
+        }
+      } catch {
+        // Fallback to memory if storage is disabled
+      }
+      setSecondsRemaining(initialSecs);
     } else {
       setSecondsRemaining(null);
     }
@@ -146,8 +181,19 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
     }
     setIsModalOpen(false);
     setConfirmSubmitModalOpen(false);
+    setConfirmLeaveModalOpen(false);
     setErrorMessage(null);
     onModalStateChange?.(false);
+  };
+
+  const handleExitClick = () => {
+    // If exam is already completed and user is just reviewing, close freely
+    if (result || lastResult) {
+      handleCloseModal();
+      return;
+    }
+    // If active exam is in progress, warn that leaving submits the exam
+    setConfirmLeaveModalOpen(true);
   };
 
   const handleSelectOption = (questionId: string, value: string) => {
@@ -173,6 +219,18 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
         const res = await api.post(`/lessons/${lessonId}/quiz/submit`, { answers });
         setResult(res.data.result);
         setLastResult(res.data.result);
+
+        // Clear persisted quiz timer start time
+        if (quiz?.id) {
+          try {
+            localStorage.removeItem(`riwaq_quiz_start_${quiz.id}`);
+          } catch {
+            // ignore
+          }
+        }
+
+        // Notify parent lesson viewer that quiz is completed
+        onQuizSubmitted?.(res.data.result);
       } catch (err: any) {
         const errMsg = err.response?.data?.error || "فشل إرسال نتائج الاختبار. يرجى المحاولة لاحقاً.";
         setErrorMessage(errMsg);
@@ -180,7 +238,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
         setSubmitting(false);
       }
     },
-    [quiz, submitting, answers, lessonId]
+    [quiz, submitting, answers, lessonId, onQuizSubmitted]
   );
 
   const handleSubmitClick = () => {
@@ -374,7 +432,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
             )}
 
             <button
-              onClick={handleCloseModal}
+              onClick={handleExitClick}
               className="px-4 py-2 rounded-xl bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground text-xs font-black transition-colors flex items-center gap-1.5 border border-border-ui shrink-0"
             >
               <X className="w-4 h-4" />
@@ -758,6 +816,64 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                     className="w-full py-3.5 px-4 bg-surface-hover hover:bg-border-ui text-foreground font-black text-xs rounded-2xl border border-border-ui transition-all"
                   >
                     متابعة الإجابة ️
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ===== MANDATORY LEAVE & FINAL SUBMIT WARNING MODAL ===== */}
+          {confirmLeaveModalOpen && (
+            <div className="fixed inset-0 z-[1000001] bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
+              <div className="bg-surface border border-rose-500/40 w-full max-w-md rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl animate-in zoom-in-95 duration-200">
+                <div className="w-16 h-16 rounded-3xl bg-rose-500/15 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center text-2xl border border-rose-500/30 animate-pulse">
+                  <AlertTriangle className="w-8 h-8" />
+                </div>
+
+                <div className="space-y-2.5">
+                  <h3 className="text-xl font-black text-foreground">تنبيه: مغادرة الاختبار تعني تسليمه!</h3>
+                  <p className="text-xs font-bold text-muted leading-relaxed">
+                    هل أنت متأكد من رغبتك في مغادرة الاختبار؟
+                    <br />
+                    <span className="text-rose-600 dark:text-rose-400 font-black">
+                      مغادرة الاختبار الآن سيتم احتسابها كتسليم نهائي لإجاباتك الحالية وإنهاء فرصتك
+                    </span>
+                    ، ولن تتمكن من إعادة دخول الاختبار أو استئنافه مرة أخرى.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-surface-hover/60 border border-border-ui text-xs font-bold space-y-2 text-start">
+                  <div className="flex justify-between items-center text-foreground">
+                    <span>الأسئلة التي تمت إجابتها:</span>
+                    <span className="font-black text-primary-600 font-mono">{answeredQuestionsCount} من {totalQuestions}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-rose-600 dark:text-rose-400">
+                    <span>الأسئلة المتبقية دون إجابة:</span>
+                    <span className="font-black font-mono">{totalQuestions - answeredQuestionsCount}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmLeaveModalOpen(false);
+                      executeSubmission(false);
+                    }}
+                    disabled={submitting}
+                    className="w-full py-3.5 px-4 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-2xl shadow-lg shadow-rose-600/25 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
+                  >
+                    <X className="w-4 h-4" />
+                    <span>{submitting ? "جاري التسليم..." : "تأكيد المغادرة والتسليم"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setConfirmLeaveModalOpen(false)}
+                    disabled={submitting}
+                    className="w-full py-3.5 px-4 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-2xl shadow-lg shadow-primary-600/25 transition-all flex items-center justify-center gap-1.5"
+                  >
+                    <span>البقاء ومتابعة الاختبار 🎯</span>
                   </button>
                 </div>
               </div>

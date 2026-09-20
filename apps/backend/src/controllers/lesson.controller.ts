@@ -144,9 +144,17 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       }
     }
 
-    // Sequential quiz enforcement: when enabled, students must complete previous lesson quizzes
+    // Sequential and lesson quiz enforcement: when enabled, students must complete required quizzes
     const isStaff = Boolean(effectiveRole && ["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(effectiveRole));
     if (lesson.module.course?.requireQuizToUnlockNextLesson && !isStaff) {
+      if (!effectiveUserId) {
+        res.status(403).json({
+          error: "يجب تسجيل الدخول وحل اختبار الدرس لتتمكن من متابعة هذا المحتوى.",
+          code: "AUTH_REQUIRED",
+        });
+        return;
+      }
+
       const allModules = await prisma.module.findMany({
         where: { courseId: lesson.module.courseId, deletedAt: null },
         orderBy: [{ order: "asc" }, { createdAt: "asc" }],
@@ -166,15 +174,14 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       const flatLessons = allModules.flatMap((m) => m.lessons);
       const currentIndex = flatLessons.findIndex((l) => l.id === lessonId);
 
-      if (currentIndex > 0) {
-        if (!effectiveUserId) {
-          res.status(403).json({
-            error: "يجب تسجيل الدخول وحل اختبار الدرس السابق لتتمكن من متابعة هذا الدرس.",
-            code: "AUTH_REQUIRED",
-          });
-          return;
-        }
+      // Check if student has full course enrollment or only single lesson enrollment
+      const courseEnrollment = await prisma.enrollment.findFirst({
+        where: { studentId: effectiveUserId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
+        select: { id: true },
+      });
 
+      // 1. If enrolled in the course and navigating past the first lesson, check previous lessons
+      if (courseEnrollment && currentIndex > 0) {
         for (let i = 0; i < currentIndex; i++) {
           const prevLesson = flatLessons[i];
           if (prevLesson.quiz && !prevLesson.quiz.deletedAt) {
@@ -198,6 +205,30 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
               return;
             }
           }
+        }
+      }
+
+      // 2. Check current lesson's quiz! If this lesson has a quiz, it must be solved before streaming
+      const currentLessonItem = currentIndex >= 0 ? flatLessons[currentIndex] : null;
+      if (currentLessonItem?.quiz && !currentLessonItem.quiz.deletedAt) {
+        const currentQuizResult = await prisma.quizResult.findFirst({
+          where: {
+            quizId: currentLessonItem.quiz.id,
+            studentId: effectiveUserId,
+          },
+          select: { id: true },
+        });
+
+        if (!currentQuizResult) {
+          res.status(403).json({
+            error: `يجب حل اختبار هذا الدرس (${currentLessonItem.title}) أولاً لتتمكن من مشاهدة الفيديو ومتابعة المحتوى.`,
+            code: "CURRENT_QUIZ_REQUIRED",
+            requiredLessonId: currentLessonItem.id,
+            requiredLessonTitle: currentLessonItem.title,
+            requiredQuizId: currentLessonItem.quiz.id,
+            requiredQuizTitle: currentLessonItem.quiz.title,
+          });
+          return;
         }
       }
     }

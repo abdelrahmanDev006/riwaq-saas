@@ -24,6 +24,7 @@ export default function LessonViewerPage() {
 
   // Sequential quiz lock state
   const [quizRequiredData, setQuizRequiredData] = useState<{
+    code?: string;
     requiredLessonId?: string;
     requiredLessonTitle?: string;
     requiredQuizId?: string;
@@ -123,7 +124,7 @@ export default function LessonViewerPage() {
         setStreamState("AUTHORIZED");
       } else {
         const err: any = streamRes.reason;
-        if (err?.response?.data?.code === "PREVIOUS_QUIZ_REQUIRED") {
+        if (err?.response?.data?.code === "PREVIOUS_QUIZ_REQUIRED" || err?.response?.data?.code === "CURRENT_QUIZ_REQUIRED") {
           setStreamState("QUIZ_REQUIRED");
           if (err?.response?.data) {
             setQuizRequiredData(err.response.data);
@@ -256,6 +257,17 @@ export default function LessonViewerPage() {
     } catch (err: any) {
       console.error("Failed to submit rating", err);
       alert(err.response?.data?.error || "حدث خطأ أثناء إرسال التقييم.");
+    }
+  };
+
+  const handleScrollToQuiz = () => {
+    const quizTabBtn = document.getElementById("tab-button-quiz");
+    if (quizTabBtn) {
+      quizTabBtn.click();
+    }
+    const section = document.getElementById("lesson-quiz-section");
+    if (section) {
+      section.scrollIntoView({ behavior: "smooth" });
     }
   };
 
@@ -403,30 +415,66 @@ export default function LessonViewerPage() {
           )}
 
           {streamState === "QUIZ_REQUIRED" && (
-            <div className="w-full max-w-2xl glass-card rounded-[2.5rem] p-8 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8 border border-amber-500/30">
-              <div className="absolute inset-0 bg-amber-500/5 mix-blend-overlay pointer-events-none"></div>
-              <div className="w-20 h-20 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-3xl flex items-center justify-center mb-6 border border-amber-500/20 shadow-inner group-hover:scale-105 transition-transform duration-500">
+            <div className={`w-full max-w-2xl glass-card rounded-[2.5rem] p-8 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8 border ${
+              quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED" ? "border-primary-500/30" : "border-amber-500/30"
+            }`}>
+              <div className={`absolute inset-0 mix-blend-overlay pointer-events-none ${
+                quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED" ? "bg-primary-500/5" : "bg-amber-500/5"
+              }`}></div>
+              <div className={`w-20 h-20 rounded-3xl flex items-center justify-center mb-6 border shadow-inner group-hover:scale-105 transition-transform duration-500 ${
+                quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED"
+                  ? "bg-primary-500/10 text-primary-600 dark:text-primary-400 border-primary-500/20"
+                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+              }`}>
                 <Lock className="w-10 h-10" />
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 text-xs font-black mb-3">
+              <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-black mb-3 ${
+                quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED"
+                  ? "bg-primary-500/10 text-primary-700 dark:text-primary-300 border-primary-500/20"
+                  : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+              }`}>
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>نظام التسلسل التعليمي مفعل</span>
+                <span>{quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED" ? "اختبار إلزامي لفتح الدرس" : "نظام التسلسل التعليمي مفعل"}</span>
               </div>
               <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight relative z-10">
-                يجب حل اختبار الدرس السابق أولاً
+                {quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED"
+                  ? "يجب حل اختبار هذا الدرس أولاً لمشاهدة الفيديو"
+                  : "يجب حل اختبار الدرس السابق أولاً"}
               </h2>
               <p className="text-muted font-medium mt-3 max-w-lg leading-relaxed text-sm relative z-10">
-                قام المعلم بتفعيل نظام التسلسل التعليمي وإلزامية حل الاختبارات قبل الانتقال للدرس التالي. يرجى إتمام اختبار الدرس
-                {quizRequiredData?.requiredLessonTitle ? (
-                  <span className="font-bold text-foreground mx-1">
-                    «{quizRequiredData.requiredLessonTitle}»
-                  </span>
-                ) : " السابق "}
-                لتتمكن من فتح ومشاهدة هذا الدرس.
+                {quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED" ? (
+                  <>
+                    قام المعلم بتفعيل إلزامية حل الاختبار لهذا الدرس. يرجى تقديم إجاباتك على اختبار
+                    {quizRequiredData?.requiredQuizTitle ? (
+                      <span className="font-bold text-foreground mx-1">
+                        «{quizRequiredData.requiredQuizTitle}»
+                      </span>
+                    ) : " الدرس "}
+                    لتتمكن من فتح ومشاهدة شرح الفيديو ومتابعة المحتوى.
+                  </>
+                ) : (
+                  <>
+                    قام المعلم بتفعيل نظام التسلسل التعليمي وإلزامية حل الاختبارات قبل الانتقال للدرس التالي. يرجى إتمام اختبار الدرس
+                    {quizRequiredData?.requiredLessonTitle ? (
+                      <span className="font-bold text-foreground mx-1">
+                        «{quizRequiredData.requiredLessonTitle}»
+                      </span>
+                    ) : " السابق "}
+                    لتتمكن من فتح ومشاهدة هذا الدرس.
+                  </>
+                )}
               </p>
 
-              {quizRequiredData?.requiredLessonId && (
-                <div className="w-full max-w-md mt-8 relative z-10 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <div className="w-full max-w-md mt-8 relative z-10 flex flex-col sm:flex-row items-center justify-center gap-3">
+                {quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED" ? (
+                  <button
+                    onClick={handleScrollToQuiz}
+                    className="w-full sm:w-auto flex-1 py-3.5 px-6 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
+                  >
+                    <FileQuestion className="w-4 h-4" />
+                    <span>بدء اختبار الدرس الآن 🎯</span>
+                  </button>
+                ) : quizRequiredData?.requiredLessonId ? (
                   <Link
                     href={`/courses/${courseId}/lessons/${quizRequiredData.requiredLessonId}?tab=quiz`}
                     className="w-full sm:w-auto flex-1 py-3.5 px-6 rounded-xl gradient-primary text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2"
@@ -434,15 +482,15 @@ export default function LessonViewerPage() {
                     <FileText className="w-4 h-4" />
                     <span>الانتقال لاختبار الدرس السابق</span>
                   </Link>
+                ) : null}
 
-                  <Link
-                    href={`/courses/${courseId}`}
-                    className="w-full sm:w-auto py-3.5 px-5 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground font-bold text-xs border border-border-ui transition-all flex items-center justify-center gap-1.5"
-                  >
-                    <span>فهرس الكورس</span>
-                  </Link>
-                </div>
-              )}
+                <Link
+                  href={`/courses/${courseId}`}
+                  className="w-full sm:w-auto py-3.5 px-5 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground font-bold text-xs border border-border-ui transition-all flex items-center justify-center gap-1.5"
+                >
+                  <span>فهرس الكورس</span>
+                </Link>
+              </div>
             </div>
           )}
 
@@ -558,11 +606,16 @@ export default function LessonViewerPage() {
         )}
 
         {/* Lesson Interactions Section */}
-        {(streamState === "AUTHORIZED" || streamState === "NO_VIDEO") && (
+        {(streamState === "AUTHORIZED" || streamState === "NO_VIDEO" || streamState === "QUIZ_REQUIRED") && (
           <div className="px-4 md:px-8 pb-8">
             <StudentLessonInteractions 
               lessonId={currentLessonId} 
               lessonDescription={allLessons.find((l: any) => l.id === currentLessonId)?.description} 
+              onQuizSubmitted={() => {
+                initViewer();
+                setToastMessage("🎉 رائع! تم إتمام الاختبار بنجاح وفك قفل مشاهدة الدرس!");
+                setTimeout(() => setToastMessage(null), 5000);
+              }}
             />
           </div>
         )}

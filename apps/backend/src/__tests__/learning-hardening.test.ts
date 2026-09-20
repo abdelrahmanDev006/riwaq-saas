@@ -266,13 +266,16 @@ describeLearning("Learning Domain Hardening", () => {
     const studentAgent = createAgent();
     await login(studentAgent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
 
-    // 1. Student can stream lesson 1 (first lesson is never locked by a preceding quiz)
-    const streamL1 = await studentAgent
+    // 1. Student tries to stream lesson 1 with active quiz -> blocked by CURRENT_QUIZ_REQUIRED
+    const streamL1Blocked = await studentAgent
       .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
-    assert.equal(streamL1.status, 200);
+    assert.equal(streamL1Blocked.status, 403);
+    assert.equal(streamL1Blocked.body.code, "CURRENT_QUIZ_REQUIRED");
+    assert.equal(streamL1Blocked.body.requiredLessonId, seed.lessonA.id);
+    assert.equal(streamL1Blocked.body.requiredQuizId, quiz1.id);
 
-    // 2. Student tries to stream lesson 2 without having solved quiz 1 -> MUST be blocked
+    // 2. Student tries to stream lesson 2 without having solved quiz 1 -> blocked by PREVIOUS_QUIZ_REQUIRED
     const streamL2Blocked = await studentAgent
       .get(`/api/v1/lessons/${lesson2.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
@@ -300,7 +303,12 @@ describeLearning("Learning Domain Hardening", () => {
       },
     });
 
-    // 5. Student streams lesson 2 -> NOW UNLOCKED!
+    // 5. Student streams lesson 1 and lesson 2 -> NOW BOTH UNLOCKED!
+    const streamL1Unlocked = await studentAgent
+      .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(streamL1Unlocked.status, 200);
+
     const streamL2Unlocked = await studentAgent
       .get(`/api/v1/lessons/${lesson2.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
