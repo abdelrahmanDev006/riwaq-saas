@@ -910,7 +910,7 @@ export default function CourseBuilderPage() {
                         {/* Per-Lesson Sale (ULTRA Feature) */}
                         <div className="flex flex-wrap items-center gap-3 pt-1">
                           {allowPerLessonSales ? (
-                            <div className="flex flex-wrap items-center gap-3 bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/20 px-3.5 py-1.5 rounded-xl">
+                            <div className="flex flex-wrap items-center gap-3 bg-primary-500/5 dark:bg-primary-950/20 border border-primary-500/20 px-3.5 py-1.5 rounded-xl">
                               <label className="flex items-center gap-2 cursor-pointer text-xs font-black text-foreground select-none">
                                 <input
                                   type="checkbox"
@@ -925,9 +925,9 @@ export default function CourseBuilderPage() {
                                     }
                                     setModules(newModules);
                                   }}
-                                  className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer accent-purple-600"
+                                  className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer accent-primary-600"
                                 />
-                                <span className={lesson.isAvailableIndividually ? "text-purple-700 dark:text-purple-300 font-black" : "text-muted"}>
+                                <span className={lesson.isAvailableIndividually ? "text-primary-700 dark:text-primary-300 font-black" : "text-muted"}>
                                   إتاحة بيع الحصة بشكل منفصل
                                 </span>
                               </label>
@@ -948,7 +948,7 @@ export default function CourseBuilderPage() {
                                         newModules[index].lessons[lIndex].price = val;
                                         setModules(newModules);
                                       }}
-                                      className="w-20 px-2 py-1 text-xs font-black font-mono text-foreground bg-surface border border-border-ui rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                                      className="w-20 px-2 py-1 text-xs font-black font-mono text-foreground bg-surface border border-border-ui rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                                       placeholder="0"
                                     />
                                     <span className="text-[10px] font-black text-muted me-1.5 ms-1">ج.م</span>
@@ -957,15 +957,15 @@ export default function CourseBuilderPage() {
                               )}
                             </div>
                           ) : (
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/15 text-[11px] text-muted">
-                              <Sparkles className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary-500/5 dark:bg-primary-950/20 border border-primary-500/15 text-[11px] text-muted">
+                              <Sparkles className="w-3.5 h-3.5 text-primary-500 shrink-0" />
                               <span>بيع الحصة بشكل منفصل</span>
-                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20">
                                 باقة Ultra
                               </span>
                               <Link
                                 href={`/${tenant}/dashboard/subscription#plans`}
-                                className="text-[10px] font-bold text-purple-600 hover:text-purple-700 dark:text-purple-400 underline ms-0.5"
+                                className="text-[10px] font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 underline ms-0.5"
                               >
                                 ترقية
                               </Link>
@@ -1182,21 +1182,21 @@ export default function CourseBuilderPage() {
                             <button 
                               type="button"
                               onClick={() => setActiveCommentsLesson({ id: lesson.id, title: lesson.title })}
-                              className="w-full p-3.5 bg-surface hover:bg-surface-hover border border-border-ui hover:border-indigo-400/80 rounded-2xl text-start transition-all shadow-xs flex items-center justify-between group/comm cursor-pointer"
+                              className="w-full p-3.5 bg-surface hover:bg-surface-hover border border-border-ui hover:border-primary-400/80 rounded-2xl text-start transition-all shadow-xs flex items-center justify-between group/comm cursor-pointer"
                               title="إدارة التعليقات"
                             >
                               <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 shadow-sm border border-indigo-500/20">
+                                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0 shadow-sm border border-primary-500/20">
                                   <MessageSquare className="w-5 h-5" />
                                 </div>
                                 <div>
-                                  <h5 className="text-xs font-black text-foreground group-hover/comm:text-indigo-600 transition-colors">
+                                  <h5 className="text-xs font-black text-foreground group-hover/comm:text-primary-600 transition-colors">
                                     مناقشات وأسئلة الطلاب
                                   </h5>
                                   <p className="text-[11px] text-muted font-medium">الرد على استفسارات الطلاب والتفاعل المباشر</p>
                                 </div>
                               </div>
-                              <ChevronLeft className="w-4 h-4 text-muted group-hover/comm:text-indigo-600 transition-colors shrink-0" />
+                              <ChevronLeft className="w-4 h-4 text-muted group-hover/comm:text-primary-600 transition-colors shrink-0" />
                             </button>
                           </div>
                         </div>

@@ -31,7 +31,7 @@ export function MarketingHero() {
             <div className="space-y-3.5">
               <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-black tracking-tight text-foreground text-balance leading-[1.2]">
                 منصتك التعليمية المستقلة،
-                <span className="block text-transparent bg-clip-text bg-gradient-to-r from-primary-600 via-primary-700 to-indigo-600 dark:from-sky-400 dark:via-blue-300 dark:to-indigo-300 mt-1 sm:mt-2">
+                <span className="block text-transparent bg-clip-text bg-gradient-to-r from-primary-600 via-primary-700 to-blue-600 dark:from-sky-400 dark:via-blue-400 dark:to-primary-400 mt-1 sm:mt-2">
                   باسمك وهويتك وعوائدك الكاملة
                 </span>
               </h1>
@@ -80,7 +80,7 @@ export function MarketingHero() {
           <div className="lg:col-span-6">
             <div className="relative">
               {/* Subtle ambient halo */}
-              <div className="absolute -inset-1 bg-gradient-to-r from-primary-500/10 via-indigo-500/10 to-emerald-500/10 dark:from-primary-500/5 dark:via-indigo-500/5 dark:to-emerald-500/5 rounded-3xl blur-lg opacity-70 -z-10"></div>
+              <div className="absolute -inset-1 bg-gradient-to-r from-primary-500/10 via-blue-500/10 to-emerald-500/10 dark:from-primary-500/5 dark:via-blue-500/5 dark:to-emerald-500/5 rounded-3xl blur-lg opacity-70 -z-10"></div>
 
               <div className="rounded-2xl sm:rounded-3xl border border-border-ui bg-surface shadow-2xl shadow-secondary-900/5 dark:shadow-black/50 overflow-hidden">
                 {/* Mockup Top Browser Bar (Strictly LTR for authentic browser look) */}
@@ -184,7 +184,7 @@ export function MarketingHero() {
                     </div>
 
                     {/* Rich Lecture Video Canvas */}
-                    <div className="relative h-32 sm:h-36 rounded-lg bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 overflow-hidden flex flex-col justify-between p-2.5 sm:p-3 text-white">
+                    <div className="relative h-32 sm:h-36 rounded-lg bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 overflow-hidden flex flex-col justify-between p-2.5 sm:p-3 text-white">
                       {/* Video Title Header */}
                       <div className="flex justify-between items-center text-[10px] text-white/90 font-bold z-10">
                         <span className="truncate max-w-[200px]">الوحدة 03: دوائر التيار الكهربي المتردد</span>

@@ -212,7 +212,7 @@ export default function StudentProfilePage() {
               </span>
             )}
             <span className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+              <Calendar className="w-3.5 h-3.5 text-primary-600" />
               <span>انضم في {fmtDate(student.joinedAt)}</span>
             </span>
           </div>
@@ -434,7 +434,7 @@ export default function StudentProfilePage() {
                           <div className="space-y-1">
                             <p className="text-xs font-black text-foreground">{p.course?.title || "دورة تعليمية"}</p>
                             {p.lesson && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/60">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/60">
                                 حصة: {p.lesson.title}
                               </span>
                             )}
@@ -756,7 +756,7 @@ export default function StudentProfilePage() {
             </section>
 
             <section className="bg-surface border border-border-ui/70 rounded-3xl p-6 flex items-center gap-4 shadow-xs">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
                 <ThumbsUp className="w-6 h-6" />
               </div>
               <div>

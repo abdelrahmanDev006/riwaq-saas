@@ -349,7 +349,7 @@ export default function AdminTicketDetailPage({
                     ) : (
                       <div
                         className={`w-9 h-9 rounded-2xl text-white flex items-center justify-center font-black text-sm shadow-xs ${
-                          isTeacher ? "bg-indigo-600" : "bg-teal-600"
+                          isTeacher ? "bg-primary-600" : "bg-teal-600"
                         }`}
                       >
                         {ticket.user.firstName.charAt(0)}
@@ -458,7 +458,7 @@ export default function AdminTicketDetailPage({
                       <div
                         className={`w-9 h-9 rounded-2xl text-white flex items-center justify-center font-black text-xs shrink-0 shadow-xs ${
                           senderRole === "TENANT_ADMIN" || senderRole === "INSTRUCTOR"
-                            ? "bg-indigo-600"
+                            ? "bg-primary-600"
                             : "bg-teal-600"
                         }`}
                       >
@@ -652,7 +652,7 @@ export default function AdminTicketDetailPage({
               ) : (
                 <div
                   className={`w-12 h-12 rounded-2xl text-white flex items-center justify-center font-black text-base ${
-                    isTeacher ? "bg-indigo-600" : "bg-teal-600"
+                    isTeacher ? "bg-primary-600" : "bg-teal-600"
                   }`}
                 >
                   {ticket.user.firstName.charAt(0)}
@@ -664,7 +664,7 @@ export default function AdminTicketDetailPage({
                 </p>
                 <div className="flex items-center gap-1.5 mt-1">
                   {isTeacher ? (
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-primary-500/15 text-primary-600 dark:text-primary-400 border border-primary-500/30">
                       معلم / صاحب أكاديمية
                     </span>
                   ) : (

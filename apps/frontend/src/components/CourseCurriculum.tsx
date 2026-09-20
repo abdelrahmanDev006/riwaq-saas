@@ -111,13 +111,13 @@ export default function CourseCurriculum({
                             )}
 
                             {isLessonEnrolled && !isEnrolled && (
-                              <span className="text-[10px] font-black text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2.5 py-0.5 rounded-full border border-purple-200 dark:border-purple-800 w-fit">
+                              <span className="text-[10px] font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/40 px-2.5 py-0.5 rounded-full border border-primary-200 dark:border-primary-800 w-fit">
                                 تم شراء الحصة ✓
                               </span>
                             )}
 
                             {!canAccess && lesson.isAvailableIndividually && lesson.price && (
-                              <span className="text-[10px] font-black text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30 px-2 py-0.5 rounded-md border border-purple-200 dark:border-purple-800/50 w-fit font-mono" dir="ltr">
+                              <span className="text-[10px] font-black text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30 px-2 py-0.5 rounded-md border border-primary-200 dark:border-primary-800/50 w-fit font-mono" dir="ltr">
                                 {lesson.price} ج.م
                               </span>
                             )}
@@ -142,10 +142,10 @@ export default function CourseCurriculum({
                                   price: Number(lesson.price),
                                 });
                               }}
-                              className="text-xs font-black bg-purple-600 hover:bg-purple-700 text-white px-3.5 py-2 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] cursor-pointer"
+                              className="text-xs font-black bg-primary-600 hover:bg-primary-700 text-white px-3.5 py-2 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] cursor-pointer"
                             >
                               <span>شراء الحصة</span>
-                              <span className="font-mono bg-purple-700 px-1.5 py-0.5 rounded text-[11px]" dir="ltr">
+                              <span className="font-mono bg-primary-700 px-1.5 py-0.5 rounded text-[11px]" dir="ltr">
                                 {lesson.price} ج.م
                               </span>
                             </button>

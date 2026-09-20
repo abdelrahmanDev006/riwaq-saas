@@ -568,7 +568,7 @@ export default function TeacherDashboardPage() {
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] text-slate-500">نوع الطلب:</span>
                         {item.lesson ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/60">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/60">
                             حصة منفردة
                           </span>
                         ) : (
@@ -580,7 +580,7 @@ export default function TeacherDashboardPage() {
 
                       {item.lesson && (
                         <div>
-                          <p className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">الحصة المطلوبة:</p>
+                          <p className="text-[11px] text-sky-600 dark:text-sky-400 font-bold">الحصة المطلوبة:</p>
                           <p className="text-xs font-black text-foreground line-clamp-1">{item.lesson.title}</p>
                         </div>
                       )}
@@ -756,7 +756,7 @@ export default function TeacherDashboardPage() {
                 <h3 className="text-sm font-black text-foreground flex items-center gap-2 flex-wrap">
                   <span>إيصال تحويل: {(selectedReceipt.student || selectedReceipt.user)?.firstName} {(selectedReceipt.student || selectedReceipt.user)?.lastName}</span>
                   {selectedReceipt.lesson && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/60">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/60">
                       حصة: {selectedReceipt.lesson.title}
                     </span>
                   )}

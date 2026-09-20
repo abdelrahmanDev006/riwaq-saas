@@ -305,7 +305,7 @@ export default function AdminReportsPage() {
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-black text-muted">الطلاب الجدد والعمليات</span>
-              <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                 <Users className="w-4 h-4" />
               </div>
             </div>
@@ -419,8 +419,8 @@ export default function AdminReportsPage() {
                 <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
                 طلاب
               </span>
-              <span className="inline-flex items-center gap-1.5 text-indigo-600">
-                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
+              <span className="inline-flex items-center gap-1.5 text-teal-600">
+                <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
                 معلمين
               </span>
             </div>
@@ -437,7 +437,7 @@ export default function AdminReportsPage() {
                     title={`طلاب ${m.label}: ${m.students}`}
                   />
                   <div
-                    className="w-1/2 rounded-t-xl bg-indigo-500/80 hover:bg-indigo-500 transition-colors"
+                    className="w-1/2 rounded-t-xl bg-teal-500/80 hover:bg-teal-500 transition-colors"
                     style={{ height: `${Math.max((m.teachers / maxUsers) * 100, m.teachers > 0 ? 8 : 2)}%` }}
                     title={`معلمين ${m.label}: ${m.teachers}`}
                   />

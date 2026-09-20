@@ -457,7 +457,7 @@ export default function CoursesListPage() {
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-tr from-primary-950/20 via-surface-hover to-indigo-950/20 flex flex-col items-center justify-center text-muted gap-2">
+                      <div className="w-full h-full bg-gradient-to-tr from-primary-950/20 via-surface-hover to-primary-900/20 flex flex-col items-center justify-center text-muted gap-2">
                         <BookOpen className="w-10 h-10 opacity-30 text-primary-500" />
                         <span className="text-[11px] font-bold opacity-60">لا يوجد غلاف محدد</span>
                       </div>

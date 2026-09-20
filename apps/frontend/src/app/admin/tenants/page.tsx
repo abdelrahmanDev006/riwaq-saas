@@ -148,7 +148,7 @@ export default function AdminTenantsPage() {
     <div className="space-y-7 pb-16 text-foreground animate-in fade-in duration-300">
       {/* Page Header */}
       <div className="relative overflow-hidden rounded-3xl bg-surface border border-border-ui/80 p-6 md:p-8 shadow-sm">
-        <div className="absolute top-0 end-0 w-80 h-80 bg-gradient-to-br from-primary-500/10 via-indigo-500/5 to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+        <div className="absolute top-0 end-0 w-80 h-80 bg-gradient-to-br from-primary-500/10 via-blue-500/5 to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="space-y-1.5">
@@ -246,7 +246,7 @@ export default function AdminTenantsPage() {
                     "bg-primary-500/10 text-primary-600 border-primary-500/20",
                     "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
                     "bg-blue-500/10 text-blue-600 border-blue-500/20",
-                    "bg-purple-500/10 text-purple-600 border-purple-500/20",
+                    "bg-sky-500/10 text-sky-600 border-sky-500/20",
                     "bg-amber-500/10 text-amber-600 border-amber-500/20",
                   ];
                   return (

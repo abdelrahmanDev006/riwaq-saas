@@ -249,7 +249,7 @@ export default function StudentSupportPage({
       case "FINANCIAL":
         return <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">إيصالات واشتراكات</span>;
       case "ACADEMIC":
-        return <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">استفسار عن الدروس</span>;
+        return <span className="text-xs font-bold text-sky-600 dark:text-sky-400">استفسار عن الدروس</span>;
       default:
         return <span className="text-xs font-bold text-muted">عام واقتراحات</span>;
     }
@@ -366,11 +366,11 @@ export default function StudentSupportPage({
                       {getCategoryBadge(ticket.category)}
                       <span className="text-[11px] text-muted font-bold">•</span>
                       {ticket.tenant ? (
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20">
                           موجهة للأكاديمية 
                         </span>
                       ) : (
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
                           موجهة لإدارة المنصة ️
                         </span>
                       )}
@@ -477,8 +477,8 @@ export default function StudentSupportPage({
                       onClick={() => setTargetDestination("PLATFORM")}
                       className={`p-3 rounded-2xl border text-start transition-all ${
                         targetDestination === "PLATFORM"
-                          ? "bg-purple-500/10 border-purple-500 ring-2 ring-purple-500/25"
-                          : "bg-surface-hover/50 border-border-ui hover:border-purple-500/40"
+                          ? "bg-sky-500/10 border-sky-500 ring-2 ring-sky-500/25"
+                          : "bg-surface-hover/50 border-border-ui hover:border-sky-500/40"
                       }`}
                     >
                       <div className="flex items-center gap-2">

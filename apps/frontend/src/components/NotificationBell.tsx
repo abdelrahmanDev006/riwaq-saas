@@ -203,7 +203,7 @@ export default function NotificationBell({
         );
       case "QUIZ_GRADED":
         return (
-          <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/20">
+          <div className="w-8 h-8 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0 border border-primary-500/20">
             <Award className="w-4 h-4" />
           </div>
         );

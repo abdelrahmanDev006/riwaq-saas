@@ -296,10 +296,10 @@ export default function SuperAdminSupportPage() {
           <button
             onClick={() => setScopeFilter(scopeFilter === "teachers" ? "all" : "teachers")}
             className={`flex items-center gap-3 p-2 rounded-xl transition-all text-start cursor-pointer group ${
-              scopeFilter === "teachers" ? "bg-indigo-500/10 ring-1 ring-indigo-500/30" : "hover:bg-surface-hover/60"
+              scopeFilter === "teachers" ? "bg-primary-500/10 ring-1 ring-primary-500/30" : "hover:bg-surface-hover/60"
             }`}
           >
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -308,7 +308,7 @@ export default function SuperAdminSupportPage() {
                 <span className="text-xl font-black text-foreground font-sans tracking-tight" dir="ltr">
                   {stats.teachersCount}
                 </span>
-                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">للمنصة</span>
+                <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400">للمنصة</span>
               </div>
             </div>
           </button>
@@ -511,7 +511,7 @@ export default function SuperAdminSupportPage() {
         </div>
       ) : tickets.length === 0 ? (
         <div className="bg-surface border border-border-ui/80 rounded-2xl p-12 sm:p-16 text-center space-y-4 shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-500/10 to-indigo-500/15 border border-primary-500/20 text-primary-600 dark:text-primary-400 flex items-center justify-center mx-auto shadow-inner">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-500/10 to-blue-500/15 border border-primary-500/20 text-primary-600 dark:text-primary-400 flex items-center justify-center mx-auto shadow-inner">
             {hasActiveFilters ? (
               <Search className="w-7 h-7" />
             ) : (
@@ -555,7 +555,7 @@ export default function SuperAdminSupportPage() {
                 {/* Right: Ticket Main Information */}
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   {/* User Avatar */}
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white flex items-center justify-center font-black text-base shadow-xs shrink-0 overflow-hidden border border-border-ui/60 relative mt-0.5">
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary-600 to-primary-800 text-white flex items-center justify-center font-black text-base shadow-xs shrink-0 overflow-hidden border border-border-ui/60 relative mt-0.5">
                     <span className="select-none">{authorInitial}</span>
                     {authorAvatar && (
                       <img
@@ -629,7 +629,7 @@ export default function SuperAdminSupportPage() {
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-foreground">{authorName}</span>
                         {isTeacher ? (
-                          <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
+                          <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-primary-500/15 text-primary-600 dark:text-primary-400 border border-primary-500/30">
                             معلم
                           </span>
                         ) : (
@@ -645,7 +645,7 @@ export default function SuperAdminSupportPage() {
                           <span className="font-bold text-foreground/80">{ticket.tenant.name}</span>
                         </div>
                       ) : (
-                        <span className="text-[10px] font-black text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
+                        <span className="text-[10px] font-black text-sky-600 dark:text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">
                           موجهة للمنصة العامة
                         </span>
                       )}

@@ -86,7 +86,7 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     tagline: "كل مميزات المنصة لكبار المعلمين والمؤسسات",
     priceMonthly: 1500,
     priceYearly: 15000,
-    strip: "bg-indigo-600",
+    strip: "bg-primary-600",
     tile: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60",
     features: [
       "حتى 20 كورساً تعليمياً كاملاً",
@@ -392,7 +392,7 @@ export default function SubscriptionPage() {
 
               <div className="bg-background border border-border-ui rounded-xl p-4 shadow-inner">
                 <p className="text-xs font-bold text-muted flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5 text-indigo-500" />
+                  <TrendingUp className="w-3.5 h-3.5 text-primary-500" />
                   <span>{status === "TRIAL" ? "المتبقي على التجربة" : "المتبقي على التجديد"}</span>
                 </p>
                 <p className="text-xs font-black text-primary-600 dark:text-primary-400 mt-2 truncate">{formatRemaining(periodEnd)}</p>

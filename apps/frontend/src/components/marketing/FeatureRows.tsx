@@ -61,8 +61,8 @@ export function FeatureRows() {
       id: "learning",
       icon: Award,
       badge: "تصحيح آلي فوري ⚡",
-      badgeColor: "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/60",
-      iconBg: "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-800/60",
+      badgeColor: "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200/60 dark:border-sky-800/60",
+      iconBg: "bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border-sky-100 dark:border-sky-800/60",
       title: "متابعة حضور الطلاب واختبارات ذاتية التصحيح",
       description:
         "لوحة تحكم ذكية تمنحك إحصائيات دقيقة عن تقدم كل طالب: نسب مشاهدة المحاضرات، تواريخ الحضور، مع بنك أسئلة واختبارات بتصحيح فوري دون جهد يدوي.",

@@ -428,7 +428,7 @@ export default function TeacherSettingsPage() {
         <fieldset className="bg-surface border border-border-ui rounded-xl p-6 md:p-8 space-y-6">
           <legend className="sr-only">بيانات المعلم والملف الشخصي</legend>
           <div className="flex items-center gap-3 border-b border-border-ui pb-4">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-primary-500/10 text-primary-600 flex items-center justify-center shrink-0">
               <User className="w-5 h-5" />
             </div>
             <div>

@@ -811,7 +811,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               <button
                 type="button"
                 onClick={() => handleAddQuestion("ESSAY")}
-                className="p-3.5 border border-dashed border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-500/5 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-2"
+                className="p-3.5 border border-dashed border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-50/50 dark:bg-sky-500/5 hover:bg-sky-50 dark:hover:bg-sky-500/10 rounded-2xl font-black text-xs transition-all flex items-center justify-center gap-2"
               >
                 <FileQuestion className="w-4 h-4" />
                 <span>+ سؤال مقالي</span>

@@ -297,11 +297,11 @@ export default function StudentTicketDetailPage({
                   {ticket.ticketNumber}
                 </span>
                 {ticket.tenant ? (
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20">
                     موجهة للأكاديمية 
                   </span>
                 ) : (
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
                     موجهة لإدارة المنصة (سرية) ️
                   </span>
                 )}

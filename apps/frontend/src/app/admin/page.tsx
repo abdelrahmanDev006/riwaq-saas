@@ -237,8 +237,8 @@ export default function SuperAdminPage() {
     switch (plan) {
       case "ULTRA":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-            <Sparkles className="w-3 h-3 text-purple-500" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+            <Sparkles className="w-3 h-3 text-amber-500" />
             <span>ألترا VIP</span>
           </span>
         );
@@ -353,7 +353,7 @@ export default function SuperAdminPage() {
 
           {/* KPI 2: Community */}
           <div className="flex items-center gap-3.5 sm:px-5 pt-3 sm:pt-0">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center border border-sky-500/20 shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div>
@@ -417,7 +417,7 @@ export default function SuperAdminPage() {
               {metrics.pendingReceiptsCount > 0 && (
                 <Link
                   href="/admin/finance"
-                  className="inline-flex items-center gap-1 text-indigo-700 dark:text-indigo-400 hover:underline bg-indigo-500/10 px-2 py-0.5 rounded-lg border border-indigo-500/20"
+                  className="inline-flex items-center gap-1 text-primary-700 dark:text-primary-400 hover:underline bg-primary-500/10 px-2 py-0.5 rounded-lg border border-primary-500/20"
                 >
                   <span>{metrics.pendingReceiptsCount} إيصال دفع معلق</span>
                   <ExternalLink className="w-3 h-3" />
@@ -499,7 +499,7 @@ export default function SuperAdminPage() {
                 >
                   {/* Right Side: Identity */}
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow-xs shrink-0 overflow-hidden border border-border-ui/60 relative">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-600 to-primary-800 text-white flex items-center justify-center font-black text-xl shadow-xs shrink-0 overflow-hidden border border-border-ui/60 relative">
                       <span className="select-none">{firstLetter}</span>
                       {avatar && (
                         <img

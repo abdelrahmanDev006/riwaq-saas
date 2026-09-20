@@ -293,7 +293,7 @@ export default function LessonCheckoutModal({
         <div className="p-6 bg-surface-hover/40 border-b border-border-ui flex items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+              <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20">
                 شراء حصة منفردة
               </span>
               {courseTitle && (
@@ -305,7 +305,7 @@ export default function LessonCheckoutModal({
             <h3 className="text-lg font-black text-foreground">{lessonTitle}</h3>
             <div className="flex items-center gap-2 mt-2">
               <span className="text-xs text-muted font-bold">السعر:</span>
-              <span className="text-xl font-black text-purple-600 dark:text-purple-400 font-mono" dir="ltr">
+              <span className="text-xl font-black text-primary-600 dark:text-primary-400 font-mono" dir="ltr">
                 {amount} ج.م
               </span>
               {appliedCoupon && amount < lessonPrice && (
@@ -328,7 +328,7 @@ export default function LessonCheckoutModal({
         <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
           {isGuest ? (
             <div className="text-center py-6 space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-3xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 flex items-center justify-center border border-purple-200 dark:border-purple-800">
+              <div className="w-14 h-14 mx-auto rounded-3xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 flex items-center justify-center border border-primary-200 dark:border-primary-800">
                 <ShieldCheck className="w-7 h-7" />
               </div>
               <h4 className="text-base font-black text-foreground">سجّل دخولك لشراء الحصة</h4>
@@ -359,7 +359,7 @@ export default function LessonCheckoutModal({
               <div className="pt-2 flex flex-col gap-2">
                 <Link
                   href={`/courses/${courseId}/lessons/${lessonId}`}
-                  className="inline-flex items-center justify-center gap-2 w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl font-bold text-sm transition-colors"
+                  className="inline-flex items-center justify-center gap-2 w-full py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-bold text-sm transition-colors"
                 >
                   <span>الانتقال لمشاهدة الحصة</span>
                   <ArrowRight className="w-4 h-4 rtl:rotate-180" />
@@ -407,7 +407,7 @@ export default function LessonCheckoutModal({
               <div className="p-3.5 bg-surface-hover/30 rounded-2xl border border-border-ui space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                    <Sparkles className="w-3.5 h-3.5 text-primary-600" />
                     <span>هل لديك كوبون خصم؟</span>
                   </span>
                 </div>
@@ -418,13 +418,13 @@ export default function LessonCheckoutModal({
                     onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                     placeholder="رمز الكوبون..."
                     dir="ltr"
-                    className="flex-1 bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-black uppercase focus:outline-none focus:border-purple-500"
+                    className="flex-1 bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-black uppercase focus:outline-none focus:border-primary-500"
                   />
                   <button
                     type="button"
                     onClick={handleApplyCoupon}
                     disabled={validatingCoupon || !couponCode.trim()}
-                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
                   >
                     {validatingCoupon ? "جاري..." : "تطبيق"}
                   </button>
@@ -516,7 +516,7 @@ export default function LessonCheckoutModal({
                     <select
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value)}
-                      className="w-full bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-purple-500"
+                      className="w-full bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
                     >
                       <option value="VODAFONE_CASH">محفظة إلكترونية (فودافون كاش / أورنج / اتصالات / وي)</option>
                       <option value="INSTAPAY">إنستا باي (InstaPay)</option>
@@ -533,7 +533,7 @@ export default function LessonCheckoutModal({
                       value={senderPhone}
                       onChange={(e) => setSenderPhone(e.target.value)}
                       placeholder="01XXXXXXXXX"
-                      className="w-full bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-purple-500"
+                      className="w-full bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
                       required
                     />
                   </div>
@@ -547,7 +547,7 @@ export default function LessonCheckoutModal({
                       value={referenceNumber}
                       onChange={(e) => setReferenceNumber(e.target.value)}
                       placeholder="Reference Number..."
-                      className="w-full bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-purple-500"
+                      className="w-full bg-surface border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-bold text-foreground focus:outline-none focus:border-primary-500"
                     />
                   </div>
 
@@ -558,7 +558,7 @@ export default function LessonCheckoutModal({
                       type="file"
                       accept="image/png,image/jpeg,application/pdf"
                       onChange={(e) => setFile(e.target.files?.[0] || null)}
-                      className="w-full text-xs text-muted file:me-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-500/10 file:text-purple-600 hover:file:bg-purple-500/20 cursor-pointer"
+                      className="w-full text-xs text-muted file:me-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary-500/10 file:text-primary-600 hover:file:bg-primary-500/20 cursor-pointer"
                       required
                     />
                   </div>
@@ -572,7 +572,7 @@ export default function LessonCheckoutModal({
                       </div>
                       <div className="w-full h-2 bg-surface-hover rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-purple-600 transition-all duration-300"
+                          className="h-full bg-primary-600 transition-all duration-300"
                           style={{ width: `${progress}%` }}
                         />
                       </div>
@@ -591,7 +591,7 @@ export default function LessonCheckoutModal({
                   <button
                     type="submit"
                     disabled={status === "UPLOADING" || status === "SUBMITTING"}
-                    className="w-full py-3 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <UploadCloud className="w-4 h-4" />
                     <span>

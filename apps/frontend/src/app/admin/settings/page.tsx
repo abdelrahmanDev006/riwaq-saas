@@ -269,7 +269,7 @@ export default function AdminSettingsPage() {
       {/* 3. Admin Profile Details Section */}
       <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-sm">
         <div className="px-6 py-5 border-b border-border-ui/70 flex items-center gap-3 bg-surface-hover/30">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-2xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
             <User className="w-5 h-5" />
           </div>
           <div>

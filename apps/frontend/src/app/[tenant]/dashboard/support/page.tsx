@@ -302,7 +302,7 @@ export default function SupportTicketsPage() {
       case "FINANCIAL":
         return <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">مالية واشتراكات</span>;
       case "ACADEMIC":
-        return <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">استفسار أكاديمي</span>;
+        return <span className="text-xs font-black text-sky-600 dark:text-sky-400">استفسار أكاديمي</span>;
       default:
         return <span className="text-xs font-black text-muted">عام ومقترحات</span>;
     }

@@ -389,7 +389,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
 
                 <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden border border-border-ui/60">
                   <div
-                    className="h-full bg-gradient-to-r from-primary-600 to-indigo-500 transition-all duration-500 rounded-full"
+                    className="h-full bg-gradient-to-r from-primary-600 to-blue-500 transition-all duration-500 rounded-full"
                     style={{ width: `${progressPercent}%` }}
                   ></div>
                 </div>

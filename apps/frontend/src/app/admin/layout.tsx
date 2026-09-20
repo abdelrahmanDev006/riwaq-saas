@@ -220,7 +220,7 @@ export default function SuperAdminLayout({
         {/* Subtle Ambient Background Lighting */}
         <div className="fixed inset-0 pointer-events-none overflow-hidden">
           <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-br from-primary-600/15 via-blue-600/10 to-transparent blur-[120px] dark:from-primary-500/10 dark:via-blue-500/5" />
-          <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-indigo-600/10 via-primary-500/5 to-transparent blur-[100px] dark:from-indigo-500/10 dark:via-primary-500/5" />
+          <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-blue-600/10 via-primary-500/5 to-transparent blur-[100px] dark:from-blue-500/10 dark:via-primary-500/5" />
           <div className="absolute inset-0 bg-[radial-gradient(var(--border-color)_1px,transparent_1px)] [background-size:24px_24px] opacity-35 dark:opacity-15" />
         </div>
 
@@ -263,7 +263,7 @@ export default function SuperAdminLayout({
 
               <h1 className="text-4xl xl:text-5xl font-black leading-[1.25] tracking-tight text-foreground">
                 لوحة التحكم المركزية
-                <span className="block text-transparent bg-clip-text bg-gradient-to-l from-primary-600 via-blue-600 to-indigo-600 dark:from-primary-400 dark:via-blue-400 dark:to-indigo-300 mt-2">
+                <span className="block text-transparent bg-clip-text bg-gradient-to-l from-primary-600 via-blue-600 to-primary-700 dark:from-primary-400 dark:via-blue-400 dark:to-sky-300 mt-2">
                   إدارة سيادية شاملة لكل الأكاديميات
                 </span>
               </h1>
@@ -299,8 +299,8 @@ export default function SuperAdminLayout({
                 </div>
               </div>
 
-              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-indigo-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500/10 to-purple-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 group-hover:scale-105 transition-transform">
+              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-primary-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
+                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-primary-500/10 to-blue-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20 group-hover:scale-105 transition-transform">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
@@ -326,13 +326,13 @@ export default function SuperAdminLayout({
           <div className="lg:col-span-5 w-full max-w-md mx-auto">
             <div className="relative overflow-hidden rounded-3xl bg-surface/95 dark:bg-surface/80 border border-border-ui/90 p-8 sm:p-10 shadow-2xl shadow-primary-950/5 dark:shadow-black/40 backdrop-blur-2xl">
               {/* Top Accent Gradient Line */}
-              <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary-600 via-indigo-600 to-blue-500" />
+              <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary-600 via-blue-600 to-primary-500" />
 
               <div className="mb-8 text-center space-y-3">
                 <div className="lg:hidden flex items-center justify-center mb-4">
                   <RiwaqLogo showText={false} size="md" />
                 </div>
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 shadow-xl shadow-primary-600/25 flex items-center justify-center mx-auto text-white">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-primary-800 shadow-xl shadow-primary-600/25 flex items-center justify-center mx-auto text-white">
                   {loginStep === "credentials" ? (
                     <KeyRound className="w-7 h-7" />
                   ) : (

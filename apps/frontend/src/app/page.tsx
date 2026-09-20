@@ -270,7 +270,7 @@ export default function SaaSLandingPage() {
       {/* 11. CALL TO ACTION BANNER */}
       <section className="px-5 py-20 border-b border-border-ui bg-surface">
         <Reveal>
-          <div className="max-w-6xl mx-auto rounded-3xl bg-gradient-to-r from-primary-600 via-primary-700 to-indigo-700 px-8 py-14 md:px-16 md:py-16 text-center text-white shadow-xl shadow-primary-600/20 relative overflow-hidden">
+          <div className="max-w-6xl mx-auto rounded-3xl bg-gradient-to-r from-primary-600 via-primary-700 to-primary-800 px-8 py-14 md:px-16 md:py-16 text-center text-white shadow-xl shadow-primary-600/20 relative overflow-hidden">
             <div className="max-w-2xl mx-auto space-y-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold shadow-2xs">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
