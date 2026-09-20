@@ -15,6 +15,7 @@ import {
   Eye,
   FileQuestion,
   HelpCircle,
+  Image as ImageIcon,
   Play,
   Send,
   Sparkles,
@@ -549,7 +550,16 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                                     src={resolveStorageUrl(q.imageUrl) || ""}
                                     alt="صورة السؤال"
                                     className="h-28 sm:h-36 w-auto max-w-full object-contain rounded-lg group-hover/revimg:opacity-90 transition-opacity"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = "none";
+                                      const fb = e.currentTarget.parentElement?.querySelector(".quiz-revimg-fallback");
+                                      if (fb) (fb as HTMLElement).classList.remove("hidden");
+                                    }}
                                   />
+                                  <div className="quiz-revimg-fallback hidden h-28 sm:h-36 w-40 bg-surface-hover flex flex-col items-center justify-center text-muted text-[11px] p-2 text-center font-bold">
+                                    <ImageIcon className="w-5 h-5 mb-1 opacity-50" />
+                                    <span>تعذر التحميل</span>
+                                  </div>
                                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/revimg:opacity-100 flex items-center justify-center text-white transition-opacity">
                                     <ZoomIn className="w-4 h-4" />
                                   </div>
@@ -644,7 +654,16 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                               src={resolveStorageUrl(currentQ.imageUrl) || ""}
                               alt="توضيح السؤال"
                               className="max-h-[380px] sm:max-h-[460px] w-auto max-w-full object-contain rounded-xl hover:scale-[1.01] transition-transform duration-200"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                                const fb = e.currentTarget.parentElement?.querySelector(".quiz-mainimg-fallback");
+                                if (fb) (fb as HTMLElement).classList.remove("hidden");
+                              }}
                             />
+                            <div className="quiz-mainimg-fallback hidden py-8 text-center text-muted text-xs font-bold flex flex-col items-center justify-center gap-2">
+                              <ImageIcon className="w-8 h-8 opacity-40" />
+                              <span>تعذر تحميل صورة السؤال</span>
+                            </div>
                             <div className="absolute bottom-4 end-4 bg-black/75 hover:bg-black text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg backdrop-blur-xs transition-colors pointer-events-none">
                               <ZoomIn className="w-3.5 h-3.5" />
                               <span>تكبير الصورة</span>

@@ -417,8 +417,8 @@ export default function StudentsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <DataTableShell label="قائمة الطلاب" minWidth="min-w-[720px]">
-            <table className="w-full text-start border-collapse text-xs">
+          <DataTableShell label="قائمة الطلاب" minWidth="min-w-[980px]">
+            <table className="min-w-full text-start border-collapse text-xs">
               <thead>
                 <tr className="bg-surface-hover border-b border-border-ui text-muted font-bold text-[11px]">
                   <th className="py-3.5 px-4 text-start whitespace-nowrap">الطالب</th>
@@ -426,7 +426,7 @@ export default function StudentsPage() {
                   <th className="py-3.5 px-4 text-start whitespace-nowrap">الكورسات المشترك بها</th>
                   <th className="py-3.5 px-4 text-center whitespace-nowrap">تاريخ التسجيل</th>
                   <th className="py-3.5 px-4 text-center whitespace-nowrap">الحالة</th>
-                  <th className="py-3.5 px-4 text-end whitespace-nowrap">التحكم والإجراءات</th>
+                  <th className="py-3.5 px-6 text-end whitespace-nowrap min-w-[140px]">التحكم والإجراءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui bg-surface">
@@ -587,11 +587,11 @@ export default function StudentsPage() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-4 px-4 text-end whitespace-nowrap">
+                      <td className="py-4 px-6 text-end whitespace-nowrap min-w-[140px]">
                         {userRole === "INSTRUCTOR" ? (
                           <Link
                             href={`/dashboard/students/${student.id}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20 hover:bg-primary-500/20 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20 hover:bg-primary-500/20 transition-colors shrink-0"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>عرض الملف</span>

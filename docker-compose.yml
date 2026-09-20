@@ -164,6 +164,7 @@ services:
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/public || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/avatars || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/thumbnails || true;
+      /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/tenants/*/quizzes || true;
       /usr/bin/mc anonymous set download myminio/$$AWS_S3_BUCKET/platform/avatars || true;
       # NOTE: receipts, lesson attachments and support files are private and are
       # served exclusively through short-lived presigned URLs from the API.

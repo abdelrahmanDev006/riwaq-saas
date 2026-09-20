@@ -554,7 +554,16 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
                             alt="صورة السؤال"
                             className="w-20 h-16 object-cover cursor-pointer hover:opacity-90 transition-opacity"
                             onClick={() => setPreviewZoomImage(resolveStorageUrl(q.imageUrl) || null)}
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                              const fallback = e.currentTarget.parentElement?.querySelector(".quiz-img-fallback");
+                              if (fallback) (fallback as HTMLElement).classList.remove("hidden");
+                            }}
                           />
+                          <div className="quiz-img-fallback hidden w-20 h-16 bg-surface-hover flex flex-col items-center justify-center text-muted text-[10px] text-center p-1 font-bold">
+                            <ImageIcon className="w-4 h-4 mb-0.5 opacity-50" />
+                            <span>تعذر التحميل</span>
+                          </div>
                           <button
                             type="button"
                             onClick={() => setPreviewZoomImage(resolveStorageUrl(q.imageUrl) || null)}
