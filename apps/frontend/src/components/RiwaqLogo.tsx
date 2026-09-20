@@ -33,7 +33,7 @@ export default function RiwaqLogo({
       />
 
       {showText && (
-        <span dir="rtl" className={`text-xs font-medium ${inverse ? "text-white" : "text-muted"}`}>
+        <span dir="rtl" className={`text-xs font-medium ${inverse ? "text-white" : "text-muted dark:text-zinc-400"}`}>
           نظام تشغيل الأكاديميات الذكية
         </span>
       )}

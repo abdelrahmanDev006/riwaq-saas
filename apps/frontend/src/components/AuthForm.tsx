@@ -449,7 +449,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">كود التحقق *</label>
+            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كود التحقق *</label>
             <input
               type="text"
               inputMode="numeric"
@@ -524,7 +524,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         <form onSubmit={handleVerifySubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">كود التأكيد *</label>
+            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كود التأكيد *</label>
             <input
               type="text"
               inputMode="numeric"
@@ -596,7 +596,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         <form onSubmit={handleGoogleAcademySubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">اسم الأكاديمية *</label>
+            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">اسم الأكاديمية *</label>
             <input
               type="text"
               required
@@ -615,7 +615,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">رابط الأكاديمية (Subdomain) *</label>
+            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رابط الأكاديمية (Subdomain) *</label>
             <div className="field-input flex items-center gap-1" dir="ltr">
               <input
                 type="text"
@@ -671,7 +671,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
           <button
             type="button"
             onClick={triggerGoogleSignIn}
-            className="w-full flex items-center justify-center gap-3 py-3.5 bg-white dark:bg-foreground/30 border-2 border-zinc-200 dark:border-border-ui rounded-xl font-bold text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-foreground/40 hover:border-primary-300 dark:hover:border-primary-500/50 active:scale-[0.98] transition-all shadow-sm"
+            className="w-full flex items-center justify-center gap-3 py-3.5 bg-white dark:bg-surface-hover/80 border border-zinc-200 dark:border-border-ui rounded-xl font-bold text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-surface-hover hover:border-primary-300 dark:hover:border-primary-500/40 active:scale-[0.98] transition-all shadow-sm cursor-pointer"
           >
             <GoogleIcon />
             {mode === "LOGIN" ? "تسجيل الدخول بجوجل" : "التسجيل بحساب جوجل"}
@@ -690,7 +690,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
           <>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted ms-1">الاسم الأول *</label>
+                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">الاسم الأول *</label>
                 <input
                   type="text"
                   required
@@ -700,7 +700,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted ms-1">الاسم الأخير *</label>
+                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">الاسم الأخير *</label>
                 <input
                   type="text"
                   required
@@ -713,7 +713,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted ms-1">رقم الهاتف / الواتساب *</label>
+                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رقم الهاتف / الواتساب *</label>
                 <input
                   type="tel"
                   required
@@ -724,7 +724,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted ms-1">البريد الإلكتروني *</label>
+                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">البريد الإلكتروني *</label>
                 <input
                   type="email"
                   required
@@ -741,7 +741,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         {mode === "REGISTER" && !isTenantDomain && (
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">كلمة المرور *</label>
+              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
               <input
                 type="password"
                 required
@@ -752,7 +752,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
               />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">اسم الأكاديمية *</label>
+              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">اسم الأكاديمية *</label>
               <input
                 type="text"
                 required
@@ -774,7 +774,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         {mode === "REGISTER" && isTenantDomain && (
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">كلمة المرور *</label>
+            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
             <input
               type="password"
               required
@@ -788,7 +788,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         {!isTenantDomain && mode === "REGISTER" && (
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted ms-1">رابط الأكاديمية (Subdomain) *</label>
+            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رابط الأكاديمية (Subdomain) *</label>
             <div className="field-input flex items-center gap-1" dir="ltr">
               <input
                 type="text"
@@ -797,7 +797,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
                 onChange={e => setFormData({...formData, subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")})}
                 className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none font-mono"
               />
-              <span className="text-xs text-muted font-mono shrink-0">.{getRootDomain()}</span>
+              <span className="text-xs text-muted dark:text-zinc-400 font-mono shrink-0">.{getRootDomain()}</span>
             </div>
           </div>
         )}
@@ -805,7 +805,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         {mode === "LOGIN" && (
           <>
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">البريد الإلكتروني *</label>
+              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">البريد الإلكتروني *</label>
               <input
                 type="email"
                 required
@@ -817,7 +817,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted ms-1">كلمة المرور *</label>
+              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
               <input
                 type="password"
                 required
@@ -853,11 +853,11 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         )}
       </form>
 
-      <div className="mt-7 text-center text-muted font-bold text-xs pt-5 border-t border-border-ui">
+      <div className="mt-7 text-center text-muted dark:text-zinc-400 font-bold text-xs pt-5 border-t border-border-ui dark:border-border-ui/80">
         {mode === "LOGIN" ? (
-          <p>ليس لديك حساب؟ <Link href="/register" className="text-primary-600 hover:text-primary-500 font-black underline ms-1">سجل الآن </Link></p>
+          <p>ليس لديك حساب؟ <Link href="/register" className="text-primary-600 dark:text-primary-400 hover:text-primary-500 dark:hover:text-primary-300 font-black underline ms-1">سجل الآن </Link></p>
         ) : (
-          <p>لديك حساب بالفعل؟ <Link href="/login" className="text-primary-600 hover:text-primary-500 font-black underline ms-1">تسجيل الدخول</Link></p>
+          <p>لديك حساب بالفعل؟ <Link href="/login" className="text-primary-600 dark:text-primary-400 hover:text-primary-500 dark:hover:text-primary-300 font-black underline ms-1">تسجيل الدخول</Link></p>
         )}
       </div>
     </AuthShell>

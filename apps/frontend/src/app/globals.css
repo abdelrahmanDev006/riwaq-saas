@@ -324,18 +324,35 @@
     border-color: #cbd5e1;
   }
 
+  .dark .field-input {
+    background: #141418;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #f4f4f5;
+  }
+
   .dark .field-input:hover {
-    border-color: #3f3f46;
+    border-color: rgba(255, 255, 255, 0.22);
+    background: #18181d;
   }
 
   .field-input::placeholder {
     color: var(--muted-color);
   }
 
+  .dark .field-input::placeholder {
+    color: #71717a;
+  }
+
   .field-input:focus {
     border-color: var(--focus-ring);
     background: var(--surface-color);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 15%, transparent);
+  }
+
+  .dark .field-input:focus {
+    border-color: #3b82f6;
+    background: #16161b;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
   }
 
   ::-webkit-scrollbar {

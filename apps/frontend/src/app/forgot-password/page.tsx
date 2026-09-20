@@ -56,7 +56,7 @@ export function ForgotPasswordForm({ tenantSubdomain = "" }: { tenantSubdomain?:
           )}
 
           <div>
-            <label htmlFor="forgot-email" className="block text-xs font-bold text-muted mb-1.5">البريد الإلكتروني</label>
+            <label htmlFor="forgot-email" className="block text-xs font-bold text-muted dark:text-zinc-300 mb-1.5">البريد الإلكتروني</label>
             <input
               id="forgot-email"
               name="email"
@@ -73,7 +73,7 @@ export function ForgotPasswordForm({ tenantSubdomain = "" }: { tenantSubdomain?:
 
           {!tenantSubdomain && (
             <div>
-              <label htmlFor="forgot-subdomain" className="block text-xs font-bold text-muted mb-1.5">نطاق الأكاديمية (للمعلمين والطلاب)</label>
+              <label htmlFor="forgot-subdomain" className="block text-xs font-bold text-muted dark:text-zinc-300 mb-1.5">نطاق الأكاديمية (للمعلمين والطلاب)</label>
               <input
                 id="forgot-subdomain"
                 name="subdomain"

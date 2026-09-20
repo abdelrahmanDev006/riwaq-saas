@@ -71,7 +71,7 @@ function ResetPasswordForm() {
           )}
 
           <div>
-            <label htmlFor="new-password" className="block text-xs font-bold text-muted mb-1.5">كلمة المرور الجديدة</label>
+            <label htmlFor="new-password" className="block text-xs font-bold text-muted dark:text-zinc-300 mb-1.5">كلمة المرور الجديدة</label>
             <input
               id="new-password"
               name="password"
