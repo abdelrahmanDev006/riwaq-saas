@@ -26,6 +26,8 @@ import {
   ArrowRight,
   Sparkles,
   Copy,
+  Lock,
+  ArrowLeft,
 } from "lucide-react";
 import api from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -224,80 +226,123 @@ export default function SuperAdminLayout({
   // If not logged in as SUPER_ADMIN, present sleek login screen
   if (!user || user.role !== "SUPER_ADMIN") {
     return (
-      <div className="min-h-screen bg-background text-foreground font-sans relative selection:bg-primary-500/20" dir="rtl">
-        <div className="absolute top-6 end-6 z-20">
-          <ThemeToggle />
+      <div className="min-h-screen bg-background text-foreground font-sans relative selection:bg-primary-500/20 overflow-x-hidden" dir="rtl">
+        {/* Subtle Ambient Background Lighting */}
+        <div className="fixed inset-0 pointer-events-none overflow-hidden">
+          <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-br from-primary-600/15 via-blue-600/10 to-transparent blur-[120px] dark:from-primary-500/10 dark:via-blue-500/5" />
+          <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-indigo-600/10 via-primary-500/5 to-transparent blur-[100px] dark:from-indigo-500/10 dark:via-primary-500/5" />
+          <div className="absolute inset-0 bg-[radial-gradient(var(--border-color)_1px,transparent_1px)] [background-size:24px_24px] opacity-35 dark:opacity-15" />
         </div>
 
-        <div className="relative max-w-6xl mx-auto px-6 py-10 md:py-16 grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center min-h-[100svh]">
-          {/* Brand Presentation Side */}
-          <div className="hidden lg:flex flex-col justify-center space-y-8">
-            <Link href="/" className="inline-flex items-center gap-3 w-fit group">
-              <RiwaqLogo showText size="lg" />
-            </Link>
-
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-black border border-primary-500/20">
-                <ShieldCheck className="w-4 h-4" />
-                <span>مركز الإدارة العليا والتحكم العام</span>
+        {/* Top Header Bar */}
+        <header className="relative z-20 w-full border-b border-border-ui/60 bg-surface/50 backdrop-blur-md">
+          <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Link href="/" className="inline-flex items-center gap-3 group">
+                <RiwaqLogo showText={false} size="md" />
+              </Link>
+              <div className="h-5 w-px bg-border-ui/80 hidden sm:block" />
+              <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-bold border border-primary-500/20">
+                <Shield className="w-3.5 h-3.5" />
+                <span>بوابة الإدارة السيادية</span>
               </div>
-              <h2 className="text-4xl xl:text-5xl font-black leading-[1.2] tracking-tight text-foreground">
-                إدارة شاملة وموحدة
-                <span className="block text-primary-600 py-1">
-                  لكافة الأكاديميات والمستأجرين
-                </span>
-              </h2>
             </div>
 
+            <div className="flex items-center gap-3">
+              <Link
+                href="/"
+                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold text-muted hover:text-foreground hover:bg-surface border border-border-ui/80 transition-all active:scale-95"
+              >
+                <span>المنصة الرئيسية</span>
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </Link>
+              <ThemeToggle />
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content Grid */}
+        <div className="relative z-10 max-w-7xl mx-auto px-6 py-8 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center min-h-[calc(100svh-5rem)]">
+          {/* Right Hero / Value Proposition Side */}
+          <div className="lg:col-span-7 hidden lg:flex flex-col justify-center space-y-8 pe-4">
             <div className="space-y-4">
-              <div className="flex items-start gap-4 p-4 rounded-2xl bg-surface/60 border border-border-ui/80 backdrop-blur-sm shadow-xs">
-                <div className="w-11 h-11 shrink-0 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20">
-                  <ShieldCheck className="w-5 h-5" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-black border border-primary-500/20 w-fit">
+                <Sparkles className="w-4 h-4 text-primary-500" />
+                <span>نظام رِواق لتشغيل وإدارة الأكاديميات</span>
+              </div>
+
+              <h1 className="text-4xl xl:text-5xl font-black leading-[1.25] tracking-tight text-foreground">
+                لوحة التحكم المركزية
+                <span className="block text-transparent bg-clip-text bg-gradient-to-l from-primary-600 via-blue-600 to-indigo-600 dark:from-primary-400 dark:via-blue-400 dark:to-indigo-300 mt-2">
+                  إدارة سيادية شاملة لكل الأكاديميات
+                </span>
+              </h1>
+
+              <p className="text-sm text-muted font-medium max-w-xl leading-relaxed">
+                منظومة موحدة لإدارة المستأجرين، تتبع الاشتراكات، مراقبة العمليات المالية، والتحكم الفوري في إعدادات المنصة بأعلى معايير الأمان والتشفير.
+              </p>
+            </div>
+
+            {/* Feature Cards */}
+            <div className="space-y-3.5 max-w-xl">
+              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-primary-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
+                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-primary-500/10 to-blue-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20 group-hover:scale-105 transition-transform">
+                  <Building2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="font-black text-sm text-foreground">تحكم سيادي وصلاحيات مشددة</p>
-                  <p className="text-xs text-muted font-medium mt-0.5 leading-relaxed">
-                    إدارة عزل البيانات، المصادقة الثنائية الإلزامية (2FA)، ومراقبة العمليات الحساسة.
+                  <p className="font-black text-sm text-foreground">إدارة الأكاديميات والمستأجرين</p>
+                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
+                    مراقبة شاملة لكافة الأكاديميات المسجلة، تفعيل وإيقاف المنصات، وإمكانية المعاينة والدخول السريع كمعلم.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-4 p-4 rounded-2xl bg-surface/60 border border-border-ui/80 backdrop-blur-sm shadow-xs">
-                <div className="w-11 h-11 shrink-0 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20">
+              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-emerald-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
+                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 group-hover:scale-105 transition-transform">
                   <Wallet className="w-5 h-5" />
                 </div>
                 <div>
                   <p className="font-black text-sm text-foreground">الرقابة المالية والاشتراكات</p>
-                  <p className="text-xs text-muted font-medium mt-0.5 leading-relaxed">
-                    متابعة فورية لإيرادات باقات المنصة ومبيعات المعلمين، واعتماد إيصالات الدفع.
+                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
+                    متابعة لحظية لإيرادات باقات المعلمين والمنصة، اعتماد إيصالات التحويل البنكي، وتقارير النمو المالي.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-4 p-4 rounded-2xl bg-surface/60 border border-border-ui/80 backdrop-blur-sm shadow-xs">
-                <div className="w-11 h-11 shrink-0 rounded-xl bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20">
-                  <Building2 className="w-5 h-5" />
+              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-indigo-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
+                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500/10 to-purple-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 group-hover:scale-105 transition-transform">
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="font-black text-sm text-foreground">بوابة المستأجرين والأكاديميات</p>
-                  <p className="text-xs text-muted font-medium mt-0.5 leading-relaxed">
-                    إنشاء وإيقاف وتعديل باقات الأكاديميات وإمكانية المعاينة والدخول السريع كمعلم.
+                  <p className="font-black text-sm text-foreground">حماية سيادية ورمز أمان سري (PIN)</p>
+                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
+                    طبقة حماية إضافية برمز الأمان السري، عزل تام لبيانات المستأجرين، وسجل تدقيق حي لكافة العمليات الحساسة.
                   </p>
                 </div>
               </div>
             </div>
+
+            {/* Security Status Pill */}
+            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-surface/80 border border-border-ui text-xs font-semibold text-muted shadow-xs w-fit">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+              <span>نظام الحماية والتشفير السيادي نشط • منصة رِواق v2.4</span>
+            </div>
           </div>
 
-          {/* Login Card Side */}
-          <div>
-            <div className="relative overflow-hidden rounded-3xl bg-surface/90 border border-border-ui/80 p-8 md:p-10 shadow-2xl backdrop-blur-xl">
-              <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-600 to-blue-800" />
+          {/* Left Login Card Side */}
+          <div className="lg:col-span-5 w-full max-w-md mx-auto">
+            <div className="relative overflow-hidden rounded-3xl bg-surface/95 dark:bg-surface/80 border border-border-ui/90 p-8 sm:p-10 shadow-2xl shadow-primary-950/5 dark:shadow-black/40 backdrop-blur-2xl">
+              {/* Top Accent Gradient Line */}
+              <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary-600 via-indigo-600 to-blue-500" />
 
               <div className="mb-8 text-center space-y-3">
                 <div className="lg:hidden flex items-center justify-center mb-4">
-                  <RiwaqLogo showText size="md" />
+                  <RiwaqLogo showText={false} size="md" />
                 </div>
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 shadow-lg shadow-primary-600/20 flex items-center justify-center mx-auto text-white">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 shadow-xl shadow-primary-600/25 flex items-center justify-center mx-auto text-white">
                   {loginStep === "credentials" ? (
                     <KeyRound className="w-7 h-7" />
                   ) : (
@@ -305,42 +350,53 @@ export default function SuperAdminLayout({
                   )}
                 </div>
                 <div>
-                  <h1 className="text-2xl font-black tracking-tight text-foreground">
+                  <h2 className="text-2xl font-black tracking-tight text-foreground">
                     {loginStep === "credentials"
-                      ? "بوابة الإدارة العليا"
+                      ? "تسجيل دخول الإدارة العليا"
                       : "رمز أمان الإدارة السري"}
-                  </h1>
-                  <p className="mt-1 text-xs text-muted font-medium">
+                  </h2>
+                  <p className="mt-1 text-xs text-muted font-medium leading-relaxed">
                     {loginStep === "credentials"
-                      ? "يرجى تسجيل الدخول للوصول إلى لوحة التحكم السيادية"
-                      : "أدخل رمز الأمان (Security PIN) الخاص بإدارة المنصة للمتابعة"}
+                      ? "أهلاً بك مجدداً! أدخل بياناتك للمتابعة إلى لوحة التحكم السيادية"
+                      : "أدخل رمز الأمان (Security PIN) الخاص بحسابك للمتابعة"}
                   </p>
                 </div>
               </div>
 
               {loginError && (
-                <div className="mb-6 p-4 bg-danger-500/10 border border-danger-500/25 rounded-2xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center leading-relaxed animate-in fade-in">
-                  {loginError}
+                <div className="mb-6 p-4 bg-danger-500/10 border border-danger-500/25 rounded-2xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center leading-relaxed animate-in fade-in flex items-center justify-center gap-2">
+                  <span>{loginError}</span>
                 </div>
               )}
 
               {loginStep === "credentials" && (
                 <form onSubmit={handleLogin} className="space-y-4">
+                  {/* Email Field */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-black text-foreground/80 ms-1">البريد الإلكتروني</label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                      placeholder="admin@riwaq-academy.org"
-                      className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
-                      dir="ltr"
-                    />
+                    <label className="block text-xs font-bold text-foreground/80 ms-1">
+                      البريد الإلكتروني
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        placeholder="admin@riwaq-academy.org"
+                        className="w-full text-sm py-3 pr-11 pl-4 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left"
+                        dir="ltr"
+                      />
+                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
+                        <Mail className="w-4 h-4" />
+                      </div>
+                    </div>
                   </div>
 
+                  {/* Password Field - Eye icon fixed with dedicated padding */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-black text-foreground/80 ms-1">كلمة المرور</label>
+                    <label className="block text-xs font-bold text-foreground/80 ms-1">
+                      كلمة المرور
+                    </label>
                     <div className="relative">
                       <input
                         type={showPassword ? "text" : "password"}
@@ -348,13 +404,18 @@ export default function SuperAdminLayout({
                         onChange={(e) => setPassword(e.target.value)}
                         required
                         placeholder="••••••••••••"
-                        className="w-full text-xs py-3 ps-4 pe-10 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
+                        className="w-full text-sm py-3 pr-11 pl-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left tracking-wider"
                         dir="ltr"
                       />
+                      {/* Context icon on right (start) */}
+                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
+                        <Lock className="w-4 h-4" />
+                      </div>
+                      {/* Action toggle button on left (end of LTR) with dedicated spacing */}
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute end-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-foreground transition-colors"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:scale-95 transition-all cursor-pointer"
                         tabIndex={-1}
                         title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                       >
@@ -369,7 +430,7 @@ export default function SuperAdminLayout({
                         type="checkbox"
                         checked={rememberEmail}
                         onChange={(e) => setRememberEmail(e.target.checked)}
-                        className="w-4 h-4 rounded border-border-ui text-primary-600 focus:ring-primary-500/20"
+                        className="w-4 h-4 rounded border-border-ui text-primary-600 focus:ring-primary-500/20 cursor-pointer"
                       />
                       <span>تذكر حسابي على هذا الجهاز</span>
                     </label>
@@ -378,7 +439,7 @@ export default function SuperAdminLayout({
                   <button
                     type="submit"
                     disabled={loggingIn}
-                    className="w-full py-3.5 mt-2 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-black text-xs shadow-lg shadow-primary-500/25 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {loggingIn ? (
                       <>
@@ -397,15 +458,18 @@ export default function SuperAdminLayout({
 
               {loginStep === "pin" && (
                 <form onSubmit={handleVerifyPin} className="space-y-4">
-                  <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center">
-                    تم التحقق من بيانات الدخول بنجاح.
+                  <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center animate-in fade-in">
+                    <div className="inline-flex items-center gap-1.5 text-success-600 dark:text-success-400 font-black mb-1">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>تم التحقق من بيانات الدخول بنجاح</span>
+                    </div>
                     <span className="block font-medium text-foreground mt-0.5">
                       أدخل رمز أمان الإدارة السري (Security PIN) للمتابعة
                     </span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-black text-foreground/80 ms-1">
+                    <label className="block text-xs font-bold text-foreground/80 ms-1">
                       رمز أمان الإدارة السري (PIN)
                     </label>
                     <div className="relative">
@@ -415,29 +479,30 @@ export default function SuperAdminLayout({
                         onChange={(e) => handlePinChange(e.target.value)}
                         required
                         autoFocus
+                        maxLength={6}
                         placeholder="••••••"
-                        className="w-full font-mono text-center text-2xl tracking-[0.4em] py-3.5 ps-4 pe-11 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all"
+                        className="w-full font-mono text-center text-3xl tracking-[0.5em] py-4 px-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all"
                         dir="ltr"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPin(!showPin)}
-                        className="absolute end-3.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-foreground transition-colors"
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:scale-95 transition-all cursor-pointer"
                         tabIndex={-1}
                         title={showPin ? "إخفاء الرمز" : "إظهار الرمز"}
                       >
                         {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <p className="text-[11px] text-muted text-center mt-1">
-                      الرمز الافتراضي: 123456 (يمكنك تغييره في أي وقت من الإعدادات)
+                    <p className="text-xs text-muted text-center mt-1.5">
+                      الرمز الافتراضي: <span className="font-mono font-bold text-foreground bg-surface-hover px-1.5 py-0.5 rounded border border-border-ui">123456</span> (يمكنك تغييره من الإعدادات)
                     </p>
                   </div>
 
                   <button
                     type="submit"
                     disabled={loggingIn || !securityPin.trim()}
-                    className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-black text-xs shadow-lg shadow-primary-500/25 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full py-3.5 gradient-primary hover:gradient-primary-hover active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {loggingIn ? (
                       <>
@@ -456,18 +521,18 @@ export default function SuperAdminLayout({
                     <button
                       type="button"
                       onClick={resetLoginFlow}
-                      className="text-xs font-bold text-muted hover:text-foreground transition-colors"
+                      className="text-xs font-bold text-muted hover:text-foreground transition-colors cursor-pointer"
                     >
-                      العودة لتسجيل الدخول
+                      ← العودة لتسجيل الدخول
                     </button>
                   </div>
                 </form>
               )}
 
-              <div className="mt-6 pt-5 border-t border-border-ui/60 flex flex-col items-center gap-3">
+              <div className="mt-8 pt-6 border-t border-border-ui/60 flex flex-col items-center gap-3">
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground font-bold transition-colors"
+                  className="inline-flex items-center gap-2 text-xs text-muted hover:text-foreground font-bold transition-colors"
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
                   <span>العودة إلى الصفحة الرئيسية</span>
