@@ -1,4 +1,4 @@
-import { ShieldCheck, Users, GraduationCap, Star, ArrowUpRight } from "lucide-react";
+import { ShieldCheck, Users, GraduationCap, Star } from "lucide-react";
 
 export const defaultTrustStats = [
   { value: "+350", label: "أكاديمية تعليمية نشطة", icon: GraduationCap },
@@ -24,7 +24,7 @@ export function TrustStrip({ stats = defaultTrustStats }: TrustStripProps) {
                 key={idx}
                 className="p-4 sm:p-5 rounded-2xl bg-surface-hover/30 border border-border-ui flex items-center gap-3.5 shadow-2xs hover:border-primary-300 transition-colors"
               >
-                <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-200 text-primary-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800/60 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
                   <Icon className="w-5 h-5" />
                 </div>
                 <div>
@@ -54,7 +54,7 @@ export function TrustStrip({ stats = defaultTrustStats }: TrustStripProps) {
             <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
               كروت ميزة والبطاقات البنكية
             </span>
-            <span className="px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
+            <span className="px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300">
               بدون وسيط مالي
             </span>
           </div>

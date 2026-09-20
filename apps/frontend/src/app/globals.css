@@ -103,14 +103,14 @@
   }
 
   .dark {
-    --bg-color: #0b0f19;
-    --text-color: #f8fafc;
-    --surface-color: #1e293b;
-    --surface-hover: #293548;
-    --border-color: #2a374d;
-    --muted-color: #94a3b8;
+    --bg-color: #09090b;
+    --text-color: #f4f4f5;
+    --surface-color: #121215;
+    --surface-hover: #1c1c21;
+    --border-color: #26262b;
+    --muted-color: #a1a1aa;
     --focus-ring: #3b82f6;
-    --scrollbar-thumb: #334155;
+    --scrollbar-thumb: #27272a;
   }
 
   html,
@@ -137,8 +137,8 @@
   }
 
   .dark ::selection {
-    background-color: #1d4ed8;
-    color: #f8fafc;
+    background-color: rgba(59, 130, 246, 0.3);
+    color: #ffffff;
   }
 }
 
@@ -177,6 +177,13 @@
 
   .text-gradient-vibrant {
     background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .dark .text-gradient-vibrant {
+    background: linear-gradient(135deg, #60a5fa 0%, #a5b4fc 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -315,6 +322,10 @@
 
   .field-input:hover {
     border-color: #cbd5e1;
+  }
+
+  .dark .field-input:hover {
+    border-color: #3f3f46;
   }
 
   .field-input::placeholder {

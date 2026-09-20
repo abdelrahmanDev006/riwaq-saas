@@ -1,4 +1,4 @@
-import { UserPlus, UploadCloud, Rocket, ArrowLeft } from "lucide-react";
+import { UserPlus, UploadCloud, Rocket } from "lucide-react";
 
 export function HowItWorks() {
   const steps = [
@@ -26,7 +26,7 @@ export function HowItWorks() {
     <section id="how-it-works" className="py-20 border-b border-border-ui bg-surface-hover/30">
       <div className="max-w-7xl mx-auto px-5">
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-          <p className="text-xs font-black text-primary-600 uppercase tracking-wider">
+          <p className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-wider">
             طريقة العمل
           </p>
           <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground text-balance">
@@ -46,10 +46,10 @@ export function HowItWorks() {
                 className="rounded-3xl border border-border-ui bg-surface p-7 sm:p-8 space-y-5 shadow-sm hover:border-primary-300 transition-all hover:shadow-md group"
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-primary-50 text-primary-600 border border-primary-200 flex items-center justify-center group-hover:bg-primary-600 group-hover:text-white transition-colors shadow-2xs">
+                  <div className="w-12 h-12 rounded-2xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-800/60 flex items-center justify-center group-hover:bg-primary-600 group-hover:text-white transition-colors shadow-2xs">
                     <Icon className="w-6 h-6" />
                   </div>
-                  <span className="text-2xl font-black font-mono text-primary-600/40 group-hover:text-primary-600 transition-colors">
+                  <span className="text-2xl font-black font-mono text-primary-600/40 dark:text-primary-400/40 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                     {step.num}
                   </span>
                 </div>

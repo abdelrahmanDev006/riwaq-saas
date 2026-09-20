@@ -13,8 +13,8 @@ export function FeatureRows() {
       id: "identity",
       icon: Globe,
       badge: "استقلال تام 100%",
-      badgeColor: "bg-primary-50 text-primary-700 border-primary-200/60",
-      iconBg: "bg-primary-50 text-primary-600 border-primary-100",
+      badgeColor: "bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200/60 dark:border-primary-800/60",
+      iconBg: "bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 border-primary-100 dark:border-primary-800/60",
       title: "أكاديميتك برابطك وهوية علامتك التجارية",
       description:
         "منصة تعليمية متكاملة بنطاق رسمي مخصص باسمك مع شعارك وألوانك المعتمدة، وعزل كامل لقواعد بياناتك وطلابك دون أي ظهور لاسم منصة وسيطة.",
@@ -29,8 +29,8 @@ export function FeatureRows() {
       id: "security",
       icon: ShieldCheck,
       badge: "حماية DRM نشطة",
-      badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200/60",
-      iconBg: "bg-emerald-50 text-emerald-600 border-emerald-100",
+      badgeColor: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60",
+      iconBg: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800/60",
       title: "مشغل فيديو ذكي يمنع التسريب وتصوير الشاشة",
       description:
         "تشفير متقدم لروابط المحاضرات مع علامة مائية ذكية تدمج كود الطالب وهاتفه وتتحرك باستمرار لمنع أي محاولة لتسجيل الشاشة أو تداول دروسك.",
@@ -45,8 +45,8 @@ export function FeatureRows() {
       id: "revenue",
       icon: Wallet,
       badge: "0% عمولة للمنصة",
-      badgeColor: "bg-amber-50 text-amber-800 border-amber-200/60",
-      iconBg: "bg-amber-50 text-amber-600 border-amber-100",
+      badgeColor: "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/60",
+      iconBg: "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-800/60",
       title: "استقبل كامل أرباحك فوراً في محفظتك",
       description:
         "أرباح دوراتك ملك لك وحدك بنسبة 100%. يستقبل حسابك تحويلات الطلاب مباشرة عبر إنستا باي والمحفظة الإلكترونية دون وسيط وبدون اقتطاع أي نسبة.",
@@ -61,8 +61,8 @@ export function FeatureRows() {
       id: "learning",
       icon: Award,
       badge: "تصحيح آلي فوري ⚡",
-      badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200/60",
-      iconBg: "bg-indigo-50 text-indigo-600 border-indigo-100",
+      badgeColor: "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/60",
+      iconBg: "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-800/60",
       title: "متابعة حضور الطلاب واختبارات ذاتية التصحيح",
       description:
         "لوحة تحكم ذكية تمنحك إحصائيات دقيقة عن تقدم كل طالب: نسب مشاهدة المحاضرات، تواريخ الحضور، مع بنك أسئلة واختبارات بتصحيح فوري دون جهد يدوي.",
@@ -80,8 +80,8 @@ export function FeatureRows() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3.5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-50 text-primary-700 text-xs font-bold border border-primary-200/60 shadow-2xs">
-            <Zap className="w-3.5 h-3.5 text-primary-600" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 text-xs font-bold border border-primary-200/60 dark:border-primary-800/60 shadow-2xs">
+            <Zap className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
             <span>مميزات نظام رِواق السحابي</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-black tracking-tight text-foreground text-balance leading-tight">
