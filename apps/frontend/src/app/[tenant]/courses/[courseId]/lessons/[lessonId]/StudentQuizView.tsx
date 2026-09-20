@@ -117,6 +117,46 @@ export default function StudentQuizView({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isModalOpen, result, lastResult]);
 
+  // Intercept browser Back button & gestures during active exam
+  const hasPushedHistoryRef = useRef(false);
+
+  useEffect(() => {
+    const isExamActive = isModalOpen && !result && !lastResult;
+    if (!isExamActive) {
+      hasPushedHistoryRef.current = false;
+      return;
+    }
+
+    // Push dummy history entry so the browser back button can be intercepted without leaving
+    if (!hasPushedHistoryRef.current) {
+      try {
+        window.history.pushState({ riwaqQuizActive: true }, "", window.location.href);
+        hasPushedHistoryRef.current = true;
+      } catch {
+        // ignore
+      }
+    }
+
+    const handlePopState = () => {
+      // Re-push history entry immediately so the browser remains on the current page
+      try {
+        window.history.pushState({ riwaqQuizActive: true }, "", window.location.href);
+      } catch {
+        // ignore
+      }
+
+      // Close submit modal if open, and trigger the leave warning modal
+      setConfirmSubmitModalOpen(false);
+      setConfirmLeaveModalOpen(true);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [isModalOpen, result, lastResult]);
+
+
   const fetchQuiz = async () => {
     setLoading(true);
     setFetchError(null);
