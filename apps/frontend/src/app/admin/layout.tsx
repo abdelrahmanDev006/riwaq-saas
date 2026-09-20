@@ -20,6 +20,12 @@ import {
   RefreshCw,
   KeyRound,
   Shield,
+  Eye,
+  EyeOff,
+  Download,
+  ArrowRight,
+  Sparkles,
+  Copy,
 } from "lucide-react";
 import api from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -35,6 +41,9 @@ export default function SuperAdminLayout({
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberEmail, setRememberEmail] = useState(true);
+  const [isBackupCodeMode, setIsBackupCodeMode] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -58,6 +67,14 @@ export default function SuperAdminLayout({
 
   useEffect(() => {
     checkAuth();
+    try {
+      const savedEmail = localStorage.getItem("riwaq_admin_saved_email");
+      if (savedEmail) {
+        setEmail(savedEmail);
+      }
+    } catch {
+      // silent
+    }
   }, []);
 
   useEffect(() => {
@@ -114,7 +131,7 @@ export default function SuperAdminLayout({
     setLoggingIn(true);
     setLoginError("");
 
-    const loginEmail = email;
+    const loginEmail = email.trim();
     const loginPassword = password;
 
     if (!loginEmail || !loginPassword) {
@@ -124,6 +141,12 @@ export default function SuperAdminLayout({
     }
 
     try {
+      if (rememberEmail) {
+        localStorage.setItem("riwaq_admin_saved_email", loginEmail);
+      } else {
+        localStorage.removeItem("riwaq_admin_saved_email");
+      }
+
       const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
 
       if (res.data.requires2FA) {
@@ -131,6 +154,7 @@ export default function SuperAdminLayout({
         setMaskedEmail(res.data.emailMasked || "");
         setResendCooldown(res.data.cooldownSeconds ?? 60);
         setTwoFactorCode("");
+        setIsBackupCodeMode(false);
         setLoginStep("verify");
         return;
       }
@@ -155,6 +179,7 @@ export default function SuperAdminLayout({
     setLoginStep("credentials");
     setChallengeToken("");
     setTwoFactorCode("");
+    setIsBackupCodeMode(false);
     setMaskedEmail("");
     setResendCooldown(0);
     setResending(false);
@@ -174,12 +199,40 @@ export default function SuperAdminLayout({
     }
   };
 
-  const handleVerifyCode = async (e?: React.FormEvent) => {
+  const downloadBackupCodes = () => {
+    const lines = [
+      "==================================================",
+      "منصة رواق للتعليم الإلكتروني - أكواد الطوارئ الاحتياطية",
+      "==================================================",
+      `الحساب: ${pendingUser?.email || email}`,
+      `تاريخ الإصدار: ${new Date().toLocaleString("ar-EG")}`,
+      "",
+      "الأكواد الاحتياطية (كل كود يُستخدم لمرة واحدة فقط):",
+      ...backupCodes.map((c, i) => `[${i + 1}] ${c}`),
+      "",
+      "تنبيه: احتفظ بهذا الملف في مكان آمن ومشفر للرجوع إليه عند تعذر استلام رسائل البريد الإلكتروني.",
+      "==================================================",
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `riwaq-admin-backup-codes.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleVerifyCode = async (e?: React.FormEvent, overrideCode?: string) => {
     if (e) e.preventDefault();
+    const code = (overrideCode ?? twoFactorCode).trim();
+    if (!code) return;
+
     setLoggingIn(true);
     setLoginError("");
     try {
-      const res = await api.post("/auth/2fa/verify", { challengeToken, code: twoFactorCode });
+      const res = await api.post("/auth/2fa/verify", { challengeToken, code });
 
       if (res.data.backupCodes?.length) {
         setPendingUser(res.data.user);
@@ -200,9 +253,35 @@ export default function SuperAdminLayout({
       setUser(res.data.user);
       window.location.reload();
     } catch (err: any) {
-      setLoginError(err.response?.data?.error || "كود التحقق غير صحيح.");
+      setLoginError(err.response?.data?.error || "كود التحقق غير صحيح أو منتهي الصلاحية.");
     } finally {
       setLoggingIn(false);
+    }
+  };
+
+  const handleCodeChange = (val: string) => {
+    if (isBackupCodeMode) {
+      setTwoFactorCode(val.trim().toUpperCase());
+      return;
+    }
+    const clean = val.replace(/\D/g, "").slice(0, 6);
+    setTwoFactorCode(clean);
+    if (clean.length === 6 && !loggingIn) {
+      handleVerifyCode(undefined, clean);
+    }
+  };
+
+  const handleCodePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData("text").trim();
+    if (isBackupCodeMode) {
+      setTwoFactorCode(pasted.toUpperCase());
+    } else {
+      const clean = pasted.replace(/\D/g, "").slice(0, 6);
+      setTwoFactorCode(clean);
+      if (clean.length === 6 && !loggingIn) {
+        handleVerifyCode(undefined, clean);
+      }
     }
   };
 
@@ -379,15 +458,38 @@ export default function SuperAdminLayout({
 
                   <div className="space-y-1.5">
                     <label className="block text-xs font-black text-foreground/80 ms-1">كلمة المرور</label>
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      placeholder="••••••••••••"
-                      className="w-full text-xs py-3 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
-                      dir="ltr"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        placeholder="••••••••••••"
+                        className="w-full text-xs py-3 ps-4 pe-10 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-mono"
+                        dir="ltr"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute end-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-foreground transition-colors"
+                        tabIndex={-1}
+                        title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <label className="flex items-center gap-2 cursor-pointer select-none font-medium text-foreground/80">
+                      <input
+                        type="checkbox"
+                        checked={rememberEmail}
+                        onChange={(e) => setRememberEmail(e.target.checked)}
+                        className="w-4 h-4 rounded border-border-ui text-primary-600 focus:ring-primary-500/20"
+                      />
+                      <span>تذكر حسابي على هذا الجهاز</span>
+                    </label>
                   </div>
 
                   <button
@@ -413,30 +515,62 @@ export default function SuperAdminLayout({
               {loginStep === "verify" && (
                 <form onSubmit={handleVerifyCode} className="space-y-4">
                   <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center">
-                    تم إرسال كود مكوّن من 6 أرقام إلى:
-                    <span className="block font-mono font-black mt-1 text-foreground" dir="ltr">
-                      {maskedEmail || "بريدك الإلكتروني"}
-                    </span>
+                    {isBackupCodeMode ? (
+                      <>
+                        <span>أدخل أحد أكواد الطوارئ الاحتياطية</span>
+                        <span className="block font-mono font-black mt-1 text-foreground" dir="ltr">
+                          {maskedEmail || email}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span>تم إرسال كود مكوّن من 6 أرقام إلى:</span>
+                        <span className="block font-mono font-black mt-1 text-foreground" dir="ltr">
+                          {maskedEmail || "بريدك الإلكتروني"}
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-black text-foreground/80 ms-1">كود التحقق (أو كود الطوارئ)</label>
+                    <div className="flex items-center justify-between ms-1">
+                      <label className="block text-xs font-black text-foreground/80">
+                        {isBackupCodeMode ? "كود الطوارئ الاحتياطي" : "كود التحقق (6 أرقام)"}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsBackupCodeMode(!isBackupCodeMode);
+                          setTwoFactorCode("");
+                          setLoginError("");
+                        }}
+                        className="text-xs text-primary-600 dark:text-primary-400 hover:underline font-bold"
+                      >
+                        {isBackupCodeMode ? "التبديل لرمز البريد" : "استخدام كود طوارئ"}
+                      </button>
+                    </div>
                     <input
                       type="text"
                       value={twoFactorCode}
-                      onChange={(e) => setTwoFactorCode(e.target.value)}
+                      onChange={(e) => handleCodeChange(e.target.value)}
+                      onPaste={handleCodePaste}
                       required
                       autoFocus
-                      autoComplete="one-time-code"
-                      placeholder="000000"
-                      className="w-full font-mono text-center text-xl tracking-[0.3em] py-3.5 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all"
+                      autoComplete={isBackupCodeMode ? "off" : "one-time-code"}
+                      placeholder={isBackupCodeMode ? "XXXXXXXX" : "000000"}
+                      className="w-full font-mono text-center text-xl tracking-[0.3em] py-3.5 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all uppercase"
                       dir="ltr"
                     />
+                    <p className="text-[11px] text-muted text-center mt-1">
+                      {isBackupCodeMode
+                        ? "أدخل أحد الأكواد الاحتياطية التي تم حفظها عند تفعيل 2FA"
+                        : "سيتم التحقق وتسجيل الدخول تلقائياً فور إدخال الـ 6 أرقام"}
+                    </p>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={loggingIn}
+                    disabled={loggingIn || !twoFactorCode.trim()}
                     className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-black text-xs shadow-lg shadow-primary-500/25 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {loggingIn ? (
@@ -453,15 +587,19 @@ export default function SuperAdminLayout({
                   </button>
 
                   <div className="flex items-center justify-between pt-2">
-                    <button
-                      type="button"
-                      onClick={handleResendCode}
-                      disabled={resending || resendCooldown > 0}
-                      className="inline-flex items-center gap-1.5 text-xs font-black text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-50 disabled:no-underline"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`} />
-                      {resendCooldown > 0 ? `إعادة الإرسال بعد ${resendCooldown} ث` : "إرسال كود جديد"}
-                    </button>
+                    {!isBackupCodeMode ? (
+                      <button
+                        type="button"
+                        onClick={handleResendCode}
+                        disabled={resending || resendCooldown > 0}
+                        className="inline-flex items-center gap-1.5 text-xs font-black text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-50 disabled:no-underline"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`} />
+                        {resendCooldown > 0 ? `إعادة الإرسال بعد ${resendCooldown} ث` : "إرسال كود جديد"}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
                     <button
                       type="button"
                       onClick={resetLoginFlow}
@@ -483,7 +621,7 @@ export default function SuperAdminLayout({
                     {backupCodes.map((backupCode) => (
                       <code
                         key={backupCode}
-                        className="text-center font-mono font-black text-sm bg-surface-hover border border-border-ui rounded-xl py-2.5 tracking-wider text-foreground"
+                        className="text-center font-mono font-black text-sm bg-surface-hover border border-border-ui rounded-xl py-2.5 tracking-wider text-foreground select-all"
                         dir="ltr"
                       >
                         {backupCode}
@@ -491,13 +629,25 @@ export default function SuperAdminLayout({
                     ))}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => copyLoginText(backupCodes.join("\n"), "codes")}
-                    className="w-full py-2.5 rounded-2xl text-xs font-black border border-border-ui bg-surface hover:bg-surface-hover transition-colors"
-                  >
-                    {copied === "codes" ? "تم نسخ الأكواد بنجاح!" : "نسخ كل الأكواد"}
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyLoginText(backupCodes.join("\n"), "codes")}
+                      className="py-2.5 px-3 rounded-2xl text-xs font-black border border-border-ui bg-surface hover:bg-surface-hover transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{copied === "codes" ? "تم نسخ الأكواد!" : "نسخ الأكواد"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={downloadBackupCodes}
+                      className="py-2.5 px-3 rounded-2xl text-xs font-black border border-border-ui bg-surface hover:bg-surface-hover transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>تحميل ملف (.txt)</span>
+                    </button>
+                  </div>
 
                   <button
                     type="button"
@@ -508,6 +658,18 @@ export default function SuperAdminLayout({
                   </button>
                 </div>
               )}
+
+              <div className="mt-6 pt-5 border-t border-border-ui/60 flex flex-col items-center gap-3">
+                {loginStep === "credentials" && (
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground font-bold transition-colors"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>العودة إلى الصفحة الرئيسية</span>
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         </div>

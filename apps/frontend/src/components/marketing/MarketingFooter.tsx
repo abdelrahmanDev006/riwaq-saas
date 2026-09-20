@@ -33,6 +33,7 @@ export function MarketingFooter() {
             <li><Link href="/login" className="hover:text-white transition-colors">تسجيل الدخول</Link></li>
             <li><Link href="/register" className="hover:text-white transition-colors">إنشاء أكاديمية جديدة</Link></li>
             <li><Link href="/forgot-password" className="hover:text-white transition-colors">استعادة كلمة المرور</Link></li>
+            <li><Link href="/admin" className="hover:text-white transition-colors opacity-75 hover:opacity-100">بوابة الإدارة</Link></li>
           </ul>
         </div>
 
