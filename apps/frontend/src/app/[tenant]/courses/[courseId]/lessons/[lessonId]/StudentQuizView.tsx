@@ -78,6 +78,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
   const [confirmSubmitModalOpen, setConfirmSubmitModalOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
