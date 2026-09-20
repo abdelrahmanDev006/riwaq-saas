@@ -5,6 +5,7 @@ import {
   generateAttachmentUploadUrl,
   generateAvatarUploadUrl,
   generateThumbnailUploadUrl,
+  generateQuizImageUploadUrl,
   handleLocalDirectUpload,
   initiateMultipartUpload,
   presignMultipartParts,
@@ -52,6 +53,7 @@ router.post("/presigned-attachment-url", optionalTenantContext, uploadRateLimite
 router.post("/presigned-avatar-url", optionalTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), generateAvatarUploadUrl);
 router.post("/avatar", optionalTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), generateAvatarUploadUrl);
 router.post("/presigned-thumbnail-url", ...requireTenantContext, uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), enforceActiveSubscription, generateThumbnailUploadUrl);
+router.post("/presigned-quiz-image-url", ...requireTenantContext, uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), enforceActiveSubscription, generateQuizImageUploadUrl);
 
 // S3 Multipart Upload endpoints for large videos
 router.post("/multipart/initiate", ...requireTenantContext, uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN"), enforceActiveSubscription, initiateMultipartUpload);

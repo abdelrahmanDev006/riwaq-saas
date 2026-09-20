@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
+import { resolveStorageUrl } from "@/lib/storage";
 import {
   AlertTriangle,
   Award,
@@ -21,6 +22,7 @@ import {
   Timer,
   X,
   XCircle,
+  ZoomIn,
 } from "lucide-react";
 
 type QuestionType = "MCQ" | "TRUE_FALSE" | "ESSAY";
@@ -33,6 +35,7 @@ interface Option {
 interface Question {
   id: string;
   questionText: string;
+  imageUrl?: string | null;
   type: QuestionType;
   points?: number;
   sampleAnswer?: string;
@@ -73,6 +76,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
   // Custom Professional Confirmation & Error Modals State (Replacing browser window.confirm & alert)
   const [confirmSubmitModalOpen, setConfirmSubmitModalOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -534,6 +538,25 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                               </span>
                             </div>
 
+                            {q.imageUrl && (
+                              <div className="ps-8 pt-1">
+                                <div
+                                  className="relative inline-block rounded-xl overflow-hidden border border-border-ui cursor-zoom-in group/revimg bg-background/50"
+                                  onClick={() => setZoomedImage(resolveStorageUrl(q.imageUrl) || null)}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={resolveStorageUrl(q.imageUrl) || ""}
+                                    alt="صورة السؤال"
+                                    className="h-28 sm:h-36 w-auto max-w-full object-contain rounded-lg group-hover/revimg:opacity-90 transition-opacity"
+                                  />
+                                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/revimg:opacity-100 flex items-center justify-center text-white transition-opacity">
+                                    <ZoomIn className="w-4 h-4" />
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
                             {(q.type === "MCQ" || q.type === "TRUE_FALSE") && (
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 ps-8">
                                 {q.options.map((opt) => {
@@ -608,6 +631,27 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                       <h3 className="text-lg sm:text-xl font-black text-foreground leading-relaxed">
                         {currentQ.questionText}
                       </h3>
+
+                      {/* Question Image (If attached) */}
+                      {currentQ.imageUrl && (
+                        <div className="pt-1">
+                          <div
+                            className="relative group/qimg rounded-2xl overflow-hidden border border-border-ui bg-surface-hover/30 p-2.5 sm:p-3 flex items-center justify-center cursor-zoom-in"
+                            onClick={() => setZoomedImage(resolveStorageUrl(currentQ.imageUrl) || null)}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={resolveStorageUrl(currentQ.imageUrl) || ""}
+                              alt="توضيح السؤال"
+                              className="max-h-[380px] sm:max-h-[460px] w-auto max-w-full object-contain rounded-xl hover:scale-[1.01] transition-transform duration-200"
+                            />
+                            <div className="absolute bottom-4 end-4 bg-black/75 hover:bg-black text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg backdrop-blur-xs transition-colors pointer-events-none">
+                              <ZoomIn className="w-3.5 h-3.5" />
+                              <span>تكبير الصورة</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Options Container */}
                       {currentQ.type === "MCQ" && (
@@ -812,6 +856,31 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
                 >
                   حسناً، فهمت
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* Question Image Zoom Lightbox */}
+          {zoomedImage && (
+            <div
+              className="fixed inset-0 z-[1000002] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+              onClick={() => setZoomedImage(null)}
+            >
+              <div className="relative max-w-5xl max-h-[92vh] bg-surface rounded-3xl overflow-hidden border border-border-ui shadow-2xl p-2 sm:p-4" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => setZoomedImage(null)}
+                  className="absolute top-4 end-4 w-9 h-9 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center transition-colors z-10 shadow-lg"
+                  aria-label="إغلاق"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={zoomedImage}
+                  alt="توضيح السؤال بالحجم الكامل"
+                  className="max-w-full max-h-[86vh] object-contain rounded-2xl mx-auto"
+                />
               </div>
             </div>
           )}

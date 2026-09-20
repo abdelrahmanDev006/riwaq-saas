@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { resolveStorageUrl } from "@/lib/storage";
 import {
   Check,
   CheckCircle2,
@@ -14,6 +15,10 @@ import {
   Sparkles,
   Trash2,
   X,
+  Image as ImageIcon,
+  Upload,
+  Loader2,
+  ZoomIn,
 } from "lucide-react";
 
 type QuestionType = "MCQ" | "TRUE_FALSE" | "ESSAY";
@@ -27,6 +32,7 @@ interface Option {
 interface Question {
   id?: string;
   questionText: string;
+  imageUrl?: string | null;
   type: QuestionType;
   points: number;
   sampleAnswer?: string;
@@ -47,6 +53,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   const [questions, setQuestions] = useState<Question[]>([
     {
       questionText: "",
+      imageUrl: null,
       type: "MCQ",
       points: 1,
       options: [
@@ -62,6 +69,8 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   const [success, setSuccess] = useState("");
   const [mounted, setMounted] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [uploadingImageIndex, setUploadingImageIndex] = useState<number | null>(null);
+  const [previewZoomImage, setPreviewZoomImage] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -89,6 +98,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
             res.data.quiz.questions.map((q: any) => ({
               id: q.id,
               questionText: q.questionText,
+              imageUrl: q.imageUrl || null,
               type: q.type || "MCQ",
               points: q.points || 1,
               sampleAnswer: q.sampleAnswer || "",
@@ -106,6 +116,55 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleImageUpload = async (qIndex: number, file: File) => {
+    const validTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!validTypes.includes(file.type)) {
+      setError("نوع الصورة غير مدعوم. المسموح به فقط JPG, PNG, WEBP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("حجم الصورة كبير جداً. الحد الأقصى هو 5 ميجابايت.");
+      return;
+    }
+
+    setUploadingImageIndex(qIndex);
+    setError("");
+    try {
+      const presignRes = await api.post("/uploads/presigned-quiz-image-url", {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+      });
+
+      const { uploadUrl, key } = presignRes.data;
+
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+
+      if (!putRes.ok) {
+        throw new Error(`فشل رفع الصورة (${putRes.status})`);
+      }
+
+      setQuestions((prev) =>
+        prev.map((item, i) => (i === qIndex ? { ...item, imageUrl: key } : item))
+      );
+    } catch (err: any) {
+      console.error("Quiz image upload failed", err);
+      setError(err.response?.data?.error || err.message || "فشل رفع صورة السؤال.");
+    } finally {
+      setUploadingImageIndex(null);
+    }
+  };
+
+  const handleRemoveImage = (qIndex: number) => {
+    setQuestions((prev) =>
+      prev.map((item, i) => (i === qIndex ? { ...item, imageUrl: null } : item))
+    );
   };
 
   const handleAddQuestion = (type: QuestionType = "MCQ") => {
@@ -126,6 +185,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       ...prev,
       {
         questionText: "",
+        imageUrl: null,
         type,
         points: 1,
         options: initialOptions,
@@ -470,6 +530,99 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
                     />
                   </div>
 
+                  {/* Question Image Attachment (Optional) */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between ms-1">
+                      <span className="text-[11px] font-bold text-muted flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
+                        <span>صورة توضيحية للسؤال (اختياري - مثل رسم بياني، دائرة كهربية، خريطة)</span>
+                      </span>
+                      {uploadingImageIndex === qIndex && (
+                        <span className="text-[10px] font-bold text-primary-600 flex items-center gap-1">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          <span>جاري رفع الصورة...</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {q.imageUrl ? (
+                      <div className="flex items-center gap-3 p-3 bg-surface-hover/60 border border-border-ui rounded-xl">
+                        <div className="relative group/img shrink-0 rounded-lg overflow-hidden border border-border-ui/80 bg-background/50">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={resolveStorageUrl(q.imageUrl) || ""}
+                            alt="صورة السؤال"
+                            className="w-20 h-16 object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                            onClick={() => setPreviewZoomImage(resolveStorageUrl(q.imageUrl) || null)}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setPreviewZoomImage(resolveStorageUrl(q.imageUrl) || null)}
+                            className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-opacity"
+                            title="تكبير الصورة"
+                          >
+                            <ZoomIn className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="flex-1 min-w-0 space-y-0.5">
+                          <p className="text-xs font-bold text-foreground truncate">
+                            تم إرفاق صورة مع هذا السؤال
+                          </p>
+                          <p className="text-[10px] text-muted">
+                            ستظهر هذه الصورة للطلاب أسفل نص السؤال أثناء الاختبار وفي شاشة المراجعة.
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <label className="cursor-pointer px-2.5 py-1.5 rounded-lg bg-surface hover:bg-border-ui border border-border-ui text-xs font-bold text-foreground transition-colors flex items-center gap-1">
+                            <Upload className="w-3 h-3" />
+                            <span>تغيير</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="hidden"
+                              disabled={uploadingImageIndex !== null}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleImageUpload(qIndex, file);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(qIndex)}
+                            className="px-2.5 py-1.5 rounded-lg bg-danger-50 dark:bg-danger-500/10 hover:bg-danger-100 dark:hover:bg-danger-500/20 text-danger-600 dark:text-danger-400 border border-danger-200 dark:border-danger-500/20 text-xs font-bold transition-colors flex items-center gap-1"
+                            title="حذف الصورة"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>حذف</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="flex items-center justify-center gap-2 p-3 border-2 border-dashed border-border-ui hover:border-primary-500/50 hover:bg-primary-500/5 rounded-xl cursor-pointer transition-all group/upload">
+                        <Upload className="w-4 h-4 text-muted group-hover/upload:text-primary-600 transition-colors" />
+                        <span className="text-xs font-bold text-muted group-hover/upload:text-foreground transition-colors">
+                          انقر هنا لإرفاق صورة توضيحية للسؤال (JPG, PNG, WEBP حتى 5MB)
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          disabled={uploadingImageIndex !== null}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleImageUpload(qIndex, file);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+
                   {/* MCQ Options Management */}
                   {q.type === "MCQ" && (
                     <div className="space-y-2.5 pt-1">
@@ -682,6 +835,31 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         onConfirm={executeDeleteQuiz}
         onClose={() => setShowDeleteConfirm(false)}
       />
+
+      {/* Question Image Zoom Lightbox */}
+      {previewZoomImage && (
+        <div
+          className="fixed inset-0 z-[999999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setPreviewZoomImage(null)}
+        >
+          <div className="relative max-w-4xl max-h-[90vh] bg-surface rounded-2xl overflow-hidden border border-border-ui shadow-2xl p-2" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPreviewZoomImage(null)}
+              className="absolute top-4 end-4 w-9 h-9 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center transition-colors z-10"
+              aria-label="إغلاق"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewZoomImage}
+              alt="معاينة الصورة بالحجم الكامل"
+              className="max-w-full max-h-[85vh] object-contain rounded-xl mx-auto"
+            />
+          </div>
+        </div>
+      )}
     </div>,
     document.body
   );

@@ -4,6 +4,7 @@ import { getParam, getTenantId, getPagination, paginationMeta } from "../utils/r
 import { audit } from "../utils/audit";
 import { getPlanLimits } from "../config/plans";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
+import { isValidQuizImageUrl } from "../utils/storage";
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
 
@@ -90,6 +91,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
           select: {
             id: true,
             questionText: true,
+            imageUrl: true,
             type: true,
             points: true,
             // sampleAnswer is deliberately NOT selected: it is the answer key
@@ -244,6 +246,12 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
           return;
         }
       }
+      if (q.imageUrl !== undefined && q.imageUrl !== null && q.imageUrl !== "") {
+        if (typeof q.imageUrl !== "string" || !isValidQuizImageUrl(q.imageUrl, tenantId).valid) {
+          res.status(400).json({ error: "صورة السؤال غير صالحة أو لا تنتمي لهذه الأكاديمية." });
+          return;
+        }
+      }
     }
 
     const quiz = await prisma.$transaction(async (tx) => {
@@ -324,12 +332,15 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
         QUESTION_TYPES.has(String(value)) ? (value as "MCQ" | "TRUE_FALSE" | "ESSAY") : "MCQ";
 
       for (const q of questions) {
+        const cleanImageUrl = q.imageUrl && typeof q.imageUrl === "string" && q.imageUrl.trim() ? q.imageUrl.trim() : null;
+
         if (q.id) {
           // Update existing question
           await tx.quizQuestion.update({
             where: { id: q.id },
             data: {
               questionText: q.questionText.trim(),
+              imageUrl: cleanImageUrl,
               type: safeType(q.type),
               points: safePoints(q.points),
               sampleAnswer: q.sampleAnswer ? q.sampleAnswer.trim() : null,
@@ -351,6 +362,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
             data: {
               quizId: currentQuizId,
               questionText: q.questionText.trim(),
+              imageUrl: cleanImageUrl,
               type: safeType(q.type),
               points: safePoints(q.points),
               sampleAnswer: q.sampleAnswer ? q.sampleAnswer.trim() : null,

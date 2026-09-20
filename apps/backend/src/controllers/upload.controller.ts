@@ -201,6 +201,57 @@ export const generateThumbnailUploadUrl = async (req: Request, res: Response, _n
   }
 };
 
+export const generateQuizImageUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
+  try {
+    const { fileName, fileType, fileSize } = req.body as PresignedUrlRequest;
+
+    if (!isNonEmptyString(fileName) || !isNonEmptyString(fileType)) {
+      res.status(400).json({ error: "fileName and fileType are required." });
+      return;
+    }
+
+    if (!ALLOWED_AVATAR_MIME_TYPES.includes(fileType as (typeof ALLOWED_AVATAR_MIME_TYPES)[number])) {
+      res.status(400).json({ error: "نوع الصورة غير مدعوم. المسموح به فقط JPG, PNG, WEBP." });
+      return;
+    }
+
+    if (!isValidFileSize(fileSize, MAX_AVATAR_SIZE_BYTES)) {
+      res.status(400).json({ error: "حجم الصورة يجب أن يكون بين 1 بايت و 5 ميجابايت." });
+      return;
+    }
+
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      res.status(403).json({ error: "Tenant context is missing for storage operation." });
+      return;
+    }
+
+    const userId = req.user?.id || "unknown";
+    const objectKey = `tenants/${tenantId}/quizzes/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+    const command = new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: objectKey,
+      ContentType: fileType,
+      Metadata: {
+        tenantId,
+        uploadedBy: userId,
+        purpose: "quiz-question-image",
+      },
+    });
+
+    let uploadUrl: string;
+    if (isDevMockStorage) {
+      uploadUrl = `http://localhost:4000/api/v1/uploads/local-direct-upload?${buildLocalUploadQuery(objectKey, MAX_AVATAR_SIZE_BYTES)}`;
+    } else {
+      uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 300 });
+    }
+    res.json({ uploadUrl, key: objectKey });
+  } catch (error) {
+    logger.error("[S3 Quiz Image Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({ error: "Failed to generate secure quiz image upload URL." });
+  }
+};
+
 export const generateVideoUploadUrl = async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
   try {
     const { courseId, fileName, fileType: rawFileType, fileSize } = req.body;

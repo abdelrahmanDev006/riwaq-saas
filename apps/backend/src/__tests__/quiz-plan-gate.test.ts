@@ -237,5 +237,75 @@ describe("Quiz feature plan gates", () => {
       assert.equal(grade.body.result.score, 100);
       assert.equal(grade.body.result.passed, true);
     });
+
+    it("handles question image attachment, validation, and retrieval", async () => {
+      const adminAgent = createAgent();
+      await login(adminAgent, data.tenantAdminA.email, data.tenantAdminA.password, data.tenantA.subdomain);
+
+      // Rejects invalid image from another tenant
+      const badSave = await adminAgent
+        .post(`/api/v1/lessons/${data.lessonA.id}/quiz`)
+        .set("x-tenant-subdomain", data.tenantA.subdomain)
+        .send({
+          title: "Quiz with Foreign Image",
+          passingScore: 70,
+          questions: [
+            {
+              questionText: "What is this shape?",
+              imageUrl: "tenants/other-tenant-id/quizzes/diagram.png",
+              type: "MCQ",
+              points: 1,
+              options: [
+                { optionText: "Triangle", isCorrect: true },
+                { optionText: "Square", isCorrect: false },
+              ],
+            },
+          ],
+        });
+      assert.equal(badSave.status, 400);
+
+      // Saves valid image
+      const validKey = `tenants/${data.tenantA.id}/quizzes/diagram.png`;
+      const save = await adminAgent
+        .post(`/api/v1/lessons/${data.lessonA.id}/quiz`)
+        .set("x-tenant-subdomain", data.tenantA.subdomain)
+        .send({
+          title: "Quiz with Image",
+          passingScore: 70,
+          questions: [
+            {
+              questionText: "What is this shape?",
+              imageUrl: validKey,
+              type: "MCQ",
+              points: 1,
+              options: [
+                { optionText: "Triangle", isCorrect: true },
+                { optionText: "Square", isCorrect: false },
+              ],
+            },
+          ],
+        });
+      assert.equal(save.status, 200);
+      assert.equal(save.body.quiz.questions[0].imageUrl, validKey);
+
+      await prisma.enrollment.create({
+        data: {
+          studentId: data.studentA.id,
+          courseId: data.courseA.id,
+          tenantId: data.tenantA.id,
+          status: "ACTIVE",
+        },
+      });
+
+      // Student views quiz with imageUrl
+      const studentAgent = createAgent();
+      await login(studentAgent, data.studentA.email, data.studentA.password, data.tenantA.subdomain);
+
+      const view = await studentAgent
+        .get(`/api/v1/lessons/${data.lessonA.id}/quiz`)
+        .set("x-tenant-subdomain", data.tenantA.subdomain);
+      assert.equal(view.status, 200);
+      assert.equal(view.body.quiz.questions[0].imageUrl, validKey);
+    });
   });
 });

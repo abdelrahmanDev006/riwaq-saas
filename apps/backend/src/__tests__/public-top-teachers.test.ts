@@ -1,9 +1,10 @@
+import "./env";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { app } from "../app";
-import { prisma, SubscriptionPlan, TenantStatus } from "@riwaq/database";
-import { resetDatabase } from "./setup";
+import { SubscriptionPlan, TenantStatus } from "@riwaq/database";
+import { prisma, resetDatabase } from "./setup";
 
 describe("Public Top Rated Teachers Endpoint", () => {
   beforeEach(async () => {

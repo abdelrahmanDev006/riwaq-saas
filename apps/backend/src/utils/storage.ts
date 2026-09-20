@@ -201,6 +201,19 @@ export const isValidThumbnailUrl = (
   return { valid: false, error: "Thumbnail URL must be a valid external URL or a tenant-owned object key." };
 };
 
+export const isValidQuizImageUrl = (
+  value: string | null | undefined,
+  tenantId: string,
+): { valid: true } | { valid: false; error: string } => {
+  if (!value) {
+    return { valid: true };
+  }
+  if (isTenantObjectKey(value, tenantId, "quizzes") || isValidHttpUrl(value)) {
+    return { valid: true };
+  }
+  return { valid: false, error: "Quiz question image URL must be a valid external URL or a tenant-owned object key." };
+};
+
 export const validateReceiptImageKey = (
   key: string | undefined,
   tenantId: string,

@@ -709,6 +709,7 @@ model Quiz {
 model QuizQuestion {
   id           String       @id @default(uuid())
   questionText String       @db.Text
+  imageUrl     String?      @db.Text
   type         QuestionType @default(MCQ)
   points       Int          @default(1)
   sampleAnswer String?      @db.Text
