@@ -44,7 +44,6 @@ export default function SuperAdminLayout({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberEmail, setRememberEmail] = useState(true);
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -62,10 +61,7 @@ export default function SuperAdminLayout({
   useEffect(() => {
     checkAuth();
     try {
-      const savedEmail = localStorage.getItem("riwaq_admin_saved_email");
-      if (savedEmail) {
-        setEmail(savedEmail);
-      }
+      localStorage.removeItem("riwaq_admin_saved_email");
     } catch {
       // silent
     }
@@ -129,12 +125,6 @@ export default function SuperAdminLayout({
     }
 
     try {
-      if (rememberEmail) {
-        localStorage.setItem("riwaq_admin_saved_email", loginEmail);
-      } else {
-        localStorage.removeItem("riwaq_admin_saved_email");
-      }
-
       const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
 
       if (res.data.requiresPin) {
@@ -382,7 +372,8 @@ export default function SuperAdminLayout({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
-                        placeholder="admin@riwaq-academy.org"
+                        autoComplete="email"
+                        placeholder="name@example.com"
                         className="w-full text-sm py-3 pr-11 pl-4 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left"
                         dir="ltr"
                       />
@@ -403,6 +394,7 @@ export default function SuperAdminLayout({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
+                        autoComplete="current-password"
                         placeholder="••••••••••••"
                         className="w-full text-sm py-3 pr-11 pl-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left tracking-wider"
                         dir="ltr"
@@ -422,18 +414,6 @@ export default function SuperAdminLayout({
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <label className="flex items-center gap-2 cursor-pointer select-none font-medium text-foreground/80">
-                      <input
-                        type="checkbox"
-                        checked={rememberEmail}
-                        onChange={(e) => setRememberEmail(e.target.checked)}
-                        className="w-4 h-4 rounded border-border-ui text-primary-600 focus:ring-primary-500/20 cursor-pointer"
-                      />
-                      <span>تذكر حسابي على هذا الجهاز</span>
-                    </label>
                   </div>
 
                   <button
