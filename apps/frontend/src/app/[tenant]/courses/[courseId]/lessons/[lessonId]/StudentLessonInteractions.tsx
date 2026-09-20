@@ -100,7 +100,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto mt-6 space-y-6 pb-20 font-sans" dir="rtl">
+    <div id="lesson-quiz-section" className="w-full max-w-5xl mx-auto mt-6 space-y-6 pb-20 font-sans" dir="rtl">
       {/* ===== MODERN TABS NAVIGATION BAR ===== */}
       <div className="flex items-center gap-2 p-1.5 bg-surface border border-border-ui rounded-2xl shadow-xs overflow-x-auto custom-scrollbar">
         <button
@@ -116,6 +116,7 @@ export default function StudentLessonInteractions({ lessonId, lessonDescription 
         </button>
 
         <button
+          id="tab-button-quiz"
           onClick={() => setActiveTab("quiz")}
           className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-colors shrink-0 min-h-[44px] ${
             activeTab === "quiz"

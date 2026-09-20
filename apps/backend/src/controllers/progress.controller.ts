@@ -35,12 +35,18 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
     if (!lesson.isFreePreview && !isCourseFree) {
-      const enrollment = await prisma.enrollment.findFirst({
-        where: { studentId: sid, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
-        select: { id: true },
-      });
-      if (!enrollment) {
-        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لتسجيل تقدمك." });
+      const [enrollment, lessonEnrollment] = await Promise.all([
+        prisma.enrollment.findFirst({
+          where: { studentId: sid, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
+          select: { id: true },
+        }),
+        prisma.lessonEnrollment.findFirst({
+          where: { studentId: sid, lessonId, tenantId, status: "ACTIVE" },
+          select: { id: true },
+        }),
+      ]);
+      if (!enrollment && !lessonEnrollment) {
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتسجيل تقدمك." });
         return;
       }
     }
@@ -120,12 +126,18 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
     if (!lesson.isFreePreview && !isCourseFree) {
-      const enrollment = await prisma.enrollment.findFirst({
-        where: { studentId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
-        select: { id: true },
-      });
-      if (!enrollment) {
-        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لتسجيل تقدمك." });
+      const [enrollment, lessonEnrollment] = await Promise.all([
+        prisma.enrollment.findFirst({
+          where: { studentId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
+          select: { id: true },
+        }),
+        prisma.lessonEnrollment.findFirst({
+          where: { studentId, lessonId, tenantId, status: "ACTIVE" },
+          select: { id: true },
+        }),
+      ]);
+      if (!enrollment && !lessonEnrollment) {
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتسجيل تقدمك." });
         return;
       }
     }

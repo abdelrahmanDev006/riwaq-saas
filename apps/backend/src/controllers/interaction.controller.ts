@@ -37,11 +37,16 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
       const isCourseFree = Number(lesson.module.course?.price) === 0;
 
       if (!lesson.isFreePreview && !isCourseFree) {
-        const enrollment = await prisma.enrollment.findFirst({
-          where: { studentId: userId!, courseId: lesson.module.courseId, tenantId }
-        });
-        if (!enrollment || enrollment.status !== "ACTIVE") {
-          res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لمشاهدة المرفقات والتفاعل معه." });
+        const [enrollment, lessonEnrollment] = await Promise.all([
+          prisma.enrollment.findFirst({
+            where: { studentId: userId!, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" }
+          }),
+          prisma.lessonEnrollment.findFirst({
+            where: { studentId: userId!, lessonId, tenantId, status: "ACTIVE" }
+          }),
+        ]);
+        if (!enrollment && !lessonEnrollment) {
+          res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لمشاهدة المرفقات والتفاعل معه." });
           return;
         }
       }

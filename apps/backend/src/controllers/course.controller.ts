@@ -8,7 +8,9 @@ import { logger } from "../utils/logger";
 import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 type ModuleWithPublicLessons = Omit<Prisma.ModuleGetPayload<{}>, "lessons"> & {
-  lessons: Omit<Prisma.LessonGetPayload<{}>, "videoUrl" | "tenantId">[];
+  lessons: (Omit<Prisma.LessonGetPayload<{}>, "videoUrl" | "tenantId"> & {
+    quiz?: { id: string; title: string } | null;
+  })[];
 };
 
 type CourseWithPublicModules = Omit<Prisma.CourseGetPayload<{}>, "modules" | "tenantId"> & {
@@ -445,9 +447,33 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
             lessons: {
               where: { deletedAt: null },
               orderBy: { order: "asc" },
-              // Students never need the videoUrl — exclude it at the query
-              // level instead of fetching it and stripping it in memory.
-              ...(studentView ? { select: { id: true, title: true, description: true, isFreePreview: true, price: true, isAvailableIndividually: true, order: true, moduleId: true, createdAt: true, updatedAt: true } } : {}),
+              ...(studentView
+                ? {
+                    select: {
+                      id: true,
+                      title: true,
+                      description: true,
+                      isFreePreview: true,
+                      price: true,
+                      isAvailableIndividually: true,
+                      order: true,
+                      moduleId: true,
+                      createdAt: true,
+                      updatedAt: true,
+                      quiz: {
+                        select: { id: true, title: true },
+                        where: { deletedAt: null },
+                      },
+                    },
+                  }
+                : {
+                    include: {
+                      quiz: {
+                        select: { id: true, title: true },
+                        where: { deletedAt: null },
+                      },
+                    },
+                  }),
             },
           },
         },

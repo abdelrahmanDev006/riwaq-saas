@@ -198,6 +198,10 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
                 price: true,
                 isAvailableIndividually: true,
                 order: true,
+                quiz: {
+                  select: { id: true, title: true },
+                  where: { deletedAt: null },
+                },
               },
             },
           },

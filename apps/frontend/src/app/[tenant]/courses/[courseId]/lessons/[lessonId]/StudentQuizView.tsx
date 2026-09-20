@@ -77,7 +77,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
   // Custom Professional Confirmation & Error Modals State (Replacing browser window.confirm & alert)
   const [confirmSubmitModalOpen, setConfirmSubmitModalOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -97,6 +97,7 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
 
   const fetchQuiz = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const res = await api.get(`/lessons/${lessonId}/quiz`);
       setQuiz(res.data.quiz);
@@ -107,8 +108,13 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
           setAnswers(res.data.lastResult.answers);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to load quiz", err);
+      if (err.response?.status === 403) {
+        setFetchError(err.response?.data?.error || "عذراً، يتطلب عرض الاختبار الاشتراك في هذا الدرس أو الكورس.");
+      } else if (err.response?.status !== 404) {
+        setFetchError(err.response?.data?.error || "تعذر تحميل الاختبار حالياً. يرجى إعادة المحاولة لاحقاً.");
+      }
     } finally {
       setLoading(false);
     }
@@ -220,6 +226,18 @@ export default function StudentQuizView({ lessonId, autoOpenModal = false, onMod
     return (
       <div className="p-6 rounded-2xl border border-border-ui bg-surface-hover/30 text-center animate-pulse">
         <p className="text-xs font-bold text-muted">جاري التحقق من وجود اختبار للدرس...</p>
+      </div>
+    );
+  }
+
+  if (fetchError) {
+    return (
+      <div className="p-8 text-center bg-surface border border-amber-500/25 rounded-3xl space-y-3">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20">
+          <AlertTriangle className="w-6 h-6" />
+        </div>
+        <h4 className="text-sm font-black text-foreground">{fetchError}</h4>
+        <p className="text-xs text-muted font-medium">إذا كنت مشتركاً في هذا الدرس، يرجى التأكد من تسجيل الدخول بحسابك المشترك.</p>
       </div>
     );
   }

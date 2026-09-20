@@ -63,15 +63,21 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       const isCourseFree = Number(lessonAccess.module?.course?.price) === 0;
       let hasActiveEnrollment = false;
       if (!lessonAccess.isFreePreview && !isCourseFree && courseId) {
-        const enrollment = await prisma.enrollment.findFirst({
-          where: { studentId: req.user.id, courseId, tenantId },
-          select: { status: true },
-        });
-        hasActiveEnrollment = enrollment?.status === "ACTIVE";
+        const [enrollment, lessonEnrollment] = await Promise.all([
+          prisma.enrollment.findFirst({
+            where: { studentId: req.user.id, courseId, tenantId, status: "ACTIVE" },
+            select: { id: true },
+          }),
+          prisma.lessonEnrollment.findFirst({
+            where: { studentId: req.user.id, lessonId, tenantId, status: "ACTIVE" },
+            select: { id: true },
+          }),
+        ]);
+        hasActiveEnrollment = Boolean(enrollment || lessonEnrollment);
       }
 
       if (!lessonAccess.isFreePreview && !isCourseFree && !hasActiveEnrollment) {
-        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لعرض الاختبار." });
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لعرض الاختبار." });
         return;
       }
     }
@@ -525,19 +531,33 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
     // enrolled in (free-preview lessons and free courses are open to all students).
     if (req.user?.role === "STUDENT") {
       const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0;
-      const isEnrolled =
-        quiz.lesson?.isFreePreview ||
-        isCourseFree ||
-        (await prisma.enrollment.findFirst({
-          where: {
-            studentId: userId,
-            courseId: quiz.lesson?.module?.courseId ?? "",
-            tenantId,
-          },
-          select: { status: true },
-        }));
-      if (!isEnrolled || (isEnrolled !== true && isEnrolled.status !== "ACTIVE")) {
-        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس لتقديم الاختبار." });
+      const courseId = quiz.lesson?.module?.courseId ?? "";
+      let isEnrolled = Boolean(quiz.lesson?.isFreePreview || isCourseFree);
+      if (!isEnrolled && courseId) {
+        const [enrollment, lessonEnrollment] = await Promise.all([
+          prisma.enrollment.findFirst({
+            where: {
+              studentId: userId,
+              courseId,
+              tenantId,
+              status: "ACTIVE",
+            },
+            select: { id: true },
+          }),
+          prisma.lessonEnrollment.findFirst({
+            where: {
+              studentId: userId,
+              lessonId: quiz.lessonId,
+              tenantId,
+              status: "ACTIVE",
+            },
+            select: { id: true },
+          }),
+        ]);
+        isEnrolled = Boolean(enrollment || lessonEnrollment);
+      }
+      if (!isEnrolled) {
+        res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتقديم الاختبار." });
         return;
       }
     }

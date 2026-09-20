@@ -512,7 +512,7 @@ export default function LessonViewerPage() {
         {/* Lesson Completion Status Bar & Actions */}
         {currentLessonId && (streamState === "AUTHORIZED" || streamState === "NO_VIDEO") && (
           <div className="px-4 md:px-8 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-ui/50 bg-surface/50">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {completedLessonIds.includes(currentLessonId) ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-2xs">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
@@ -523,6 +523,23 @@ export default function LessonViewerPage() {
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" strokeWidth="2"></circle><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6l4 2"></path></svg>
                   قيد المشاهدة والدراسة
                 </span>
+              )}
+
+              {/* Direct Quiz Callout Button if lesson has quiz */}
+              {allLessons.find((l: any) => l.id === currentLessonId)?.quiz && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const quizSection = document.getElementById("lesson-quiz-section");
+                    if (quizSection) quizSection.scrollIntoView({ behavior: "smooth" });
+                    const quizBtn = document.getElementById("tab-button-quiz");
+                    if (quizBtn) (quizBtn as HTMLButtonElement).click();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-all shadow-xs cursor-pointer animate-pulse"
+                >
+                  <FileQuestion className="w-3.5 h-3.5" />
+                  <span>اختبار الدرس متوفر (اضغط هنا للبدء)</span>
+                </button>
               )}
             </div>
 
@@ -612,9 +629,19 @@ export default function LessonViewerPage() {
                              <svg className="w-3.5 h-3.5 ms-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
                            )}
                          </div>
-                         <span className={`font-bold text-sm truncate transition-colors ${isActive ? 'text-primary-700 dark:text-primary-300' : isCompleted ? 'text-muted line-through opacity-70' : 'text-foreground'}`}>
-                           {lesson.title}
-                         </span>
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={`font-bold text-sm truncate transition-colors ${isActive ? 'text-primary-700 dark:text-primary-300' : isCompleted ? 'text-muted line-through opacity-70' : 'text-foreground'}`}>
+                                {lesson.title}
+                              </span>
+                              {lesson.quiz && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25 shrink-0 shadow-2xs">
+                                  <FileQuestion className="w-3 h-3" />
+                                  <span>اختبار</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
                        </Link>
 
                        {/* Toggle Completion Checkbox Button */}
