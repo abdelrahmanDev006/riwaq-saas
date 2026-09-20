@@ -495,7 +495,7 @@ export default function SuperAdminLayout({
                       </button>
                     </div>
                     <p className="text-xs text-muted text-center mt-1.5">
-                      الرمز الافتراضي: <span className="font-mono font-bold text-foreground bg-surface-hover px-1.5 py-0.5 rounded border border-border-ui">123456</span> (يمكنك تغييره من الإعدادات)
+                      أدخل رمز أمان الإدارة السري لتأكيد الهوية والمتابعة
                     </p>
                   </div>
 

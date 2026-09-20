@@ -320,9 +320,9 @@ export const updateSuperAdminPin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const { currentPassword, newPin } = req.body;
-    if (!currentPassword || !newPin) {
-      res.status(400).json({ error: "كلمة المرور الحالية ورمز الأمان الجديد مطلوبان." });
+    const { newPin } = req.body;
+    if (!newPin) {
+      res.status(400).json({ error: "رمز الأمان الجديد مطلوب." });
       return;
     }
 
@@ -336,14 +336,8 @@ export const updateSuperAdminPin = async (req: Request, res: Response, next: Nex
       where: { id: adminUser.id },
     });
 
-    if (!admin || !admin.passwordHash) {
+    if (!admin) {
       res.status(404).json({ error: "تعذر العثور على حساب المدير." });
-      return;
-    }
-
-    const isMatch = await bcrypt.compare(currentPassword, admin.passwordHash);
-    if (!isMatch) {
-      res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة." });
       return;
     }
 
@@ -374,7 +368,6 @@ export const getSuperAdminPinStatus = async (req: Request, res: Response, next: 
     });
     res.json({
       isCustomPinSet: Boolean(admin?.adminSecurityPinHash),
-      defaultPinHint: !admin?.adminSecurityPinHash ? "123456" : null,
     });
   } catch (error) {
     next(error);
