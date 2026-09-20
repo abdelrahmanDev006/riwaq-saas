@@ -27,6 +27,8 @@ import {
   hashRefreshToken,
   parseRefreshToken,
   signAccessToken,
+  signLoginChallenge,
+  verifyLoginChallenge,
 } from "../utils/authTokens";
 import { audit } from "../utils/audit";
 import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
@@ -156,11 +158,46 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       });
     }
 
-    // Privileged accounts must clear the email second factor before a session exists.
-    const twoFactorGate = await issueSuperAdminLoginChallenge(admin, "admin");
-    if (twoFactorGate) {
-      audit("AUTH_2FA_CODE_SENT", { req, actorId: admin.id, actorRole: admin.role }, { method: "email" });
-      res.json(twoFactorGate);
+    // Check if a PIN was passed directly in the login body
+    const providedPin = typeof req.body.pin === "string" ? req.body.pin.trim() : null;
+
+    if (!providedPin) {
+      // Issue challenge token and require PIN as step 2
+      const challengeToken = signLoginChallenge(admin.id, "admin");
+      res.json({
+        requiresPin: true,
+        challengeToken,
+        emailMasked: admin.email,
+        message: "يرجى إدخال رمز أمان الإدارة السري (Security PIN)",
+      });
+      return;
+    }
+
+    // Verify provided PIN directly
+    let isPinValid = false;
+    if (admin.adminSecurityPinHash) {
+      isPinValid = await bcrypt.compare(providedPin, admin.adminSecurityPinHash);
+    } else {
+      isPinValid = providedPin === (env.ADMIN_SECURITY_PIN || "123456");
+    }
+
+    if (!isPinValid) {
+      const newAttempts = (admin.loginFailedAttempts || 0) + 1;
+      const updateData: Record<string, unknown> = {
+        loginFailedAttempts: newAttempts,
+        lastLoginAttempt: new Date(),
+      };
+      if (newAttempts >= 10) {
+        updateData.loginLockedUntil = new Date(Date.now() + 30 * 60 * 1000);
+      }
+      await prisma.user.update({ where: { id: admin.id }, data: updateData });
+
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+        success: false,
+        reason: "invalid_security_pin",
+        attempts: newAttempts,
+      });
+      res.status(401).json({ error: "رمز أمان الإدارة السري (Security PIN) غير صحيح." });
       return;
     }
 
@@ -168,7 +205,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     setAdminAuthCookie(res, accessToken);
     setAdminRefreshCookie(res, refreshToken);
 
-    audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, { success: true });
+    audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, { success: true, method: "security_pin" });
 
     res.json({
       message: "تم تسجيل الدخول كمدير للنظام بنجاح",
@@ -180,6 +217,164 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
         name: `${admin.firstName || ""} ${admin.lastName || ""}`.trim() || "مدير النظام",
         role: admin.role,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifySuperAdminPin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { challengeToken, pin } = req.body;
+    if (!challengeToken || typeof challengeToken !== "string" || !pin || typeof pin !== "string") {
+      res.status(400).json({ error: "رمز التحقق ورمز أمان الإدارة مطلوبان." });
+      return;
+    }
+
+    const payload = verifyLoginChallenge(challengeToken);
+    if (!payload || payload.audience !== "admin") {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
+      return;
+    }
+
+    const admin = await prisma.user.findUnique({
+      where: { id: payload.userId },
+    });
+
+    if (!admin || admin.role !== "SUPER_ADMIN" || admin.isSuspended) {
+      res.status(403).json({ error: "غير مصرح لك بالوصول." });
+      return;
+    }
+
+    if (admin.loginLockedUntil && admin.loginLockedUntil > new Date()) {
+      const remainingMs = admin.loginLockedUntil.getTime() - Date.now();
+      const remainingMin = Math.ceil(remainingMs / 60_000);
+      res.status(429).json({
+        error: `تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة. يرجى المحاولة بعد ${remainingMin} دقيقة.`,
+      });
+      return;
+    }
+
+    const cleanPin = pin.trim();
+    let isPinValid = false;
+    if (admin.adminSecurityPinHash) {
+      isPinValid = await bcrypt.compare(cleanPin, admin.adminSecurityPinHash);
+    } else {
+      isPinValid = cleanPin === (env.ADMIN_SECURITY_PIN || "123456");
+    }
+
+    if (!isPinValid) {
+      const newAttempts = (admin.loginFailedAttempts || 0) + 1;
+      const updateData: Record<string, unknown> = {
+        loginFailedAttempts: newAttempts,
+        lastLoginAttempt: new Date(),
+      };
+      if (newAttempts >= 10) {
+        updateData.loginLockedUntil = new Date(Date.now() + 30 * 60 * 1000);
+      }
+      await prisma.user.update({ where: { id: admin.id }, data: updateData });
+
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+        success: false,
+        reason: "invalid_security_pin",
+        attempts: newAttempts,
+      });
+      res.status(401).json({ error: "رمز أمان الإدارة السري (Security PIN) غير صحيح." });
+      return;
+    }
+
+    if (admin.loginFailedAttempts > 0 || admin.loginLockedUntil) {
+      await prisma.user.update({
+        where: { id: admin.id },
+        data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+      });
+    }
+
+    const { accessToken, refreshToken } = await createSession(admin);
+    setAdminAuthCookie(res, accessToken);
+    setAdminRefreshCookie(res, refreshToken);
+
+    audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, { success: true, method: "security_pin" });
+
+    res.json({
+      message: "تم تسجيل الدخول كمدير للنظام بنجاح",
+      token: accessToken,
+      refreshToken,
+      user: {
+        id: admin.id,
+        email: admin.email,
+        name: `${admin.firstName || ""} ${admin.lastName || ""}`.trim() || "مدير النظام",
+        role: admin.role,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateSuperAdminPin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const adminUser = req.user;
+    if (!adminUser || adminUser.role !== "SUPER_ADMIN") {
+      res.status(403).json({ error: "غير مصرح لك بتعديل رمز الأمان." });
+      return;
+    }
+
+    const { currentPassword, newPin } = req.body;
+    if (!currentPassword || !newPin) {
+      res.status(400).json({ error: "كلمة المرور الحالية ورمز الأمان الجديد مطلوبان." });
+      return;
+    }
+
+    const cleanPin = String(newPin).trim();
+    if (cleanPin.length < 4 || cleanPin.length > 32) {
+      res.status(400).json({ error: "رمز الأمان يجب أن يتكون من 4 إلى 32 خانة." });
+      return;
+    }
+
+    const admin = await prisma.user.findUnique({
+      where: { id: adminUser.id },
+    });
+
+    if (!admin || !admin.passwordHash) {
+      res.status(404).json({ error: "تعذر العثور على حساب المدير." });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, admin.passwordHash);
+    if (!isMatch) {
+      res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة." });
+      return;
+    }
+
+    const newPinHash = await bcrypt.hash(cleanPin, BCRYPT_ROUNDS);
+    await prisma.user.update({
+      where: { id: admin.id },
+      data: { adminSecurityPinHash: newPinHash },
+    });
+
+    audit("ADMIN_PIN_UPDATED", { req, actorId: admin.id, actorRole: admin.role }, { success: true });
+
+    res.json({ message: "تم تحديث رمز أمان الإدارة السري بنجاح." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSuperAdminPinStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const adminUser = req.user;
+    if (!adminUser || adminUser.role !== "SUPER_ADMIN") {
+      res.status(403).json({ error: "غير مصرح." });
+      return;
+    }
+    const admin = await prisma.user.findUnique({
+      where: { id: adminUser.id },
+      select: { adminSecurityPinHash: true },
+    });
+    res.json({
+      isCustomPinSet: Boolean(admin?.adminSecurityPinHash),
+      defaultPinHint: !admin?.adminSecurityPinHash ? "123456" : null,
     });
   } catch (error) {
     next(error);

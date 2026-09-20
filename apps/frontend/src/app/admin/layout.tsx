@@ -43,21 +43,13 @@ export default function SuperAdminLayout({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberEmail, setRememberEmail] = useState(true);
-  const [isBackupCodeMode, setIsBackupCodeMode] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [loginStep, setLoginStep] = useState<"credentials" | "verify" | "codes">("credentials");
+  const [loginStep, setLoginStep] = useState<"credentials" | "pin">("credentials");
   const [challengeToken, setChallengeToken] = useState("");
-  const [twoFactorCode, setTwoFactorCode] = useState("");
-  const [maskedEmail, setMaskedEmail] = useState("");
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const [resending, setResending] = useState(false);
-  const [backupCodes, setBackupCodes] = useState<string[]>([]);
-  const [pendingUser, setPendingUser] = useState<any>(null);
-  const [pendingToken, setPendingToken] = useState<string>("");
-  const [pendingRefreshToken, setPendingRefreshToken] = useState<string>("");
-  const [copied, setCopied] = useState("");
+  const [securityPin, setSecurityPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
   const [pendingSubscriptions, setPendingSubscriptions] = useState(0);
   const [openTickets, setOpenTickets] = useState(0);
 
@@ -92,12 +84,6 @@ export default function SuperAdminLayout({
     }, 45000);
     return () => clearInterval(interval);
   }, [user]);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setTimeout(() => setResendCooldown((seconds) => (seconds > 0 ? seconds - 1 : 0)), 1000);
-    return () => clearTimeout(timer);
-  }, [resendCooldown]);
 
   const checkAuth = async () => {
     try {
@@ -149,13 +135,11 @@ export default function SuperAdminLayout({
 
       const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
 
-      if (res.data.requires2FA) {
+      if (res.data.requiresPin) {
         setChallengeToken(res.data.challengeToken);
-        setMaskedEmail(res.data.emailMasked || "");
-        setResendCooldown(res.data.cooldownSeconds ?? 60);
-        setTwoFactorCode("");
-        setIsBackupCodeMode(false);
-        setLoginStep("verify");
+        setSecurityPin("");
+        setShowPin(false);
+        setLoginStep("pin");
         return;
       }
 
@@ -175,73 +159,18 @@ export default function SuperAdminLayout({
     }
   };
 
-  const resetLoginFlow = () => {
-    setLoginStep("credentials");
-    setChallengeToken("");
-    setTwoFactorCode("");
-    setIsBackupCodeMode(false);
-    setMaskedEmail("");
-    setResendCooldown(0);
-    setResending(false);
-    setBackupCodes([]);
-    setPendingUser(null);
-    setLoginError("");
-    setCopied("");
-  };
-
-  const copyLoginText = async (value: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(label);
-      setTimeout(() => setCopied(""), 2500);
-    } catch {
-      setLoginError("تعذر النسخ تلقائياً. انسخ النص يدوياً.");
-    }
-  };
-
-  const downloadBackupCodes = () => {
-    const lines = [
-      "==================================================",
-      "منصة رواق للتعليم الإلكتروني - أكواد الطوارئ الاحتياطية",
-      "==================================================",
-      `الحساب: ${pendingUser?.email || email}`,
-      `تاريخ الإصدار: ${new Date().toLocaleString("ar-EG")}`,
-      "",
-      "الأكواد الاحتياطية (كل كود يُستخدم لمرة واحدة فقط):",
-      ...backupCodes.map((c, i) => `[${i + 1}] ${c}`),
-      "",
-      "تنبيه: احتفظ بهذا الملف في مكان آمن ومشفر للرجوع إليه عند تعذر استلام رسائل البريد الإلكتروني.",
-      "==================================================",
-    ];
-    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `riwaq-admin-backup-codes.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleVerifyCode = async (e?: React.FormEvent, overrideCode?: string) => {
+  const handleVerifyPin = async (e?: React.FormEvent, overridePin?: string) => {
     if (e) e.preventDefault();
-    const code = (overrideCode ?? twoFactorCode).trim();
-    if (!code) return;
+    const pin = (overridePin ?? securityPin).trim();
+    if (!pin) {
+      setLoginError("يرجى إدخال رمز أمان الإدارة السري.");
+      return;
+    }
 
     setLoggingIn(true);
     setLoginError("");
     try {
-      const res = await api.post("/auth/2fa/verify", { challengeToken, code });
-
-      if (res.data.backupCodes?.length) {
-        setPendingUser(res.data.user);
-        if (res.data.token) setPendingToken(res.data.token);
-        if (res.data.refreshToken) setPendingRefreshToken(res.data.refreshToken);
-        setBackupCodes(res.data.backupCodes);
-        setLoginStep("codes");
-        return;
-      }
+      const res = await api.post("/admin/verify-pin", { challengeToken, pin });
 
       if (res.data.token) {
         localStorage.setItem("riwaq_admin_token", res.data.token);
@@ -253,65 +182,25 @@ export default function SuperAdminLayout({
       setUser(res.data.user);
       window.location.reload();
     } catch (err: any) {
-      setLoginError(err.response?.data?.error || "كود التحقق غير صحيح أو منتهي الصلاحية.");
+      setLoginError(err.response?.data?.error || "رمز أمان الإدارة السري غير صحيح.");
     } finally {
       setLoggingIn(false);
     }
   };
 
-  const handleCodeChange = (val: string) => {
-    if (isBackupCodeMode) {
-      setTwoFactorCode(val.trim().toUpperCase());
-      return;
-    }
-    const clean = val.replace(/\D/g, "").slice(0, 6);
-    setTwoFactorCode(clean);
-    if (clean.length === 6 && !loggingIn) {
-      handleVerifyCode(undefined, clean);
+  const handlePinChange = (val: string) => {
+    setSecurityPin(val);
+    if (val.trim().length === 6 && !loggingIn) {
+      handleVerifyPin(undefined, val.trim());
     }
   };
 
-  const handleCodePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").trim();
-    if (isBackupCodeMode) {
-      setTwoFactorCode(pasted.toUpperCase());
-    } else {
-      const clean = pasted.replace(/\D/g, "").slice(0, 6);
-      setTwoFactorCode(clean);
-      if (clean.length === 6 && !loggingIn) {
-        handleVerifyCode(undefined, clean);
-      }
-    }
-  };
-
-  const handleResendCode = async () => {
-    if (!challengeToken || resendCooldown > 0) return;
-    setResending(true);
+  const resetLoginFlow = () => {
+    setLoginStep("credentials");
+    setChallengeToken("");
+    setSecurityPin("");
+    setShowPin(false);
     setLoginError("");
-    try {
-      const res = await api.post("/auth/2fa/resend", { challengeToken });
-      setMaskedEmail(res.data.emailMasked || maskedEmail);
-      setResendCooldown(res.data.cooldownSeconds ?? 60);
-      setTwoFactorCode("");
-    } catch (err: any) {
-      if (err.response?.status === 429 && err.response?.data?.retryAfterSeconds) {
-        setResendCooldown(err.response.data.retryAfterSeconds);
-        setLoginError(err.response?.data?.error || "");
-      } else {
-        setLoginError(err.response?.data?.error || "تعذر إرسال الكود. حاول مرة أخرى.");
-      }
-    } finally {
-      setResending(false);
-    }
-  };
-
-  const finishTwoFactorLogin = () => {
-    if (!pendingUser) return;
-    if (pendingToken) localStorage.setItem("riwaq_admin_token", pendingToken);
-    if (pendingRefreshToken) localStorage.setItem("riwaq_admin_refresh_token", pendingRefreshToken);
-    localStorage.setItem("riwaq_user", JSON.stringify(pendingUser));
-    window.location.reload();
   };
 
   const handleLogout = () => {
@@ -411,26 +300,20 @@ export default function SuperAdminLayout({
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 shadow-lg shadow-primary-600/20 flex items-center justify-center mx-auto text-white">
                   {loginStep === "credentials" ? (
                     <KeyRound className="w-7 h-7" />
-                  ) : loginStep === "verify" ? (
-                    <Mail className="w-7 h-7" />
                   ) : (
-                    <Shield className="w-7 h-7" />
+                    <ShieldCheck className="w-7 h-7" />
                   )}
                 </div>
                 <div>
                   <h1 className="text-2xl font-black tracking-tight text-foreground">
                     {loginStep === "credentials"
                       ? "بوابة الإدارة العليا"
-                      : loginStep === "verify"
-                      ? "تأكيد الدخول بكود البريد"
-                      : "احفظ أكواد الاسترداد"}
+                      : "رمز أمان الإدارة السري"}
                   </h1>
                   <p className="mt-1 text-xs text-muted font-medium">
                     {loginStep === "credentials"
                       ? "يرجى تسجيل الدخول للوصول إلى لوحة التحكم السيادية"
-                      : loginStep === "verify"
-                      ? "أرسلنا رمز تحقق مكوّن من 6 أرقام إلى بريدك الإلكتروني"
-                      : "هذه الأكواد تظهر لمرة واحدة فقط لاستخدامها عند انقطاع البريد"}
+                      : "أدخل رمز الأمان (Security PIN) الخاص بإدارة المنصة للمتابعة"}
                   </p>
                 </div>
               </div>
@@ -512,94 +395,64 @@ export default function SuperAdminLayout({
                 </form>
               )}
 
-              {loginStep === "verify" && (
-                <form onSubmit={handleVerifyCode} className="space-y-4">
+              {loginStep === "pin" && (
+                <form onSubmit={handleVerifyPin} className="space-y-4">
                   <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center">
-                    {isBackupCodeMode ? (
-                      <>
-                        <span>أدخل أحد أكواد الطوارئ الاحتياطية</span>
-                        <span className="block font-mono font-black mt-1 text-foreground" dir="ltr">
-                          {maskedEmail || email}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span>تم إرسال كود مكوّن من 6 أرقام إلى:</span>
-                        <span className="block font-mono font-black mt-1 text-foreground" dir="ltr">
-                          {maskedEmail || "بريدك الإلكتروني"}
-                        </span>
-                      </>
-                    )}
+                    تم التحقق من بيانات الدخول بنجاح.
+                    <span className="block font-medium text-foreground mt-0.5">
+                      أدخل رمز أمان الإدارة السري (Security PIN) للمتابعة
+                    </span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between ms-1">
-                      <label className="block text-xs font-black text-foreground/80">
-                        {isBackupCodeMode ? "كود الطوارئ الاحتياطي" : "كود التحقق (6 أرقام)"}
-                      </label>
+                    <label className="block text-xs font-black text-foreground/80 ms-1">
+                      رمز أمان الإدارة السري (PIN)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPin ? "text" : "password"}
+                        value={securityPin}
+                        onChange={(e) => handlePinChange(e.target.value)}
+                        required
+                        autoFocus
+                        placeholder="••••••"
+                        className="w-full font-mono text-center text-2xl tracking-[0.4em] py-3.5 ps-4 pe-11 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all"
+                        dir="ltr"
+                      />
                       <button
                         type="button"
-                        onClick={() => {
-                          setIsBackupCodeMode(!isBackupCodeMode);
-                          setTwoFactorCode("");
-                          setLoginError("");
-                        }}
-                        className="text-xs text-primary-600 dark:text-primary-400 hover:underline font-bold"
+                        onClick={() => setShowPin(!showPin)}
+                        className="absolute end-3.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-foreground transition-colors"
+                        tabIndex={-1}
+                        title={showPin ? "إخفاء الرمز" : "إظهار الرمز"}
                       >
-                        {isBackupCodeMode ? "التبديل لرمز البريد" : "استخدام كود طوارئ"}
+                        {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <input
-                      type="text"
-                      value={twoFactorCode}
-                      onChange={(e) => handleCodeChange(e.target.value)}
-                      onPaste={handleCodePaste}
-                      required
-                      autoFocus
-                      autoComplete={isBackupCodeMode ? "off" : "one-time-code"}
-                      placeholder={isBackupCodeMode ? "XXXXXXXX" : "000000"}
-                      className="w-full font-mono text-center text-xl tracking-[0.3em] py-3.5 px-4 rounded-2xl bg-surface-hover/60 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all uppercase"
-                      dir="ltr"
-                    />
                     <p className="text-[11px] text-muted text-center mt-1">
-                      {isBackupCodeMode
-                        ? "أدخل أحد الأكواد الاحتياطية التي تم حفظها عند تفعيل 2FA"
-                        : "سيتم التحقق وتسجيل الدخول تلقائياً فور إدخال الـ 6 أرقام"}
+                      الرمز الافتراضي: 123456 (يمكنك تغييره في أي وقت من الإعدادات)
                     </p>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={loggingIn || !twoFactorCode.trim()}
+                    disabled={loggingIn || !securityPin.trim()}
                     className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-black text-xs shadow-lg shadow-primary-500/25 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {loggingIn ? (
                       <>
                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>جاري التحقق...</span>
+                        <span>جاري التحقق والدخول...</span>
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>تحقق ودخول</span>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>دخول لوحة التحكم</span>
                       </>
                     )}
                   </button>
 
-                  <div className="flex items-center justify-between pt-2">
-                    {!isBackupCodeMode ? (
-                      <button
-                        type="button"
-                        onClick={handleResendCode}
-                        disabled={resending || resendCooldown > 0}
-                        className="inline-flex items-center gap-1.5 text-xs font-black text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-50 disabled:no-underline"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`} />
-                        {resendCooldown > 0 ? `إعادة الإرسال بعد ${resendCooldown} ث` : "إرسال كود جديد"}
-                      </button>
-                    ) : (
-                      <span />
-                    )}
+                  <div className="flex items-center justify-center pt-2">
                     <button
                       type="button"
                       onClick={resetLoginFlow}
@@ -611,64 +464,14 @@ export default function SuperAdminLayout({
                 </form>
               )}
 
-              {loginStep === "codes" && (
-                <div className="space-y-4">
-                  <div className="p-4 bg-amber-500/10 border border-amber-500/25 rounded-2xl text-amber-700 dark:text-amber-400 font-bold text-xs leading-relaxed">
-                    يرجى نسخ هذه الأكواد وحفظها بمكان آمن. كل كود يُستخدم لمرة واحدة فقط في حالة تعذر استلام رسائل البريد.
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {backupCodes.map((backupCode) => (
-                      <code
-                        key={backupCode}
-                        className="text-center font-mono font-black text-sm bg-surface-hover border border-border-ui rounded-xl py-2.5 tracking-wider text-foreground select-all"
-                        dir="ltr"
-                      >
-                        {backupCode}
-                      </code>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => copyLoginText(backupCodes.join("\n"), "codes")}
-                      className="py-2.5 px-3 rounded-2xl text-xs font-black border border-border-ui bg-surface hover:bg-surface-hover transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>{copied === "codes" ? "تم نسخ الأكواد!" : "نسخ الأكواد"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={downloadBackupCodes}
-                      className="py-2.5 px-3 rounded-2xl text-xs font-black border border-border-ui bg-surface hover:bg-surface-hover transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>تحميل ملف (.txt)</span>
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={finishTwoFactorLogin}
-                    className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-black text-xs shadow-lg shadow-primary-500/25 transition-all active:scale-95"
-                  >
-                    لقد حفظتها — الدخول إلى اللوحة
-                  </button>
-                </div>
-              )}
-
               <div className="mt-6 pt-5 border-t border-border-ui/60 flex flex-col items-center gap-3">
-                {loginStep === "credentials" && (
-                  <Link
-                    href="/"
-                    className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground font-bold transition-colors"
-                  >
-                    <ArrowRight className="w-3.5 h-3.5" />
-                    <span>العودة إلى الصفحة الرئيسية</span>
-                  </Link>
-                )}
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground font-bold transition-colors"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>العودة إلى الصفحة الرئيسية</span>
+                </Link>
               </div>
             </div>
           </div>

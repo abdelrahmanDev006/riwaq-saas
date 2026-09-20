@@ -184,6 +184,9 @@ model User {
   loginOtpLastSentAt   DateTime?
   loginOtpBackupCodes  String[]  @default([])
 
+  // Super Admin dedicated Security PIN (hashed with bcrypt)
+  adminSecurityPinHash String?
+
   // Tenant Isolation (Nullable strictly for platform SUPER_ADMIN only)
   tenantId     String?
   tenant       Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)

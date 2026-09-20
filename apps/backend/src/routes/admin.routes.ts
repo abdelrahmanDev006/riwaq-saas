@@ -23,6 +23,9 @@ import {
   getSuperAdminProfile,
   updateSuperAdminProfile,
   updateSuperAdminPassword,
+  verifySuperAdminPin,
+  updateSuperAdminPin,
+  getSuperAdminPinStatus,
 } from "../controllers/admin.controller";
 import { generateBackupCodesForSession, getTwoFactorStatus } from "../controllers/twoFactor.controller";
 import { authenticateJWT } from "../middlewares/auth.middleware";
@@ -30,8 +33,9 @@ import { authRateLimiter, refreshRateLimiter, strictApiRateLimiter } from "../mi
 
 const router = Router();
 
-// Public Super Admin Login endpoint
+// Public Super Admin Login endpoints
 router.post("/login", authRateLimiter, loginSuperAdmin);
+router.post("/verify-pin", authRateLimiter, verifySuperAdminPin);
 router.post("/refresh", refreshRateLimiter, refreshAdminAccessToken);
 
 // NOTE: admin logout lives below the global super-admin middleware and is protected
@@ -42,6 +46,9 @@ router.use(authenticateJWT);
 router.use(enforceSuperAdmin);
 
 router.post("/logout", logoutSuperAdmin);
+
+router.get("/pin/status", getSuperAdminPinStatus);
+router.put("/pin", strictApiRateLimiter, updateSuperAdminPin);
 
 router.get("/2fa/status", getTwoFactorStatus);
 router.post("/2fa/backup-codes", strictApiRateLimiter, generateBackupCodesForSession);
