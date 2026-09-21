@@ -4,10 +4,17 @@
 const CACHE_NAME = 'riwaq-cache-v2';
 const STATIC_ASSETS = [
   '/manifest.webmanifest',
+  '/manifest.json',
   '/favicon.ico',
   '/icon-192.png',
   '/icon-512.png',
-  '/apple-touch-icon.png'
+  '/icon-maskable-192.png',
+  '/icon-maskable-512.png',
+  '/apple-touch-icon.png',
+  '/brand/riwaq-wordmark-inverse.svg',
+  '/brand/riwaq-wordmark.svg',
+  '/logo.png',
+  '/logo.jpg'
 ];
 
 self.addEventListener('install', (event) => {

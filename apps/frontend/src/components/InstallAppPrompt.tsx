@@ -7,6 +7,7 @@ export default function InstallAppPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showPrompt, setShowPrompt] = useState<boolean>(false);
   const [isIOS, setIsIOS] = useState<boolean>(false);
+  const [isDesktop, setIsDesktop] = useState<boolean>(false);
   const [showIOSGuide, setShowIOSGuide] = useState<boolean>(false);
 
   useEffect(() => {
@@ -23,10 +24,12 @@ export default function InstallAppPrompt() {
       if (daysPassed < 5) return;
     }
 
-    // Detect iOS
+    // Detect device type
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
+    const isMobileDevice = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(userAgent);
     setIsIOS(isIosDevice);
+    setIsDesktop(!isMobileDevice);
 
     // Handle beforeinstallprompt for Android / Desktop Chrome
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -83,22 +86,27 @@ export default function InstallAppPrompt() {
       <aside aria-label="تثبيت التطبيق" className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 animate-in slide-in-from-bottom-6 duration-300">
         <div className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-xl border border-primary-500/30 rounded-2xl p-4 shadow-2xl shadow-primary-950/40 text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-primary-600 to-teal-400 p-0.5 shadow-lg flex-shrink-0 overflow-hidden">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-primary-600 to-primary-700 p-1.5 shadow-lg flex-shrink-0 flex items-center justify-center overflow-hidden border border-white/10">
               <img
-                src="/logo.jpg"
-                alt="لوجو منصة رِواق"
-                className="w-full h-full object-cover rounded-[10px]"
+                src="/icon-192.png"
+                alt="شعار منصة رِواق"
+                className="w-full h-full object-contain rounded-lg"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = "/brand/riwaq-wordmark-inverse.svg";
+                }}
               />
             </div>
             <div>
               <h4 className="font-bold text-sm text-white flex items-center gap-1.5">
-                تطبيق رِواق على هاتفك
+                {isDesktop ? "تثبيت تطبيق رِواق على جهازك" : "تطبيق رِواق على هاتفك"}
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary-500/20 text-primary-300 font-bold border border-primary-500/30">
-                  تثبيت سريع
+                  {isDesktop ? "سطح المكتب" : "تثبيت سريع"}
                 </span>
               </h4>
               <p className="text-xs text-slate-300 mt-0.5 line-clamp-1">
-                تصفح الكورسات والمحاضرات بسرعة وسلاسة
+                {isDesktop
+                  ? "تصفح الكورسات والمحاضرات بسرعة كبرنامج مستقل"
+                  : "تصفح الكورسات والمحاضرات بسرعة وسلاسة"}
               </p>
             </div>
           </div>

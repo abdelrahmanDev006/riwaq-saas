@@ -34,9 +34,12 @@ export default function middleware(req: NextRequest) {
     url.pathname === "/robots.txt" ||
     url.pathname === "/sitemap.xml" ||
     url.pathname === "/manifest.webmanifest" ||
+    url.pathname === "/manifest.json" ||
     url.pathname === "/favicon.ico" ||
     url.pathname.startsWith("/icon") ||
-    url.pathname.startsWith("/apple-")
+    url.pathname.startsWith("/apple-") ||
+    url.pathname === "/logo.jpg" ||
+    url.pathname === "/logo.png"
   ) {
     return NextResponse.next();
   }

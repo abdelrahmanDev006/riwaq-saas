@@ -57,6 +57,16 @@ function icon(size) {
   return svg(size, size, placed(mark, royalBlue, x, y, scale));
 }
 
+function appTileIcon(size, { background = royalBlue, foreground = white, paddingRatio = 0.72 } = {}) {
+  const targetWidth = size * paddingRatio;
+  const scale = targetWidth / (mark.bounds.maxX - mark.bounds.minX);
+  const markHeight = (mark.bounds.maxY - mark.bounds.minY) * scale;
+  const x = (size - targetWidth) / 2;
+  const y = (size - markHeight) / 2;
+  const bg = `<rect width="${size}" height="${size}" fill="${background}"/>`;
+  return svg(size, size, `${bg}${placed(mark, foreground, x, y, scale)}`);
+}
+
 async function write(relativePath, content) {
   await fs.writeFile(path.join(root, relativePath), content);
 }
@@ -70,15 +80,12 @@ for (const [name, fill] of [
   await write(`public/brand/${name}.svg`, wordmark(fill));
 }
 
-const iconFiles = new Map([
+const transparentIconFiles = new Map([
   [48, ["public/icon.png", "src/app/icon.png"]],
   [96, ["public/icon-96.png"]],
-  [180, ["public/apple-touch-icon.png", "src/app/apple-icon.png"]],
-  [192, ["public/icon-192.png"]],
-  [512, ["public/icon-512.png"]],
 ]);
 
-for (const [size, files] of iconFiles) {
+for (const [size, files] of transparentIconFiles) {
   const png = await sharp(Buffer.from(icon(size))).png().toBuffer();
   for (const file of files) await write(file, png);
   if (size === 48) {
@@ -88,6 +95,30 @@ for (const [size, files] of iconFiles) {
     await write("src/app/favicon.ico", ico);
   }
 }
+
+// App icons with solid brand background for Desktop PWA / Taskbar / Apple Touch
+const appIconFiles = new Map([
+  [180, ["public/apple-touch-icon.png", "src/app/apple-icon.png"]],
+  [192, ["public/icon-192.png"]],
+  [512, ["public/icon-512.png"]],
+]);
+
+for (const [size, files] of appIconFiles) {
+  const png = await sharp(Buffer.from(appTileIcon(size, { paddingRatio: 0.72 }))).png().toBuffer();
+  for (const file of files) await write(file, png);
+}
+
+// Maskable icons for Android and modern PWA desktop launchers (safe zone ratio 0.65)
+const maskable192 = await sharp(Buffer.from(appTileIcon(192, { paddingRatio: 0.65 }))).png().toBuffer();
+await write("public/icon-maskable-192.png", maskable192);
+const maskable512 = await sharp(Buffer.from(appTileIcon(512, { paddingRatio: 0.65 }))).png().toBuffer();
+await write("public/icon-maskable-512.png", maskable512);
+
+// Dedicated logo.png and logo.jpg to ensure no legacy or prompt reference ever 404s
+const logoPng = await sharp(Buffer.from(appTileIcon(512, { paddingRatio: 0.72 }))).png().toBuffer();
+await write("public/logo.png", logoPng);
+const logoJpg = await sharp(logoPng).jpeg({ quality: 95 }).toBuffer();
+await write("public/logo.jpg", logoJpg);
 
 // Only the wordmark uses KacstQurn; supporting copy follows the Cairo UI identity.
 const proposition = outline(tagline, cairoFont);
