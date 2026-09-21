@@ -19,6 +19,7 @@ export interface SubscriptionLifecycle {
 
 export const GRACE_PERIOD_DAYS = 3;
 export const WARNING_ALERT_DAYS = 7;
+export const TRIAL_DURATION_DAYS = 7;
 
 /**
  * Calculates the exact subscription lifecycle state for a given TenantSubscription.
@@ -29,48 +30,64 @@ export function calculateSubscriptionLifecycle(
     status: SubscriptionStatus;
     trialEndsAt?: Date | null;
     currentPeriodEnd?: Date | null;
-  } | null
+  } | null,
+  tenantCreatedAt?: Date | null
 ): SubscriptionLifecycle {
-  if (!sub) {
-    return {
-      phase: "ACTIVE",
-      plan: SubscriptionPlan.FREE,
-      status: SubscriptionStatus.ACTIVE,
-      daysRemaining: 9999,
-      graceDaysRemaining: 0,
-      isExpiringSoon: false,
-      isGracePeriod: false,
-      isExpired: false,
-      isFrozen: false,
-      endDate: null,
-      graceEndDate: null,
-      message: null,
-    };
-  }
+  const now = new Date();
 
-  // Pure free plan that is not a trial never expires
-  if (sub.plan === SubscriptionPlan.FREE && sub.status !== SubscriptionStatus.TRIAL) {
+  // 1. If subscription is explicitly marked as EXPIRED or CANCELLED in DB
+  if (sub && (sub.status === SubscriptionStatus.EXPIRED || sub.status === SubscriptionStatus.CANCELLED)) {
+    const rawEnd = sub.currentPeriodEnd || sub.trialEndsAt || null;
+    const endDate = rawEnd ? new Date(rawEnd) : null;
+    const graceEndDate = endDate ? new Date(endDate.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000) : null;
+
     return {
-      phase: "ACTIVE",
+      phase: "EXPIRED",
       plan: sub.plan,
       status: sub.status,
-      daysRemaining: 9999,
+      daysRemaining: 0,
       graceDaysRemaining: 0,
       isExpiringSoon: false,
       isGracePeriod: false,
-      isExpired: false,
-      isFrozen: false,
-      endDate: null,
-      graceEndDate: null,
-      message: null,
+      isExpired: true,
+      isFrozen: true,
+      endDate,
+      graceEndDate,
+      message: sub.status === SubscriptionStatus.CANCELLED
+        ? "تم إلغاء الاشتراك وتجميد خدمات الأكاديمية مؤقتاً."
+        : "انتهى اشتراك باقتك وانقضت مهلة السماح. تم تجميد خدمات الأكاديمية مؤقتاً حتى يتم تجديد الاشتراك.",
     };
   }
 
-  const rawEndDate = sub.status === SubscriptionStatus.TRIAL
+  // 2. Determine end date
+  let rawEndDate = sub?.status === SubscriptionStatus.TRIAL
     ? (sub.trialEndsAt || sub.currentPeriodEnd)
-    : (sub.currentPeriodEnd || sub.trialEndsAt);
+    : (sub?.currentPeriodEnd || sub?.trialEndsAt);
+
+  // Fallback if rawEndDate is missing but we know when tenant was created
+  if (!rawEndDate && tenantCreatedAt) {
+    rawEndDate = new Date(new Date(tenantCreatedAt).getTime() + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000);
+  }
 
   if (!rawEndDate) {
+    // If no date can be found and no subscription exists
+    if (!sub) {
+      return {
+        phase: "EXPIRED",
+        plan: SubscriptionPlan.FREE,
+        status: SubscriptionStatus.EXPIRED,
+        daysRemaining: 0,
+        graceDaysRemaining: 0,
+        isExpiringSoon: false,
+        isGracePeriod: false,
+        isExpired: true,
+        isFrozen: true,
+        endDate: null,
+        graceEndDate: null,
+        message: "لا يوجد اشتراك نشط لهذه الأكاديمية. يرجى تفعيل الباقة للاستمرار.",
+      };
+    }
+
     return {
       phase: "ACTIVE",
       plan: sub.plan,
@@ -89,35 +106,19 @@ export function calculateSubscriptionLifecycle(
 
   const endDate = new Date(rawEndDate);
   const graceEndDate = new Date(endDate.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
-  const now = new Date();
 
   const diffMs = endDate.getTime() - now.getTime();
   const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
-  // If manually cancelled or already expired past grace
-  if (sub.status === SubscriptionStatus.CANCELLED) {
-    return {
-      phase: "EXPIRED",
-      plan: sub.plan,
-      status: sub.status,
-      daysRemaining: 0,
-      graceDaysRemaining: 0,
-      isExpiringSoon: false,
-      isGracePeriod: false,
-      isExpired: true,
-      isFrozen: true,
-      endDate,
-      graceEndDate,
-      message: "تم إلغاء الاشتراك وتجميد خدمات الأكاديمية.",
-    };
-  }
+  const plan = sub?.plan || SubscriptionPlan.FREE;
+  const status = sub?.status || SubscriptionStatus.TRIAL;
 
   // Normal active period > 7 days remaining
   if (diffDays > WARNING_ALERT_DAYS) {
     return {
       phase: "ACTIVE",
-      plan: sub.plan,
-      status: sub.status,
+      plan,
+      status,
       daysRemaining: diffDays,
       graceDaysRemaining: 0,
       isExpiringSoon: false,
@@ -134,8 +135,8 @@ export function calculateSubscriptionLifecycle(
   if (diffDays > 0) {
     return {
       phase: "EXPIRING_SOON",
-      plan: sub.plan,
-      status: sub.status,
+      plan,
+      status,
       daysRemaining: diffDays,
       graceDaysRemaining: 0,
       isExpiringSoon: true,
@@ -154,8 +155,8 @@ export function calculateSubscriptionLifecycle(
     const graceDaysRemaining = Math.max(1, Math.ceil(graceDiffMs / (1000 * 60 * 60 * 24)));
     return {
       phase: "GRACE_PERIOD",
-      plan: sub.plan,
-      status: sub.status,
+      plan,
+      status,
       daysRemaining: diffDays,
       graceDaysRemaining,
       isExpiringSoon: false,
@@ -171,7 +172,7 @@ export function calculateSubscriptionLifecycle(
   // Expired and past grace period -> Frozen!
   return {
     phase: "EXPIRED",
-    plan: sub.plan,
+    plan,
     status: SubscriptionStatus.EXPIRED,
     daysRemaining: diffDays,
     graceDaysRemaining: 0,
@@ -189,9 +190,56 @@ export function calculateSubscriptionLifecycle(
  * Convenience helper to fetch and check a tenant's subscription lifecycle from database.
  */
 export async function getTenantSubscriptionHealth(tenantId: string): Promise<SubscriptionLifecycle> {
-  const subscription = await prisma.tenantSubscription.findUnique({
-    where: { tenantId },
-  });
+  const [subscription, tenant] = await Promise.all([
+    prisma.tenantSubscription.findUnique({
+      where: { tenantId },
+    }),
+    prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { createdAt: true, plan: true },
+    }),
+  ]);
 
-  return calculateSubscriptionLifecycle(subscription);
+  let activeSub = subscription;
+
+  // If no subscription row exists, create one tethered to the tenant's registration date
+  if (!activeSub && tenant) {
+    const trialEndsAt = new Date(tenant.createdAt.getTime() + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000);
+    const graceCutoff = new Date(trialEndsAt.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
+    const isPastGrace = Date.now() > graceCutoff.getTime();
+
+    try {
+      activeSub = await prisma.tenantSubscription.create({
+        data: {
+          tenantId,
+          plan: tenant.plan || "FREE",
+          status: isPastGrace ? SubscriptionStatus.EXPIRED : SubscriptionStatus.TRIAL,
+          billingCycle: "MONTHLY",
+          trialEndsAt,
+        },
+      });
+    } catch {
+      // Ignore unique collision if created concurrently
+      activeSub = await prisma.tenantSubscription.findUnique({ where: { tenantId } });
+    }
+  }
+
+  const lifecycle = calculateSubscriptionLifecycle(activeSub, tenant?.createdAt);
+
+  // Synchronize DB status if lifecycle is frozen but DB record still says TRIAL or ACTIVE
+  if (
+    lifecycle.isFrozen &&
+    activeSub &&
+    activeSub.status !== SubscriptionStatus.EXPIRED &&
+    activeSub.status !== SubscriptionStatus.CANCELLED
+  ) {
+    prisma.tenantSubscription
+      .update({
+        where: { id: activeSub.id },
+        data: { status: SubscriptionStatus.EXPIRED },
+      })
+      .catch(() => {});
+  }
+
+  return lifecycle;
 }

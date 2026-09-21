@@ -47,6 +47,7 @@ export default function Sidebar() {
     allowAdvancedAnalytics: false,
     allowInstructors: false,
   });
+  const [lifecycle, setLifecycle] = useState<{ isFrozen?: boolean; phase?: string; message?: string | null } | null>(null);
   const [profile, setProfile] = useState<{
     firstName: string;
     lastName: string;
@@ -147,6 +148,9 @@ export default function Sidebar() {
           allowAdvancedAnalytics: res.data.planLimits?.allowAdvancedAnalytics ?? false,
           allowInstructors: res.data.planLimits?.allowInstructors ?? false,
         });
+        if (res.data?.lifecycle) {
+          setLifecycle(res.data.lifecycle);
+        }
       }
     } catch (err: any) {
       if (err?.response?.status !== 401 && err?.response?.status !== 403) {
@@ -168,7 +172,9 @@ export default function Sidebar() {
     }
   };
 
-  const badge = planInfo ? getPlanBadge(planInfo.plan) : getPlanBadge("FREE");
+  const badge = lifecycle?.isFrozen
+    ? { label: "الاشتراك منتهي ومجمد", color: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800 font-black animate-pulse" }
+    : planInfo ? getPlanBadge(planInfo.plan) : getPlanBadge("FREE");
   const isCoursesMaxed = planInfo ? planInfo.coursesUsed >= planInfo.coursesLimit && planInfo.coursesLimit < 999 : false;
 
   const PLAN_ARABIC: Record<string, string> = {
@@ -219,6 +225,24 @@ export default function Sidebar() {
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 sidebar-scroll">
         {/* Navigation Menu */}
         <nav className="space-y-0.5">
+          {lifecycle?.isFrozen && (
+            <div className="mx-1 mb-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex flex-col gap-2 shadow-xs">
+              <div className="flex items-center gap-2 font-black text-rose-700 dark:text-rose-300">
+                <Lock className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span>لوحة التحكم مغلقة ومجمدة</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-muted">
+                انتهت فترة اشتراك الأكاديمية ومهلة السماح. تم قفل القوائم مؤقتاً لحين التجديد (بياناتك وطلابك محفوظة بأمان 100%).
+              </p>
+              <button
+                onClick={() => router.push("/dashboard/subscription")}
+                className="w-full py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-center text-xs font-black transition-colors shadow-xs cursor-pointer"
+              >
+                تجديد وفك التجميد الآن
+              </button>
+            </div>
+          )}
+
           {tenantNavigationSections.map((sec) => {
             const visibleItems = sec.items.filter((item) => {
               if (item.instructorHidden && profile?.role === "INSTRUCTOR") return false;
@@ -234,24 +258,46 @@ export default function Sidebar() {
                   const active = item.active(pathname, tenant);
                   const Icon = item.icon;
                   const isPlanLocked = item.planGateKey ? planInfo?.[item.planGateKey] === false : false;
+                  const isSubscriptionItem = item.href === "/dashboard/subscription";
+                  const isLockedByFreeze = lifecycle?.isFrozen && !isSubscriptionItem;
 
                   return (
                     <Link
                       key={item.href}
-                      href={item.href}
+                      href={isLockedByFreeze ? "/dashboard/subscription" : item.href}
+                      onClick={(e) => {
+                        if (isLockedByFreeze) {
+                          e.preventDefault();
+                          router.push("/dashboard/subscription");
+                        }
+                      }}
                       className={`min-h-11 flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs select-none transition-colors group ${
                         active
                           ? "bg-primary-50 text-primary-700 dark:bg-primary-950/60 dark:text-primary-300 font-bold"
+                          : isLockedByFreeze
+                          ? "text-secondary-400 dark:text-secondary-500 opacity-60 hover:bg-rose-50/20 cursor-not-allowed"
                           : "text-secondary-600 dark:text-secondary-400 hover:text-foreground hover:bg-surface-hover font-medium"
                       }`}
+                      title={isLockedByFreeze ? "هذه القائمة مقفولة لانتهاء الاشتراك. اضغط لتجديد الباقة فوراً." : undefined}
                     >
                       <Icon
                         className={`w-4.5 h-4.5 shrink-0 stroke-[2] ${
-                          active ? "text-primary-600 dark:text-primary-400" : "text-muted"
+                          active
+                            ? "text-primary-600 dark:text-primary-400"
+                            : isLockedByFreeze
+                            ? "text-secondary-400"
+                            : "text-muted"
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
-                      {isPlanLocked && item.minimumPlan && lockBadge(item.minimumPlan)}
+                      {isLockedByFreeze ? (
+                        <span className="ms-auto inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 px-1.5 py-0.5 rounded-md">
+                          <Lock className="w-2.5 h-2.5" />
+                          <span>مغلق</span>
+                        </span>
+                      ) : (
+                        isPlanLocked && item.minimumPlan && lockBadge(item.minimumPlan)
+                      )}
                     </Link>
                   );
                 })}
@@ -281,9 +327,11 @@ export default function Sidebar() {
               </span>
               <button
                 onClick={() => router.push("/dashboard/subscription")}
-                className="text-[10px] font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+                className={`text-[10px] font-bold hover:underline cursor-pointer ${
+                  lifecycle?.isFrozen ? "text-rose-600 dark:text-rose-400 font-black" : "text-primary-600 dark:text-primary-400"
+                }`}
               >
-                ترقية الباقة
+                {lifecycle?.isFrozen ? "فك التجميد الآن" : "ترقية الباقة"}
               </button>
             </div>
 

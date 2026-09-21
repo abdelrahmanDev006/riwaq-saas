@@ -129,6 +129,7 @@ const PAYMENT_STATUS_META: Record<string, { label: string; chip: string }> = {
 export default function SubscriptionPage() {
   const [loading, setLoading] = useState(true);
   const [subscription, setSubscription] = useState<any>(null);
+  const [lifecycle, setLifecycle] = useState<any>(null);
   const [platformSettings, setPlatformSettings] = useState<any>(null);
   const [payments, setPayments] = useState<any[]>([]);
 
@@ -191,6 +192,9 @@ export default function SubscriptionPage() {
       ]);
 
       setSubscription(subRes.data.subscription);
+      if (subRes.data.lifecycle) {
+        setLifecycle(subRes.data.lifecycle);
+      }
       setPlatformSettings(settingsRes.data.settings);
       setPayments(paymentsRes.data.payments || []);
     } catch (error) {
@@ -277,7 +281,7 @@ export default function SubscriptionPage() {
 
   const currentPlan = subscription?.plan || "FREE";
   const hasPendingPayment = payments.some(p => p.status === "PENDING");
-  const status = subscription?.status || "FREE";
+  const status = lifecycle?.isFrozen ? "EXPIRED" : (subscription?.status || "FREE");
 
   const periodStart = subscription?.currentPeriodStart || subscription?.createdAt;
   const periodEnd = subscription?.currentPeriodEnd || subscription?.trialEndsAt;
@@ -322,16 +326,16 @@ export default function SubscriptionPage() {
       />
 
       {/* Expired Warning Banner */}
-      {status === "EXPIRED" && (
+      {(status === "EXPIRED" || lifecycle?.isFrozen) && (
         <div className="bg-rose-500/10 border border-rose-500/30 rounded-3xl p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-md">
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-base font-black text-rose-600 dark:text-rose-400">انتهت الفترة التجريبية لأكاديميتك</h3>
+              <h3 className="text-base font-black text-rose-600 dark:text-rose-400">انتهت فترة اشتراك باقتك وانقضت مهلة السماح (الأكاديمية مجمدة مؤقتاً)</h3>
               <p className="text-xs text-muted font-medium max-w-xl leading-relaxed">
-                يرجى تجديد أو ترقية باقتك بالأسفل وتقديم إيصال التحويل لإعادة تفعيل لوحة التحكم واستقبال الطلاب دون توقف.
+                جميع بياناتك وكورساتك وطلابك وفيديوهاتك محفوظة بأمان 100%. يرجى اختيار الباقة بالأسفل وإرسال إيصال التحويل لإعادة تفعيل الأكاديمية وفك التجميد فوراً.
               </p>
             </div>
           </div>
@@ -339,7 +343,7 @@ export default function SubscriptionPage() {
             href="#plans" 
             className="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition-colors shrink-0 shadow-md shadow-rose-600/20"
           >
-            اختر باقتك الآن
+            تجديد وفك التجميد الآن
           </a>
         </div>
       )}

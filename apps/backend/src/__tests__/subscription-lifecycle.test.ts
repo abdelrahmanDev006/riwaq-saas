@@ -232,4 +232,63 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
     assert.equal(createCourseRes.status, 201);
     assert.equal(createCourseRes.body.course.title, "كورس جديد بعد التجديد وفك التجميد");
   });
+
+  it("freezes FREE trial plan when past 7-day trial and 3-day grace period", () => {
+    // 10 days ago (past 7 days trial + 3 days grace)
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    const lifecycle = calculateSubscriptionLifecycle({
+      plan: SubscriptionPlan.FREE,
+      status: SubscriptionStatus.TRIAL,
+      trialEndsAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000), // trial ended 4 days ago
+    });
+
+    assert.equal(lifecycle.phase, "EXPIRED");
+    assert.equal(lifecycle.isExpired, true);
+    assert.equal(lifecycle.isFrozen, true);
+  });
+
+  it("strictly freezes FREE plan when status is explicitly EXPIRED in database", () => {
+    const lifecycle = calculateSubscriptionLifecycle({
+      plan: SubscriptionPlan.FREE,
+      status: SubscriptionStatus.EXPIRED,
+      trialEndsAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+    });
+
+    assert.equal(lifecycle.phase, "EXPIRED");
+    assert.equal(lifecycle.isExpired, true);
+    assert.equal(lifecycle.isFrozen, true);
+  });
+
+  it("returns lifecycle.isFrozen: true in GET /tenant/stats when academy is frozen", async () => {
+    const seed = await seedTestData();
+    const agent = createAgent();
+
+    await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+
+    // Freeze tenant
+    const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+    await prisma.tenantSubscription.upsert({
+      where: { tenantId: seed.tenantA.id },
+      create: {
+        tenantId: seed.tenantA.id,
+        plan: SubscriptionPlan.FREE,
+        status: SubscriptionStatus.EXPIRED,
+        trialEndsAt: fiveDaysAgo,
+      },
+      update: {
+        plan: SubscriptionPlan.FREE,
+        status: SubscriptionStatus.EXPIRED,
+        trialEndsAt: fiveDaysAgo,
+      },
+    });
+
+    const statsRes = await agent
+      .get("/api/v1/tenant/stats")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+
+    assert.equal(statsRes.status, 200);
+    assert.equal(statsRes.body.lifecycle.isFrozen, true);
+    assert.equal(statsRes.body.lifecycle.phase, "EXPIRED");
+  });
 });
+

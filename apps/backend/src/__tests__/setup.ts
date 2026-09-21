@@ -197,8 +197,8 @@ export const login = async (
   }
 };
 
-export const loginSuperAdmin = async (agent: TestAgent, email: string, password: string): Promise<void> => {
-  const res = await agent.post("/api/v1/admin/login").send({ email, password });
+export const loginSuperAdmin = async (agent: TestAgent, email: string, password: string, pin = "123456"): Promise<void> => {
+  const res = await agent.post("/api/v1/admin/login").send({ email, password, pin });
   if (res.status !== 200) {
     throw new Error(`Super admin login failed for ${email}: ${res.body.error || res.status}`);
   }

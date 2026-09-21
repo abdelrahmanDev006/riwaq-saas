@@ -7,6 +7,7 @@ import { isNonEmptyString, getPagination, paginationMeta } from "../utils/reques
 import { isTenantObjectKey, isValidHttpUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { cacheGet, cacheSet, cacheDelete } from "../utils/cache";
+import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const getTenantStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -16,7 +17,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
       return;
     }
 
-    const [tenant, totalStudents, totalCourses, revenueAggregation, subRevenueAggregation] = await Promise.all([
+    const [tenant, totalStudents, totalCourses, revenueAggregation, subRevenueAggregation, health] = await Promise.all([
       prisma.tenant.findUnique({
         where: { id: tenantId },
         select: { id: true, name: true, subdomain: true, plan: true, status: true },
@@ -31,6 +32,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
         _sum: { amount: true },
         where: { tenantId, status: "APPROVED" },
       }),
+      getTenantSubscriptionHealth(tenantId),
     ]);
 
     if (!tenant) {
@@ -63,6 +65,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
         studentsUsed: totalStudents,
         studentsLimit: planLimits.maxStudents,
       },
+      lifecycle: health,
     });
   } catch (error) {
     next(error);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import { getTenantUrl } from "@/lib/tenantUrl";
@@ -36,6 +36,7 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
   const [unauthorizedTenant, setUnauthorizedTenant] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     let currentSubdomain = "";
@@ -86,6 +87,15 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
       });
   }, [pathname]);
 
+  const isSubscriptionPage = pathname === "/dashboard/subscription" || pathname?.endsWith("/dashboard/subscription");
+
+  // If frozen and trying to access any dashboard page other than /dashboard/subscription, redirect immediately
+  useEffect(() => {
+    if (!loading && lifecycle?.isFrozen && !isSubscriptionPage) {
+      router.replace("/dashboard/subscription");
+    }
+  }, [loading, lifecycle?.isFrozen, isSubscriptionPage, router]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -117,8 +127,6 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
       </div>
     );
   }
-
-  const isSubscriptionPage = pathname === "/dashboard/subscription";
 
   // If frozen and trying to access any dashboard page other than /dashboard/subscription
   if (!loading && lifecycle?.isFrozen && !isSubscriptionPage) {
