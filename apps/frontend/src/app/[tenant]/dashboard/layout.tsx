@@ -12,7 +12,7 @@ export default function DashboardLayout({
       <Sidebar />
 
       {/* Main Content Area */}
-      <main className="flex-1 relative overflow-y-auto scroll-smooth">
+      <main className="flex-1 min-w-0 relative overflow-y-auto overflow-x-hidden scroll-smooth">
         <div className="relative p-4 sm:p-6 lg:p-8 pt-20 lg:pt-8 max-w-7xl mx-auto min-h-full">
           <DashboardGuard>
             {children}

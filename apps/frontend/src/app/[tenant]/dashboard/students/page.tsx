@@ -29,6 +29,8 @@ import {
   Layers,
   Eye,
   Receipt,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 
 export default function StudentsPage() {
@@ -53,6 +55,7 @@ export default function StudentsPage() {
   const [modalState, setModalState] = useState<{ title: string; message: string; type: "success" | "error" | "info" } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; actionText?: string; onConfirm: () => void } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"table" | "cards">("cards");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const verifiedRoleRef = useRef<string | null>(null);
 
@@ -60,6 +63,15 @@ export default function StudentsPage() {
     setMounted(true);
     let initialQ = "";
     if (typeof window !== "undefined") {
+      try {
+        const savedMode = localStorage.getItem("riwaq_students_view_mode") as "table" | "cards" | null;
+        if (savedMode === "table" || savedMode === "cards") {
+          setViewMode(savedMode);
+        } else if (window.innerWidth < 1024) {
+          setViewMode("cards");
+        }
+      } catch {}
+
       const params = new URLSearchParams(window.location.search);
       initialQ = params.get("q") || "";
       if (initialQ) {
@@ -373,34 +385,72 @@ export default function StudentsPage() {
           </button>
         </div>
 
-        {/* Search Box */}
-        <div className="relative max-w-sm w-full">
-          <Search className="w-4 h-4 text-muted absolute right-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              const value = e.target.value;
-              setSearchQuery(value);
-              if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-              searchDebounceRef.current = setTimeout(() => {
-                fetchStudents(1, value);
-              }, 350);
-            }}
-            placeholder="ابحث بالاسم، الكود (STU-)، البريد، أو كود الكوبون..."
-            className="w-full bg-surface border border-border-ui rounded-xl pr-10 pl-8 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500 transition-colors shadow-xs"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => {
-                setSearchQuery("");
-                fetchStudents(1, "");
+        {/* Search Box & View Mode Toggle */}
+        <div className="flex items-center gap-2 max-w-md w-full">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-muted absolute right-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                const value = e.target.value;
+                setSearchQuery(value);
+                if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                searchDebounceRef.current = setTimeout(() => {
+                  fetchStudents(1, value);
+                }, 350);
               }}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground text-xs"
+              placeholder="ابحث بالاسم، الكود (STU-)، البريد، أو كود الكوبون..."
+              className="w-full bg-surface border border-border-ui rounded-xl pr-10 pl-8 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary-500 transition-colors shadow-xs"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => {
+                  setSearchQuery("");
+                  fetchStudents(1, "");
+                }}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground text-xs"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* View Mode Toggle: Cards / Table */}
+          <div className="flex items-center bg-surface-hover/80 p-0.5 rounded-xl border border-border-ui shrink-0 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode("cards");
+                if (typeof window !== "undefined") localStorage.setItem("riwaq_students_view_mode", "cards");
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === "cards"
+                  ? "bg-surface text-primary-600 dark:text-primary-400 shadow-xs"
+                  : "text-muted hover:text-foreground"
+              }`}
+              title="عرض البطاقات (بدون سكرول أفقي)"
             >
-              <X className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">بطاقات</span>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode("table");
+                if (typeof window !== "undefined") localStorage.setItem("riwaq_students_view_mode", "table");
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === "table"
+                  ? "bg-surface text-primary-600 dark:text-primary-400 shadow-xs"
+                  : "text-muted hover:text-foreground"
+              }`}
+              title="عرض الجدول"
+            >
+              <List className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">جدول</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -417,238 +467,442 @@ export default function StudentsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <DataTableShell label="قائمة الطلاب" minWidth="min-w-[980px]">
-            <table className="min-w-full text-start border-collapse text-xs">
-              <thead>
-                <tr className="bg-surface-hover border-b border-border-ui text-muted font-bold text-[11px]">
-                  <th className="py-3.5 px-4 text-start whitespace-nowrap">الطالب</th>
-                  <th className="py-3.5 px-4 text-start whitespace-nowrap">كود الطالب</th>
-                  <th className="py-3.5 px-4 text-start whitespace-nowrap">الكورسات المشترك بها</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">تاريخ التسجيل</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">الحالة</th>
-                  <th className="py-3.5 px-6 text-end whitespace-nowrap min-w-[140px]">التحكم والإجراءات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-ui bg-surface">
-                {filteredStudents.map((student) => {
-                  const isSuspended =
-                    student.isSuspended ||
-                    (student.enrollments && student.enrollments.some((e: any) => e.status === "SUSPENDED"));
+          {viewMode === "cards" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredStudents.map((student) => {
+                const isSuspended =
+                  student.isSuspended ||
+                  (student.enrollments && student.enrollments.some((e: any) => e.status === "SUSPENDED"));
+                const pendingReceipts = (student.payments || [])
+                  .filter((p: any) => p.status === "PENDING")
+                  .concat(student.paymentReceipts || []);
+                const hasEnrollments = student.enrollments && student.enrollments.length > 0;
 
-                  return (
-                    <tr key={student.id} className="hover:bg-surface-hover/50 transition-colors">
-                      {/* Student Info */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-primary-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                            {student.firstName ? student.firstName[0] : "ط"}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <Link
-                                href={`/dashboard/students/${student.id}`}
-                                className="font-black text-foreground text-xs hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-                                title="فتح ملف الطالب"
-                              >
-                                {student.firstName} {student.lastName}
-                              </Link>
-                              {hasFreeCoupon(student) && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black">
-                                  🎁 كود مجاني
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[11px] text-muted flex items-center gap-1 font-mono" dir="ltr">
-                                <Mail className="w-3 h-3 text-muted" />
-                                {student.email}
-                              </span>
-                              {student.phone && (
-                                <span className="text-[11px] text-muted flex items-center gap-1 font-mono" dir="ltr">
-                                  <Phone className="w-3 h-3 text-muted" />
-                                  {student.phone}
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                return (
+                  <div
+                    key={student.id}
+                    className="bg-surface border border-border-ui rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xs hover:border-primary-500/40 hover:shadow-sm transition-all"
+                  >
+                    {/* Header: Avatar, Name, Code, Status */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-full bg-primary-600 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs">
+                          {student.firstName ? student.firstName[0] : "ط"}
                         </div>
-                      </td>
-
-                      {/* Student Code STU-XXXX */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        {student.studentCode ? (
-                          <button
-                            onClick={() => handleCopyCode(student.studentCode)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-hover hover:bg-border-ui border border-border-ui text-primary-700 dark:text-primary-300 font-mono text-[11px] font-black transition-colors"
-                            title="انقر لنسخ الكود"
-                          >
-                            <span>{student.studentCode}</span>
-                            {copiedCode === student.studentCode ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3 text-muted opacity-60" />
-                            )}
-                          </button>
-                        ) : (
-                          <span className="text-muted text-[11px] font-mono">—</span>
-                        )}
-                      </td>
-
-                      {/* Enrollments */}
-                      <td className="py-4 px-4">
-                        {student.enrollments && student.enrollments.length > 0 ? (
-                          <div className="flex flex-col gap-2 max-w-xs">
-                            {student.enrollments.map((enr: any) => {
-                              const couponPayment = (student.payments || []).find(
-                                (p: any) =>
-                                  (p.courseId === enr.courseId || p.courseId === enr.course?.id) &&
-                                  p.coupon
-                              );
-                              const coupon = couponPayment?.coupon;
-                              const isFree =
-                                couponPayment &&
-                                (Number(couponPayment.amount) === 0 ||
-                                  (coupon?.discountType === "PERCENTAGE" &&
-                                    Number(coupon?.discountValue) === 100));
-
-                              return (
-                                <div key={enr.id} className="space-y-1">
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-surface-hover border border-border-ui text-foreground font-bold text-[11px]">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0"></span>
-                                    <span className="truncate max-w-[140px]">{enr.course?.title || "كورس"}</span>
-                                  </span>
-                                  {coupon && (
-                                    <div>
-                                      <span
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border ${
-                                          isFree
-                                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
-                                            : "bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-300 dark:border-primary-800"
-                                        }`}
-                                      >
-                                        <span>{isFree ? "🎁 كود مجاني:" : "🏷️ كود خصم:"}</span>
-                                        <span className="font-mono font-bold" dir="ltr">
-                                          {coupon.code}
-                                        </span>
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : null}
-
-                        {(() => {
-                          const pendingReceipts = (student.payments || [])
-                            .filter((p: any) => p.status === "PENDING")
-                            .concat(student.paymentReceipts || []);
-                          const hasEnrollments = student.enrollments && student.enrollments.length > 0;
-
-                          return (
-                            <>
-                              {!hasEnrollments && pendingReceipts.length === 0 && (
-                                <span className="text-muted text-[11px]">بدون اشتراكات</span>
-                              )}
-                              {pendingReceipts.length > 0 && (
-                                <div className="flex flex-col gap-1.5 mt-1 max-w-xs">
-                                  {pendingReceipts.map((pr: any) => (
-                                    <Link
-                                      key={pr.id}
-                                      href="/dashboard#pending-receipts"
-                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors"
-                                      title="انقر لمراجعة واعتماد الإيصال"
-                                    >
-                                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
-                                      <span className="truncate">طلب معلق: {pr.course?.title || "كورس"}</span>
-                                      <span className="text-[10px] font-mono px-1 py-0.2 bg-amber-100 dark:bg-amber-900/50 rounded">{pr.amount} ج.م</span>
-                                    </Link>
-                                  ))}
-                                </div>
-                              )}
-                            </>
-                          );
-                        })()}
-                      </td>
-
-                      {/* Join Date */}
-                      <td className="py-4 px-4 text-center text-muted font-medium whitespace-nowrap text-[11px]">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-muted" />
-                          {new Date(student.createdAt).toLocaleDateString("ar-EG")}
-                        </span>
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-4 px-4 text-center whitespace-nowrap">
-                        <Badge variant={isSuspended ? "danger" : "success"} dot>
-                          {isSuspended ? "موقوف مؤقتاً" : "نشط"}
-                        </Badge>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-4 px-6 text-end whitespace-nowrap min-w-[140px]">
-                        {userRole === "INSTRUCTOR" ? (
-                          <Link
-                            href={`/dashboard/students/${student.id}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20 hover:bg-primary-500/20 transition-colors shrink-0"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>عرض الملف</span>
-                          </Link>
-                        ) : (
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Profile Button */}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <Link
                               href={`/dashboard/students/${student.id}`}
-                              className="p-2 rounded-xl bg-primary-500/10 hover:bg-primary-500/20 text-primary-700 dark:text-primary-300 border border-primary-500/20 transition-colors"
+                              className="font-black text-foreground text-sm hover:text-primary-600 dark:hover:text-primary-400 transition-colors truncate"
                               title="فتح ملف الطالب"
                             >
-                              <Eye className="w-3.5 h-3.5" />
+                              {student.firstName} {student.lastName}
                             </Link>
-
-                            {/* Toggle Status Button */}
-                            <button
-                              onClick={() => toggleStudentStatus(student.id)}
-                              disabled={processingId === student.id}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all border active:scale-95 ${
-                                isSuspended
-                                  ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs"
-                                  : "bg-surface-hover hover:bg-rose-500/10 text-muted hover:text-rose-600 dark:hover:text-rose-400 border-border-ui"
-                              }`}
-                              title={isSuspended ? "تنشيط الحساب" : "إيقاف الحساب مؤقتاً"}
-                            >
-                              {processingId === student.id ? "جاري..." : isSuspended ? "تنشيط" : "إيقاف"}
-                            </button>
-
-                            {/* Edit Button */}
-                            <button
-                              onClick={() => handleStartEdit(student)}
-                              disabled={processingId === student.id}
-                              className="p-2 rounded-xl bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground border border-border-ui transition-colors active:scale-95"
-                              title="تعديل البيانات"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Delete Button */}
-                            <button
-                              onClick={() => handleDeleteStudent(student.id, `${student.firstName} ${student.lastName}`)}
-                              disabled={processingId === student.id}
-                              className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-colors active:scale-95"
-                              title="حذف الطالب نهائياً"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {hasFreeCoupon(student) && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black shrink-0">
+                                🎁 كود مجاني
+                              </span>
+                            )}
                           </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </DataTableShell>
+
+                          {/* Student Code STU-XXXX */}
+                          <div className="mt-1 flex items-center gap-2">
+                            {student.studentCode ? (
+                              <button
+                                onClick={() => handleCopyCode(student.studentCode)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-hover hover:bg-border-ui border border-border-ui text-primary-700 dark:text-primary-300 font-mono text-[11px] font-black transition-colors"
+                                title="انقر لنسخ الكود"
+                              >
+                                <span>{student.studentCode}</span>
+                                {copiedCode === student.studentCode ? (
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3 h-3 text-muted opacity-60" />
+                                )}
+                              </button>
+                            ) : (
+                              <span className="text-muted text-[11px] font-mono">—</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Status Badge */}
+                      <div className="shrink-0">
+                        <Badge variant={isSuspended ? "danger" : "success"} dot>
+                          {isSuspended ? "موقوف" : "نشط"}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    {/* Contact Details */}
+                    <div className="space-y-1.5 text-xs text-muted border-t border-border-ui/60 pt-3">
+                      <div className="flex items-center gap-2 font-mono text-[11px] truncate" dir="ltr">
+                        <Mail className="w-3.5 h-3.5 text-muted shrink-0" />
+                        <span className="truncate">{student.email}</span>
+                      </div>
+                      {student.phone && (
+                        <div className="flex items-center gap-2 font-mono text-[11px]" dir="ltr">
+                          <Phone className="w-3.5 h-3.5 text-muted shrink-0" />
+                          <span>{student.phone}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <Calendar className="w-3.5 h-3.5 text-muted shrink-0" />
+                        <span>تاريخ التسجيل: {new Date(student.createdAt).toLocaleDateString("ar-EG")}</span>
+                      </div>
+                    </div>
+
+                    {/* Courses & Enrollments */}
+                    <div className="border-t border-border-ui/60 pt-3 space-y-2">
+                      <span className="text-[11px] font-bold text-muted block">الكورسات والحصص:</span>
+                      {hasEnrollments ? (
+                        <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                          {student.enrollments.map((enr: any) => {
+                            const couponPayment = (student.payments || []).find(
+                              (p: any) =>
+                                (p.courseId === enr.courseId || p.courseId === enr.course?.id) &&
+                                p.coupon
+                            );
+                            const coupon = couponPayment?.coupon;
+                            const isFree =
+                              couponPayment &&
+                              (Number(couponPayment.amount) === 0 ||
+                                (coupon?.discountType === "PERCENTAGE" &&
+                                  Number(coupon?.discountValue) === 100));
+
+                            return (
+                              <div
+                                key={enr.id}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-hover border border-border-ui text-[11px] font-bold text-foreground"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0"></span>
+                                <span className="truncate max-w-[160px]">{enr.course?.title || "كورس"}</span>
+                                {coupon && (
+                                  <span
+                                    className={`text-[9px] px-1 py-0.2 rounded font-mono ${
+                                      isFree
+                                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                        : "bg-primary-500/10 text-primary-700 dark:text-primary-300"
+                                    }`}
+                                  >
+                                    {coupon.code}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+
+                      {!hasEnrollments && pendingReceipts.length === 0 && (
+                        <span className="text-muted text-[11px]">بدون اشتراكات</span>
+                      )}
+
+                      {pendingReceipts.length > 0 && (
+                        <div className="space-y-1">
+                          {pendingReceipts.map((pr: any) => (
+                            <Link
+                              key={pr.id}
+                              href="/dashboard#pending-receipts"
+                              className="flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 transition-colors"
+                            >
+                              <div className="flex items-center gap-1.5 truncate">
+                                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                                <span className="truncate">طلب معلق: {pr.course?.title || "كورس"}</span>
+                              </div>
+                              <span className="font-mono text-[10px]">{pr.amount} ج.م</span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="border-t border-border-ui/60 pt-3">
+                      {userRole === "INSTRUCTOR" ? (
+                        <Link
+                          href={`/dashboard/students/${student.id}`}
+                          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20 hover:bg-primary-500/20 transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>عرض الملف</span>
+                        </Link>
+                      ) : (
+                        <div className="grid grid-cols-4 gap-1.5">
+                          <Link
+                            href={`/dashboard/students/${student.id}`}
+                            className="flex items-center justify-center gap-1 p-2 rounded-xl bg-primary-500/10 hover:bg-primary-500/20 text-primary-700 dark:text-primary-300 border border-primary-500/20 transition-colors text-xs font-bold"
+                            title="فتح ملف الطالب"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">الملف</span>
+                          </Link>
+
+                          <button
+                            onClick={() => toggleStudentStatus(student.id)}
+                            disabled={processingId === student.id}
+                            className={`flex items-center justify-center gap-1 p-2 rounded-xl text-xs font-black transition-all border active:scale-95 ${
+                              isSuspended
+                                ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                                : "bg-surface-hover hover:bg-rose-500/10 text-muted hover:text-rose-600 dark:hover:text-rose-400 border-border-ui"
+                            }`}
+                            title={isSuspended ? "تنشيط الحساب" : "إيقاف الحساب مؤقتاً"}
+                          >
+                            <span>{processingId === student.id ? "..." : isSuspended ? "تنشيط" : "إيقاف"}</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleStartEdit(student)}
+                            disabled={processingId === student.id}
+                            className="flex items-center justify-center gap-1 p-2 rounded-xl bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground border border-border-ui transition-colors active:scale-95 text-xs font-bold"
+                            title="تعديل البيانات"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">تعديل</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleDeleteStudent(student.id, `${student.firstName} ${student.lastName}`)}
+                            disabled={processingId === student.id}
+                            className="flex items-center justify-center gap-1 p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-colors active:scale-95 text-xs font-bold"
+                            title="حذف الطالب نهائياً"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">حذف</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <DataTableShell label="قائمة الطلاب" minWidth="min-w-full sm:min-w-[620px]">
+              <table className="min-w-full text-start border-separate border-spacing-0 text-xs">
+                <thead>
+                  <tr className="bg-surface-hover text-muted font-bold text-[11px]">
+                    <th className="py-3.5 px-4 text-start whitespace-nowrap border-b border-border-ui">الطالب والكود</th>
+                    <th className="py-3.5 px-4 text-start whitespace-nowrap border-b border-border-ui">الكورسات والحصص</th>
+                    <th className="py-3.5 px-4 text-center whitespace-nowrap border-b border-border-ui">الحالة والتاريخ</th>
+                    <th className="sticky left-0 z-20 bg-surface-hover py-3.5 px-4 text-center whitespace-nowrap min-w-[170px] border-b border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">
+                      التحكم والإجراءات
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-surface">
+                  {filteredStudents.map((student) => {
+                    const isSuspended =
+                      student.isSuspended ||
+                      (student.enrollments && student.enrollments.some((e: any) => e.status === "SUSPENDED"));
+
+                    return (
+                      <tr key={student.id} className="group hover:bg-surface-hover/50 transition-colors">
+                        {/* Student Info + Code */}
+                        <td className="py-3.5 px-4 border-b border-border-ui">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-full bg-primary-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                              {student.firstName ? student.firstName[0] : "ط"}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Link
+                                  href={`/dashboard/students/${student.id}`}
+                                  className="font-black text-foreground text-xs hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                                  title="فتح ملف الطالب"
+                                >
+                                  {student.firstName} {student.lastName}
+                                </Link>
+                                {hasFreeCoupon(student) && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black">
+                                    🎁 كود مجاني
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                {student.studentCode && (
+                                  <button
+                                    onClick={() => handleCopyCode(student.studentCode)}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-hover hover:bg-border-ui border border-border-ui text-primary-700 dark:text-primary-300 font-mono text-[10px] font-black transition-colors"
+                                    title="انقر لنسخ الكود"
+                                  >
+                                    <span>{student.studentCode}</span>
+                                    {copiedCode === student.studentCode ? (
+                                      <Check className="w-2.5 h-2.5 text-emerald-600" />
+                                    ) : (
+                                      <Copy className="w-2.5 h-2.5 text-muted opacity-60" />
+                                    )}
+                                  </button>
+                                )}
+                                <span className="text-[11px] text-muted flex items-center gap-1 font-mono" dir="ltr">
+                                  <Mail className="w-3 h-3 text-muted shrink-0" />
+                                  <span className="truncate max-w-[140px]">{student.email}</span>
+                                </span>
+                                {student.phone && (
+                                  <span className="text-[11px] text-muted flex items-center gap-1 font-mono" dir="ltr">
+                                    <Phone className="w-3 h-3 text-muted shrink-0" />
+                                    {student.phone}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Enrollments */}
+                        <td className="py-3.5 px-4 border-b border-border-ui">
+                          {student.enrollments && student.enrollments.length > 0 ? (
+                            <div className="flex flex-col gap-1.5 max-w-xs">
+                              {student.enrollments.map((enr: any) => {
+                                const couponPayment = (student.payments || []).find(
+                                  (p: any) =>
+                                    (p.courseId === enr.courseId || p.courseId === enr.course?.id) &&
+                                    p.coupon
+                                );
+                                const coupon = couponPayment?.coupon;
+                                const isFree =
+                                  couponPayment &&
+                                  (Number(couponPayment.amount) === 0 ||
+                                    (coupon?.discountType === "PERCENTAGE" &&
+                                      Number(coupon?.discountValue) === 100));
+
+                                return (
+                                  <div key={enr.id} className="space-y-0.5">
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-surface-hover border border-border-ui text-foreground font-bold text-[11px]">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0"></span>
+                                      <span className="truncate max-w-[140px]">{enr.course?.title || "كورس"}</span>
+                                    </span>
+                                    {coupon && (
+                                      <div>
+                                        <span
+                                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black border ${
+                                            isFree
+                                              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
+                                              : "bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-300 dark:border-primary-800"
+                                          }`}
+                                        >
+                                          <span>{isFree ? "🎁 كود مجاني:" : "🏷️ كود خصم:"}</span>
+                                          <span className="font-mono font-bold" dir="ltr">
+                                            {coupon.code}
+                                          </span>
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+
+                          {(() => {
+                            const pendingReceipts = (student.payments || [])
+                              .filter((p: any) => p.status === "PENDING")
+                              .concat(student.paymentReceipts || []);
+                            const hasEnrollments = student.enrollments && student.enrollments.length > 0;
+
+                            return (
+                              <>
+                                {!hasEnrollments && pendingReceipts.length === 0 && (
+                                  <span className="text-muted text-[11px]">بدون اشتراكات</span>
+                                )}
+                                {pendingReceipts.length > 0 && (
+                                  <div className="flex flex-col gap-1 mt-1 max-w-xs">
+                                    {pendingReceipts.map((pr: any) => (
+                                      <Link
+                                        key={pr.id}
+                                        href="/dashboard#pending-receipts"
+                                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold hover:bg-amber-100 transition-colors"
+                                        title="انقر لمراجعة واعتماد الإيصال"
+                                      >
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                                        <span className="truncate">طلب معلق: {pr.course?.title || "كورس"}</span>
+                                        <span className="font-mono px-1 bg-amber-100 dark:bg-amber-900/50 rounded">{pr.amount} ج.م</span>
+                                      </Link>
+                                    ))}
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
+                        </td>
+
+                        {/* Status & Join Date */}
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap border-b border-border-ui">
+                          <div className="flex flex-col items-center gap-1">
+                            <Badge variant={isSuspended ? "danger" : "success"} dot>
+                              {isSuspended ? "موقوف مؤقتاً" : "نشط"}
+                            </Badge>
+                            <span className="inline-flex items-center gap-1 text-muted font-medium text-[10px]">
+                              <Calendar className="w-2.5 h-2.5 text-muted" />
+                              {new Date(student.createdAt).toLocaleDateString("ar-EG")}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Actions (Sticky on left-0 so it NEVER disappears when zooming or scrolling) */}
+                        <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-hover/95 transition-colors py-3 px-3 sm:px-4 text-center whitespace-nowrap min-w-[170px] border-b border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">
+                          {userRole === "INSTRUCTOR" ? (
+                            <div className="flex items-center justify-center">
+                              <Link
+                                href={`/dashboard/students/${student.id}`}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20 hover:bg-primary-500/20 transition-colors shrink-0"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>عرض الملف</span>
+                              </Link>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-1 sm:gap-1.5 shrink-0">
+                              <Link
+                                href={`/dashboard/students/${student.id}`}
+                                className="p-1.5 sm:p-2 rounded-xl bg-primary-500/10 hover:bg-primary-500/20 text-primary-700 dark:text-primary-300 border border-primary-500/20 transition-colors shrink-0"
+                                title="فتح ملف الطالب"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </Link>
+
+                              <button
+                                onClick={() => toggleStudentStatus(student.id)}
+                                disabled={processingId === student.id}
+                                className={`px-2.5 py-1.5 sm:px-3 rounded-xl text-xs font-black transition-all border active:scale-95 shrink-0 ${
+                                  isSuspended
+                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs"
+                                    : "bg-surface-hover hover:bg-rose-500/10 text-muted hover:text-rose-600 dark:hover:text-rose-400 border-border-ui"
+                                }`}
+                                title={isSuspended ? "تنشيط الحساب" : "إيقاف الحساب مؤقتاً"}
+                              >
+                                {processingId === student.id ? "جاري..." : isSuspended ? "تنشيط" : "إيقاف"}
+                              </button>
+
+                              <button
+                                onClick={() => handleStartEdit(student)}
+                                disabled={processingId === student.id}
+                                className="p-1.5 sm:p-2 rounded-xl bg-surface-hover hover:bg-border-ui text-muted hover:text-foreground border border-border-ui transition-colors active:scale-95 shrink-0"
+                                title="تعديل البيانات"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                onClick={() => handleDeleteStudent(student.id, `${student.firstName} ${student.lastName}`)}
+                                disabled={processingId === student.id}
+                                className="p-1.5 sm:p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-colors active:scale-95 shrink-0"
+                                title="حذف الطالب نهائياً"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </DataTableShell>
+          )}
           <PaginationBar meta={meta} onPageChange={(p) => fetchStudents(p)} />
         </div>
       )}

@@ -332,7 +332,7 @@ export default function CouponsPage() {
                 <th className="py-3.5 px-6 text-center">معدل الاستخدام</th>
                 <th className="py-3.5 px-6 text-start">تاريخ الصلاحية</th>
                 <th className="py-3.5 px-6 text-center">الحالة</th>
-                <th className="py-3.5 px-6 text-center">الإجراءات</th>
+                <th className="sticky left-0 z-20 bg-surface-hover/95 py-3.5 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">الإجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-ui/50">
@@ -341,7 +341,7 @@ export default function CouponsPage() {
                 const isActive = coupon.isActive !== false;
 
                 return (
-                  <tr key={coupon.id} className="hover:bg-surface-hover/30 transition-colors">
+                  <tr key={coupon.id} className="group hover:bg-surface-hover/30 transition-colors">
                     <td className="py-4 px-6">
                       <button
                         type="button"
@@ -441,7 +441,7 @@ export default function CouponsPage() {
                       )}
                     </td>
 
-                    <td className="py-4 px-6 text-center">
+                    <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-hover/95 transition-colors py-4 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">
                       <div className="inline-flex items-center gap-1.5">
                         {coupon.usedCount > 0 && (
                           <button

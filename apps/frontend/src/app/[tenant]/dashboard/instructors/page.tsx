@@ -367,12 +367,12 @@ export default function InstructorsPage() {
                 <th className="py-3.5 px-6 text-start">صلاحيات النظام</th>
                 <th className="py-3.5 px-6 text-center">حالة الحساب</th>
                 <th className="py-3.5 px-6 text-start">تاريخ الانضمام</th>
-                <th className="py-3.5 px-6 text-center">الإجراءات</th>
+                <th className="sticky left-0 z-20 bg-surface-hover/95 py-3.5 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">الإجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-ui/50">
               {filteredInstructors.map((inst) => (
-                <tr key={inst.id} className="hover:bg-surface-hover/30 transition-colors">
+                <tr key={inst.id} className="group hover:bg-surface-hover/30 transition-colors">
                   <td className="py-4 px-6">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-bold text-sm flex items-center justify-center shrink-0 border border-primary-200 dark:border-primary-800">
@@ -441,7 +441,7 @@ export default function InstructorsPage() {
                     })}
                   </td>
 
-                  <td className="py-4 px-6 text-center">
+                  <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-hover/95 transition-colors py-4 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         onClick={() => handleOpenEdit(inst)}
