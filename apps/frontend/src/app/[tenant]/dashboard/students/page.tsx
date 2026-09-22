@@ -417,16 +417,16 @@ export default function StudentsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <DataTableShell label="قائمة الطلاب" minWidth="min-w-[920px]">
+          <DataTableShell label="قائمة الطلاب" minWidth="w-full">
             <table className="min-w-full text-start text-xs">
               <thead>
                 <tr className="bg-surface-hover border-b border-border-ui text-muted font-bold text-[11px]">
-                  <th className="py-3.5 px-4 text-start whitespace-nowrap">الطالب</th>
-                  <th className="py-3.5 px-4 text-start whitespace-nowrap">كود الطالب</th>
-                  <th className="py-3.5 px-4 text-start whitespace-nowrap">الكورسات المشترك بها</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">تاريخ التسجيل</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap">الحالة</th>
-                  <th className="sticky left-0 z-20 bg-surface-hover/95 py-3.5 px-6 text-center whitespace-nowrap min-w-[170px] border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">التحكم والإجراءات</th>
+                  <th className="py-3 px-3 sm:px-4 text-start whitespace-nowrap">الطالب</th>
+                  <th className="py-3 px-3 sm:px-4 text-start whitespace-nowrap">كود الطالب</th>
+                  <th className="py-3 px-3 sm:px-4 text-start whitespace-nowrap">الكورسات المشترك بها</th>
+                  <th className="py-3 px-2 sm:px-3 text-center whitespace-nowrap">تاريخ التسجيل</th>
+                  <th className="py-3 px-2 sm:px-3 text-center whitespace-nowrap">الحالة</th>
+                  <th className="py-3 px-3 sm:px-4 text-center whitespace-nowrap min-w-[150px]">التحكم والإجراءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui bg-surface">
@@ -438,7 +438,7 @@ export default function StudentsPage() {
                   return (
                     <tr key={student.id} className="group hover:bg-surface-hover/50 transition-colors">
                       {/* Student Info */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 sm:px-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-primary-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                             {student.firstName ? student.firstName[0] : "ط"}
@@ -458,15 +458,15 @@ export default function StudentsPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[11px] text-muted flex items-center gap-1 font-mono" dir="ltr">
-                                <Mail className="w-3 h-3 text-muted" />
-                                {student.email}
+                            <div className="flex flex-col gap-0.5 mt-0.5">
+                              <span className="text-[11px] text-muted flex items-center gap-1 font-mono truncate max-w-[190px]" dir="ltr" title={student.email}>
+                                <Mail className="w-3 h-3 text-muted shrink-0" />
+                                <span className="truncate">{student.email}</span>
                               </span>
                               {student.phone && (
                                 <span className="text-[11px] text-muted flex items-center gap-1 font-mono" dir="ltr">
-                                  <Phone className="w-3 h-3 text-muted" />
-                                  {student.phone}
+                                  <Phone className="w-3 h-3 text-muted shrink-0" />
+                                  <span>{student.phone}</span>
                                 </span>
                               )}
                             </div>
@@ -475,7 +475,7 @@ export default function StudentsPage() {
                       </td>
 
                       {/* Student Code STU-XXXX */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 sm:px-4 whitespace-nowrap">
                         {student.studentCode ? (
                           <button
                             onClick={() => handleCopyCode(student.studentCode)}
@@ -495,7 +495,7 @@ export default function StudentsPage() {
                       </td>
 
                       {/* Enrollments */}
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-3 sm:px-4">
                         {student.enrollments && student.enrollments.length > 0 ? (
                           <div className="flex flex-col gap-2 max-w-xs">
                             {student.enrollments.map((enr: any) => {
@@ -572,7 +572,7 @@ export default function StudentsPage() {
                       </td>
 
                       {/* Join Date */}
-                      <td className="py-4 px-4 text-center text-muted font-medium whitespace-nowrap text-[11px]">
+                      <td className="py-3.5 px-2 sm:px-3 text-center text-muted font-medium whitespace-nowrap text-[11px]">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="w-3 h-3 text-muted" />
                           {new Date(student.createdAt).toLocaleDateString("ar-EG")}
@@ -580,14 +580,14 @@ export default function StudentsPage() {
                       </td>
 
                       {/* Status */}
-                      <td className="py-4 px-4 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-2 sm:px-3 text-center whitespace-nowrap">
                         <Badge variant={isSuspended ? "danger" : "success"} dot>
                           {isSuspended ? "موقوف مؤقتاً" : "نشط"}
                         </Badge>
                       </td>
 
                       {/* Actions */}
-                      <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-hover/95 transition-colors py-4 px-6 text-center whitespace-nowrap min-w-[170px] border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">
+                      <td className="py-3.5 px-3 sm:px-4 text-center whitespace-nowrap min-w-[150px]">
                         {userRole === "INSTRUCTOR" ? (
                           <div className="flex items-center justify-center">
                             <Link
