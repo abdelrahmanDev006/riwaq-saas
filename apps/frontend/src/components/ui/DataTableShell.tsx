@@ -24,7 +24,7 @@ export function DataTableShell({
         className,
       )}
     >
-      <div className={cn("inline-block min-w-full w-max align-middle", minWidth)}>{children}</div>
+      <div className={cn("inline-block min-w-full align-middle", minWidth)}>{children}</div>
     </div>
   );
 }

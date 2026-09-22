@@ -14,5 +14,4 @@ test("renders an accessible, horizontally scrollable table region", () => {
   assert.match(html, /aria-label="قائمة الطلاب"/);
   assert.match(html, /tabindex="0"/);
   assert.match(html, /overflow-x-auto/);
-  assert.match(html, /w-max/);
 });
