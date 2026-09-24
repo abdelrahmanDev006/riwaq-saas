@@ -41,6 +41,12 @@ type Lesson = {
   description: string | null;
   isFreePreview: boolean;
   order: number;
+  price?: number | string | null;
+  isAvailableIndividually?: boolean;
+  quiz?: {
+    id: string;
+    title: string;
+  } | null;
 };
 
 export async function generateMetadata({

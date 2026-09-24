@@ -43,6 +43,14 @@ export default function StudentLessonInteractions({
       const tabParam = params.get("tab");
       if (tabParam === "quiz" || tabParam === "comments" || tabParam === "attachments" || tabParam === "overview") {
         setActiveTab(tabParam);
+        if (tabParam === "quiz") {
+          setTimeout(() => {
+            const el = document.getElementById("lesson-quiz-section");
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth" });
+            }
+          }, 200);
+        }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
