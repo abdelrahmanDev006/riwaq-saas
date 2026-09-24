@@ -776,6 +776,13 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
 
     // Free courses (price = 0) are open to all non-suspended students
     if (enrollment || (course && Number(course.price) === 0)) {
+      if (!enrollment && course && Number(course.price) === 0 && userRole === "STUDENT") {
+        await prisma.enrollment.upsert({
+          where: { studentId_courseId: { studentId, courseId } },
+          create: { studentId, courseId, tenantId, status: "ACTIVE" },
+          update: { status: "ACTIVE" },
+        }).catch((e) => logger.warn("Failed to auto-enroll student in free course", { error: e.message }));
+      }
       res.json({
         isEnrolled: true,
         isSuspended: false,

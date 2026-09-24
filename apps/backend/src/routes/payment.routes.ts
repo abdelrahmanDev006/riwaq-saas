@@ -32,7 +32,7 @@ router.use(enforceTenantAccess);
 router.get("/settings", getTenantPaymentSettings);
 router.put("/settings", paymentRateLimiter, canManagePaymentSettings, enforceActiveSubscription, updateTenantPaymentSettings);
 router.get("/pending", paymentRateLimiter, canManagePayments, getPendingPayments);
-router.post("/receipts", receiptSubmissionRateLimiter, requireRoles("STUDENT"), submitPaymentReceipt);
+router.post("/receipts", receiptSubmissionRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR"), submitPaymentReceipt);
 
 // Paymob Student Online Checkout
 router.post("/paymob/initiate", paymentRateLimiter, requireRoles("STUDENT"), initiatePaymobCheckout);

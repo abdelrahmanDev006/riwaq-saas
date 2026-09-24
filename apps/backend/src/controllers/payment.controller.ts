@@ -892,10 +892,10 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }
     }
 
-    const [studentUser, course, tenant] = await Promise.all([
+    const [userRecord, course, tenant] = await Promise.all([
       prisma.user.findFirst({
-        where: { id: studentId, tenantId, role: "STUDENT" },
-        select: { isSuspended: true },
+        where: { id: studentId, tenantId },
+        select: { isSuspended: true, role: true },
       }),
       prisma.course.findFirst({
         where: { id: courseId, tenantId, isPublished: true, deletedAt: null },
@@ -907,7 +907,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }),
     ]);
 
-    if (!studentUser || studentUser.isSuspended) {
+    if (!userRecord || userRecord.isSuspended) {
       res.status(403).json({ error: "عذراً، حسابك غير مسموح له بإرسال تحويلات حالياً." });
       return;
     }
@@ -945,6 +945,11 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }
       finalAmount = validation.finalAmount!;
       appliedCouponId = validation.coupon!.id;
+    }
+
+    if (userRecord.role !== "STUDENT" && finalAmount > 0) {
+      res.status(403).json({ error: "حسابات الإدارة لا يمكنها إرسال إيصالات دفع تجريبية. يمكنك تفعيل المحاضرات المجانية أو استخدام حساب طالب للتجربة." });
+      return;
     }
 
     // Canonical cent-based comparison: never accept an amount that differs from

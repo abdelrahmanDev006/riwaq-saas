@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import axios, { AxiosProgressEvent } from "axios";
-import api, { isAuthenticated } from "@/lib/api";
+import api, { isAuthenticated, clearLocalSession } from "@/lib/api";
 import Link from "next/link";
 import { Wallet, FileText, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck, Sparkles, Copy, Check, Gift, Lock } from "lucide-react";
 
@@ -22,6 +22,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
   const [status, setStatus] = useState<UploadStatus>("IDLE");
   const [progress, setProgress] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isEnrolled, setIsEnrolled] = useState<boolean>(false);
   const [isPending, setIsPending] = useState<boolean>(false);
   const [isSuspended, setIsSuspended] = useState<boolean>(false);
@@ -53,6 +54,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
     const initCheckout = async () => {
       if (typeof window !== "undefined" && !isAuthenticated()) {
         setIsGuest(true);
+        setIsLoading(false);
         return;
       }
       try {
@@ -79,8 +81,14 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
             setCheckoutMode("MANUAL");
           }
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error("Error initializing enrollment checkout", err);
+        if (err?.response?.status === 401) {
+          clearLocalSession();
+          setIsGuest(true);
+        }
+      } finally {
+        setIsLoading(false);
       }
     };
 
@@ -112,9 +120,15 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       setStatus("SUCCESS");
     } catch (err: any) {
       setStatus("ERROR");
-      setErrorMessage(
-        err.response?.data?.error || "حدث خطأ أثناء تفعيل المحاضرة. يرجى المحاولة مرة أخرى."
-      );
+      if (err?.response?.status === 401) {
+        clearLocalSession();
+        setIsGuest(true);
+        setErrorMessage("انتهت الجلسة أو يجب تسجيل الدخول أولاً لتفعيل المحاضرة.");
+      } else {
+        setErrorMessage(
+          err.response?.data?.error || "حدث خطأ أثناء تفعيل المحاضرة. يرجى المحاولة مرة أخرى."
+        );
+      }
     }
   };
 
@@ -314,6 +328,21 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
     }
   };
 
+  if (isLoading) {
+    return (
+      <div className="bg-surface border border-border-ui rounded-xl p-6 shadow-xs animate-pulse space-y-4">
+        <div className="flex items-center justify-between border-b border-border-ui pb-5">
+          <div className="space-y-2">
+            <div className="h-5 bg-surface-hover rounded-md w-36"></div>
+            <div className="h-3 bg-surface-hover rounded-md w-56"></div>
+          </div>
+          <div className="h-8 bg-surface-hover rounded-md w-16"></div>
+        </div>
+        <div className="h-12 bg-surface-hover rounded-xl w-full"></div>
+      </div>
+    );
+  }
+
   if (isSuspended) {
     return (
       <div className="bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 p-6 rounded-xl text-center space-y-3">
@@ -335,7 +364,9 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           <CheckCircle2 className="w-6 h-6" />
         </div>
         <div>
-          <h3 className="text-lg font-bold text-foreground">أنت مشترك بالفعل في هذا الكورس!</h3>
+          <h3 className="text-lg font-bold text-foreground">
+            {coursePrice === 0 ? "أنت مشترك في هذه المحاضرة المجانية! 🎉" : "أنت مشترك بالفعل في هذا الكورس!"}
+          </h3>
           <p className="text-xs text-muted font-medium mt-1">يمكنك الوصول لجميع الدروس والمحتوى التعليمي فوراً.</p>
         </div>
         {firstLessonId && (
@@ -409,20 +440,27 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
   }
 
   if (isGuest) {
+    const isFree = Number(coursePrice) === 0;
     return (
-      <div className="bg-surface border border-border-ui p-6 rounded-xl text-center space-y-4">
+      <div className="bg-surface border border-border-ui p-6 rounded-xl text-center space-y-4 shadow-xs">
         <div className="w-12 h-12 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 rounded-full flex items-center justify-center mx-auto">
-          <ShieldCheck className="w-6 h-6" />
+          {isFree ? <Gift className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
         </div>
         <div>
-          <h3 className="text-lg font-bold text-foreground">سجّل دخولك للاشتراك</h3>
-          <p className="text-xs text-muted font-medium mt-1">يجب تسجيل الدخول أو إنشاء حساب جديد لتتمكن من شراء الكورس.</p>
+          <h3 className="text-lg font-bold text-foreground">
+            {isFree ? "سجّل دخولك لحضور المحاضرة المجانية" : "سجّل دخولك للاشتراك"}
+          </h3>
+          <p className="text-xs text-muted font-medium mt-1">
+            {isFree
+              ? "هذه المحاضرة مجانية بالكامل! سجّل الدخول أو أنشئ حساباً جديداً للوصول الفوري لجميع الدروس والمحتوى."
+              : "يجب تسجيل الدخول أو إنشاء حساب جديد لتتمكن من شراء الكورس."}
+          </p>
         </div>
         <Link
           href={`/login?redirect=/courses/${courseId}`}
           className="inline-flex items-center justify-center gap-2 w-full py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm transition-colors min-h-[44px]"
         >
-          <span>تسجيل الدخول / إنشاء حساب</span>
+          <span>{isFree ? "تسجيل الدخول / إنشاء حساب مجاناً" : "تسجيل الدخول / إنشاء حساب"}</span>
           <ArrowRight className="w-4 h-4 rtl:rotate-180" />
         </Link>
       </div>
@@ -433,83 +471,99 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
     <div className="bg-surface border border-border-ui rounded-xl p-6 shadow-xs space-y-6">
       <div className="flex items-center justify-between border-b border-border-ui pb-5">
         <div>
-          <h3 className="text-lg font-bold text-foreground">الاشتراك في الكورس</h3>
-          <p className="text-xs text-muted mt-0.5 font-medium">اختر وسيلة الدفع المناسبة لك لتفعيل اشتراكك</p>
+          <h3 className="text-lg font-bold text-foreground">
+            {coursePrice === 0 ? "تفعيل المحاضرة المجانية" : "الاشتراك في الكورس"}
+          </h3>
+          <p className="text-xs text-muted mt-0.5 font-medium">
+            {coursePrice === 0
+              ? "محاضرة مجانية بالكامل ومتاحة لجميع الطلاب مباشرة"
+              : "اختر وسيلة الدفع المناسبة لك لتفعيل اشتراكك"}
+          </p>
         </div>
         <div className="text-end">
           <span className="text-xs text-muted block font-medium">السعر المطلوب</span>
           <div className="flex items-baseline justify-end gap-1.5">
-            {appliedCoupon && amount < coursePrice && (
-              <span className="text-sm font-medium text-muted line-through">
-                {coursePrice} ج.م
+            {coursePrice === 0 ? (
+              <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                مجاناً
               </span>
+            ) : (
+              <>
+                {appliedCoupon && amount < coursePrice && (
+                  <span className="text-sm font-medium text-muted line-through">
+                    {coursePrice} ج.م
+                  </span>
+                )}
+                <span
+                  className={`text-2xl font-bold ${
+                    appliedCoupon && amount < coursePrice
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-primary-600 dark:text-primary-400"
+                  }`}
+                >
+                  {amount}
+                </span>
+                <span className="text-xs font-semibold text-muted">ج.م</span>
+              </>
             )}
-            <span
-              className={`text-2xl font-bold ${
-                appliedCoupon && amount < coursePrice
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-primary-600 dark:text-primary-400"
-              }`}
-            >
-              {amount}
-            </span>
-            <span className="text-xs font-semibold text-muted">ج.م</span>
           </div>
         </div>
       </div>
 
-      {/* Coupon Box */}
-      <div className="bg-surface-hover/40 p-4 rounded-xl border border-border-ui space-y-2.5">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-primary-600" />
-            <span>هل لديك كود خصم؟</span>
-          </label>
-          {appliedCoupon && (
+      {/* Coupon Box - ONLY FOR PAID COURSES */}
+      {coursePrice > 0 && (
+        <div className="bg-surface-hover/40 p-4 rounded-xl border border-border-ui space-y-2.5">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-primary-600" />
+              <span>هل لديك كود خصم؟</span>
+            </label>
+            {appliedCoupon && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAppliedCoupon(null);
+                  setAmount(coursePrice);
+                  setCouponCode("");
+                  setCouponMsg(null);
+                }}
+                className="text-xs font-semibold text-danger-600 dark:text-danger-400 hover:underline transition-colors"
+              >
+                إلغاء الكوبون
+              </button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={couponCode}
+              onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+              placeholder="أدخل كود الخصم (مثال: FIRST50)"
+              className="flex-1 bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-xs font-mono font-bold uppercase focus:outline-none focus:border-primary-500 min-h-[44px]"
+              dir="ltr"
+            />
             <button
               type="button"
-              onClick={() => {
-                setAppliedCoupon(null);
-                setAmount(coursePrice);
-                setCouponCode("");
-                setCouponMsg(null);
-              }}
-              className="text-xs font-semibold text-danger-600 dark:text-danger-400 hover:underline transition-colors"
+              onClick={handleApplyCoupon}
+              disabled={validatingCoupon || !couponCode.trim()}
+              className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-50 min-h-[44px]"
             >
-              إلغاء الكوبون
+              {validatingCoupon ? "جاري..." : "تطبيق"}
             </button>
+          </div>
+          {couponMsg && (
+            <p
+              className={`text-xs font-semibold ${
+                couponMsg.type === "success"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-danger-600 dark:text-danger-400"
+              }`}
+            >
+              {couponMsg.text}
+            </p>
           )}
         </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={couponCode}
-            onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-            placeholder="أدخل كود الخصم (مثال: FIRST50)"
-            className="flex-1 bg-surface border border-border-ui rounded-xl px-4 py-2.5 text-xs font-mono font-bold uppercase focus:outline-none focus:border-primary-500 min-h-[44px]"
-            dir="ltr"
-          />
-          <button
-            type="button"
-            onClick={handleApplyCoupon}
-            disabled={validatingCoupon || !couponCode.trim()}
-            className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-50 min-h-[44px]"
-          >
-            {validatingCoupon ? "جاري..." : "تطبيق"}
-          </button>
-        </div>
-        {couponMsg && (
-          <p
-            className={`text-xs font-semibold ${
-              couponMsg.type === "success"
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-danger-600 dark:text-danger-400"
-            }`}
-          >
-            {couponMsg.text}
-          </p>
-        )}
-      </div>
+      )}
 
       {errorMessage && (
         <div className="text-xs font-semibold text-danger-700 dark:text-danger-400 bg-danger-50 dark:bg-danger-500/10 px-4 py-3 rounded-xl border border-danger-200 dark:border-danger-500/20 flex items-center gap-2.5">
