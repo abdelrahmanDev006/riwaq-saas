@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { X, Lock, Sparkles, CheckCircle2, ShoppingBag, ArrowRight, FileQuestion, FileText } from "lucide-react";
+import { X, Lock, Sparkles, CheckCircle2, ShoppingBag, ArrowRight, FileQuestion, FileText, ChevronDown, Play, Check } from "lucide-react";
 import api from "@/lib/api";
 import StudentLessonInteractions from "./StudentLessonInteractions";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -53,6 +53,52 @@ export default function LessonViewerPage() {
   const [reviewComment, setReviewComment] = useState<string>("");
   const [ratingSubmitted, setRatingSubmitted] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Progressive Disclosure (Accordion) State for Sidebar Curriculum
+  const [expandedModuleIds, setExpandedModuleIds] = useState<Set<string>>(new Set());
+  const [expandedQuizLessonIds, setExpandedQuizLessonIds] = useState<Set<string>>(new Set());
+
+  // Automatically expand the module containing currentLessonId
+  useEffect(() => {
+    if (curriculum.length > 0 && currentLessonId) {
+      const activeMod = curriculum.find((m: any) =>
+        (m.lessons || []).some((l: any) => l.id === currentLessonId)
+      );
+      if (activeMod) {
+        setExpandedModuleIds((prev) => {
+          const next = new Set(prev);
+          next.add(activeMod.id);
+          return next;
+        });
+      } else if (curriculum[0]) {
+        setExpandedModuleIds((prev) => (prev.size === 0 ? new Set([curriculum[0].id]) : prev));
+      }
+    }
+  }, [curriculum, currentLessonId]);
+
+  const toggleModule = (modId: string) => {
+    setExpandedModuleIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(modId)) {
+        next.delete(modId);
+      } else {
+        next.add(modId);
+      }
+      return next;
+    });
+  };
+
+  const toggleLessonQuizzes = (lessonId: string) => {
+    setExpandedQuizLessonIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(lessonId)) {
+        next.delete(lessonId);
+      } else {
+        next.add(lessonId);
+      }
+      return next;
+    });
+  };
 
   const initViewer = useCallback(async () => {
     try {
@@ -651,66 +697,260 @@ export default function LessonViewerPage() {
          </div>
 
          {/* Curriculum Modules & Lessons */}
-         <div className="flex-1 overflow-y-auto p-5 space-y-6 relative z-10 custom-scrollbar">
-           {curriculum.map((mod: any, mIndex: number) => (
-             <div key={mod.id} className="space-y-3">
-               <h4 className="text-xs font-black text-muted uppercase tracking-wider px-2 flex items-center gap-3">
-                 <span className="w-6 h-6 rounded-lg bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center text-[10px] font-bold border border-primary-500/20 shadow-sm">{mIndex + 1}</span>
-                 {mod.title}
-               </h4>
+         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 relative z-10 custom-scrollbar">
+           {curriculum.length === 0 ? (
+             <p className="text-xs text-muted text-center py-6">جاري تحميل وحدات ودروس الدورة...</p>
+           ) : (
+             curriculum.map((mod: any, mIndex: number) => {
+               const isModuleExpanded = expandedModuleIds.has(mod.id);
+               const modLessons = mod.lessons || [];
+               const quizCountInMod = modLessons.filter((l: any) => Boolean(l.quiz)).length;
+               const modCompletedCount = modLessons.filter((l: any) => completedLessonIds.includes(l.id)).length;
+               const isModActive = modLessons.some((l: any) => l.id === currentLessonId);
 
-               <div className="space-y-2">
-                 {(mod.lessons || []).map((lesson: any) => {
-                   const isActive = lesson.id === currentLessonId;
-                   const isCompleted = completedLessonIds.includes(lesson.id);
-
-                   return (
-                     <div
-                       key={lesson.id}
-                       className={`w-full flex items-center justify-between p-3.5 rounded-[1.25rem] transition-all duration-300 ${isActive ? 'bg-primary-500/10 border border-primary-500/30 shadow-sm' : 'hover:bg-surface-hover/50 border border-transparent hover:border-border-ui/50'}`}
-                     >
-                       <Link
-                         href={`/courses/${course?.id}/lessons/${lesson.id}`}
-                         className="flex items-center gap-3 flex-1 overflow-hidden"
+               return (
+                 <div
+                   key={mod.id}
+                   className={`rounded-2xl border transition-all duration-200 overflow-hidden shadow-2xs ${
+                     isModActive
+                       ? "border-primary-500/40 bg-surface shadow-xs"
+                       : "border-border-ui/70 bg-surface/90"
+                   }`}
+                 >
+                   {/* Module Horizontal Row Header (Clickable Accordion) */}
+                   <div
+                     onClick={() => toggleModule(mod.id)}
+                     className={`w-full flex items-center justify-between p-3 sm:p-3.5 text-start transition-colors cursor-pointer select-none gap-2 ${
+                       isModuleExpanded
+                         ? "bg-surface-hover/70 border-b border-border-ui/50"
+                         : "hover:bg-surface-hover/40"
+                     }`}
+                   >
+                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                       <span
+                         className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 border ${
+                           isModActive
+                             ? "bg-primary-600 text-white border-primary-700 shadow-2xs"
+                             : "bg-surface-hover text-muted border-border-ui"
+                         }`}
                        >
-                         <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors shadow-inner ${isActive ? 'gradient-primary text-white shadow-primary-500/30' : isCompleted ? 'bg-success-500/10 text-success-500 border border-success-500/20' : 'bg-surface border border-border-ui text-muted'}`}>
-                           {isActive ? (
-                             <svg className="w-4 h-4 ms-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
-                           ) : isCompleted ? (
-                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
-                           ) : (
-                             <svg className="w-3.5 h-3.5 ms-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                         {mIndex + 1}
+                       </span>
+                       <div className="min-w-0 flex-1">
+                         <div className="flex items-center gap-1.5 flex-wrap">
+                           <span className="text-xs sm:text-sm font-black text-foreground truncate">
+                             {mod.title}
+                           </span>
+                           {isModActive && (
+                             <span className="text-[9px] font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-500/10 px-1.5 py-0.5 rounded-md border border-primary-500/20">
+                               الوحدة الحالية
+                             </span>
                            )}
                          </div>
-                          <div className="flex flex-col min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className={`font-bold text-sm truncate transition-colors ${isActive ? 'text-primary-700 dark:text-primary-300' : isCompleted ? 'text-muted line-through opacity-70' : 'text-foreground'}`}>
-                                {lesson.title}
-                              </span>
-                              {lesson.quiz && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25 shrink-0 shadow-2xs">
-                                  <FileQuestion className="w-3 h-3" />
-                                  <span>اختبار</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                       </Link>
-
-                       {/* Toggle Completion Checkbox Button */}
-                       <button
-                         onClick={(e) => toggleLessonCompletion(lesson.id, e)}
-                         title={isCompleted ? "تحديد كغير مكتمل" : "تحديد كمكتمل"}
-                         className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all shrink-0 ms-3 ${isCompleted ? 'gradient-primary text-white shadow-md shadow-primary-500/20 hover:scale-105' : 'bg-surface-hover text-muted hover:text-foreground hover:bg-border-ui border border-transparent hover:border-border-ui/50'}`}
-                       >
-                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
-                       </button>
+                         <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted font-medium">
+                           <span>{modLessons.length} دروس</span>
+                           {quizCountInMod > 0 && (
+                             <>
+                               <span>•</span>
+                               <span className="text-amber-600 dark:text-amber-400 font-bold">{quizCountInMod} اختبار</span>
+                             </>
+                           )}
+                           {modCompletedCount > 0 && (
+                             <>
+                               <span>•</span>
+                               <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                                 {modCompletedCount}/{modLessons.length} مكتمل
+                               </span>
+                             </>
+                           )}
+                         </div>
+                       </div>
                      </div>
-                   );
-                 })}
-               </div>
-             </div>
-           ))}
+
+                     {/* Module Action: Toggle Button with Arrow */}
+                     <button
+                       type="button"
+                       onClick={(e) => {
+                         e.stopPropagation();
+                         toggleModule(mod.id);
+                       }}
+                       className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs ${
+                         isModuleExpanded
+                           ? "bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/30"
+                           : "bg-surface-hover text-muted hover:text-foreground border border-border-ui"
+                       }`}
+                       aria-expanded={isModuleExpanded}
+                     >
+                       <span>{isModuleExpanded ? "إغلاق" : "فتح"}</span>
+                       <ChevronDown
+                         className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                           isModuleExpanded ? "rotate-180 text-primary-600 dark:text-primary-400" : "text-muted"
+                         }`}
+                       />
+                     </button>
+                   </div>
+
+                   {/* Level 2: Lessons List Under Module */}
+                   {isModuleExpanded && (
+                     <div className="p-2 sm:p-2.5 space-y-2 bg-surface-hover/20 animate-in fade-in slide-in-from-top-1 duration-150">
+                       {modLessons.length > 0 ? (
+                         modLessons.map((lesson: any, lIndex: number) => {
+                           const isActive = lesson.id === currentLessonId;
+                           const isCompleted = completedLessonIds.includes(lesson.id);
+                           const hasQuiz = Boolean(lesson.quiz);
+                           const isQuizExpanded = expandedQuizLessonIds.has(lesson.id);
+
+                           return (
+                             <div key={lesson.id} className="space-y-1.5">
+                               {/* Lesson Row */}
+                               <div
+                                 className={`rounded-xl border p-2.5 sm:p-3 transition-all duration-200 ${
+                                   isActive
+                                     ? "bg-primary-50 dark:bg-primary-500/10 border-primary-500/40 shadow-xs"
+                                     : "bg-surface border-border-ui/70 hover:border-border-ui shadow-2xs"
+                                 }`}
+                               >
+                                 <div className="flex items-center justify-between gap-2">
+                                   {/* Completion checkmark + Lesson info */}
+                                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                     <button
+                                       type="button"
+                                       onClick={(e) => toggleLessonCompletion(lesson.id, e)}
+                                       title={isCompleted ? "تحديد كغير مكتمل" : "تحديد كمكتمل"}
+                                       className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer ${
+                                         isCompleted
+                                           ? "bg-emerald-500 text-white shadow-2xs hover:bg-emerald-600"
+                                           : "bg-surface-hover text-muted hover:text-foreground border border-border-ui"
+                                       }`}
+                                     >
+                                       <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                     </button>
+
+                                     <div className="min-w-0 flex-1">
+                                       <Link
+                                         href={`/courses/${course?.id || courseId}/lessons/${lesson.id}`}
+                                         className="block group"
+                                       >
+                                         <div className="flex items-center gap-1.5 flex-wrap">
+                                           <span
+                                             className={`text-xs leading-snug truncate ${
+                                               isActive
+                                                 ? "text-primary-700 dark:text-primary-300 font-black"
+                                                 : isCompleted
+                                                 ? "text-muted line-through opacity-75 font-bold"
+                                                 : "text-foreground group-hover:text-primary-600 font-bold"
+                                             }`}
+                                           >
+                                             {lesson.title}
+                                           </span>
+                                           {isActive && (
+                                             <span className="text-[9px] font-black bg-primary-600 text-white px-1.5 py-0.5 rounded-full">
+                                               الحالي
+                                             </span>
+                                           )}
+                                         </div>
+                                       </Link>
+                                     </div>
+                                   </div>
+
+                                   {/* Action buttons (شاهد الدرس + الاختبارات) */}
+                                   <div className="flex items-center gap-1.5 shrink-0">
+                                     {/* Action 1: شاهد الدرس */}
+                                     {isActive ? (
+                                       <span className="px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-primary-600 text-white shadow-2xs flex items-center gap-1">
+                                         <Play className="w-3 h-3 fill-current" />
+                                         <span className="hidden sm:inline">تشاهد الآن</span>
+                                       </span>
+                                     ) : (
+                                       <Link
+                                         href={`/courses/${course?.id || courseId}/lessons/${lesson.id}`}
+                                         title="شاهد الدرس"
+                                         className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-surface-hover hover:bg-primary-50 dark:hover:bg-primary-950/40 text-foreground hover:text-primary-600 border border-border-ui shadow-2xs transition-all flex items-center gap-1"
+                                       >
+                                         <Play className="w-3 h-3 fill-current" />
+                                         <span className="hidden sm:inline">شاهد</span>
+                                       </Link>
+                                     )}
+
+                                     {/* Action 2: زر الاختبارات مع سهم */}
+                                     {hasQuiz && (
+                                       <button
+                                         type="button"
+                                         onClick={(e) => {
+                                           e.preventDefault();
+                                           e.stopPropagation();
+                                           toggleLessonQuizzes(lesson.id);
+                                         }}
+                                         className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs ${
+                                           isQuizExpanded
+                                             ? "bg-amber-500 text-white border border-amber-600"
+                                             : "bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/30"
+                                         }`}
+                                         aria-expanded={isQuizExpanded}
+                                         title={`اختبارات درس: ${lesson.title}`}
+                                       >
+                                         <Sparkles className="w-3 h-3" />
+                                         <span>الاختبارات</span>
+                                         <ChevronDown
+                                           className={`w-3 h-3 transition-transform duration-200 ${
+                                             isQuizExpanded ? "rotate-180" : ""
+                                           }`}
+                                         />
+                                       </button>
+                                     )}
+                                   </div>
+                                 </div>
+                               </div>
+
+                               {/* Level 3: Quiz of this specific lesson */}
+                               {hasQuiz && isQuizExpanded && lesson.quiz && (
+                                 <div className="ms-3 sm:ms-6 border-s-2 border-amber-400/60 ps-2.5 py-1 space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                                   <div className="p-2 sm:p-2.5 rounded-lg border border-amber-200/90 dark:border-amber-500/20 bg-amber-50/70 dark:bg-amber-500/5 flex items-center justify-between gap-2 shadow-2xs">
+                                     <div className="flex items-center gap-2 min-w-0 flex-1">
+                                       <div className="w-5 h-5 rounded-md bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                                         <FileQuestion className="w-3 h-3" />
+                                       </div>
+                                       <div className="min-w-0">
+                                         <h5 className="text-[11px] font-bold text-foreground truncate">
+                                           {lesson.quiz.title || "اختبار على الدرس"}
+                                         </h5>
+                                       </div>
+                                     </div>
+
+                                     {/* Open Quiz Button */}
+                                     {isActive ? (
+                                       <button
+                                         type="button"
+                                         onClick={handleScrollToQuiz}
+                                         className="text-[10px] font-bold bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-md transition-all inline-flex items-center gap-1 shrink-0 shadow-2xs cursor-pointer"
+                                       >
+                                         <span>أداء الاختبار</span>
+                                         <ArrowRight className="w-2.5 h-2.5 rtl:rotate-180" />
+                                       </button>
+                                     ) : (
+                                       <Link
+                                         href={`/courses/${course?.id || courseId}/lessons/${lesson.id}?tab=quiz#lesson-quiz-section`}
+                                         className="text-[10px] font-bold bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-md transition-all inline-flex items-center gap-1 shrink-0 shadow-2xs cursor-pointer"
+                                       >
+                                         <span>أداء الاختبار</span>
+                                         <ArrowRight className="w-2.5 h-2.5 rtl:rotate-180" />
+                                       </Link>
+                                     )}
+                                   </div>
+                                 </div>
+                               )}
+                             </div>
+                           );
+                         })
+                       ) : (
+                         <p className="text-[11px] text-muted text-center py-2">لا توجد دروس في هذه الوحدة.</p>
+                       )}
+                     </div>
+                   )}
+                 </div>
+               );
+             })
+           )}
          </div>
       </aside>
 
