@@ -231,7 +231,7 @@ export default function CourseCurriculum({
 
                       <div className="space-y-1 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-black text-sm sm:text-base text-foreground truncate">
+                          <h3 className="font-black text-sm sm:text-base text-foreground break-words">
                             {mod.title}
                           </h3>
 
@@ -337,7 +337,7 @@ export default function CourseCurriculum({
                                   <div className="space-y-0.5 flex-1 min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
                                       <span
-                                        className={`font-bold text-xs sm:text-sm leading-snug truncate ${
+                                        className={`font-bold text-xs sm:text-sm leading-relaxed break-words ${
                                           canAccess ? "text-foreground" : "text-foreground/80"
                                         }`}
                                       >
@@ -455,7 +455,7 @@ export default function CourseCurriculum({
                                         <FileQuestion className="w-3.5 h-3.5" />
                                       </div>
                                       <div className="min-w-0">
-                                        <h4 className="text-xs font-bold text-foreground truncate">
+                                        <h4 className="text-xs font-bold text-foreground break-words">
                                           {lesson.quiz.title || "اختبار تفاعلي على الدرس"}
                                         </h4>
                                         <span className="text-[10px] text-muted font-medium">

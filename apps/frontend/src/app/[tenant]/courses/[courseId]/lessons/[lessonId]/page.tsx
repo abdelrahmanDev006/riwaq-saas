@@ -738,7 +738,7 @@ export default function LessonViewerPage() {
                        </span>
                        <div className="min-w-0 flex-1">
                          <div className="flex items-center gap-1.5 flex-wrap">
-                           <span className="text-xs sm:text-sm font-black text-foreground truncate">
+                           <span className="text-xs sm:text-sm font-black text-foreground break-words">
                              {mod.title}
                            </span>
                            {isModActive && (
@@ -812,7 +812,7 @@ export default function LessonViewerPage() {
                                >
                                  <div className="flex items-center justify-between gap-2">
                                    {/* Completion checkmark + Lesson info */}
-                                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                   <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                                      <button
                                        type="button"
                                        onClick={(e) => toggleLessonCompletion(lesson.id, e)}
@@ -833,7 +833,7 @@ export default function LessonViewerPage() {
                                        >
                                          <div className="flex items-center gap-1.5 flex-wrap">
                                            <span
-                                             className={`text-xs leading-snug truncate ${
+                                             className={`text-xs leading-relaxed break-words ${
                                                isActive
                                                  ? "text-primary-700 dark:text-primary-300 font-black"
                                                  : isCompleted
@@ -844,7 +844,7 @@ export default function LessonViewerPage() {
                                              {lesson.title}
                                            </span>
                                            {isActive && (
-                                             <span className="text-[9px] font-black bg-primary-600 text-white px-1.5 py-0.5 rounded-full">
+                                             <span className="text-[9px] font-black bg-primary-600 text-white px-1.5 py-0.5 rounded-full shrink-0">
                                                الحالي
                                              </span>
                                            )}
@@ -854,7 +854,7 @@ export default function LessonViewerPage() {
                                    </div>
 
                                    {/* Action buttons (شاهد الدرس + الاختبارات) */}
-                                   <div className="flex items-center gap-1.5 shrink-0">
+                                   <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center pt-0.5 sm:pt-0">
                                      {/* Action 1: شاهد الدرس */}
                                      {isActive ? (
                                        <span className="px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-primary-600 text-white shadow-2xs flex items-center gap-1">
@@ -911,7 +911,7 @@ export default function LessonViewerPage() {
                                          <FileQuestion className="w-3 h-3" />
                                        </div>
                                        <div className="min-w-0">
-                                         <h5 className="text-[11px] font-bold text-foreground truncate">
+                                         <h5 className="text-[11px] font-bold text-foreground break-words">
                                            {lesson.quiz.title || "اختبار على الدرس"}
                                          </h5>
                                        </div>
