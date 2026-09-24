@@ -322,17 +322,17 @@ export default function CouponsPage() {
           </Button>
         </div>
       ) : (
-        <DataTableShell label="قائمة كوبونات الخصم" minWidth="min-w-[780px]">
+        <DataTableShell label="قائمة كوبونات الخصم" minWidth="min-w-[860px]">
           <table className="w-full text-start">
             <thead>
               <tr className="text-muted text-xs font-bold border-b border-border-ui bg-surface-hover/40">
-                <th className="py-3.5 px-6 text-start">كود الخصم</th>
-                <th className="py-3.5 px-6 text-start">نوع وقيمة الخصم</th>
-                <th className="py-3.5 px-6 text-start">نطاق الكوبون</th>
-                <th className="py-3.5 px-6 text-center">معدل الاستخدام</th>
-                <th className="py-3.5 px-6 text-start">تاريخ الصلاحية</th>
-                <th className="py-3.5 px-6 text-center">الحالة</th>
-                <th className="sticky left-0 z-20 bg-surface-hover/95 py-3.5 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">الإجراءات</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">كود الخصم</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">نوع وقيمة الخصم</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">نطاق الكوبون</th>
+                <th className="py-3.5 px-6 text-center whitespace-nowrap">معدل الاستخدام</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">تاريخ الصلاحية</th>
+                <th className="py-3.5 px-6 text-center whitespace-nowrap">الحالة</th>
+                <th className="py-3.5 px-6 text-center whitespace-nowrap">الإجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-ui/50">
@@ -441,7 +441,7 @@ export default function CouponsPage() {
                       )}
                     </td>
 
-                    <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-hover/95 transition-colors py-4 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">
+                    <td className="py-4 px-6 text-center whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         {coupon.usedCount > 0 && (
                           <button

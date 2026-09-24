@@ -358,16 +358,16 @@ export default function InstructorsPage() {
           )}
         </div>
       ) : (
-        <DataTableShell label="قائمة المعلمين والمساعدين" minWidth="min-w-[780px]">
+        <DataTableShell label="قائمة المعلمين والمساعدين" minWidth="min-w-[850px]">
           <table className="w-full text-start">
             <thead>
               <tr className="text-muted text-xs font-bold border-b border-border-ui bg-surface-hover/40">
-                <th className="py-3.5 px-6 text-start">المحاضر</th>
-                <th className="py-3.5 px-6 text-start">البريد ورقم الهاتف</th>
-                <th className="py-3.5 px-6 text-start">صلاحيات النظام</th>
-                <th className="py-3.5 px-6 text-center">حالة الحساب</th>
-                <th className="py-3.5 px-6 text-start">تاريخ الانضمام</th>
-                <th className="sticky left-0 z-20 bg-surface-hover/95 py-3.5 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">الإجراءات</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">المحاضر</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">البريد ورقم الهاتف</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">صلاحيات النظام</th>
+                <th className="py-3.5 px-6 text-center whitespace-nowrap">حالة الحساب</th>
+                <th className="py-3.5 px-6 text-start whitespace-nowrap">تاريخ الانضمام</th>
+                <th className="py-3.5 px-6 text-center whitespace-nowrap">الإجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-ui/50">
@@ -441,7 +441,7 @@ export default function InstructorsPage() {
                     })}
                   </td>
 
-                  <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-hover/95 transition-colors py-4 px-6 text-center border-s border-border-ui shadow-[6px_0_16px_rgba(0,0,0,0.08)] dark:shadow-[6px_0_16px_rgba(0,0,0,0.35)]">
+                  <td className="py-4 px-6 text-center whitespace-nowrap">
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         onClick={() => handleOpenEdit(inst)}
