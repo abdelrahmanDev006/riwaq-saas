@@ -82,7 +82,9 @@ if (typeof window !== 'undefined') {
   const handoffCode = urlParams.get('handoffCode');
   if (handoffCode) {
     // Clean the URL immediately to prevent code leakage
-    const cleanUrl = window.location.pathname;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('handoffCode');
+    const cleanUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '') + url.hash;
     window.history.replaceState({}, document.title, cleanUrl);
 
     // Redeem the code for real tokens via API — tokens are set as httpOnly cookies

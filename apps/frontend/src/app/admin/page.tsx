@@ -195,8 +195,9 @@ export default function SuperAdminPage() {
   const handleImpersonate = async (tenantId: string, subdomainStr: string) => {
     setProcessingId(tenantId);
     try {
-      await api.post(`/admin/tenants/${tenantId}/impersonate`);
-      const targetUrl = tenantUrl(subdomainStr, "/dashboard");
+      const res = await api.post(`/admin/tenants/${tenantId}/impersonate`);
+      const handoffCode = res.data?.handoffCode;
+      const targetUrl = tenantUrl(subdomainStr, handoffCode ? `/dashboard?handoffCode=${handoffCode}` : "/dashboard");
       window.open(targetUrl, "_blank");
     } catch (err: any) {
       alert(err.response?.data?.error || "فشل الدخول لحساب المعلم");

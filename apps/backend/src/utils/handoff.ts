@@ -33,6 +33,7 @@ interface HandoffEntry {
   firstName: string;
   subdomain?: string;
   expiresAt: number;
+  isImpersonation?: boolean;
 }
 
 const store = new Map<string, HandoffEntry>();
@@ -57,6 +58,7 @@ export const createHandoffCode = (
   role: string,
   firstName: string,
   subdomain?: string,
+  isImpersonation?: boolean,
 ): string => {
   const code = crypto.randomBytes(32).toString("hex");
   store.set(code, {
@@ -66,6 +68,7 @@ export const createHandoffCode = (
     firstName,
     subdomain,
     expiresAt: Date.now() + CODE_TTL_MS,
+    isImpersonation: Boolean(isImpersonation),
   });
   return code;
 };

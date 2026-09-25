@@ -63,9 +63,9 @@ export const getRefreshToken = (req: Request): string | undefined => {
   const headerToken = req.headers["x-refresh-token"] as string | undefined;
   const bodyToken = (req.body && typeof req.body.refreshToken === "string") ? req.body.refreshToken : undefined;
   if (req.baseUrl.endsWith("/admin")) {
-    return req.cookies?.riwaq_admin_refresh || getCookie(req, ADMIN_REFRESH_COOKIE_NAME) || headerToken || bodyToken;
+    return headerToken || bodyToken || req.cookies?.riwaq_admin_refresh || getCookie(req, ADMIN_REFRESH_COOKIE_NAME);
   }
-  return req.cookies?.riwaq_refresh || getCookie(req, REFRESH_COOKIE_NAME) || headerToken || bodyToken;
+  return headerToken || bodyToken || req.cookies?.riwaq_refresh || getCookie(req, REFRESH_COOKIE_NAME);
 };
 
 export const setAuthCookie = (res: Response, token: string): void => {

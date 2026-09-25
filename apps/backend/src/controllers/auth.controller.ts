@@ -1190,7 +1190,9 @@ export const redeemHandoff = async (req: Request, res: Response, next: NextFunct
     }
 
     // Set tokens as httpOnly cookies
-    clearAdminAuthCookie(res);
+    if (!entry.isImpersonation) {
+      clearAdminAuthCookie(res);
+    }
     setAuthCookie(res, entry.accessToken);
     setRefreshCookie(res, entry.refreshToken);
 
