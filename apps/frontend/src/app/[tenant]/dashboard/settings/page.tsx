@@ -22,7 +22,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Copy,
-  Check
+  Check,
+  Search,
+  Globe
 } from "lucide-react";
 
 export default function TeacherSettingsPage() {
@@ -38,6 +40,8 @@ export default function TeacherSettingsPage() {
   const [vodafoneCashNumber, setVodafoneCashNumber] = useState("");
   const [instaPayId, setInstaPayId] = useState("");
   const [paymentInstructions, setPaymentInstructions] = useState("");
+  const [metaTitle, setMetaTitle] = useState("");
+  const [metaDescription, setMetaDescription] = useState("");
 
   // Paymob Payment Gateway State
   const [paymobEnabled, setPaymobEnabled] = useState(false);
@@ -97,6 +101,8 @@ export default function TeacherSettingsPage() {
         setPaymobCardIntegrationId(res.data.tenant.paymobCardIntegrationId || "");
         setPaymobWalletIntegrationId(res.data.tenant.paymobWalletIntegrationId || "");
         setPaymobHmacSecret(res.data.tenant.paymobHmacSecret || "");
+        setMetaTitle(res.data.tenant.metaTitle || "");
+        setMetaDescription(res.data.tenant.metaDescription || "");
       }
       if (res.data.user) {
         setFirstName(res.data.user.firstName || "");
@@ -217,6 +223,8 @@ export default function TeacherSettingsPage() {
         paymobCardIntegrationId,
         paymobWalletIntegrationId,
         paymobHmacSecret,
+        metaTitle,
+        metaDescription,
         firstName,
         lastName,
         phone,
@@ -383,6 +391,89 @@ export default function TeacherSettingsPage() {
               placeholder="مثال: يرجى كتابة اسم الطالب ورقم هاتفه في ملاحظات التحويل ورفع سكرين شوت واضحة للإيصال للموافقة الفورية على اشتراكك..."
               className="w-full bg-background border border-border-ui rounded-xl p-4 text-xs font-medium text-foreground focus:outline-none focus:border-primary-500 shadow-inner leading-relaxed"
             />
+          </div>
+        </fieldset>
+
+        {/* Section: SEO & Google Appearance Settings */}
+        <fieldset className="bg-surface border border-border-ui rounded-xl p-6 md:p-8 space-y-5">
+          <legend className="sr-only">إعدادات الظهور في محركات البحث (SEO)</legend>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-ui pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary-500/10 text-primary-600 flex items-center justify-center shrink-0">
+                <Search className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-foreground">إعدادات الظهور في محركات البحث (SEO)</h2>
+                <p className="text-xs text-muted font-medium mt-0.5">
+                  تخصيص عنوان ووصف أكاديميتك عند ظهورها في نتائج بحث Google وشبكات التواصل.
+                </p>
+              </div>
+            </div>
+            <span className="text-xs font-bold text-muted bg-surface-hover border border-border-ui px-3 py-1 rounded-full self-start sm:self-center">
+              اختياري مع قيم ذكية تلقائية
+            </span>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-foreground">عنوان الأكاديمية في محركات البحث (Meta Title)</label>
+                <span className={`text-[10px] font-mono font-bold ${metaTitle.length > 70 ? "text-danger-500" : "text-muted"}`}>
+                  {metaTitle.length}/70 حرف (المثالي: 50-60)
+                </span>
+              </div>
+              <input
+                type="text"
+                value={metaTitle}
+                maxLength={70}
+                onChange={(e) => setMetaTitle(e.target.value)}
+                placeholder={`مثال: ${academyName || "أكاديمية النخبة"} | شرح وتدريبات الثانوية العامة مع الأستاذ ${firstName || "محمد"}`}
+                className="w-full bg-background border border-border-ui rounded-xl px-4 py-3 text-sm font-medium text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
+              />
+              <p className="text-[11px] text-muted">
+                إذا تُرك فارغاً، سيتم توليد عنوان جذاب تلقائياً يشمل اسم الأكاديمية والمعلم ومنصة رِواق.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-foreground">وصف الأكاديمية في محركات البحث (Meta Description)</label>
+                <span className={`text-[10px] font-mono font-bold ${metaDescription.length > 200 ? "text-danger-500" : "text-muted"}`}>
+                  {metaDescription.length}/200 حرف (المثالي: 140-160)
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                value={metaDescription}
+                maxLength={200}
+                onChange={(e) => setMetaDescription(e.target.value)}
+                placeholder="اكتب وصفاً جذاباً وموجزاً عما تقدمه أكاديميتك ومميزات المذاكرة والامتحانات التفاعلية معك..."
+                className="w-full bg-background border border-border-ui rounded-xl p-4 text-xs font-medium text-foreground focus:outline-none focus:border-primary-500 shadow-inner leading-relaxed"
+              />
+              <p className="text-[11px] text-muted">
+                إذا تُرك فارغاً، سيتم اعتماد وصف افتراضي شامل ومحسن لكلمات البحث التعليمية.
+              </p>
+            </div>
+
+            {/* Google SERP Live Preview Card */}
+            <div className="mt-4 p-4 rounded-xl border border-border-ui bg-background/80 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-black text-muted mb-2">
+                <Globe className="w-3.5 h-3.5 text-primary-600" />
+                <span>معاينة النتيجة كما تظهر في بحث Google:</span>
+              </div>
+              <div className="space-y-1 font-sans" dir="rtl">
+                <div className="flex items-center gap-2 text-xs text-muted" dir="ltr">
+                  <span className="text-primary-600 font-bold">{subdomain || "academy"}</span>
+                  <span>.{getRootDomain()}</span>
+                </div>
+                <div className="text-base sm:text-lg font-bold text-blue-600 hover:underline cursor-pointer leading-snug">
+                  {metaTitle.trim() || `${academyName || "أكاديمية المعلم"} | أكاديمية ${firstName ? `الأستاذ ${firstName}` : "التعليمية"} - منصة رِواق`}
+                </div>
+                <p className="text-xs sm:text-sm text-foreground/80 leading-relaxed font-normal">
+                  {metaDescription.trim() || `انضم إلى أكاديمية ${academyName || "المعلم"} وتصفح المحاضرات التعليمية، واختبارات MCQ ومتابعة الدروس أونلاين عبر منصة رِواق.`}
+                </p>
+              </div>
+            </div>
           </div>
         </fieldset>
 

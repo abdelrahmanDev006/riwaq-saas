@@ -64,7 +64,7 @@ const courseListSelect = {
 
 export const createCourse = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { title, description, price, thumbnailUrl, requireQuizToUnlockNextLesson } = req.body;
+    const { title, description, price, thumbnailUrl, requireQuizToUnlockNextLesson, metaTitle, metaDescription } = req.body;
     const tenantId = getTenantId(req);
     const parsedPrice = Number(price);
 
@@ -75,6 +75,15 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
 
     if (!isWithinMaxLength(title, LENGTH_LIMITS.title) || (description !== undefined && isNonEmptyString(description) && !isWithinMaxLength(description, LENGTH_LIMITS.description))) {
       res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
+    if (metaTitle !== undefined && isNonEmptyString(metaTitle) && metaTitle.trim().length > 70) {
+      res.status(400).json({ error: "عنوان محركات البحث (SEO Title) يجب ألا يتجاوز 70 حرفاً." });
+      return;
+    }
+    if (metaDescription !== undefined && isNonEmptyString(metaDescription) && metaDescription.trim().length > 200) {
+      res.status(400).json({ error: "وصف محركات البحث (SEO Description) يجب ألا يتجاوز 200 حرف." });
       return;
     }
 
@@ -122,6 +131,8 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
         price: parsedPrice,
         thumbnailUrl: thumbnail,
         requireQuizToUnlockNextLesson: Boolean(requireQuizToUnlockNextLesson),
+        metaTitle: isNonEmptyString(metaTitle) ? metaTitle.trim() : null,
+        metaDescription: isNonEmptyString(metaDescription) ? metaDescription.trim() : null,
         tenantId,
       },
     });
@@ -319,7 +330,7 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
 export const updateCourse = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const courseId = getParam(req, "courseId");
-    const { title, description, price, isPublished, thumbnailUrl, requireQuizToUnlockNextLesson } = req.body;
+    const { title, description, price, isPublished, thumbnailUrl, requireQuizToUnlockNextLesson, metaTitle, metaDescription } = req.body;
     const tenantId = getTenantId(req);
 
     if (!tenantId || !courseId) {
@@ -330,6 +341,15 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
     if ((title !== undefined && isNonEmptyString(title) && !isWithinMaxLength(title, LENGTH_LIMITS.title)) ||
         (description !== undefined && isNonEmptyString(description) && !isWithinMaxLength(description, LENGTH_LIMITS.description))) {
       res.status(400).json({ error: "Input exceeds the maximum allowed length." });
+      return;
+    }
+
+    if (metaTitle !== undefined && isNonEmptyString(metaTitle) && metaTitle.trim().length > 70) {
+      res.status(400).json({ error: "عنوان محركات البحث (SEO Title) يجب ألا يتجاوز 70 حرفاً." });
+      return;
+    }
+    if (metaDescription !== undefined && isNonEmptyString(metaDescription) && metaDescription.trim().length > 200) {
+      res.status(400).json({ error: "وصف محركات البحث (SEO Description) يجب ألا يتجاوز 200 حرف." });
       return;
     }
 
@@ -365,6 +385,8 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
           ...(parsedPrice !== undefined && { price: parsedPrice }),
           ...(typeof isPublished === "boolean" && { isPublished }),
           ...(typeof requireQuizToUnlockNextLesson === "boolean" && { requireQuizToUnlockNextLesson }),
+          ...(metaTitle !== undefined && { metaTitle: isNonEmptyString(metaTitle) ? metaTitle.trim() : null }),
+          ...(metaDescription !== undefined && { metaDescription: isNonEmptyString(metaDescription) ? metaDescription.trim() : null }),
         },
       });
     });

@@ -120,6 +120,10 @@ model Tenant {
   paymobWalletIntegrationId String?
   paymobHmacSecret    String?
 
+  // SEO Customization (optional override with smart automated fallbacks)
+  metaTitle           String?
+  metaDescription     String?          @db.Text
+
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
@@ -263,6 +267,10 @@ model Course {
   price        Decimal  @db.Decimal(10, 2)
   isPublished  Boolean  @default(false)
   requireQuizToUnlockNextLesson Boolean @default(false)
+  // SEO Customization (optional override with smart automated fallbacks)
+  metaTitle    String?
+  metaDescription String?     @db.Text
+
   // Soft delete: preserves enrollments, progress, quiz results and payment
   // attribution. Deleted courses are filtered out of every read path.
   deletedAt    DateTime?

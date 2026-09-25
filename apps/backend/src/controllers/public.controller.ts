@@ -51,6 +51,8 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
         id: true,
         name: true,
         subdomain: true,
+        metaTitle: true,
+        metaDescription: true,
         users: {
           where: {
             role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] },
@@ -105,6 +107,8 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
       tenant: {
         name: tenant.name,
         subdomain: tenant.subdomain,
+        metaTitle: tenant.metaTitle,
+        metaDescription: tenant.metaDescription,
         teacher: teacher
           ? {
               firstName: teacher.firstName,
@@ -150,6 +154,8 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         id: true,
         name: true,
         subdomain: true,
+        metaTitle: true,
+        metaDescription: true,
       },
     });
 
@@ -175,6 +181,8 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         id: true,
         title: true,
         description: true,
+        metaTitle: true,
+        metaDescription: true,
         thumbnailUrl: true,
         price: true,
         isPublished: true,
@@ -225,6 +233,8 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
       tenant: {
         name: tenant.name,
         subdomain: tenant.subdomain,
+        metaTitle: tenant.metaTitle,
+        metaDescription: tenant.metaDescription,
       },
       course: formattedCourse,
     });
@@ -448,26 +458,29 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
   }
 };
 
-export const getPublicSitemapData = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const getPublicSitemapData = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const cacheKey = "public:sitemap-data";
+    const subdomain = typeof req.query.subdomain === "string" ? normalizeTenantSubdomain(req.query.subdomain) : "";
+    const cacheKey = subdomain ? `public:sitemap-data:${subdomain}` : "public:sitemap-data";
     const cached = cacheGet<{ tenants: unknown[] }>(cacheKey);
     if (cached) {
       res.json(cached);
       return;
     }
 
+    const where = {
+      status: "ACTIVE" as const,
+      subdomain: subdomain ? subdomain : { notIn: ["admin", "api", "www"] },
+    };
+
     const tenants = await prisma.tenant.findMany({
-      where: {
-        status: "ACTIVE",
-        subdomain: { notIn: ["admin", "api", "www"] },
-      },
+      where,
       select: {
         name: true,
         subdomain: true,
         updatedAt: true,
         courses: {
-          where: { isPublished: true },
+          where: { isPublished: true, deletedAt: null },
           select: {
             id: true,
             title: true,
@@ -476,7 +489,7 @@ export const getPublicSitemapData = async (_req: Request, res: Response, next: N
         },
       },
       orderBy: { createdAt: "desc" },
-      take: 200,
+      take: subdomain ? 1 : 200,
     });
 
     const result = { tenants };

@@ -5,6 +5,9 @@ import { useState, useEffect } from "react";
 import api, { clearLocalSession } from "@/lib/api";
 import { getTenantUrl } from "@/lib/tenantUrl";
 import { resolveStorageUrl } from "@/lib/storage";
+import { getPlatformJsonLd } from "@/lib/platformJsonLd";
+import { safeJsonLd } from "@/lib/jsonLd";
+import { getRootDomain } from "@/lib/tenantUrl";
 import Reveal from "@/components/Reveal";
 import {
   ArrowLeft,
@@ -205,8 +208,17 @@ export default function SaaSLandingPage() {
   };
 
 
+  const siteUrl = `https://${getRootDomain()}`;
+  const platformJsonLd = getPlatformJsonLd(siteUrl);
+
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary-500/20 overflow-x-hidden" dir="rtl">
+      {/* Schema.org Structured Data for Google Search Indexing */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(platformJsonLd) }}
+      />
+
       {/* 1. TOP NAVBAR */}
       <MarketingHeader
         currentUser={currentUser}

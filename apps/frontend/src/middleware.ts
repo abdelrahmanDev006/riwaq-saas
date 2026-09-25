@@ -67,12 +67,33 @@ export default function middleware(req: NextRequest) {
     }
   }
 
+  function applySeoHeaders(response: NextResponse, pathname: string): NextResponse {
+    if (
+      pathname.startsWith("/admin") ||
+      pathname.includes("/dashboard") ||
+      pathname.includes("/account") ||
+      pathname.includes("/my-courses") ||
+      pathname.includes("/requests") ||
+      pathname.includes("/payment-result") ||
+      pathname.includes("/lessons") ||
+      pathname.includes("/support") ||
+      pathname === "/forgot-password" ||
+      pathname === "/reset-password"
+    ) {
+      response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    }
+    return response;
+  }
+
   // If on a tenant subdomain, rewrite internally to /[subdomain]/...
   if (subdomain && subdomain !== "www" && subdomain !== "admin" && subdomain !== "api") {
     if (url.pathname.startsWith(`/${subdomain}`)) {
-      return NextResponse.next();
+      return applySeoHeaders(NextResponse.next(), url.pathname);
     }
-    return NextResponse.rewrite(new URL(`/${subdomain}${url.pathname}${url.search}`, req.url));
+    return applySeoHeaders(
+      NextResponse.rewrite(new URL(`/${subdomain}${url.pathname}${url.search}`, req.url)),
+      url.pathname
+    );
   }
 
   // If on root domain, redirect any direct tenant path access to dedicated subdomain to preserve isolation
@@ -87,5 +108,5 @@ export default function middleware(req: NextRequest) {
     return NextResponse.redirect(targetUrl, 301);
   }
 
-  return NextResponse.next();
+  return applySeoHeaders(NextResponse.next(), url.pathname);
 }

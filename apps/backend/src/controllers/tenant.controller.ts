@@ -93,6 +93,8 @@ export const getTenantSettings = async (req: Request, res: Response, next: NextF
           id: true,
           name: true,
           subdomain: true,
+          metaTitle: true,
+          metaDescription: true,
           // Wallet numbers/instructions only for staff who manage payments.
           ...(canSeePaymentSettings
             ? { vodafoneCashNumber: true, instaPayId: true, paymentInstructions: true }
@@ -134,7 +136,7 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    const { academyName, subdomain, vodafoneCashNumber, instaPayId, paymentInstructions, firstName, lastName, phone, currentPassword, newPassword, avatarUrl } = req.body;
+    const { academyName, subdomain, vodafoneCashNumber, instaPayId, paymentInstructions, firstName, lastName, phone, currentPassword, newPassword, avatarUrl, metaTitle, metaDescription } = req.body;
 
     // Update User Profile
     const userUpdateData: any = {};
@@ -186,6 +188,32 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
     if (vodafoneCashNumber !== undefined) tenantUpdateData.vodafoneCashNumber = vodafoneCashNumber ? vodafoneCashNumber.trim() : null;
     if (instaPayId !== undefined) tenantUpdateData.instaPayId = instaPayId ? instaPayId.trim() : null;
     if (paymentInstructions !== undefined) tenantUpdateData.paymentInstructions = paymentInstructions ? paymentInstructions.trim() : null;
+
+    if (metaTitle !== undefined) {
+      if (metaTitle === "" || metaTitle === null) {
+        tenantUpdateData.metaTitle = null;
+      } else if (typeof metaTitle === "string") {
+        const trimmed = metaTitle.trim();
+        if (trimmed.length > 70) {
+          res.status(400).json({ error: "عنوان محركات البحث (SEO Title) يجب ألا يتجاوز 70 حرفاً." });
+          return;
+        }
+        tenantUpdateData.metaTitle = trimmed;
+      }
+    }
+
+    if (metaDescription !== undefined) {
+      if (metaDescription === "" || metaDescription === null) {
+        tenantUpdateData.metaDescription = null;
+      } else if (typeof metaDescription === "string") {
+        const trimmed = metaDescription.trim();
+        if (trimmed.length > 200) {
+          res.status(400).json({ error: "وصف محركات البحث (SEO Description) يجب ألا يتجاوز 200 حرف." });
+          return;
+        }
+        tenantUpdateData.metaDescription = trimmed;
+      }
+    }
 
     const dbOperations: any[] = [
       prisma.user.update({

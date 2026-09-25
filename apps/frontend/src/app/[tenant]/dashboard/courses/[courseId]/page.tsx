@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
+import { getRootDomain } from "@/lib/tenantUrl";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import PageHeader from "@/components/ui/PageHeader";
@@ -43,6 +44,8 @@ import {
   HelpCircle,
   Clock,
   Coins,
+  Search,
+  Globe,
 } from "lucide-react";
 
 function YouTubeIcon({ className = "w-5 h-5" }: { className?: string }) {
@@ -455,6 +458,8 @@ export default function CourseBuilderPage() {
         description: course.description || "",
         thumbnailUrl: course.thumbnailUrl || null,
         requireQuizToUnlockNextLesson: Boolean(course.requireQuizToUnlockNextLesson),
+        metaTitle: course.metaTitle || null,
+        metaDescription: course.metaDescription || null,
       });
 
       for (const mod of modules) {
@@ -793,6 +798,88 @@ export default function CourseBuilderPage() {
                     }`}
                   />
                 </button>
+              </div>
+            </div>
+
+            {/* Course SEO & Google Search Appearance Setting */}
+            <div className="pt-5 border-t border-border-ui/60 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-ui/40">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-primary-500/10 text-primary-600 flex items-center justify-center shrink-0">
+                    <Search className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-black text-foreground">إعدادات الظهور في محركات البحث (SEO لهذه المحاضرة)</h3>
+                    <p className="text-[11px] text-muted font-medium">
+                      تخصيص عنوان ووصف الكورس في نتائج بحث Google وبطاقات المشاركة (اختياري).
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-bold text-muted bg-surface border border-border-ui px-2.5 py-0.5 rounded-full self-start sm:self-center">
+                  توليد تلقائي افتراضي
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-foreground">عنوان الكورس في Google (Meta Title)</label>
+                    <span className={`text-[10px] font-mono ${(course?.metaTitle?.length || 0) > 70 ? "text-danger-500 font-bold" : "text-muted"}`}>
+                      {(course?.metaTitle?.length || 0)}/70 حرف
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={70}
+                    value={course?.metaTitle || ""}
+                    onChange={(e) => setCourse({ ...course, metaTitle: e.target.value })}
+                    placeholder={`مثال: كورس ${course?.title || "المحاضرة"} | شرح وتدريبات مكثفة`}
+                    className="w-full text-xs font-medium text-foreground bg-background border border-border-ui rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-primary-500 shadow-inner"
+                  />
+                  <p className="text-[10px] text-muted">
+                    إذا تُرِك فارغاً، سيتم استخدام: كورس {course?.title || "العنوان"} | اسم الأكاديمية تلقائياً.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-foreground">وصف الكورس في Google (Meta Description)</label>
+                    <span className={`text-[10px] font-mono ${(course?.metaDescription?.length || 0) > 200 ? "text-danger-500 font-bold" : "text-muted"}`}>
+                      {(course?.metaDescription?.length || 0)}/200 حرف
+                    </span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    maxLength={200}
+                    value={course?.metaDescription || ""}
+                    onChange={(e) => setCourse({ ...course, metaDescription: e.target.value })}
+                    placeholder="اكتب نبذة تلخص ما سيتعلمه الطالب وأهم مميزات هذه المحاضرة..."
+                    className="w-full text-xs font-medium text-foreground bg-background border border-border-ui rounded-xl px-3.5 py-2 focus:outline-none focus:border-primary-500 shadow-inner leading-relaxed"
+                  />
+                  <p className="text-[10px] text-muted">
+                    إذا تُرِك فارغاً، سيتم استخدام وصف المحاضرة الأساسي تلقائياً.
+                  </p>
+                </div>
+              </div>
+
+              {/* SERP Preview */}
+              <div className="p-3.5 rounded-xl border border-border-ui bg-background/60 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted">
+                  <Globe className="w-3 h-3 text-primary-600" />
+                  <span>معاينة النتيجة كما ستظهر في Google:</span>
+                </div>
+                <div className="space-y-0.5 text-start font-sans" dir="rtl">
+                  <div className="text-[11px] text-muted flex items-center gap-1" dir="ltr">
+                    <span className="text-primary-600 font-bold">{tenant || "academy"}</span>
+                    <span>.{getRootDomain()}/courses/{course?.id?.slice(0, 8)}...</span>
+                  </div>
+                  <div className="text-sm font-bold text-blue-600 hover:underline cursor-pointer">
+                    {course?.metaTitle?.trim() || `كورس ${course?.title || "المحاضرة"} | أكاديمية ${tenant} - منصة رِواق`}
+                  </div>
+                  <p className="text-xs text-foreground/80 leading-relaxed">
+                    {course?.metaDescription?.trim() || course?.description?.trim() || `سجل الآن في كورس ${course?.title || "المحاضرة"} واستمتع بشروحات واختبارات تفاعلية مميزة.`}
+                  </p>
+                </div>
               </div>
             </div>
           </div>

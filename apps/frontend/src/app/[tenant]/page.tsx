@@ -38,6 +38,8 @@ type PublicTenantResponse = {
   tenant: {
     name: string;
     subdomain: string;
+    metaTitle?: string | null;
+    metaDescription?: string | null;
     teacher?: {
       firstName: string;
       lastName: string;
@@ -59,8 +61,10 @@ export async function generateMetadata({
 
   const { tenant } = data;
   const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : tenant.name;
-  const title = `${tenant.name} | أكاديمية ${teacherName} التعليمية - منصة رِواق`;
-  const description = `انضم إلى أكاديمية ${tenant.name} للمعلّم ${teacherName} على منصة رِواق التعليمية. تصفح الكورسات والمحاضرات التعليمية، واختبارات MCQ ومتابعة الدروس أونلاين.`;
+  const defaultTitle = `${tenant.name} | أكاديمية ${teacherName} التعليمية - منصة رِواق`;
+  const defaultDescription = `انضم إلى أكاديمية ${tenant.name} للمعلّم ${teacherName} على منصة رِواق التعليمية. تصفح الكورسات والمحاضرات التعليمية، واختبارات MCQ ومتابعة الدروس أونلاين.`;
+  const title = tenant.metaTitle?.trim() || defaultTitle;
+  const description = tenant.metaDescription?.trim() || defaultDescription;
   const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
   const canonicalUrl = `https://${getTenantHost(subdomain)}`;
 
@@ -98,6 +102,11 @@ export async function generateMetadata({
     keywords: dynamicKeywords,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        ar: canonicalUrl,
+        "ar-EG": canonicalUrl,
+        "x-default": canonicalUrl,
+      },
     },
     icons: avatar
       ? {
@@ -268,9 +277,9 @@ export default async function TenantLandingPage({
 
           <Reveal delay={100}>
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-foreground leading-[1.2] tracking-tight text-balance">
-              طريقك إلى الفهم العميق
-              <span className="block text-primary-600 dark:text-primary-400 mt-2 font-black">
-                والتفوق الدراسي بثقة واطمئنان
+              {tenant.name}
+              <span className="block text-primary-600 dark:text-primary-400 mt-2 font-black text-2xl sm:text-4xl lg:text-5xl">
+                طريقك إلى الفهم والتفوق مع الأستاذ {teacherName}
               </span>
             </h1>
           </Reveal>

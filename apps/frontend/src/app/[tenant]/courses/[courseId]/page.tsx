@@ -14,11 +14,15 @@ type PublicCourseResponse = {
   tenant: {
     name: string;
     subdomain: string;
+    metaTitle?: string | null;
+    metaDescription?: string | null;
   };
   course: {
     id: string;
     title: string;
     description: string | null;
+    metaTitle?: string | null;
+    metaDescription?: string | null;
     thumbnailUrl: string | null;
     price: number | string;
     isPublished?: boolean;
@@ -62,10 +66,13 @@ export async function generateMetadata({
   }
 
   const { course, tenant } = data;
-  const title = `كورس ${course.title} | ${tenant.name} - منصة رِواق`;
-  const description = course.description || `سجل الآن في كورس ${course.title} في أكاديمية ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
+  const defaultTitle = `كورس ${course.title} | ${tenant.name} - منصة رِواق`;
+  const defaultDescription = course.description || `سجل الآن في كورس ${course.title} في أكاديمية ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
+  const title = course.metaTitle?.trim() || defaultTitle;
+  const description = course.metaDescription?.trim() || defaultDescription;
   const thumbnail = resolveStorageUrl(course.thumbnailUrl);
   const canonicalUrl = `https://${getTenantHost(subdomain)}/courses/${courseId}`;
+  const isDraft = course.isPublished === false;
 
   const dynamicKeywords = Array.from(
     new Set([
@@ -90,8 +97,26 @@ export async function generateMetadata({
     title,
     description,
     keywords: dynamicKeywords,
+    robots: isDraft
+      ? { index: false, follow: false }
+      : {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-video-preview": -1,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+          },
+        },
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        ar: canonicalUrl,
+        "ar-EG": canonicalUrl,
+        "x-default": canonicalUrl,
+      },
     },
     icons: thumbnail
       ? {
@@ -154,6 +179,10 @@ export default async function CourseDetailsPage({
         name: tenant.name,
         url: tenantUrl,
       },
+      instructor: {
+        "@type": "Person",
+        name: tenant.name,
+      },
       offers: {
         "@type": "Offer",
         price: Number(course.price) || 0,
@@ -185,18 +214,12 @@ export default async function CourseDetailsPage({
         {
           "@type": "ListItem",
           position: 1,
-          name: "الرئيسية",
+          name: tenant.name,
           item: tenantUrl,
         },
         {
           "@type": "ListItem",
           position: 2,
-          name: "المحاضرات",
-          item: `${tenantUrl}#courses`,
-        },
-        {
-          "@type": "ListItem",
-          position: 3,
           name: course.title,
           item: courseUrl,
         },
@@ -206,11 +229,13 @@ export default async function CourseDetailsPage({
 
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden selection:bg-primary-500/30">
-      {/* Schema.org Course & Breadcrumb Structured Data */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
-      />
+      {/* Schema.org Course & Breadcrumb Structured Data (Published courses only) */}
+      {course.isPublished && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
+        />
+      )}
 
       <div className="relative z-20">
         <TenantHeader tenantName={tenant.name} />
