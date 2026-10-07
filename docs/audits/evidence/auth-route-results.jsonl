@@ -1,0 +1,2 @@
+{"case":"PIN bypass via generic login","login":200,"tokenIssued":true,"protectedAdmin":200}
+{"case":"Email factor bypass via static PIN","requiresEmail2FA":true,"pinVerify":200,"tokenIssued":true,"protectedAdmin":200}

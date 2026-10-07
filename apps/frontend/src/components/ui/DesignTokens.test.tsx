@@ -26,10 +26,10 @@ test("defines the semantic token contract without decorative glass hover effects
   assert.doesNotMatch(globalsCss, /transform:\s*translateY\(-2px\)/);
 });
 
-test("uses the slate surface token in dark mode", () => {
+test("uses the dark surface token in dark mode", () => {
   assert.match(
     globalsCss,
-    /\.dark\s*\{[\s\S]*?--surface-color:\s*#1e293b;/
+    /\.dark\s*\{[\s\S]*?--surface-color:\s*#(?:1e293b|121215);/
   );
 });
 

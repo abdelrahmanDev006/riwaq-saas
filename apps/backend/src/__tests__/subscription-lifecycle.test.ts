@@ -55,17 +55,19 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
     assert.equal(lifecycle.graceDaysRemaining, 0);
   });
 
-  it("allows video stream during 7-day warning and 3-day grace, but blocks when frozen", async () => {
+  it("keeps an enrolled student's video available after the teacher's subscription is frozen", async () => {
     const seed = await seedTestData();
     const agent = createAgent();
 
-    // Login as teacherAdminA
-    await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+    await login(agent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
 
     // Set a valid video URL for lessonA
     await prisma.lesson.update({
       where: { id: seed.lessonA.id },
-      data: { videoUrl: "https://example.com/video.mp4", isFreePreview: true },
+      data: { videoUrl: "https://example.com/video.mp4" },
+    });
+    await prisma.enrollment.create({
+      data: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id, status: "ACTIVE" },
     });
 
     // 1. In grace period (1 day ago)
@@ -101,13 +103,101 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
       },
     });
 
-    // Stream should now be blocked with ACADEMY_SUBSCRIPTION_EXPIRED
     const expiredRes = await agent
       .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
 
-    assert.equal(expiredRes.status, 403);
-    assert.equal(expiredRes.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
+    assert.equal(expiredRes.status, 200);
+    assert.ok(expiredRes.body.streamUrl);
+  });
+
+  it("stops new student registration during grace while allowing existing students to log in", async () => {
+    const seed = await seedTestData();
+    await prisma.tenantSubscription.create({
+      data: { tenantId: seed.tenantA.id, plan: SubscriptionPlan.PRO, status: SubscriptionStatus.ACTIVE,
+        currentPeriodEnd: new Date(Date.now() - 60_000) },
+    });
+
+    const registration = await createAgent().post("/api/v1/auth/register")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({ email: "new-student@tenant-a.test", firstName: "New", lastName: "Student", password: "SecurePassword123!" });
+    assert.equal(registration.status, 403);
+    assert.equal(registration.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
+    assert.equal(await prisma.user.count({ where: { email: "new-student@tenant-a.test" } }), 0);
+
+    const studentAgent = createAgent();
+    await login(studentAgent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
+  });
+
+  it("stops new paid checkout and free-course enrollment during grace", async () => {
+    const seed = await seedTestData();
+    await prisma.tenantSubscription.create({
+      data: { tenantId: seed.tenantA.id, plan: SubscriptionPlan.PRO, status: SubscriptionStatus.ACTIVE,
+        currentPeriodEnd: new Date(Date.now() - 60_000) },
+    });
+    const studentAgent = createAgent();
+    await login(studentAgent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
+
+    const checkout = await studentAgent.post("/api/v1/payments/paymob/initiate")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({ courseId: seed.courseA.id });
+    assert.equal(checkout.status, 403);
+    assert.equal(checkout.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
+
+    const receipt = await studentAgent.post("/api/v1/payments/receipts")
+      .set("x-tenant-subdomain", seed.tenantA.subdomain)
+      .send({ courseId: seed.courseA.id, amount: 100, idempotencyKey: "expired-receipt" });
+    assert.equal(receipt.status, 403);
+    assert.equal(receipt.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
+
+    const paidEnrollment = await studentAgent.get(`/api/v1/courses/${seed.courseA.id}/enrollment-status`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(paidEnrollment.body.enrollmentClosed, true);
+
+    await prisma.course.update({ where: { id: seed.courseA.id }, data: { price: 0 } });
+    const freeEnrollment = await studentAgent.get(`/api/v1/courses/${seed.courseA.id}/enrollment-status`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(freeEnrollment.status, 200);
+    assert.equal(freeEnrollment.body.isEnrolled, false);
+    assert.equal(freeEnrollment.body.enrollmentClosed, true);
+    assert.equal(await prisma.enrollment.count({ where: { studentId: seed.studentA.id, courseId: seed.courseA.id } }), 0);
+
+    await prisma.lesson.update({ where: { id: seed.lessonA.id }, data: { videoUrl: "https://example.com/video.mp4" } });
+    const freeStream = await studentAgent.get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(freeStream.status, 403);
+
+    const progress = await studentAgent.post(`/api/v1/progress/lessons/${seed.lessonA.id}/complete`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain).send({ watchedSeconds: 30 });
+    assert.equal(progress.status, 403);
+
+    await prisma.enrollment.create({
+      data: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id, status: "ACTIVE" },
+    });
+    const enrolledFreeStream = await studentAgent.get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain);
+    assert.equal(enrolledFreeStream.status, 200);
+    const enrolledProgress = await studentAgent.post(`/api/v1/progress/lessons/${seed.lessonA.id}/complete`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain).send({ watchedSeconds: 30 });
+    assert.equal(enrolledProgress.status, 200);
+  });
+
+  it("allows staff to approve a payment receipt submitted before the subscription expired", async () => {
+    const seed = await seedTestData();
+    const receipt = await prisma.paymentReceipt.create({
+      data: { tenantId: seed.tenantA.id, studentId: seed.studentA.id, courseId: seed.courseA.id,
+        amount: 100, priceAtPurchase: 100, receiptImageUrl: "previously-submitted" },
+    });
+    await prisma.tenantSubscription.create({
+      data: { tenantId: seed.tenantA.id, plan: SubscriptionPlan.PRO, status: SubscriptionStatus.EXPIRED,
+        currentPeriodEnd: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000) },
+    });
+    const agent = createAgent();
+    await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+    const approval = await agent.post(`/api/v1/payments/${receipt.id}/approve`)
+      .set("x-tenant-subdomain", seed.tenantA.subdomain).send({});
+    assert.equal(approval.status, 200);
+    assert.equal(await prisma.enrollment.count({ where: { studentId: seed.studentA.id, courseId: seed.courseA.id, status: "ACTIVE" } }), 1);
   });
 
   it("blocks teacher from creating new courses when academy is frozen", async () => {
@@ -291,4 +381,3 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
     assert.equal(statsRes.body.lifecycle.phase, "EXPIRED");
   });
 });
-

@@ -8,6 +8,7 @@ process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
   "postgresql://postgres:postgres@localhost:5432/riwaq_test?schema=public";
 process.env.JWT_SECRET = process.env.JWT_SECRET || "test-jwt-secret-do-not-use-in-production";
+process.env.ADMIN_SECURITY_PIN = process.env.ADMIN_SECURITY_PIN || "123456";
 process.env.NODE_ENV = "test";
 
 export {};

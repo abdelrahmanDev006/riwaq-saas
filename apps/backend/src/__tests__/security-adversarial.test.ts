@@ -72,6 +72,7 @@ describe("Adversarial Security Verification", () => {
       const loginRes = await adminAgent.post("/api/v1/admin/login").send({
         email: SUPER_ADMIN_EMAIL,
         password: SUPER_ADMIN_PASSWORD,
+        pin: env.ADMIN_SECURITY_PIN || "123456",
       });
       assert.equal(loginRes.status, 200);
 

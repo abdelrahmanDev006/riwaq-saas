@@ -107,8 +107,8 @@ export default function SubscriptionLifecycleBanner() {
             <div className="text-xs md:text-sm font-bold leading-relaxed text-blue-50">
               <span className="font-black text-white">مهلة سماح عاجلة: </span>
               انتهت فترة اشتراكك الرسمية. تم منحك مهلة سماح{" "}
-              <span className="font-black underline text-white">{graceDaysLabel} متبقية</span> لتجديد الاشتراك قبل تجميد
-              الفيديوهات وخدمات الأكاديمية تلقائياً.
+              <span className="font-black underline text-white">{graceDaysLabel} متبقية</span> لتجديد الاشتراك قبل إيقاف تعديلات الأكاديمية.
+              توقف تسجيل الطلاب والمبيعات الجديدة، ويستمر الطلاب المسجلون في دراسة كورساتهم.
             </div>
           </div>
           <Link
@@ -138,8 +138,8 @@ export default function SubscriptionLifecycleBanner() {
               <span className="font-black text-white text-sm md:text-base block mb-0.5">
                 خدمات الأكاديمية مجمدة مؤقتاً لانتهاء الاشتراك!
               </span>
-              انقضت مهلة السماح وتم إيقاف تشغيل الفيديوهات واستقبال مدفوعات الطلاب. يرجى تجديد الاشتراك لإعادة تفعيل
-              الأكاديمية فوراً.
+              انقضت مهلة السماح وتوقف تسجيل الطلاب والمبيعات والتعديلات. يستمر الطلاب المسجلون في مشاهدة كورساتهم.
+              راجع الإيصالات القديمة وجدّد الاشتراك لإعادة فتح الأكاديمية.
             </div>
           </div>
           <Link

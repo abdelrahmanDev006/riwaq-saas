@@ -82,6 +82,16 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     const canBootstrap = env.ALLOW_SUPER_ADMIN_BOOTSTRAP && bootstrapEmail && bootstrapPassword;
 
     if (!admin && canBootstrap && email === bootstrapEmail && timingSafeStringCompare(password, bootstrapPassword)) {
+      // SEC: Do not bootstrap an admin account without 2FA or a configured PIN
+      const hasConfiguredPin = Boolean(env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length >= 6);
+      if (!env.REQUIRE_2FA_FOR_SUPER_ADMIN && !hasConfiguredPin) {
+        audit("ADMIN_BOOTSTRAP", { req }, { success: false, reason: "missing_2fa_and_pin" });
+        res.status(403).json({
+          error: "لا يمكن تهيئة حساب المشرف العام بدون تفعيل التحقق بخطوتين (REQUIRE_2FA_FOR_SUPER_ADMIN) أو ضبط رمز الأمان (ADMIN_SECURITY_PIN بطول 6 خانات على الأقل).",
+        });
+        return;
+      }
+
       admin = await prisma.user.create({
         data: {
           email,
@@ -89,6 +99,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
           firstName: env.SUPER_ADMIN_FIRST_NAME,
           lastName: env.SUPER_ADMIN_LAST_NAME,
           role: "SUPER_ADMIN",
+          adminSecurityPinHash: hasConfiguredPin ? await bcrypt.hash(env.ADMIN_SECURITY_PIN.trim(), BCRYPT_ROUNDS) : null,
         },
       });
       // Auto-close the bootstrap window in this process after the first
@@ -173,9 +184,22 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
 
     // Check if a PIN was passed directly in the login body
     const providedPin = typeof req.body.pin === "string" ? req.body.pin.trim() : null;
-    const isTest = env.NODE_ENV === "test";
 
-    if (!providedPin && (!isTest || Boolean(admin.adminSecurityPinHash))) {
+    // Safe failure if no PIN is configured in either DB (adminSecurityPinHash) or ENV (ADMIN_SECURITY_PIN)
+    const hasConfiguredPin = Boolean(admin.adminSecurityPinHash) || Boolean(env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length > 0);
+
+    if (!hasConfiguredPin) {
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+        success: false,
+        reason: "pin_not_configured",
+      });
+      res.status(403).json({
+        error: "لم يتم ضبط رمز أمان الإدارة السري (Security PIN). يرجى ضبط المتغير ADMIN_SECURITY_PIN أو تهيئة الرمز في النظام.",
+      });
+      return;
+    }
+
+    if (!providedPin) {
       // Issue challenge token and require PIN as step 2
       const challengeToken = signLoginChallenge(admin.id, "admin");
       res.json({
@@ -189,12 +213,10 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
 
     // Verify provided PIN directly
     let isPinValid = false;
-    if (!providedPin && isTest && !admin.adminSecurityPinHash) {
-      isPinValid = true;
-    } else if (providedPin && admin.adminSecurityPinHash) {
+    if (providedPin && admin.adminSecurityPinHash) {
       isPinValid = await bcrypt.compare(providedPin, admin.adminSecurityPinHash);
-    } else if (providedPin) {
-      isPinValid = providedPin === (env.ADMIN_SECURITY_PIN || "123456");
+    } else if (providedPin && env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length > 0) {
+      isPinValid = providedPin === env.ADMIN_SECURITY_PIN.trim();
     }
 
     if (!isPinValid) {
@@ -272,11 +294,24 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
     }
 
     const cleanPin = pin.trim();
+    const hasConfiguredPin = Boolean(admin.adminSecurityPinHash) || Boolean(env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length > 0);
+
+    if (!hasConfiguredPin) {
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+        success: false,
+        reason: "pin_not_configured",
+      });
+      res.status(403).json({
+        error: "لم يتم ضبط رمز أمان الإدارة السري (Security PIN). يرجى ضبط المتغير ADMIN_SECURITY_PIN أو تهيئة الرمز في النظام.",
+      });
+      return;
+    }
+
     let isPinValid = false;
     if (admin.adminSecurityPinHash) {
       isPinValid = await bcrypt.compare(cleanPin, admin.adminSecurityPinHash);
-    } else {
-      isPinValid = cleanPin === (env.ADMIN_SECURITY_PIN || "123456");
+    } else if (env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length > 0) {
+      isPinValid = cleanPin === env.ADMIN_SECURITY_PIN.trim();
     }
 
     if (!isPinValid) {

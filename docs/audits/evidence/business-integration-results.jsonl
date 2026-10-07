@@ -1,0 +1,6 @@
+{"scenario":"manual lesson refund","before":200,"after":200,"receiptStatus":"REFUNDED","lessonEnrollmentStatus":"ACTIVE"}
+{"scenario":"full-course refund with separate purchased lesson","unboughtLessonStreamBefore":200,"unboughtLessonStreamAfter":200,"enrollmentStatus":"ACTIVE","courseReceiptStatus":"REFUNDED","lessonReceiptStatus":"APPROVED"}
+{"scenario":"refund then teacher suspend/activate","streamAfterRefund":403,"toggleStatuses":[200,200],"streamAfterReactivation":200,"receiptStatus":"REFUNDED","enrollmentStatus":"ACTIVE"}
+{"scenario":"frozen teacher mutations","isFrozen":true,"courseCreate":403,"quizSave":200,"quizDelete":200,"attachmentCreate":201,"attachmentDelete":200}
+{"scenario":"existing paid student after teacher downgrades ULTRA -> BASIC","quizBefore":200,"quizAfter":403,"youTubeBefore":200,"youTubeAfter":403,"quizError":"ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.","youTubeError":"فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية (متاحة في باقة ULTRA فقط). يرجى التواصل مع إدارة الأكاديمية."}
+{"database":"riwaq_audit_business_20261007_1542","tenantId":"6873777f-0d30-4384-a4b8-f657b5fbdd1c","scenarios":5}

@@ -5,6 +5,7 @@ import { audit } from "../utils/audit";
 import { getPlanLimits } from "../config/plans";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { isValidQuizImageUrl } from "../utils/storage";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
 
@@ -60,7 +61,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       }
 
       const courseId = lessonAccess.module?.courseId;
-      const isCourseFree = Number(lessonAccess.module?.course?.price) === 0;
+      const isCourseFree = Number(lessonAccess.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
       let hasActiveEnrollment = false;
       if (!lessonAccess.isFreePreview && !isCourseFree && courseId) {
         const [enrollment, lessonEnrollment] = await Promise.all([
@@ -530,7 +531,7 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
     // Students may only submit quizzes for lessons of courses they are
     // enrolled in (free-preview lessons and free courses are open to all students).
     if (req.user?.role === "STUDENT") {
-      const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0;
+      const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
       const courseId = quiz.lesson?.module?.courseId ?? "";
       let isEnrolled = Boolean(quiz.lesson?.isFreePreview || isCourseFree);
       if (!isEnrolled && courseId) {

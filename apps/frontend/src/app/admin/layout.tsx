@@ -85,6 +85,26 @@ export default function SuperAdminLayout({
 
   const checkAuth = async () => {
     try {
+      // 1. Try validating existing session via httpOnly cookie
+      try {
+        const meRes = await api.get("/auth/me");
+        if (meRes.data?.user && meRes.data.user.role === "SUPER_ADMIN") {
+          setUser(meRes.data.user);
+          try {
+            const res = await api.get("/admin/metrics");
+            if (res.data?.metrics) {
+              setPendingSubscriptions(res.data.metrics.pendingSubscriptionsCount || 0);
+              setOpenTickets(res.data.metrics.openSupportTicketsCount || 0);
+            }
+          } catch {
+            // silent
+          }
+          return;
+        }
+      } catch {
+        // Fallback to local state check
+      }
+
       const storedUser = localStorage.getItem("riwaq_user");
       if (storedUser) {
         const parsed = JSON.parse(storedUser);

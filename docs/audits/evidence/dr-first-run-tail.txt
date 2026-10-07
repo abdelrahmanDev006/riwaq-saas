@@ -1,0 +1,23 @@
+ Start the backend and verify:
+   npm run dev:backend
+   curl -sk http://localhost:4000/health
+==============================================
+✔ PASS: Database cleanly restored to T1. T2 records were purged.
+MinIO objects after restore:
+lesson_1.mp4
+receipt_1.png
+✔ PASS: MinIO storage cleanly restored to T1. All newer files were purged via --remove.
+
+=== Test 5: Database-only restore succeeds when DATABASE_ONLY=true ===
+✔ PASS: Database restored successfully with DATABASE_ONLY=true.
+
+=== Test 6: backup.sh MUST fail immediately if docker pause fails ===
+[Wed Oct  7 18:48:06 EEST 2026] Pausing riwaq-backend container to freeze writes during backup...
+✔ PASS: backup.sh aborted immediately (exit 1) when docker pause failed.
+
+=== Test 7: backup.sh MUST refuse to run without write freeze unless ALLOW_UNFROZEN_WRITES=true ===
+✔ PASS: backup.sh refused (exit 1) without write freeze when ALLOW_UNFROZEN_WRITES was false.
+
+=== Test 8: Concurrent writes scenario with unfrozen backup (demonstrating consistency limits) ===
+Cleaned up test environment.
+exit_code=1

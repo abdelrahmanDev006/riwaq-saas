@@ -73,6 +73,7 @@ export default function CourseCurriculum({
 
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isSuspended, setIsSuspended] = useState(false);
+  const [enrollmentClosed, setEnrollmentClosed] = useState(false);
   const [enrolledLessonIds, setEnrolledLessonIds] = useState<string[]>([]);
   const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
   const [selectedLessonForCheckout, setSelectedLessonForCheckout] = useState<{
@@ -93,6 +94,7 @@ export default function CourseCurriculum({
 
       if (enrollmentRes.status === "fulfilled") {
         const data = enrollmentRes.value.data;
+        setEnrollmentClosed(Boolean(data?.enrollmentClosed));
         if (data?.isSuspended) {
           setIsSuspended(true);
           setIsEnrolled(false);
@@ -305,7 +307,7 @@ export default function CourseCurriculum({
                           const isLessonCompleted = completedLessonIds.includes(lesson.id);
                           const canAccess =
                             !isSuspended &&
-                            (isEnrolled || isLessonEnrolled || lesson.isFreePreview || Number(coursePrice) === 0);
+                            (isEnrolled || isLessonEnrolled || lesson.isFreePreview || (Number(coursePrice) === 0 && !enrollmentClosed));
                           const formattedIndex = String(idx + 1).padStart(2, "0");
                           const hasQuiz = Boolean(lesson.quiz);
                           const isQuizExpanded = expandedQuizLessonIds.has(lesson.id);
@@ -391,7 +393,7 @@ export default function CourseCurriculum({
                                       <Play className="w-3.5 h-3.5 fill-current" />
                                       <span>شاهد الدرس</span>
                                     </Link>
-                                  ) : lesson.isAvailableIndividually && lesson.price && Number(lesson.price) > 0 ? (
+                                  ) : !enrollmentClosed && lesson.isAvailableIndividually && lesson.price && Number(lesson.price) > 0 ? (
                                     <button
                                       type="button"
                                       onClick={(e) => {
@@ -413,7 +415,7 @@ export default function CourseCurriculum({
                                   ) : (
                                     <div className="flex items-center justify-center gap-1.5 text-muted text-xs font-semibold bg-surface-hover px-3 py-2 rounded-xl border border-border-ui w-full sm:w-auto min-h-[38px]">
                                       <Lock className="w-3.5 h-3.5 text-muted" />
-                                      <span>مغلق</span>
+                                      <span>{enrollmentClosed ? "التسجيل مغلق" : "مغلق"}</span>
                                     </div>
                                   )}
 
@@ -519,4 +521,3 @@ export default function CourseCurriculum({
     </section>
   );
 }
-

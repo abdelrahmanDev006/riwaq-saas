@@ -11,7 +11,7 @@ import { validateAndCalculateCoupon } from "../utils/coupon";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { getPlanLimits } from "../config/plans";
 import { isPaymobGloballyEnabled } from "../config/features";
-import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 import {
   createPaymobCheckoutSession,
   getPaymobCredentials,
@@ -180,7 +180,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     }
 
     const health = await getTenantSubscriptionHealth(tenantId);
-    if (health.isFrozen) {
+    if (!acceptsNewEnrollments(health)) {
       res.status(403).json({
         error: "الأكاديمية متوقفة مؤقتاً ولا تستقبل طلبات اشتراك أو دفع حالياً. يرجى التواصل مع إدارة الأكاديمية.",
         code: "ACADEMY_SUBSCRIPTION_EXPIRED",
@@ -823,20 +823,20 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    const health = await getTenantSubscriptionHealth(tenantId);
-    if (health.isFrozen) {
-      res.status(403).json({
-        error: "الأكاديمية متوقفة مؤقتاً ولا تستقبل طلبات اشتراك أو دفع حالياً. يرجى التواصل مع إدارة الأكاديمية.",
-        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
-      });
-      return;
-    }
-
     const existingIdempotentReceipt = await prisma.paymentReceipt.findFirst({
       where: { idempotencyKey: idempotencyKey.trim(), tenantId, studentId },
     });
     if (existingIdempotentReceipt) {
       res.status(200).json({ message: "Receipt already submitted", receipt: existingIdempotentReceipt });
+      return;
+    }
+
+    const health = await getTenantSubscriptionHealth(tenantId);
+    if (!acceptsNewEnrollments(health)) {
+      res.status(403).json({
+        error: "انتهى اشتراك الأكاديمية ولا تستقبل طلبات اشتراك أو دفع جديدة حالياً.",
+        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
+      });
       return;
     }
 

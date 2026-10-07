@@ -1,0 +1,16 @@
+{"scenario":"EXPIRED teacher deletes quiz","status":200,"healthChecks":0,"changes":["quiz soft-deleted"]}
+{"scenario":"EXPIRED teacher adds attachment","status":201,"healthChecks":0,"changes":["quiz soft-deleted","attachment created"]}
+{"scenario":"FREE trial opens quiz","trialPhase":"EXPIRING_SOON","status":403,"error":"ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها."}
+{"scenario":"manual refund of single-lesson receipt","status":200,"changes":["receipt -> REFUNDED","course enrollment suspended"],"lessonEnrollmentRevoked":false}
+{"scenario":"manual full-course refund otherApproved query","where":{"studentId":"student","courseId":"course","tenantId":"tenant","status":"APPROVED","id":{"not":"receipt"}}}
+{"scenario":"manual refund full course with separately paid lesson","status":200,"changes":["receipt -> REFUNDED"],"courseEnrollmentRevoked":false}
+{"scenario":"teacher toggle status click 1 after refund","userSuspended":true,"courseAccess":{"status":"SUSPENDED","lastPayment":"REFUNDED"}}
+{"scenario":"teacher toggle status click 2 after refund","userSuspended":false,"courseAccess":{"status":"ACTIVE","lastPayment":"REFUNDED"}}
+{"scenario":"teacher receipts aggregate query","where":{"tenantId":"tenant","status":"APPROVED"}}
+{"scenario":"teacher subscription aggregate query","where":{"tenantId":"tenant","status":"APPROVED"}}
+{"scenario":"100 student sales + 499 subscription expense","reportedTeacherRevenue":599}
+{"scenario":"single-lesson purchaser addComment","status":403,"lessonEnrollmentQueries":0}
+{"scenario":"single-lesson purchaser toggleLike","status":403,"lessonEnrollmentQueries":0}
+{"scenario":"signed Paymob single-lesson reversal","status":200,"changes":["receipt -> REFUNDED","lesson enrollment deleted"]}
+{"scenario":"Paymob full-course reversal otherApproved query","where":{"studentId":"student","courseId":"course","tenantId":"tenant","status":"APPROVED"}}
+{"scenario":"signed Paymob full-course reversal with paid lesson","status":200,"changes":["receipt -> REFUNDED"],"courseEnrollmentRevoked":false}

@@ -1,10 +1,10 @@
 import { Resend } from "resend";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { prisma } from "@riwaq/database";
 import { logger } from "./logger";
 
 let resend: Resend | null = null;
-let smtpTransport: nodemailer.Transporter | null = null;
+let smtpTransport: Transporter | null = null;
 
 const getResend = (): Resend | null => {
   if (resend) return resend;
@@ -14,7 +14,7 @@ const getResend = (): Resend | null => {
   return resend;
 };
 
-const getSmtpTransport = (): nodemailer.Transporter | null => {
+const getSmtpTransport = (): Transporter | null => {
   if (smtpTransport) return smtpTransport;
   const host = process.env.SMTP_HOST;
   const user = process.env.SMTP_USER;

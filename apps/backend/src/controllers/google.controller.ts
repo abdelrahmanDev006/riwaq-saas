@@ -11,6 +11,7 @@ import { audit } from "../utils/audit";
 import { createHandoffCode } from "../utils/handoff";
 import { notifyTeacherNewStudent } from "../utils/email";
 import { generateStudentCode } from "../utils/studentCode";
+import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -117,6 +118,10 @@ export const resolveGoogleUser = async (
       try {
         user = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
+          const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: tenant.id } });
+          if (!acceptsNewEnrollments(calculateSubscriptionLifecycle(subscription, tenant.createdAt))) {
+            throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
+          }
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT" },
           });
@@ -140,6 +145,9 @@ export const resolveGoogleUser = async (
           });
         }, { isolationLevel: "Serializable" });
       } catch (error: any) {
+        if (error?.message === "ACADEMY_SUBSCRIPTION_EXPIRED") {
+          return { ok: false, status: 403, error: "انتهى اشتراك الأكاديمية وتوقف تسجيل الطلاب الجدد مؤقتاً." };
+        }
         if (error?.message === "PLAN_LIMIT_REACHED" || error?.code === "P2034") {
           return {
             ok: false,

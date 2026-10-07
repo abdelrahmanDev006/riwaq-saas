@@ -21,6 +21,10 @@ export const GRACE_PERIOD_DAYS = 3;
 export const WARNING_ALERT_DAYS = 7;
 export const TRIAL_DURATION_DAYS = 7;
 
+/** New students and purchases close at the billing deadline, before the admin grace period ends. */
+export const acceptsNewEnrollments = (lifecycle: SubscriptionLifecycle): boolean =>
+  lifecycle.phase === "ACTIVE" || lifecycle.phase === "EXPIRING_SOON";
+
 /**
  * Calculates the exact subscription lifecycle state for a given TenantSubscription.
  */
@@ -54,8 +58,8 @@ export function calculateSubscriptionLifecycle(
       endDate,
       graceEndDate,
       message: sub.status === SubscriptionStatus.CANCELLED
-        ? "تم إلغاء الاشتراك وتجميد خدمات الأكاديمية مؤقتاً."
-        : "انتهى اشتراك باقتك وانقضت مهلة السماح. تم تجميد خدمات الأكاديمية مؤقتاً حتى يتم تجديد الاشتراك.",
+        ? "تم إلغاء الاشتراك وتوقف التسجيل والمبيعات الجديدة. الطلاب المسجلون يحتفظون بوصولهم للمحتوى."
+        : "انتهى اشتراك باقتك وانقضت مهلة السماح. توقفت المبيعات والتسجيل والتعديلات حتى التجديد. الطلاب المسجلون يحتفظون بوصولهم للمحتوى.",
     };
   }
 
@@ -165,7 +169,7 @@ export function calculateSubscriptionLifecycle(
       isFrozen: false,
       endDate,
       graceEndDate,
-      message: `انتهت فترة اشتراكك. لديك مهلة سماح ${graceDaysRemaining} ${graceDaysRemaining === 1 ? "يوم" : "أيام"} متبقية لتجديد الاشتراك قبل تجميد الفيديوهات وخدمات الأكاديمية.`,
+      message: `انتهت فترة اشتراكك وتوقف تسجيل الطلاب والمبيعات الجديدة. لديك مهلة سماح ${graceDaysRemaining} ${graceDaysRemaining === 1 ? "يوم" : "أيام"} متبقية لتجديد الاشتراك قبل إيقاف تعديلات الأكاديمية. الطلاب المسجلون يحتفظون بوصولهم.`,
     };
   }
 
@@ -182,7 +186,7 @@ export function calculateSubscriptionLifecycle(
     isFrozen: true,
     endDate,
     graceEndDate,
-    message: "انتهى اشتراك باقتك وانقضت مهلة السماح. تم تجميد خدمات الأكاديمية ومحاضرات الفيديو مؤقتاً حتى يتم تجديد الاشتراك.",
+    message: "انتهى اشتراك باقتك وانقضت مهلة السماح. توقفت المبيعات والتسجيل والتعديلات حتى التجديد. الطلاب المسجلون يحتفظون بوصولهم للمحتوى.",
   };
 }
 

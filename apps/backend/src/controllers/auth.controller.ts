@@ -25,6 +25,7 @@ import { audit } from "../utils/audit";
 import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
+import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO", "ULTRA"]);
 const MIN_PASSWORD_LENGTH = 12;
@@ -138,6 +139,11 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           // Lock the tenant row to prevent concurrent limit race conditions
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
 
+          const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: tenant.id } });
+          if (!acceptsNewEnrollments(calculateSubscriptionLifecycle(subscription, tenant.createdAt))) {
+            throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
+          }
+
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT", deletedAt: null },
           });
@@ -161,6 +167,10 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           });
         }, { isolationLevel: "Serializable" });
       } catch (error: any) {
+        if (error?.message === "ACADEMY_SUBSCRIPTION_EXPIRED") {
+          res.status(403).json({ error: "انتهى اشتراك الأكاديمية وتوقف تسجيل الطلاب الجدد مؤقتاً.", code: "ACADEMY_SUBSCRIPTION_EXPIRED" });
+          return;
+        }
         if (error?.message === "STUDENT_EXISTS" || error?.code === "P2002") {
           res.status(400).json({ error: "هذا البريد الإلكتروني مسجل بالفعل في هذه الأكاديمية. يرجى تسجيل الدخول بدلاً من ذلك." });
           return;

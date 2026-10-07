@@ -46,7 +46,7 @@ PostgreSQL + Redis; self-signed certs are generated under `/tmp/opencode` automa
 
 - `bash scripts/preflight.sh` — read-only env/DB/migrations/Redis/email/TLS/backup checks.
   `deploy.sh` runs it before building and again after the backend starts.
-- `scripts/restore.sh <dump>` — guided, verified restore from a `backup.sh` archive.
+- `scripts/restore.sh <dump> [storage-dir]` — guided, verified restore from a `backup.sh` archive (restores PostgreSQL database and MinIO storage files together).
 - Fresh deployments must use `migrate deploy`; if a legacy DB was created with `db push`,
   baseline it with `npm run migrate:resolve -w @riwaq/database -- --applied <name>`.
 
@@ -99,11 +99,19 @@ GitHub Actions workflow in `.github/workflows/ci.yml`:
 - **Lint & Typecheck** job
 - **Backend Tests** job with PostgreSQL service container, applies migrations via `migrate:deploy`, runs the full test suite.
 
-## Database Backup
+## Database & Storage Backup and Recovery
 
-Run `bash backup.sh` to create a compressed backup in `/opt/riwaq/backups/`.
+Run `bash backup.sh` to create a PostgreSQL dump and mirror MinIO object storage files into `/opt/riwaq/backups/`.
 Automate with cron:
 ```
 0 3 * * * /opt/riwaq/backup.sh >> /var/log/riwaq-backup.log 2>&1
 ```
 Backups older than 30 days are automatically pruned.
+
+To restore database and object storage together:
+```bash
+docker compose stop riwaq-backend
+bash backup.sh  # Take a safety snapshot first
+bash scripts/restore.sh /opt/riwaq/backups/riwaq_YYYYMMDD_HHMMSS.dump /opt/riwaq/backups/storage
+docker compose start riwaq-backend
+```

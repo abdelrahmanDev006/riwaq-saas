@@ -65,8 +65,10 @@ fi
 
 if [ "${REQUIRE_2FA_FOR_SUPER_ADMIN:-false}" = "true" ]; then
   ok "REQUIRE_2FA_FOR_SUPER_ADMIN=true (email login code enforced for Super Admin)"
+elif [ -n "${ADMIN_SECURITY_PIN:-}" ] && [ "${#ADMIN_SECURITY_PIN}" -ge 6 ]; then
+  ok "ADMIN_SECURITY_PIN configured (${#ADMIN_SECURITY_PIN} digits fallback second factor)"
 else
-  warn "REQUIRE_2FA_FOR_SUPER_ADMIN is not enabled — Super Admin logins use the password only."
+  bad "Super Admin secondary security NOT configured: REQUIRE_2FA_FOR_SUPER_ADMIN is false and ADMIN_SECURITY_PIN is missing or shorter than 6 characters. Production readiness requires either 2FA or a configured PIN."
 fi
 
 if [ -z "${ALLOW_MEMORY_RATE_LIMIT:-}" ]; then
@@ -176,32 +178,104 @@ if [ -f .env ] || [ -n "${DATABASE_URL:-}" ]; then ok "Deployment environment pr
 echo ""
 echo "[6/8] TLS / domains"
 
-case "${ROOT_DOMAIN:-}" in
-  localhost*|*.nip.io|127.0.0.1)
-    warn "ROOT_DOMAIN=$ROOT_DOMAIN — self-signed/nip.io setup, not a public TLS deployment"
-    ;;
-  *)
-    WILDCARD_CERT="/etc/letsencrypt/live/${ROOT_DOMAIN}/fullchain.pem"
-    if [ -f "$WILDCARD_CERT" ]; then
-      ok "TLS certificate found at $WILDCARD_CERT"
-      if openssl x509 -in "$WILDCARD_CERT" -noout -text 2>/dev/null | grep -q "DNS:\*\.${ROOT_DOMAIN}"; then
-        ok "Certificate covers *.${ROOT_DOMAIN} (tenant subdomains)"
+if [ -z "${ROOT_DOMAIN:-}" ]; then
+  warn "ROOT_DOMAIN is not set — skipping TLS certificate lookup."
+else
+  case "$ROOT_DOMAIN" in
+    localhost*|*.nip.io|127.0.0.1)
+      warn "ROOT_DOMAIN=$ROOT_DOMAIN — self-signed/nip.io setup, not a public TLS deployment"
+      ;;
+    *)
+      WILDCARD_CERT="${WILDCARD_CERT:-/etc/letsencrypt/live/${ROOT_DOMAIN}/fullchain.pem}"
+      if [ -f "$WILDCARD_CERT" ]; then
+        # 1. Check certificate expiration
+        END_DATE=$(openssl x509 -in "$WILDCARD_CERT" -noout -enddate 2>/dev/null | cut -d= -f2 || true)
+        if ! openssl x509 -in "$WILDCARD_CERT" -noout -checkend 0 >/dev/null 2>&1; then
+          bad "TLS certificate at $WILDCARD_CERT has EXPIRED on $END_DATE."
+        elif ! openssl x509 -in "$WILDCARD_CERT" -noout -checkend 1209600 >/dev/null 2>&1; then
+          warn "TLS certificate at $WILDCARD_CERT expires soon (within 14 days, on $END_DATE). Needs renewal via certbot renew."
+        else
+          ok "TLS certificate is valid until $END_DATE"
+        fi
+
+        # 2. Check if the certificate is self-signed (Issuer Hash == Subject Hash)
+        ISSUER_HASH=$(openssl x509 -in "$WILDCARD_CERT" -noout -issuer_hash 2>/dev/null || true)
+        SUBJECT_HASH=$(openssl x509 -in "$WILDCARD_CERT" -noout -subject_hash 2>/dev/null || true)
+        if [ -n "$ISSUER_HASH" ] && [ "$ISSUER_HASH" = "$SUBJECT_HASH" ]; then
+          bad "TLS certificate at $WILDCARD_CERT is self-signed. Self-signed certificates are prohibited for production domain '$ROOT_DOMAIN'."
+        else
+          ok "TLS certificate found at $WILDCARD_CERT"
+
+          CA_OPTS=()
+          if [ -n "${CA_FILE:-}" ] && [ -f "$CA_FILE" ]; then
+            CA_OPTS+=(-CAfile "$CA_FILE")
+          elif [ -n "${CUSTOM_CA_FILE:-}" ] && [ -f "$CUSTOM_CA_FILE" ]; then
+            CA_OPTS+=(-CAfile "$CUSTOM_CA_FILE")
+          elif [ -n "${SSL_CERT_FILE:-}" ] && [ -f "$SSL_CERT_FILE" ]; then
+            CA_OPTS+=(-CAfile "$SSL_CERT_FILE")
+          fi
+
+          # 3. Verify trust chain against root CAs
+          VERIFY_OUTPUT=$(openssl verify "${CA_OPTS[@]}" -untrusted "$WILDCARD_CERT" "$WILDCARD_CERT" 2>&1 || true)
+          if echo "$VERIFY_OUTPUT" | grep -q ': OK$'; then
+            ok "TLS certificate trust chain verified against trusted CAs"
+          else
+            bad "TLS certificate trust chain verification failed for '$ROOT_DOMAIN': $VERIFY_OUTPUT"
+          fi
+
+          # 4. Check wildcard hostname coverage via OpenSSL (RFC 6125 hostname verification)
+          HOST_VERIFY_OUTPUT=$(openssl verify "${CA_OPTS[@]}" -untrusted "$WILDCARD_CERT" -verify_hostname "*.${ROOT_DOMAIN}" "$WILDCARD_CERT" 2>&1 || true)
+          if echo "$HOST_VERIFY_OUTPUT" | grep -q ': OK$'; then
+            ok "Certificate covers *.${ROOT_DOMAIN} (verified hostname via OpenSSL)"
+          else
+            bad "Certificate does NOT cover *.${ROOT_DOMAIN} — OpenSSL hostname verification failed: $HOST_VERIFY_OUTPUT"
+          fi
+        fi
       else
-        bad "Certificate does NOT cover *.${ROOT_DOMAIN} — tenant subdomains will fail TLS. Use DNS-01 wildcard (set CLOUDFLARE_API_TOKEN)."
+        bad "No valid production TLS certificate found for $ROOT_DOMAIN at $WILDCARD_CERT. Self-signed fallback is prohibited for production domains."
       fi
-    else
-      warn "No Let's Encrypt certificate found for $ROOT_DOMAIN (self-signed fallback will be used)"
-    fi
-    ;;
-esac
+      ;;
+  esac
+fi
 
 # --------------------------------------------------------------- Backups
 echo ""
 echo "[7/8] Backups & disk"
 
 BACKUP_DIR="${BACKUP_DIR:-/opt/riwaq/backups}"
+
+# Canonical restore state file resolution (unified with restore.sh)
+resolve_restore_state_file() {
+  if [ -n "${RESTORE_STATE_FILE:-}" ]; then
+    echo "$RESTORE_STATE_FILE"
+    return
+  fi
+  local base_dir="${BACKUP_DIR:-/opt/riwaq/backups}"
+  if [ -d "$base_dir" ] && [ -w "$base_dir" ]; then
+    echo "${base_dir}/.restore_state"
+    return
+  fi
+  if mkdir -p "$base_dir" 2>/dev/null && [ -w "$base_dir" ]; then
+    echo "${base_dir}/.restore_state"
+    return
+  fi
+  local fallback_dir="/tmp/riwaq_state"
+  mkdir -p "$fallback_dir" 2>/dev/null || fallback_dir="/tmp"
+  echo "${fallback_dir}/.restore_state"
+}
+RESTORE_STATE_FILE="$(resolve_restore_state_file)"
+
+# Check for incomplete or dirty disaster recovery restore state
+if [ -f "$RESTORE_STATE_FILE" ]; then
+  RESTORE_STATUS=$(grep -E '^STATUS=' "$RESTORE_STATE_FILE" 2>/dev/null | cut -d= -f2 || true)
+  if [ "$RESTORE_STATUS" = "FAILED_PARTIAL_RESTORE" ] || [ "$RESTORE_STATUS" = "IN_PROGRESS" ] || grep -q 'STORAGE_DIRTY=true' "$RESTORE_STATE_FILE" 2>/dev/null; then
+    bad "Incomplete / dirty disaster recovery restore detected in $RESTORE_STATE_FILE (status: $RESTORE_STATUS). Recovery required before deploying."
+  fi
+fi
+
 if [ -d "$BACKUP_DIR" ]; then
   ok "Backup directory exists: $BACKUP_DIR"
+
   LATEST_BACKUP=$(find "$BACKUP_DIR" -maxdepth 1 -name 'riwaq_*.dump' -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -1 | cut -d' ' -f2-)
   if [ -n "$LATEST_BACKUP" ]; then
     AGE_HOURS=$(( ( $(date +%s) - $(stat -c %Y "$LATEST_BACKUP") ) / 3600 ))

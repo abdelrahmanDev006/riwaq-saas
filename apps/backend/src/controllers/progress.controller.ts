@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const markLessonComplete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -34,7 +35,7 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
 
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-    if (!lesson.isFreePreview && !isCourseFree) {
+    if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
       const [enrollment, lessonEnrollment] = await Promise.all([
         prisma.enrollment.findFirst({
           where: { studentId: sid, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
@@ -125,7 +126,7 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     // tenant, so watch-time tracking must accept them too.
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-    if (!lesson.isFreePreview && !isCourseFree) {
+    if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
       const [enrollment, lessonEnrollment] = await Promise.all([
         prisma.enrollment.findFirst({
           where: { studentId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },

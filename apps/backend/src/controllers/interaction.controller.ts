@@ -8,6 +8,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isDevMockStorage } from "../utils/storage";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const getLessonInteractions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -36,7 +37,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
       
       const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-      if (!lesson.isFreePreview && !isCourseFree) {
+      if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
         const [enrollment, lessonEnrollment] = await Promise.all([
           prisma.enrollment.findFirst({
             where: { studentId: userId!, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" }
@@ -145,7 +146,7 @@ const canStudentInteract = async (
   if (lesson.isFreePreview) return { allowed: true };
   // Free courses (price = 0) are open to any non-suspended student of the
   // tenant — mirror the stream/interactions gates, not just free previews.
-  if (Number(lesson.module?.course?.price) === 0) return { allowed: true };
+  if (Number(lesson.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId))) return { allowed: true };
 
   const enrollment = await prisma.enrollment.findFirst({
     where: { studentId: userId, courseId: lesson.module?.courseId ?? "", tenantId },

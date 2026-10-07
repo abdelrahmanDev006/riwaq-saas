@@ -27,6 +27,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
   const [isPending, setIsPending] = useState<boolean>(false);
   const [isSuspended, setIsSuspended] = useState<boolean>(false);
   const [isGuest, setIsGuest] = useState<boolean>(false);
+  const [enrollmentClosed, setEnrollmentClosed] = useState<boolean>(false);
 
   // Checkout Mode: Paymob (Online) vs Manual (Vodafone / InstaPay)
   const [checkoutMode, setCheckoutMode] = useState<CheckoutMode>("MANUAL");
@@ -67,6 +68,8 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           setIsSuspended(true);
           return;
         }
+
+        setEnrollmentClosed(Boolean(enrollRes.data.enrollmentClosed));
 
         if (enrollRes.data.isEnrolled) {
           setIsEnrolled(true);
@@ -397,7 +400,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           </div>
         </div>
 
-        <div className="bg-surface-hover/40 p-4 rounded-xl border border-border-ui text-start space-y-2.5">
+        {!enrollmentClosed && <div className="bg-surface-hover/40 p-4 rounded-xl border border-border-ui text-start space-y-2.5">
           <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-primary-600" />
             <span>معك كود تفعيل فوري لهذه المحاضرة؟</span>
@@ -434,7 +437,16 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
               {couponMsg.text}
             </p>
           )}
-        </div>
+        </div>}
+      </div>
+    );
+  }
+
+  if (enrollmentClosed) {
+    return (
+      <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 p-6 rounded-xl text-center space-y-2">
+        <h3 className="text-base font-bold text-foreground">التسجيل في الكورسات متوقف مؤقتاً</h3>
+        <p className="text-xs text-muted">انتهى اشتراك الأكاديمية. الطلاب المشتركون بالفعل يواصلون الدراسة، والطلبات السابقة قيد المراجعة.</p>
       </div>
     );
   }

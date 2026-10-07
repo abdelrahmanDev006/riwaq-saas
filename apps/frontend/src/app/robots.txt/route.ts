@@ -25,31 +25,24 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  let content = "";
-  if (subdomain && subdomain !== "www" && subdomain !== "admin" && subdomain !== "api") {
-    // Specific teacher academy robots.txt
-    // Private pages (/dashboard, /account, /lessons, etc.) are strictly excluded via HTTP X-Robots-Tag: noindex
-    // Allowing Googlebot to fetch them ensures the noindex directive is processed and avoids GSC "Indexed though blocked by robots.txt"
-    content = [
-      "User-agent: *",
-      "Allow: /",
-      "Disallow: /api/",
-      "",
-      `Sitemap: ${protocol}://${host}/sitemap.xml`,
-      "",
-    ].join("\n");
-  } else {
-    // Main SaaS platform robots.txt
-    const targetRoot = isLocal ? host : rootHostname;
-    content = [
-      "User-agent: *",
-      "Allow: /",
-      "Disallow: /api/",
-      "",
-      `Sitemap: ${protocol}://${targetRoot}/sitemap.xml`,
-      "",
-    ].join("\n");
-  }
+  const content =
+    subdomain && subdomain !== "www" && subdomain !== "admin" && subdomain !== "api"
+      ? [
+          "User-agent: *",
+          "Allow: /",
+          "Disallow: /api/",
+          "",
+          `Sitemap: ${protocol}://${host}/sitemap.xml`,
+          "",
+        ].join("\n")
+      : [
+          "User-agent: *",
+          "Allow: /",
+          "Disallow: /api/",
+          "",
+          `Sitemap: ${protocol}://${isLocal ? host : rootHostname}/sitemap.xml`,
+          "",
+        ].join("\n");
 
   return new NextResponse(content, {
     status: 200,

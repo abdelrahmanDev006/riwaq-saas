@@ -115,6 +115,7 @@ apt-get install -y \
   nginx \
   certbot \
   python3-certbot-nginx \
+  python3-certbot-dns-cloudflare \
   ufw
 
 # Docker
@@ -181,6 +182,8 @@ NEXT_PUBLIC_GOOGLE_CLIENT_ID="${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID
 GOOGLE_REDIRECT_URI="https://${API_DOMAIN}/api/v1/auth/google/callback"
 ALLOW_EXTERNAL_VIDEO_URLS="${ALLOW_EXTERNAL_VIDEO_URLS:-true}"
 REQUIRE_EMAIL_VERIFICATION="${REQUIRE_EMAIL_VERIFICATION:-false}"
+REQUIRE_2FA_FOR_SUPER_ADMIN="${REQUIRE_2FA_FOR_SUPER_ADMIN:-false}"
+ADMIN_SECURITY_PIN="${ADMIN_SECURITY_PIN:-}"
 
 ALLOW_SUPER_ADMIN_BOOTSTRAP=${ALLOW_SUPER_ADMIN_BOOTSTRAP}
 SUPER_ADMIN_EMAIL=$SUPER_ADMIN_EMAIL
@@ -206,6 +209,12 @@ EOF
 
 chmod 600 "$APP_DIR/.env"
 
+# Source the newly written .env so all variables are immediately exported in this shell
+set -a
+# shellcheck disable=SC1090
+source <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$APP_DIR/.env" | sed 's/\r$//')
+set +a
+
 # ---------------------------- SSL CERTIFICATE ---------------------------------
 echo "[3/8] Setting up SSL certificate..."
 mkdir -p "$APP_DIR/certs"
@@ -224,8 +233,17 @@ if [ "$USE_LETSENCRYPT" = true ]; then
       --cert-name "$ROOT_DOMAIN" \
       -d "$ROOT_DOMAIN" -d "*.$ROOT_DOMAIN" \
       --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
-      echo "Wildcard certificate request failed. Falling back to self-signed."
-      USE_LETSENCRYPT=false
+      case "$ROOT_DOMAIN" in
+        localhost*|*.nip.io|127.0.0.1)
+          echo "Wildcard certificate request failed. Falling back to self-signed for local/nip.io domain."
+          USE_LETSENCRYPT=false
+          ;;
+        *)
+          echo "ERROR: Wildcard TLS certificate acquisition failed for production domain '$ROOT_DOMAIN'." >&2
+          echo "       Self-signed fallback is strictly prohibited for production deployments." >&2
+          exit 1
+          ;;
+      esac
     }
   else
     echo "CLOUDFLARE_API_TOKEN not set — requesting HTTP-01 certificate for $ROOT_DOMAIN, www, and $API_DOMAIN."
@@ -233,18 +251,36 @@ if [ "$USE_LETSENCRYPT" = true ]; then
     certbot certonly --nginx --cert-name "$ROOT_DOMAIN" \
       -d "$ROOT_DOMAIN" -d "www.$ROOT_DOMAIN" -d "$API_DOMAIN" \
       --agree-tos -m "$LETSENCRYPT_EMAIL" -n || {
-      echo "Let's Encrypt certificate request failed. Falling back to self-signed."
-      USE_LETSENCRYPT=false
+      case "$ROOT_DOMAIN" in
+        localhost*|*.nip.io|127.0.0.1)
+          echo "Let's Encrypt certificate request failed. Falling back to self-signed for local/nip.io domain."
+          USE_LETSENCRYPT=false
+          ;;
+        *)
+          echo "ERROR: Let's Encrypt certificate acquisition failed for production domain '$ROOT_DOMAIN'." >&2
+          echo "       Self-signed fallback is strictly prohibited for production deployments." >&2
+          exit 1
+          ;;
+      esac
     }
   fi
 fi
 
 if [ "$USE_LETSENCRYPT" = false ]; then
-  openssl req -x509 -nodes -days 365 -newkey rsa:4096 \
-    -keyout "$APP_DIR/certs/key.pem" \
-    -out "$APP_DIR/certs/cert.pem" \
-    -subj "/CN=$ROOT_DOMAIN" \
-    -addext "subjectAltName=DNS:$ROOT_DOMAIN,DNS:*.$ROOT_DOMAIN,DNS:$API_DOMAIN,IP:$SERVER_IP"
+  case "$ROOT_DOMAIN" in
+    localhost*|*.nip.io|127.0.0.1)
+      openssl req -x509 -nodes -days 365 -newkey rsa:4096 \
+        -keyout "$APP_DIR/certs/key.pem" \
+        -out "$APP_DIR/certs/cert.pem" \
+        -subj "/CN=$ROOT_DOMAIN" \
+        -addext "subjectAltName=DNS:$ROOT_DOMAIN,DNS:*.$ROOT_DOMAIN,DNS:$API_DOMAIN,IP:$SERVER_IP"
+      ;;
+    *)
+      echo "ERROR: Cannot use self-signed certificate for production domain '$ROOT_DOMAIN'." >&2
+      echo "       Self-signed certificates trigger browser security warnings and break multi-tenant cookie isolation." >&2
+      exit 1
+      ;;
+  esac
 fi
 
 # ---------------------------- NGINX CONFIG ------------------------------------
@@ -418,18 +454,20 @@ echo "[7/8] Waiting for backend to start..."
 sleep 15
 
 BACKEND_LOGS=$(docker compose logs riwaq-backend 2>&1 || true)
-if echo "$BACKEND_LOGS" | grep -q "Enterprise Backend securely running"; then
-  echo "Backend started successfully."
+if ! echo "$BACKEND_LOGS" | grep -q "Enterprise Backend securely running"; then
+  echo "ERROR: Backend failed to start correctly. Check logs:" >&2
+  echo "  docker compose logs riwaq-backend" >&2
+  exit 1
+fi
 
-  # Post-start verification: migrations must now be applied and the live health
-  # endpoint must report healthy. Failures are surfaced but do not roll back.
-  echo ""
-  HEALTH_URL="https://$API_DOMAIN/health" bash scripts/preflight.sh || {
-    echo "WARNING: post-start preflight found issues (see above). Review before serving traffic."
-  }
-else
-  echo "WARNING: Backend may not have started correctly. Check logs:"
-  echo "  docker compose logs riwaq-backend"
+echo "Backend started successfully."
+
+# Post-start verification: migrations must now be applied and the live health
+# endpoint must report healthy. Any failure halts deployment with a clear error.
+echo ""
+if ! HEALTH_URL="https://$API_DOMAIN/health" bash scripts/preflight.sh; then
+  echo "ERROR: Post-launch health verification failed. Deployment is NOT complete." >&2
+  exit 1
 fi
 
 BOOTSTRAP_ENABLED="${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}"

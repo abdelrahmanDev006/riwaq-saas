@@ -10,7 +10,7 @@ import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, 
 import { verifyUploadedObject } from "../utils/uploadVerification";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
-import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -25,15 +25,6 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     }
 
     const health = await getTenantSubscriptionHealth(tenantId);
-    if (health.isFrozen) {
-      res.status(403).json({
-        error: "خدمة مشاهدة الفيديو متوقفة مؤقتاً للتحديث. يرجى مراجعة إدارة الأكاديمية.",
-        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
-        isExpired: true,
-      });
-      return;
-    }
-
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId, deletedAt: null },
       select: {
@@ -90,8 +81,9 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
 
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-    // Free preview lessons or free courses (price = 0) are accessible to all non-suspended users
-    if (!lesson.isFreePreview && !isCourseFree) {
+    // Existing free-course enrollments remain valid after expiry, but new viewers
+    // cannot start a free course once new enrollments have closed.
+    if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(health))) {
       if (!effectiveUserId || !effectiveRole) {
         res.status(403).json({
           error: "Access Denied. You do not have an active enrollment for this course or lesson.",

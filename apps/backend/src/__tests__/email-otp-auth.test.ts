@@ -10,7 +10,7 @@ const ADMIN_PASSWORD = "EmailOtpAdmin123!";
 type Agent = ReturnType<typeof createAgent>;
 
 const loginAdmin = (agent: Agent, body: Record<string, unknown>) =>
-  agent.post("/api/v1/admin/login").send(body);
+  agent.post("/api/v1/admin/login").send({ pin: env.ADMIN_SECURITY_PIN || "123456", ...body });
 
 const getLatestLoginOtp = async (email: string): Promise<string> => {
   const job = await prisma.emailJob.findFirst({
@@ -51,9 +51,19 @@ describe("Email OTP second factor for the super admin", () => {
     env.REQUIRE_2FA_FOR_SUPER_ADMIN = false;
   });
 
-  it("keeps the classic password-only login working while the feature is disabled", async () => {
+  it("enforces PIN when email 2FA is disabled, without requiring email OTP", async () => {
     env.REQUIRE_2FA_FOR_SUPER_ADMIN = false;
 
+    // Without PIN -> returns requiresPin challenge
+    const challengeRes = await createAgent()
+      .post("/api/v1/admin/login")
+      .send({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+    assert.equal(challengeRes.status, 200);
+    assert.equal(challengeRes.body.requiresPin, true);
+    assert.equal(challengeRes.body.requires2FA, undefined);
+    assert.equal(challengeRes.body.token, undefined);
+
+    // With PIN -> succeeds without email OTP
     const res = await loginAdmin(createAgent(), { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
     assert.equal(res.status, 200);
     assert.equal(res.body.requires2FA, undefined);

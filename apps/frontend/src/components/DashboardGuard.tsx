@@ -88,13 +88,14 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
   }, [pathname]);
 
   const isSubscriptionPage = pathname === "/dashboard/subscription" || pathname?.endsWith("/dashboard/subscription");
+  const isReceiptReviewPage = pathname === "/dashboard" || pathname?.endsWith("/dashboard");
 
-  // If frozen and trying to access any dashboard page other than /dashboard/subscription, redirect immediately
+  // Previously submitted receipts remain reviewable after the admin grace period.
   useEffect(() => {
-    if (!loading && lifecycle?.isFrozen && !isSubscriptionPage) {
+    if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage) {
       router.replace("/dashboard/subscription");
     }
-  }, [loading, lifecycle?.isFrozen, isSubscriptionPage, router]);
+  }, [loading, lifecycle?.isFrozen, isSubscriptionPage, isReceiptReviewPage, router]);
 
   if (loading) {
     return (
@@ -129,7 +130,7 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
   }
 
   // If frozen and trying to access any dashboard page other than /dashboard/subscription
-  if (!loading && lifecycle?.isFrozen && !isSubscriptionPage) {
+  if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage) {
     return (
       <div className="space-y-6">
         <SubscriptionLifecycleBanner />
@@ -146,7 +147,7 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
 
           <p className="text-muted text-sm md:text-base max-w-2xl leading-relaxed mb-8">
             انتهت فترة اشتراك باقتك وانقضت مهلة السماح المحددة بـ 3 أيام. تم قفل التعديلات وإضافة الدروس وإدارة الطلاب
-            وتشغيل الفيديوهات مؤقتاً حتى يتم سداد رسوم التجديد.
+            واستقبال التسجيلات والمدفوعات الجديدة حتى يتم سداد رسوم التجديد. الطلاب المسجلون يواصلون الدراسة.
           </p>
 
           {/* Status grid */}
@@ -160,13 +161,13 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
             <div className="p-4 rounded-xl bg-danger-50/50 dark:bg-danger-950/20 border border-danger-200 dark:border-danger-900/40 flex items-center gap-3">
               <XCircle className="w-5 h-5 text-danger-500 shrink-0" />
               <div className="text-xs md:text-sm font-bold text-foreground">
-                بث ومشاهدة الفيديوهات للطلاب (معطل)
+                تسجيل طلاب واشتراكات جديدة (معطل)
               </div>
             </div>
             <div className="p-4 rounded-xl bg-danger-50/50 dark:bg-danger-950/20 border border-danger-200 dark:border-danger-900/40 flex items-center gap-3">
               <XCircle className="w-5 h-5 text-danger-500 shrink-0" />
               <div className="text-xs md:text-sm font-bold text-foreground">
-                استقبال إيصالات شراء الطلاب الجدد (معطل)
+                استقبال مدفوعات جديدة (معطل)
               </div>
             </div>
             <div className="p-4 rounded-xl bg-success-50/50 dark:bg-success-950/20 border border-success-200 dark:border-success-900/40 flex items-center gap-3">

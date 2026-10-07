@@ -229,10 +229,10 @@ export default function Sidebar() {
             <div className="mx-1 mb-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex flex-col gap-2 shadow-xs">
               <div className="flex items-center gap-2 font-black text-rose-700 dark:text-rose-300">
                 <Lock className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                <span>لوحة التحكم مغلقة ومجمدة</span>
+                <span>التسجيل والتعديل متوقفان</span>
               </div>
               <p className="text-[11px] leading-relaxed text-muted">
-                انتهت فترة اشتراك الأكاديمية ومهلة السماح. تم قفل القوائم مؤقتاً لحين التجديد (بياناتك وطلابك محفوظة بأمان 100%).
+                انتهى الاشتراك ومهلة السماح. يمكنك مراجعة الإيصالات القديمة وتجديد الباقة، ويواصل الطلاب المسجلون الدراسة.
               </p>
               <button
                 onClick={() => router.push("/dashboard/subscription")}
@@ -258,8 +258,8 @@ export default function Sidebar() {
                   const active = item.active(pathname, tenant);
                   const Icon = item.icon;
                   const isPlanLocked = item.planGateKey ? planInfo?.[item.planGateKey] === false : false;
-                  const isSubscriptionItem = item.href === "/dashboard/subscription";
-                  const isLockedByFreeze = lifecycle?.isFrozen && !isSubscriptionItem;
+                  const isAllowedDuringFreeze = item.href === "/dashboard/subscription" || item.href === "/dashboard" || item.href === "/dashboard#pending-receipts";
+                  const isLockedByFreeze = lifecycle?.isFrozen && !isAllowedDuringFreeze;
 
                   return (
                     <Link

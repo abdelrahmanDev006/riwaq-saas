@@ -1,0 +1,39 @@
+    const lessonId = getParam(req, "lessonId");
+    const tenantId = getTenantId(req);
+    const userId = req.user?.id;
+    const userRole = req.user?.role;
+
+    if (!lessonId || !tenantId) {
+      res.status(400).json({ error: "Missing lesson or tenant context." });
+      return;
+    }
+
+    const health = await getTenantSubscriptionHealth(tenantId);
+    if (health.isFrozen) {
+      res.status(403).json({
+        error: "خدمة مشاهدة الفيديو متوقفة مؤقتاً للتحديث. يرجى مراجعة إدارة الأكاديمية.",
+        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
+        isExpired: true,
+      });
+      return;
+    }
+
+    const lesson = await prisma.lesson.findFirst({
+      where: { id: lessonId, tenantId, deletedAt: null },
+      select: {
+        id: true,
+        title: true,
+        videoUrl: true,
+        isFreePreview: true,
+        price: true,
+        isAvailableIndividually: true,
+        moduleId: true,
+        module: {
+          select: {
+            courseId: true,
+            course: { select: { price: true, deletedAt: true, requireQuizToUnlockNextLesson: true } },
+          },
+        },
+      },
+    });
+
