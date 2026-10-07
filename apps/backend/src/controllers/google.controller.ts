@@ -103,6 +103,9 @@ export const resolveGoogleUser = async (
     });
 
     if (user) {
+      if (user.role === "SUPER_ADMIN") {
+        return { ok: false, status: 403, error: "يرجى تسجيل الدخول من صفحة الإدارة." };
+      }
       if (!user.googleId) {
         user = await prisma.user.update({
           where: { id: user.id },

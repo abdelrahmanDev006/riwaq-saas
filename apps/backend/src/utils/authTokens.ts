@@ -56,17 +56,19 @@ export type TwoFactorAudience = "admin" | "app";
 export interface LoginChallengePayload {
   userId: string;
   audience: TwoFactorAudience;
+  purpose: "email" | "pin";
+  nonce: string;
 }
 
 const LOGIN_CHALLENGE_TTL = "10m";
 
 /**
- * Short-lived token issued after a correct password when the email second
- * factor is enforced. It can only be used to verify/resend the login code —
- * never as a session.
+ * Short-lived token issued after a correct password for a specific login
+ * factor and audience. Its nonce binds it to the pending factor in the DB;
+ * it can never be used as a session.
  */
-export const signLoginChallenge = (userId: string, audience: TwoFactorAudience): string =>
-  jwt.sign({ sub: userId, aud: `2fa:${audience}` }, env.JWT_SECRET, {
+export const signLoginChallenge = (userId: string, audience: TwoFactorAudience, purpose: LoginChallengePayload["purpose"], nonce: string): string =>
+  jwt.sign({ sub: userId, aud: `2fa:${audience}`, purpose, nonce }, env.JWT_SECRET, {
     expiresIn: LOGIN_CHALLENGE_TTL,
     algorithm: "HS256",
   });
@@ -79,9 +81,11 @@ export const verifyLoginChallenge = (token: string): LoginChallengePayload | nul
         ? (decoded.aud.slice(4) as TwoFactorAudience)
         : null;
 
-    if (!decoded.sub || !audience || (audience !== "admin" && audience !== "app")) return null;
+    if (!decoded.sub || !audience || (audience !== "admin" && audience !== "app") ||
+      (decoded.purpose !== "email" && decoded.purpose !== "pin") ||
+      typeof decoded.nonce !== "string" || !/^[a-f0-9]{64}$/.test(decoded.nonce)) return null;
 
-    return { userId: decoded.sub, audience };
+    return { userId: decoded.sub, audience, purpose: decoded.purpose, nonce: decoded.nonce };
   } catch {
     return null;
   }

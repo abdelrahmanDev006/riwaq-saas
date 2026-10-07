@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
-import { TwoFactorAudience, signLoginChallenge } from "./authTokens";
+import { LoginChallengePayload, TwoFactorAudience, signLoginChallenge } from "./authTokens";
 import { sendLoginOtpEmail } from "./email";
 
 export const LOGIN_OTP_TTL_MS = 10 * 60 * 1000;
@@ -24,11 +24,25 @@ export const hashLoginOtp = (userId: string, code: string): string =>
     .update(`${userId}:${(code || "").trim()}`)
     .digest("hex");
 
+// The existing pending-factor fields hold a random login nonce and an OTP hash.
+// Resends retain the nonce; a new password login replaces it. Consuming the
+// stored value atomically makes both PIN and email challenges single use.
+export const createLoginChallengeNonce = (): string => crypto.randomBytes(32).toString("hex");
+export const bindLoginOtpHash = (nonce: string, userId: string, code: string): string =>
+  `${nonce}:${hashLoginOtp(userId, code)}`;
+export const matchesPendingLoginChallenge = (
+  payload: LoginChallengePayload,
+  user: { loginOtpCodeHash: string | null; loginOtpExpiresAt: Date | null },
+): boolean => Boolean(
+  user.loginOtpCodeHash?.startsWith(`${payload.nonce}:`) &&
+  user.loginOtpExpiresAt && user.loginOtpExpiresAt > new Date(),
+);
+
 export const verifyLoginOtpHash = (userId: string, storedHash: string | null, code: string): boolean => {
   if (!storedHash || !/^\d{6}$/.test((code || "").trim())) return false;
 
   const candidate = Buffer.from(hashLoginOtp(userId, code), "hex");
-  const stored = Buffer.from(storedHash, "hex");
+  const stored = Buffer.from(storedHash.split(":").at(-1)!, "hex");
 
   return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored);
 };
@@ -114,11 +128,12 @@ export const issueSuperAdminLoginChallenge = async (
   if (!env.REQUIRE_2FA_FOR_SUPER_ADMIN) return null;
 
   const code = generateLoginOtp();
+  const nonce = createLoginChallengeNonce();
 
   await prisma.user.update({
     where: { id: user.id },
     data: {
-      loginOtpCodeHash: hashLoginOtp(user.id, code),
+      loginOtpCodeHash: bindLoginOtpHash(nonce, user.id, code),
       loginOtpExpiresAt: new Date(Date.now() + LOGIN_OTP_TTL_MS),
       loginOtpAttempts: 0,
       loginOtpLastSentAt: new Date(),
@@ -130,7 +145,7 @@ export const issueSuperAdminLoginChallenge = async (
   return {
     requires2FA: true,
     method: "email",
-    challengeToken: signLoginChallenge(user.id, audience),
+    challengeToken: signLoginChallenge(user.id, audience, "email", nonce),
     emailMasked: maskEmail(user.email),
     cooldownSeconds: Math.ceil(LOGIN_OTP_RESEND_COOLDOWN_MS / 1000),
   };

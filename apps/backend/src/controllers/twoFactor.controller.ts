@@ -20,7 +20,8 @@ import {
   generateBackupCodes,
   generateLoginOtp,
   hashBackupCode,
-  hashLoginOtp,
+  bindLoginOtpHash,
+  matchesPendingLoginChallenge,
   maskEmail,
   verifyAndConsumeBackupCode,
   verifyLoginOtpHash,
@@ -114,13 +115,13 @@ export const verifyTwoFactorLogin = async (
     }
 
     const payload = verifyLoginChallenge(challengeToken);
-    if (!payload) {
+    if (!payload || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
 
     const user = await findSuperAdmin(payload.userId);
-    if (!user || user.isSuspended) {
+    if (!user || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -184,8 +185,8 @@ export const verifyTwoFactorLogin = async (
       backupCodes = newBackupCodes.map(hashBackupCode);
     }
 
-    await prisma.user.update({
-      where: { id: user.id },
+    const consumed = await prisma.user.updateMany({
+      where: { id: user.id, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false },
       data: {
         loginOtpCodeHash: null,
         loginOtpExpiresAt: null,
@@ -196,6 +197,11 @@ export const verifyTwoFactorLogin = async (
         lastLoginAttempt: null,
       },
     });
+
+    if (consumed.count !== 1) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
+      return;
+    }
 
     if (newBackupCodes) {
       audit("AUTH_2FA_BACKUP_CODES_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
@@ -236,13 +242,13 @@ export const resendLoginOtp = async (
     }
 
     const payload = verifyLoginChallenge(challengeToken);
-    if (!payload) {
+    if (!payload || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
 
     const user = await findSuperAdmin(payload.userId);
-    if (!user || user.isSuspended) {
+    if (!user || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -268,15 +274,20 @@ export const resendLoginOtp = async (
 
     const code = generateLoginOtp();
 
-    await prisma.user.update({
-      where: { id: user.id },
+    const resent = await prisma.user.updateMany({
+      where: { id: user.id, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false },
       data: {
-        loginOtpCodeHash: hashLoginOtp(user.id, code),
+        loginOtpCodeHash: bindLoginOtpHash(payload.nonce, user.id, code),
         loginOtpExpiresAt: new Date(Date.now() + LOGIN_OTP_TTL_MS),
         loginOtpAttempts: 0,
         loginOtpLastSentAt: new Date(),
       },
     });
+
+    if (resent.count !== 1) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
+      return;
+    }
 
     await sendLoginOtpEmail(user.email, code, user.firstName ?? undefined);
 

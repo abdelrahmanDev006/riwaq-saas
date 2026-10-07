@@ -436,7 +436,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     // SEC-05: Reset lockout counter on successful login.
-    if (user.loginFailedAttempts > 0 || user.loginLockedUntil) {
+    if (user.role !== "SUPER_ADMIN" && (user.loginFailedAttempts > 0 || user.loginLockedUntil)) {
       await prisma.user.update({
         where: { id: user.id },
         data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
@@ -453,6 +453,8 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
         res.json(gate);
         return;
       }
+      res.status(403).json({ code: "ADMIN_LOGIN_REQUIRED", error: "يرجى تسجيل الدخول من صفحة الإدارة لاستكمال رمز الأمان." });
+      return;
     }
 
     const { accessToken, refreshToken } = await createSession(user);
@@ -508,6 +510,11 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
     if (!user) {
       // Generic error: avoids revealing whether the address exists.
       res.status(400).json({ error: "الكود غير صحيح أو منتهي الصلاحية. اطلب كوداً جديداً." });
+      return;
+    }
+
+    if (user.role === "SUPER_ADMIN") {
+      res.status(403).json({ code: "ADMIN_LOGIN_REQUIRED", error: "يرجى تسجيل الدخول من صفحة الإدارة." });
       return;
     }
 

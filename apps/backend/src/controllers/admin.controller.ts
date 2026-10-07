@@ -31,7 +31,7 @@ import {
   verifyLoginChallenge,
 } from "../utils/authTokens";
 import { audit } from "../utils/audit";
-import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
+import { createLoginChallengeNonce, issueSuperAdminLoginChallenge, LOGIN_OTP_TTL_MS, matchesPendingLoginChallenge } from "../utils/loginOtp";
 import { withPresignedReceipt } from "../utils/presign";
 import { notifyTeacherSubscriptionApproved, notifyTeacherSubscriptionRejected } from "../utils/email";
 import { createHandoffCode } from "../utils/handoff";
@@ -108,8 +108,8 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       env.ALLOW_SUPER_ADMIN_BOOTSTRAP = false;
     }
 
-    if (!admin) {
-      audit("ADMIN_LOGIN", { req }, { success: false, reason: "admin_not_found" });
+    if (!admin || admin.isSuspended || admin.deletedAt) {
+      audit("ADMIN_LOGIN", { req }, { success: false, reason: "admin_unavailable" });
       res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
       return;
     }
@@ -162,14 +162,6 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    // SEC-05: Reset lockout counter on successful login.
-    if (admin.loginFailedAttempts > 0 || admin.loginLockedUntil) {
-      await prisma.user.update({
-        where: { id: admin.id },
-        data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
-      });
-    }
-
     // Privileged accounts must clear the email second factor before a session exists.
     if (env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       const gate = await issueSuperAdminLoginChallenge(admin, "admin");
@@ -186,7 +178,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     const providedPin = typeof req.body.pin === "string" ? req.body.pin.trim() : null;
 
     // Safe failure if no PIN is configured in either DB (adminSecurityPinHash) or ENV (ADMIN_SECURITY_PIN)
-    const hasConfiguredPin = Boolean(admin.adminSecurityPinHash) || Boolean(env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length > 0);
+    const hasConfiguredPin = Boolean(admin.adminSecurityPinHash) || Boolean(env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length >= 6);
 
     if (!hasConfiguredPin) {
       audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
@@ -201,7 +193,12 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
 
     if (!providedPin) {
       // Issue challenge token and require PIN as step 2
-      const challengeToken = signLoginChallenge(admin.id, "admin");
+      const nonce = createLoginChallengeNonce();
+      await prisma.user.update({
+        where: { id: admin.id },
+        data: { loginOtpCodeHash: `${nonce}:pin`, loginOtpExpiresAt: new Date(Date.now() + LOGIN_OTP_TTL_MS), loginOtpAttempts: 0 },
+      });
+      const challengeToken = signLoginChallenge(admin.id, "admin", "pin", nonce);
       res.json({
         requiresPin: true,
         challengeToken,
@@ -219,7 +216,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       isPinValid = providedPin === env.ADMIN_SECURITY_PIN.trim();
     }
 
-    if (!isPinValid) {
+    if (!isPinValid || providedPin.length < 6) {
       const newAttempts = (admin.loginFailedAttempts || 0) + 1;
       const updateData: Record<string, unknown> = {
         loginFailedAttempts: newAttempts,
@@ -239,6 +236,10 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    await prisma.user.update({
+      where: { id: admin.id },
+      data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+    });
     const { accessToken, refreshToken } = await createSession(admin);
     setAdminAuthCookie(res, accessToken);
     setAdminRefreshCookie(res, refreshToken);
@@ -270,7 +271,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
     }
 
     const payload = verifyLoginChallenge(challengeToken);
-    if (!payload || payload.audience !== "admin") {
+    if (!payload || payload.audience !== "admin" || payload.purpose !== "pin" || env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
       return;
     }
@@ -279,8 +280,13 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       where: { id: payload.userId },
     });
 
-    if (!admin || admin.role !== "SUPER_ADMIN" || admin.isSuspended) {
+    if (!admin || admin.role !== "SUPER_ADMIN" || admin.isSuspended || admin.deletedAt) {
       res.status(403).json({ error: "غير مصرح لك بالوصول." });
+      return;
+    }
+
+    if (!matchesPendingLoginChallenge(payload, admin)) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
       return;
     }
 
@@ -294,7 +300,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
     }
 
     const cleanPin = pin.trim();
-    const hasConfiguredPin = Boolean(admin.adminSecurityPinHash) || Boolean(env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length > 0);
+    const hasConfiguredPin = Boolean(admin.adminSecurityPinHash) || Boolean(env.ADMIN_SECURITY_PIN && env.ADMIN_SECURITY_PIN.trim().length >= 6);
 
     if (!hasConfiguredPin) {
       audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
@@ -314,7 +320,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       isPinValid = cleanPin === env.ADMIN_SECURITY_PIN.trim();
     }
 
-    if (!isPinValid) {
+    if (!isPinValid || cleanPin.length < 6) {
       const newAttempts = (admin.loginFailedAttempts || 0) + 1;
       const updateData: Record<string, unknown> = {
         loginFailedAttempts: newAttempts,
@@ -334,11 +340,13 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    if (admin.loginFailedAttempts > 0 || admin.loginLockedUntil) {
-      await prisma.user.update({
-        where: { id: admin.id },
-        data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
-      });
+    const consumed = await prisma.user.updateMany({
+      where: { id: admin.id, loginOtpCodeHash: admin.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false },
+      data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+    });
+    if (consumed.count !== 1) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
+      return;
     }
 
     const { accessToken, refreshToken } = await createSession(admin);
@@ -378,8 +386,8 @@ export const updateSuperAdminPin = async (req: Request, res: Response, next: Nex
     }
 
     const cleanPin = String(newPin).trim();
-    if (cleanPin.length < 4 || cleanPin.length > 32) {
-      res.status(400).json({ error: "رمز الأمان يجب أن يتكون من 4 إلى 32 خانة." });
+    if (cleanPin.length < 6 || cleanPin.length > 32) {
+      res.status(400).json({ error: "رمز الأمان يجب أن يتكون من 6 إلى 32 خانة." });
       return;
     }
 
@@ -1931,4 +1939,3 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
     next(error);
   }
 };
-
