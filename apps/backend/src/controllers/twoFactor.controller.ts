@@ -14,7 +14,6 @@ import {
 import { createHandoffCode } from "../utils/handoff";
 import { sendLoginOtpEmail } from "../utils/email";
 import {
-  LOGIN_OTP_MAX_ATTEMPTS,
   LOGIN_OTP_RESEND_COOLDOWN_MS,
   LOGIN_OTP_TTL_MS,
   generateBackupCodes,
@@ -23,12 +22,10 @@ import {
   bindLoginOtpHash,
   matchesPendingLoginChallenge,
   maskEmail,
+  recordSuperAdminLoginFailure,
   verifyAndConsumeBackupCode,
   verifyLoginOtpHash,
 } from "../utils/loginOtp";
-
-const MAX_2FA_ACCOUNT_ATTEMPTS = 10;
-const ACCOUNT_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 const findSuperAdmin = (userId: string) =>
   prisma.user.findFirst({
@@ -148,26 +145,17 @@ export const verifyTwoFactorLogin = async (
     }
 
     if (!codeOk && !consumedBackupCodes) {
-      const otpAttempts = (user.loginOtpAttempts || 0) + 1;
-      const accountAttempts = (user.loginFailedAttempts || 0) + 1;
-      const invalidateCode = otpAttempts >= LOGIN_OTP_MAX_ATTEMPTS;
-
-      const updateData: Record<string, unknown> = {
-        loginOtpAttempts: invalidateCode ? 0 : otpAttempts,
-        loginFailedAttempts: accountAttempts,
-        lastLoginAttempt: new Date(),
-        ...(invalidateCode ? { loginOtpCodeHash: null, loginOtpExpiresAt: null } : {}),
-      };
-
-      if (accountAttempts >= MAX_2FA_ACCOUNT_ATTEMPTS) {
-        updateData.loginLockedUntil = new Date(Date.now() + ACCOUNT_LOCKOUT_MS);
+      const failure = await recordSuperAdminLoginFailure(user.id, { hash: user.loginOtpCodeHash!, email: true });
+      if (failure.status !== "recorded") {
+        res.status(failure.status === "locked" ? 429 : 401).json({
+          error: failure.status === "locked" ? "تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة." : "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد.",
+        });
+        return;
       }
 
-      await prisma.user.update({ where: { id: user.id }, data: updateData });
-
       audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        reason: invalidateCode ? "code_invalidated_after_attempts" : "invalid_code",
-        attempts: accountAttempts,
+        reason: failure.invalidateCode ? "code_invalidated_after_attempts" : "invalid_code",
+        attempts: failure.attempts,
       });
 
       res.status(401).json({
@@ -186,7 +174,8 @@ export const verifyTwoFactorLogin = async (
     }
 
     const consumed = await prisma.user.updateMany({
-      where: { id: user.id, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false },
+      where: { id: user.id, role: "SUPER_ADMIN", loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+        OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: {
         loginOtpCodeHash: null,
         loginOtpExpiresAt: null,
@@ -275,7 +264,8 @@ export const resendLoginOtp = async (
     const code = generateLoginOtp();
 
     const resent = await prisma.user.updateMany({
-      where: { id: user.id, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false },
+      where: { id: user.id, role: "SUPER_ADMIN", loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+        OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: {
         loginOtpCodeHash: bindLoginOtpHash(payload.nonce, user.id, code),
         loginOtpExpiresAt: new Date(Date.now() + LOGIN_OTP_TTL_MS),

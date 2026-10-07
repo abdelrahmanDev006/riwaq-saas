@@ -22,7 +22,7 @@ import {
 } from "../utils/authTokens";
 import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
-import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
+import { issueSuperAdminLoginChallenge, recordSuperAdminLoginFailure } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
 import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
@@ -412,6 +412,19 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
+      if (user.role === "SUPER_ADMIN") {
+        const failure = await recordSuperAdminLoginFailure(user.id);
+        if (failure.status !== "recorded") {
+          res.status(failure.status === "locked" ? 429 : 401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة أو تم تعليق تسجيل الدخول مؤقتاً." });
+          return;
+        }
+        audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+          reason: failure.attempts >= MAX_LOGIN_ATTEMPTS ? "account_locked_threshold" : "invalid_password",
+          attempts: failure.attempts,
+        });
+        res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
+        return;
+      }
       // SEC-05: Increment failed attempts counter and lock if threshold reached.
       const newAttempts = (user.loginFailedAttempts || 0) + 1;
       const updateData: Record<string, unknown> = {

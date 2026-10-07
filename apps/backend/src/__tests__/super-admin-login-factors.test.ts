@@ -28,6 +28,29 @@ const assertNoSession = async (response: { body: Record<string, unknown>; header
   assert.equal(await prisma.refreshToken.count(), 0);
 };
 
+// Delay delivery of real query results so requests share an old snapshot.
+// All reads and mutations still execute against the disposable PostgreSQL DB.
+const pauseFactorReads = (method: "findFirst" | "findUnique", userId: string, count = 1) => {
+  let signalReady!: () => void;
+  let release!: () => void;
+  const ready = new Promise<void>(resolve => { signalReady = resolve; });
+  const released = new Promise<void>(resolve => { release = resolve; });
+  type ReadArgs = { where?: { id?: string; email?: string } };
+  const unbound = prisma.user[method];
+  const original = (args: ReadArgs) => Reflect.apply(unbound, prisma.user, [args]) as Promise<unknown>;
+  let reads = 0;
+  Reflect.set(prisma.user, method, async (args: ReadArgs) => {
+    const result = await original(args);
+    if ((args.where?.id === userId || args.where?.email === userId) && reads < count) {
+      reads++;
+      if (reads === count) signalReady();
+      await released;
+    }
+    return result;
+  });
+  return { ready, release, restore: () => { Reflect.set(prisma.user, method, unbound); } };
+};
+
 describe("Super-admin login factor boundaries", () => {
   beforeEach(async () => {
     await resetDatabase();
@@ -202,6 +225,158 @@ describe("Super-admin login factor boundaries", () => {
     assert.deepEqual(responses.map(r => r.status).sort(), [200, 401]);
     assert.equal(await prisma.refreshToken.count(), 1);
   });
+
+  for (const factor of ["pin", "direct-pin", "email"] as const) {
+    it(`serializes concurrent ${factor} failures at the account lockout threshold`, { timeout: 15_000 }, async () => {
+      env.REQUIRE_2FA_FOR_SUPER_ADMIN = factor === "email";
+      const challenge = factor === "direct-pin" ? null : await start();
+      const admin = await prisma.user.findFirstOrThrow({ where: { email } });
+      await prisma.user.update({ where: { id: admin.id }, data: { loginFailedAttempts: 8 } });
+      const wrongCode = factor === "email" && await latestOtp() === "000000" ? "999999" : "000000";
+      const sendFailure = () => factor === "email"
+        ? verifyEmail(challenge!.body.challengeToken, wrongCode)
+        : factor === "direct-pin"
+          ? createAgent().post("/api/v1/admin/login").send({ email, password, pin: "000000" })
+          : createAgent().post("/api/v1/admin/verify-pin").send({ challengeToken: challenge!.body.challengeToken, pin: "000000" });
+      const barrier = pauseFactorReads(factor === "pin" ? "findUnique" : "findFirst", factor === "direct-pin" ? email : admin.id, 2);
+      try {
+        const responsesPromise = Promise.all([sendFailure(), sendFailure()]);
+        await barrier.ready;
+        barrier.release();
+        const responses = await responsesPromise;
+        assert.deepEqual(responses.map(r => r.status), [401, 401]);
+        const after = await prisma.user.findUniqueOrThrow({ where: { id: admin.id } });
+        assert.equal(after.loginFailedAttempts, 10);
+        if (factor === "email") assert.equal(after.loginOtpAttempts, 2);
+        assert.ok(after.loginLockedUntil && after.loginLockedUntil > new Date());
+        assert.equal((await start()).status, 429);
+        assert.equal(await prisma.refreshToken.count(), 0);
+      } finally {
+        barrier.release();
+        barrier.restore();
+      }
+    });
+  }
+
+  for (const route of ["admin", "auth"] as const) {
+    for (const outcome of ["lockout", "successful reset"] as const) {
+      it(`preserves current counters when ${route} password failure follows factor ${outcome}`, { timeout: 15_000 }, async () => {
+        const challenge = await start();
+        const admin = await prisma.user.findFirstOrThrow({ where: { email } });
+        await prisma.user.update({ where: { id: admin.id }, data: { loginFailedAttempts: 8 } });
+        const barrier = pauseFactorReads("findFirst", email);
+        try {
+          const passwordFailure = createAgent().post(`/api/v1/${route}/login`).send({ email, password: "WrongPassword123!" }).then(r => r);
+          await barrier.ready;
+          if (outcome === "lockout") {
+            for (let i = 0; i < 2; i++) {
+              assert.equal((await createAgent().post("/api/v1/admin/verify-pin").send({ challengeToken: challenge.body.challengeToken, pin: "000000" })).status, 401);
+            }
+          } else {
+            assert.equal((await verifyPin(challenge.body.challengeToken)).status, 200);
+          }
+          barrier.release();
+          const response = await passwordFailure;
+          const after = await prisma.user.findUniqueOrThrow({ where: { id: admin.id } });
+          assert.equal(after.loginFailedAttempts, outcome === "lockout" ? 10 : 1);
+          assert.equal(response.status, outcome === "lockout" ? 429 : 401);
+          assert.equal(Boolean(after.loginLockedUntil && after.loginLockedUntil > new Date()), outcome === "lockout");
+          assert.equal(response.body.token, undefined);
+          assert.equal(await prisma.refreshToken.count(), outcome === "lockout" ? 0 : 1);
+        } finally {
+          barrier.release();
+          barrier.restore();
+        }
+      });
+    }
+  }
+
+  for (const replacement of ["new login", "resend"] as const) {
+    it(`rejects an old email fifth failure after ${replacement} replaces its pending hash`, { timeout: 15_000 }, async () => {
+      env.REQUIRE_2FA_FOR_SUPER_ADMIN = true;
+      const first = await start();
+      const admin = await prisma.user.findFirstOrThrow({ where: { email } });
+      const wrongCode = await latestOtp() === "000000" ? "999999" : "000000";
+      await prisma.user.update({ where: { id: admin.id }, data: {
+        loginOtpAttempts: 4, loginFailedAttempts: 4, loginOtpLastSentAt: new Date(Date.now() - 61_000),
+      } });
+      const barrier = pauseFactorReads("findFirst", admin.id);
+      try {
+        const oldFailure = verifyEmail(first.body.challengeToken, wrongCode).then(response => response);
+        await barrier.ready;
+        const next = replacement === "new login" ? await start() : await createAgent().post("/api/v1/auth/2fa/resend").send({ challengeToken: first.body.challengeToken });
+        assert.equal(next.status, 200);
+        const current = await prisma.user.findUniqueOrThrow({ where: { id: admin.id } });
+        const code = await latestOtp();
+        barrier.release();
+        const stale = await oldFailure;
+        assert.equal(stale.status, 401);
+        assert.equal(stale.body.code, undefined, "superseded failures are expired challenges, not counted wrong codes");
+        const after = await prisma.user.findUniqueOrThrow({ where: { id: admin.id } });
+        assert.equal(after.loginOtpCodeHash, current.loginOtpCodeHash);
+        assert.equal(after.loginOtpAttempts, 0);
+        assert.equal(after.loginFailedAttempts, 4);
+        assert.equal((await verifyEmail(replacement === "new login" ? next.body.challengeToken : first.body.challengeToken, code)).status, 200);
+      } finally {
+        barrier.release();
+        barrier.restore();
+      }
+    });
+  }
+
+  for (const factor of ["pin", "email"] as const) {
+    it(`does not restore stale ${factor} failure counters after successful consumption`, { timeout: 15_000 }, async () => {
+      env.REQUIRE_2FA_FOR_SUPER_ADMIN = factor === "email";
+      const challenge = await start();
+      const admin = await prisma.user.findFirstOrThrow({ where: { email } });
+      const code = factor === "email" ? await latestOtp() : pin;
+      const wrong = code === "000000" ? "999999" : "000000";
+      await prisma.user.update({ where: { id: admin.id }, data: { loginFailedAttempts: 8 } });
+      const barrier = pauseFactorReads(factor === "email" ? "findFirst" : "findUnique", admin.id);
+      try {
+        const failure = (factor === "email" ? verifyEmail(challenge.body.challengeToken, wrong)
+          : createAgent().post("/api/v1/admin/verify-pin").send({ challengeToken: challenge.body.challengeToken, pin: wrong })).then(r => r);
+        await barrier.ready;
+        assert.equal((await (factor === "email" ? verifyEmail(challenge.body.challengeToken, code) : verifyPin(challenge.body.challengeToken))).status, 200);
+        barrier.release();
+        assert.equal((await failure).status, 401);
+        const after = await prisma.user.findUniqueOrThrow({ where: { id: admin.id } });
+        assert.equal(after.loginFailedAttempts, 0);
+        assert.equal(after.loginOtpAttempts, 0);
+        assert.equal(after.loginOtpCodeHash, null);
+        assert.equal(after.loginLockedUntil, null);
+        assert.equal(await prisma.refreshToken.count(), 1);
+      } finally {
+        barrier.release();
+        barrier.restore();
+      }
+    });
+
+    it(`rechecks current lockout before consuming a valid ${factor} factor`, { timeout: 15_000 }, async () => {
+      env.REQUIRE_2FA_FOR_SUPER_ADMIN = factor === "email";
+      const challenge = await start();
+      const admin = await prisma.user.findFirstOrThrow({ where: { email } });
+      const code = factor === "email" ? await latestOtp() : pin;
+      const wrong = code === "000000" ? "999999" : "000000";
+      await prisma.user.update({ where: { id: admin.id }, data: { loginFailedAttempts: 9 } });
+      const barrier = pauseFactorReads(factor === "email" ? "findFirst" : "findUnique", admin.id);
+      try {
+        const success = (factor === "email" ? verifyEmail(challenge.body.challengeToken, code) : verifyPin(challenge.body.challengeToken)).then(r => r);
+        await barrier.ready;
+        const failure = factor === "email" ? await verifyEmail(challenge.body.challengeToken, wrong)
+          : await createAgent().post("/api/v1/admin/verify-pin").send({ challengeToken: challenge.body.challengeToken, pin: wrong });
+        assert.equal(failure.status, 401);
+        barrier.release();
+        await assertNoSession(await success);
+        const after = await prisma.user.findUniqueOrThrow({ where: { id: admin.id } });
+        assert.equal(after.loginFailedAttempts, 10);
+        assert.ok(after.loginLockedUntil && after.loginLockedUntil > new Date());
+      } finally {
+        barrier.release();
+        barrier.restore();
+      }
+    });
+  }
 
   it("cannot issue a super-admin session through academy email confirmation", async () => {
     const seed = await seedTestData();

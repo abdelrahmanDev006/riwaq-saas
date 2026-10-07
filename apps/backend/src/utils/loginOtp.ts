@@ -38,6 +38,41 @@ export const matchesPendingLoginChallenge = (
   user.loginOtpExpiresAt && user.loginOtpExpiresAt > new Date(),
 );
 
+/**
+ * Read and mutate privileged login counters while holding the user row lock. Issuance,
+ * resend and conditional consumption also acquire that lock through UPDATE,
+ * so an obsolete hash cannot change a replacement or consumed challenge.
+ */
+export const recordSuperAdminLoginFailure = async (
+  userId: string,
+  pending?: { hash: string; email: boolean },
+) => prisma.$transaction(async tx => {
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  const user = await tx.user.findUnique({ where: { id: userId } });
+  if (!user || user.role !== "SUPER_ADMIN" || user.deletedAt || user.isSuspended ||
+      (pending && (user.loginOtpCodeHash !== pending.hash || !user.loginOtpExpiresAt || user.loginOtpExpiresAt <= new Date()))) {
+    return { status: "expired" as const };
+  }
+  if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
+    return { status: "locked" as const };
+  }
+
+  const attempts = user.loginFailedAttempts + 1;
+  const otpAttempts = user.loginOtpAttempts + 1;
+  const invalidateCode = Boolean(pending?.email && otpAttempts >= LOGIN_OTP_MAX_ATTEMPTS);
+  await tx.user.update({
+    where: { id: userId },
+    data: {
+      loginFailedAttempts: attempts,
+      lastLoginAttempt: new Date(),
+      ...(attempts >= 10 ? { loginLockedUntil: new Date(Date.now() + 30 * 60 * 1000) } : {}),
+      ...(pending?.email ? { loginOtpAttempts: invalidateCode ? 0 : otpAttempts } : {}),
+      ...(invalidateCode ? { loginOtpCodeHash: null, loginOtpExpiresAt: null } : {}),
+    },
+  });
+  return { status: "recorded" as const, attempts, invalidateCode };
+});
+
 export const verifyLoginOtpHash = (userId: string, storedHash: string | null, code: string): boolean => {
   if (!storedHash || !/^\d{6}$/.test((code || "").trim())) return false;
 

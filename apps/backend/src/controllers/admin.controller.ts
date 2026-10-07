@@ -31,7 +31,7 @@ import {
   verifyLoginChallenge,
 } from "../utils/authTokens";
 import { audit } from "../utils/audit";
-import { createLoginChallengeNonce, issueSuperAdminLoginChallenge, LOGIN_OTP_TTL_MS, matchesPendingLoginChallenge } from "../utils/loginOtp";
+import { createLoginChallengeNonce, issueSuperAdminLoginChallenge, LOGIN_OTP_TTL_MS, matchesPendingLoginChallenge, recordSuperAdminLoginFailure } from "../utils/loginOtp";
 import { withPresignedReceipt } from "../utils/presign";
 import { notifyTeacherSubscriptionApproved, notifyTeacherSubscriptionRejected } from "../utils/email";
 import { createHandoffCode } from "../utils/handoff";
@@ -137,27 +137,16 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
 
     const isMatch = await bcrypt.compare(password, admin.passwordHash);
     if (!isMatch) {
-      // SEC-05: Increment failed attempts and lock at threshold.
-      const newAttempts = (admin.loginFailedAttempts || 0) + 1;
-      const updateData: Record<string, unknown> = {
-        loginFailedAttempts: newAttempts,
-        lastLoginAttempt: new Date(),
-      };
-      if (newAttempts >= 10) {
-        updateData.loginLockedUntil = new Date(Date.now() + 30 * 60 * 1000);
-        audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
-          success: false,
-          reason: "account_locked_threshold",
-          attempts: newAttempts,
-        });
-      } else {
-        audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
-          success: false,
-          reason: "invalid_password",
-          attempts: newAttempts,
-        });
+      const failure = await recordSuperAdminLoginFailure(admin.id);
+      if (failure.status !== "recorded") {
+        res.status(failure.status === "locked" ? 429 : 401).json({ error: "بيانات الدخول غير صحيحة أو تم تعليق تسجيل الدخول مؤقتاً." });
+        return;
       }
-      await prisma.user.update({ where: { id: admin.id }, data: updateData });
+      audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
+        success: false,
+        reason: failure.attempts >= 10 ? "account_locked_threshold" : "invalid_password",
+        attempts: failure.attempts,
+      });
       res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
       return;
     }
@@ -217,29 +206,32 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     if (!isPinValid || providedPin.length < 6) {
-      const newAttempts = (admin.loginFailedAttempts || 0) + 1;
-      const updateData: Record<string, unknown> = {
-        loginFailedAttempts: newAttempts,
-        lastLoginAttempt: new Date(),
-      };
-      if (newAttempts >= 10) {
-        updateData.loginLockedUntil = new Date(Date.now() + 30 * 60 * 1000);
+      const failure = await recordSuperAdminLoginFailure(admin.id);
+      if (failure.status !== "recorded") {
+        res.status(failure.status === "locked" ? 429 : 401).json({
+          error: failure.status === "locked" ? "تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة." : "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول.",
+        });
+        return;
       }
-      await prisma.user.update({ where: { id: admin.id }, data: updateData });
 
       audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
         success: false,
         reason: "invalid_security_pin",
-        attempts: newAttempts,
+        attempts: failure.attempts,
       });
       res.status(401).json({ error: "رمز أمان الإدارة السري (Security PIN) غير صحيح." });
       return;
     }
 
-    await prisma.user.update({
-      where: { id: admin.id },
-      data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+    const completed = await prisma.user.updateMany({
+      where: { id: admin.id, role: "SUPER_ADMIN", deletedAt: null, isSuspended: false,
+        OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
+      data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
     });
+    if (completed.count !== 1) {
+      res.status(401).json({ error: "تعذر إتمام تسجيل الدخول. يرجى إعادة المحاولة." });
+      return;
+    }
     const { accessToken, refreshToken } = await createSession(admin);
     setAdminAuthCookie(res, accessToken);
     setAdminRefreshCookie(res, refreshToken);
@@ -321,28 +313,27 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
     }
 
     if (!isPinValid || cleanPin.length < 6) {
-      const newAttempts = (admin.loginFailedAttempts || 0) + 1;
-      const updateData: Record<string, unknown> = {
-        loginFailedAttempts: newAttempts,
-        lastLoginAttempt: new Date(),
-      };
-      if (newAttempts >= 10) {
-        updateData.loginLockedUntil = new Date(Date.now() + 30 * 60 * 1000);
+      const failure = await recordSuperAdminLoginFailure(admin.id, { hash: admin.loginOtpCodeHash!, email: false });
+      if (failure.status !== "recorded") {
+        res.status(failure.status === "locked" ? 429 : 401).json({
+          error: failure.status === "locked" ? "تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة." : "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول.",
+        });
+        return;
       }
-      await prisma.user.update({ where: { id: admin.id }, data: updateData });
 
       audit("ADMIN_LOGIN", { req, actorId: admin.id, actorRole: admin.role }, {
         success: false,
         reason: "invalid_security_pin",
-        attempts: newAttempts,
+        attempts: failure.attempts,
       });
       res.status(401).json({ error: "رمز أمان الإدارة السري (Security PIN) غير صحيح." });
       return;
     }
 
     const consumed = await prisma.user.updateMany({
-      where: { id: admin.id, loginOtpCodeHash: admin.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false },
-      data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+      where: { id: admin.id, role: "SUPER_ADMIN", loginOtpCodeHash: admin.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+        OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
+      data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
     });
     if (consumed.count !== 1) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
