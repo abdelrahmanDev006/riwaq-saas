@@ -26,9 +26,9 @@
 
 ## Task 1: Enforce super-admin login factors across all authentication paths
 
-**Files:** existing `apps/backend/src/controllers/{auth,admin,google}.controller.ts`, `apps/backend/src/utils/{authTokens,loginOtp}.ts`, auth routes/middleware as required, targeted auth tests; frontend AuthForm/admin login only if required for the hardened flow.
+**Files:** existing `apps/backend/src/controllers/{auth,admin,google}.controller.ts`, `apps/backend/src/utils/{authTokens,loginOtp}.ts`, auth routes/middleware as required, targeted auth tests; admin PIN-setting validation and profile UI minimum; frontend AuthForm/admin login only if required for the hardened flow.
 
-**Interfaces:** Preserve student/teacher session responses. For super-admin generic login, safely require the dedicated admin login flow or return a supported factor challenge; never issue a password-only session. Login challenge must encode/bind audience and factor purpose. Email-factor configuration must not accept PIN verification as a substitute. Preserve valid PIN-only dedicated admin login when email 2FA is disabled and a strong PIN is configured.
+**Interfaces:** Preserve student/teacher session responses. For super-admin generic login, safely require the dedicated admin login flow or return a supported factor challenge; never issue a password-only session. Login challenge must encode/bind audience and factor purpose. Email-factor configuration must not accept PIN verification as a substitute. Preserve valid PIN-only dedicated admin login when email 2FA is disabled and a strong PIN is configured. PIN setting and login validation must agree on a minimum of six characters, preserving the existing format and upper bound; do not change real credentials.
 
 - [ ] Write integration regressions for generic password login with configured PIN and email 2FA disabled; verify no usable session/refresh cookie/access token. Add email challenge presented to PIN endpoint, stale/reused challenge, valid required factor and ordinary student/teacher login cases. Check other session-issuing paths such as Google/email confirmation.
 - [ ] Run focused tests on the original code and save the expected assertion failures.
@@ -82,14 +82,14 @@ assert.equal(stats.body.stats.totalRevenue, 100);
 
 ## Task 4: Complete refund UI and repair accessibility/hydration
 
-**Files:** student requests page, new `components/RefundRequests.tsx` and tests, teacher dashboard/refund route and Sidebar; `components/AuthForm.tsx`, `components/ui/PageHeader.tsx`, relevant tests. Read bundled Next.js documentation required by frontend AGENTS.md before changes.
+**Files:** student requests page, new `components/RefundRequests.tsx` and tests, teacher dashboard/refund route, students page and Sidebar; `components/AuthForm.tsx`, `components/ui/PageHeader.tsx`, relevant tests. Read bundled Next.js documentation required by frontend AGENTS.md before changes.
 
 **Interfaces:** Consume Task 2 refund list contract and existing request/approve/reject endpoints. Student can request for owned approved receipt, track pending/approved/rejected requests and see REFUNDED receipts. Staff with manage_payments sees review list and reason/amount/content/student with approve/reject feedback. Integrate navigation following existing role/permission rules.
 
 - [ ] Add meaningful component behavioral tests for owned approved receipt action, pending disables duplicate request, reviewed status display, manual transfer wording and API failure feedback. Add tests for programmatic field labels and valid description wrapper where feasible using the existing renderer/DOM harness.
 - [ ] Observe RED before implementing. Read existing UI primitives and use consistent dialogs/status/loading/error patterns; no bespoke design system.
 - [ ] Implement request/review UI with bounded reason input, submit busy guard, paginated list, refresh after success and accessible error/status feedback. Clearly distinguish approval from actual manual transfer; never imply a charge/refund was sent automatically.
-- [ ] Add stable input ids and htmlFor/aria-describedby/autocomplete where appropriate. Render PageHeader description in a container compatible with arbitrary ReactNode instead of invalid p/div nesting.
+- [ ] Correct student account status filters/counts/actions to use user.isSuspended only, never derive account suspension from an individual suspended enrollment. Add stable input ids and htmlFor/aria-describedby/autocomplete where appropriate. Render PageHeader description in a container compatible with arbitrary ReactNode instead of invalid p/div nesting.
 - [ ] Run UI tests/lint/build, verify teacher/student paths in local browser when controller schedules it, commit/report.
 
 ## Task 5: Fix deployment diagnostics, dependencies, and backup reliability
@@ -98,10 +98,10 @@ assert.equal(stats.body.stats.totalRevenue, 100);
 
 **Interfaces:** preflight uses the exact installed release Prisma, preferably the running backend compose service; host fallback must use pinned local executable without npx downloading. Preserve useful original errors. Release metadata must expose a safe commit/build identifier and allow checking image/runtime match without secrets. Offsite setup consumes explicit destination and credential environment settings; if destination is absent it must report unconfigured, never falsely claim redundancy.
 
-- [ ] Add shell regressions RED for host incompatible Prisma with healthy container migrations, real pending migration failure, missing exact Prisma, diagnostics preservation, and failed/concurrent storage mirror reporting with retained logs. Use mocks for Docker/remote services.
+- [ ] Add shell regressions RED for host incompatible Prisma with healthy container migrations, real pending migration failure, missing exact Prisma, diagnostics preservation, failed/concurrent storage mirror reporting with retained logs, and failure to unpause the backend after backup. Use mocks for Docker/remote services.
 - [ ] Implement container-aware Prisma check and version/health metadata; repair unsafe assumptions about fixed container names in scripts where found. Ensure clone/release evidence links tracked correctly.
 - [ ] Update vulnerable dependencies to patched compatible releases from their primary registry; first establish current audit failure, then run audit again and document residual reachable findings. Do not use npm audit fix --force. Make CI gate actionable high/critical runtime issues with documented exceptions only if justified.
-- [ ] Make DR Test 8 deterministic about its unfrozen warning/possible verification refusal and preserve failure diagnostics; rerun real local PostgreSQL 15 + temporary MinIO DR suite.
+- [ ] Isolate DR MinIO client configuration with MC_CONFIG_DIR under the disposable TEST_DIR and refuse an already occupied temporary MinIO port. Make backend resume failures visible with a nonzero backup exit. Make test email delivery deterministic and prevent copied development provider credentials from triggering outbound deliveries during NODE_ENV=test; retain explicit queue/provider tests. Make DR Test 8 deterministic about its unfrozen warning/possible verification refusal and preserve failure diagnostics; rerun real local PostgreSQL 15 + temporary MinIO DR suite.
 - [ ] Prepare opt-in encrypted offsite backup and restore verification workflow. User destination is pending; no account creation/storage upload until destination is supplied. Provide a clear unconfigured state and exact variables/runbook.
 - [ ] GREEN focused shell checks, audit, typecheck/build as necessary; commit/report.
 
@@ -109,9 +109,9 @@ assert.equal(stats.body.stats.totalRevenue, 100);
 
 **Files:** marketing FeatureRows/MarketingHero/TrustStrip/TeacherProof/FAQ/footers, existing public API projections if needed; shared policy content with version, root terms/privacy/refund pages and links; appropriate tests; release remediation report.
 
-**Interfaces:** Marketing describes actual watermark/access controls without claiming licensed DRM or universal OBS blocking. Social proof must use verified public aggregates or omit unsupported totals; zero reviews shows no rating. Policy pages describe the implemented seven-day trial, expiration/student access policy, manual course payments/refund workflow, data processed, and support channels already present. Do not invent legal entity, contact address, certified compliance, fixed refund period, guaranteed retention or liability guarantees; identify those owner-supplied values in an editorial checklist rather than fabricating them.
+**Interfaces:** Marketing describes actual watermark/access controls without claiming licensed DRM or universal OBS blocking. Social proof must use verified public aggregates or omit unsupported totals; static attributed testimonials with unverified names, star ratings and student counts must not be published by default; zero reviews shows no rating. Policy pages describe the implemented seven-day trial, expiration/student access policy, manual course payments/refund workflow, data processed, and support channels already present. Do not invent legal entity, contact address, certified compliance, fixed refund period, guaranteed retention or liability guarantees; identify those owner-supplied values in an editorial checklist rather than fabricating them.
 
-- [ ] Add targeted RED regressions for unsupported rating fallback and marketing claims. Fix truthful rendering and public navigation.
+- [ ] Add targeted RED regressions for unsupported rating fallback and marketing claims. Fix truthful rendering and public navigation across marketing, AuthShell and player messages; remove unsupported 99.9% uptime claims too. Add policy paths to root routing and ensure policy links work on tenant subdomains rather than redirecting to a fake terms/privacy academy.
 - [ ] Add factual Arabic policy pages with a clear version/effective date and links from relevant public/footer/payment surfaces. Preserve existing signup behavior unless explicit consent recording is added with persistence and tests; no checkbox pretending to record acceptance without storage. Provide owner review notes for missing legal particulars.
 - [ ] Perform whole-change spec/quality review. Fix findings via one scoped dispatch and verify covering tests.
 - [ ] Run final backend tests, UI tests, production-mode HTTPS API E2E, both builds, typecheck, lint, dependency audit, shell regressions and real DR on the isolated DB sequentially; preserve exact exit codes/counts.
