@@ -7,6 +7,7 @@ import {
   getTenantPaymentSettings,
   updateTenantPaymentSettings,
   requestRefund,
+  getRefunds,
   approveRefund,
   rejectRefund,
   initiatePaymobCheckout,
@@ -41,6 +42,10 @@ router.get("/paymob/verify/:receiptId", paymentRateLimiter, requireRoles("STUDEN
 // Previously submitted payments must be resolvable even after the academy freezes.
 router.post("/:id/approve", paymentRateLimiter, canManagePayments, approvePayment);
 router.post("/:id/reject", paymentRateLimiter, canManagePayments, rejectPayment);
+router.get("/refunds", paymentRateLimiter, (req, res, next) => {
+  if (req.user?.role === "STUDENT") next();
+  else canManagePayments(req, res, next);
+}, getRefunds);
 router.post("/:id/refund", paymentRateLimiter, requireRoles("STUDENT"), requestRefund);
 router.post("/refunds/:id/approve", paymentRateLimiter, canManagePayments, approveRefund);
 router.post("/refunds/:id/reject", paymentRateLimiter, canManagePayments, rejectRefund);
