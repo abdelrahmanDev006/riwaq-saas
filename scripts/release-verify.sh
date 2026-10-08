@@ -5,7 +5,7 @@ set -euo pipefail
 EXPECTED_COMMIT="${1:-$(git rev-parse HEAD)}"
 HEALTH_URL="${2:-${HEALTH_URL:-}}"
 [[ "$EXPECTED_COMMIT" =~ ^[a-f0-9]{40}$ ]] || { echo 'ERROR: Expected commit must be a full 40-character Git SHA.' >&2; exit 1; }
-[ -n "$HEALTH_URL" ] || { echo 'ERROR: Supply HTTPS health URL as argument 2 or HEALTH_URL.' >&2; exit 1; }
+[[ "$HEALTH_URL" == https://* ]] || { echo 'ERROR: Supply HTTPS health URL as argument 2 or HEALTH_URL.' >&2; exit 1; }
 for service in riwaq-backend riwaq-frontend; do
   id=$(compose_container "$service")
   image=$(docker inspect --format '{{.Image}}' "$id")
@@ -20,7 +20,7 @@ for service in riwaq-backend riwaq-frontend; do
   fi
   echo "OK: $service image matches $EXPECTED_COMMIT"
 done
-health=$(curl --fail --silent --show-error --max-time 10 "$HEALTH_URL")
+health=$(curl --proto =https --proto-redir =https --fail --silent --show-error --max-time 10 "$HEALTH_URL")
 printf '%s' "$health" | EXPECTED_COMMIT="$EXPECTED_COMMIT" EXPECTED_BUILD="$build" node -e '
 let body=""; process.stdin.on("data",chunk=>body+=chunk); process.stdin.on("end",()=>{
   try { const value=JSON.parse(body); if(value.status!=="healthy" || value.release?.commit!==process.env.EXPECTED_COMMIT || value.release?.build!==process.env.EXPECTED_BUILD) throw Error("health/runtime/image metadata mismatch"); console.log("OK: healthy backend runtime matches release image metadata"); }

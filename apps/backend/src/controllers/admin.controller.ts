@@ -22,6 +22,7 @@ import {
   BCRYPT_ROUNDS,
   compareRefreshToken,
   createSession,
+  hasSessionAssurance,
   generateRefreshToken,
   getRefreshTokenExpiryDate,
   hashRefreshToken,
@@ -232,7 +233,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       res.status(401).json({ error: "تعذر إتمام تسجيل الدخول. يرجى إعادة المحاولة." });
       return;
     }
-    const { accessToken, refreshToken } = await createSession(admin);
+    const { accessToken, refreshToken } = await createSession(admin, { adminFactorVerified: true });
     setAdminAuthCookie(res, accessToken);
     setAdminRefreshCookie(res, refreshToken);
 
@@ -340,7 +341,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const { accessToken, refreshToken } = await createSession(admin);
+    const { accessToken, refreshToken } = await createSession(admin, { adminFactorVerified: true });
     setAdminAuthCookie(res, accessToken);
     setAdminRefreshCookie(res, refreshToken);
 
@@ -482,6 +483,11 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
 
     const user = tokenRecord.user;
     const rotationResult = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+      const live = await tx.user.findUnique({ where: { id: user.id } });
+      if (!live || live.deletedAt || live.isSuspended || live.role !== user.role || live.tenantId !== user.tenantId ||
+          !hasSessionAssurance(live, tokenRecord)) return { invalidContext: true };
+      const assurance = { sessionVersion: live.sessionVersion, adminFactorVersion: tokenRecord.adminFactorVersion ?? undefined };
       const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
       const { count } = await tx.refreshToken.updateMany({
         where: { id: tokenRecord.id, revokedAt: null },
@@ -499,6 +505,7 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
           tokenHash: newRefreshTokenHash,
           userId: user.id,
           expiresAt: getRefreshTokenExpiryDate(),
+          ...assurance,
         },
       });
 
@@ -506,10 +513,17 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
         id: user.id,
         role: user.role,
         tenantId: user.tenantId,
+        ...assurance,
       });
 
       return { accessToken, refreshToken: newRefreshToken };
     });
+
+    if ("invalidContext" in rotationResult) {
+      audit("ADMIN_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, { reason: "session_context_or_factor_invalid" });
+      res.status(401).json({ error: "Unauthorized: Session context or required factor is no longer valid" });
+      return;
+    }
 
     if ("replayed" in rotationResult) {
       // Reuse of an admin refresh token indicates theft: revoke the whole

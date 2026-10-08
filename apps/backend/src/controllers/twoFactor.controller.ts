@@ -37,10 +37,10 @@ type SessionUser = NonNullable<Awaited<ReturnType<typeof findSuperAdmin>>>;
 
 const issueSession = async (
   res: Response,
-  user: { id: string; role: string; tenantId: string | null },
+  user: SessionUser,
   audience: TwoFactorAudience,
 ): Promise<{ accessToken: string; refreshToken: string }> => {
-  const { accessToken, refreshToken } = await createSession(user);
+  const { accessToken, refreshToken } = await createSession(user, { adminFactorVerified: true });
 
   if (audience === "admin") {
     setAdminAuthCookie(res, accessToken);

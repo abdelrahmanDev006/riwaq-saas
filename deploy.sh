@@ -30,19 +30,26 @@ LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-admin@riwaq-academy.org}"
 APP_DIR="${APP_DIR:-/opt/riwaq}"
 # ----------------------------------------------------------------------------
 
+if [ ! -d "$APP_DIR" ]; then
+  echo "Project directory not found: $APP_DIR" >&2
+  exit 1
+fi
+cd "$APP_DIR"
+
+# Prove source provenance before installers, Docker, or service mutations.
+RELEASE_WORK=$(mktemp -d)
+trap 'rm -rf "$RELEASE_WORK"' EXIT
+RELEASE_COMMIT=$(bash scripts/release-source.sh "$RELEASE_WORK/source")
+readonly RELEASE_COMMIT
+readonly RELEASE_SOURCE="$RELEASE_WORK/source"
+# Keep the original project directory for Compose identity and .env resolution;
+# all tracked service/build configuration comes from this immutable revision.
+COMPOSE=(docker compose --project-directory "$APP_DIR" -f "$RELEASE_SOURCE/docker-compose.yml")
+
 if [ "$EUID" -ne 0 ]; then
   echo "Please run as root or with sudo."
   exit 1
 fi
-
-if [ ! -d "$APP_DIR" ]; then
-  echo "Project directory not found: $APP_DIR"
-  echo "Copy the project to $APP_DIR first, for example:"
-  echo "  scp -r ./riwaq root@$SERVER_IP:$APP_DIR"
-  exit 1
-fi
-
-cd "$APP_DIR"
 
 # Determine the public domain / root domain
 if [ -n "$DOMAIN" ]; then
@@ -446,16 +453,17 @@ fi
 
 # Build the new images while the old stack keeps serving traffic, then swap
 # containers. Avoids the multi-minute full-site outage of `down` + build.
-export RIWAQ_BUILD_COMMIT="$(git rev-parse HEAD)"
+export RIWAQ_BUILD_COMMIT="$RELEASE_COMMIT"
+export RIWAQ_BUILD_CONTEXT="$RELEASE_SOURCE"
 export RIWAQ_BUILD_ID="$(date -u +%Y%m%dT%H%M%SZ)"
-docker compose build --no-cache
-docker compose up -d --remove-orphans
+"${COMPOSE[@]}" build --no-cache
+"${COMPOSE[@]}" up -d --remove-orphans
 
 # Wait for backend container to finish migrations / startup
 echo "[7/8] Waiting for backend to start..."
 sleep 15
 
-BACKEND_LOGS=$(docker compose logs riwaq-backend 2>&1 || true)
+BACKEND_LOGS=$("${COMPOSE[@]}" logs riwaq-backend 2>&1 || true)
 if ! echo "$BACKEND_LOGS" | grep -q "Enterprise Backend securely running"; then
   echo "ERROR: Backend failed to start correctly. Check logs:" >&2
   echo "  docker compose logs riwaq-backend" >&2

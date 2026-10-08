@@ -33,6 +33,13 @@ import api from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
 
+type AdminLoginSession = {
+  token: string;
+  refreshToken: string;
+  user: { id: string; role: string; name?: string };
+  backupCodes?: string[];
+};
+
 export default function SuperAdminLayout({
   children,
 }: {
@@ -47,10 +54,21 @@ export default function SuperAdminLayout({
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [loginStep, setLoginStep] = useState<"credentials" | "pin">("credentials");
+  const [loginStep, setLoginStep] = useState<"credentials" | "pin" | "email" | "backup-codes">("credentials");
   const [challengeToken, setChallengeToken] = useState("");
   const [securityPin, setSecurityPin] = useState("");
   const [showPin, setShowPin] = useState(false);
+  const [emailCode, setEmailCode] = useState("");
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [verifiedSession, setVerifiedSession] = useState<AdminLoginSession | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timeout = setTimeout(() => setResendCooldown(value => Math.max(0, value - 1)), 1000);
+    return () => clearTimeout(timeout);
+  }, [resendCooldown]);
   const [pendingSubscriptions, setPendingSubscriptions] = useState(0);
   const [openTickets, setOpenTickets] = useState(0);
 
@@ -130,87 +148,111 @@ export default function SuperAdminLayout({
     }
   };
 
-  const handleLogin = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setLoggingIn(true);
+  const finishLogin = (data: AdminLoginSession) => {
+    if (!data.token || !data.refreshToken || data.user?.role !== "SUPER_ADMIN") {
+      throw new Error("تعذر إتمام تسجيل الدخول. يرجى إعادة المحاولة.");
+    }
+    localStorage.setItem("riwaq_admin_token", data.token);
+    localStorage.setItem("riwaq_admin_refresh_token", data.refreshToken);
+    localStorage.setItem("riwaq_user", JSON.stringify(data.user));
+    setUser(data.user);
+    window.location.reload();
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loggingIn) return;
     setLoginError("");
-
-    const loginEmail = email.trim();
-    const loginPassword = password;
-
-    if (!loginEmail || !loginPassword) {
+    if (!email.trim() || !password) {
       setLoginError("البريد الإلكتروني وكلمة المرور مطلوبان.");
-      setLoggingIn(false);
       return;
     }
-
+    setLoggingIn(true);
     try {
-      const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
-
-      if (res.data.requiresPin) {
-        setChallengeToken(res.data.challengeToken);
+      const { data } = await api.post("/admin/login", { email: email.trim(), password });
+      if (data.requires2FA && data.method === "email" && data.challengeToken) {
+        setChallengeToken(data.challengeToken);
+        setMaskedEmail(data.emailMasked || "");
+        setResendCooldown(data.cooldownSeconds ?? 60);
+        setEmailCode("");
+        setLoginStep("email");
+        return;
+      }
+      if (data.requiresPin && data.challengeToken) {
+        setChallengeToken(data.challengeToken);
         setSecurityPin("");
         setShowPin(false);
         setLoginStep("pin");
         return;
       }
-
-      if (res.data.token) {
-        localStorage.setItem("riwaq_admin_token", res.data.token);
-      }
-      if (res.data.refreshToken) {
-        localStorage.setItem("riwaq_admin_refresh_token", res.data.refreshToken);
-      }
-      localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
-      setUser(res.data.user);
-      window.location.reload();
+      finishLogin(data);
     } catch (err: any) {
-      setLoginError(err.response?.data?.error || "فشل تسجيل الدخول. تأكد من صحة البيانات.");
-    } finally {
-      setLoggingIn(false);
-    }
+      setLoginError(err.response?.data?.error || err.message || "فشل تسجيل الدخول. تأكد من صحة البيانات.");
+    } finally { setLoggingIn(false); }
   };
 
-  const handleVerifyPin = async (e?: React.FormEvent, overridePin?: string) => {
-    if (e) e.preventDefault();
-    const pin = (overridePin ?? securityPin).trim();
-    if (!pin) {
-      setLoginError("يرجى إدخال رمز أمان الإدارة السري.");
+  const handleVerifyPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loggingIn || loginStep !== "pin") return;
+    const pin = securityPin.trim();
+    if (pin.length < 6 || pin.length > 32) {
+      setLoginError("أدخل رمز الأمان كاملاً من 6 إلى 32 حرفاً.");
       return;
     }
-
     setLoggingIn(true);
     setLoginError("");
     try {
-      const res = await api.post("/admin/verify-pin", { challengeToken, pin });
-
-      if (res.data.token) {
-        localStorage.setItem("riwaq_admin_token", res.data.token);
-      }
-      if (res.data.refreshToken) {
-        localStorage.setItem("riwaq_admin_refresh_token", res.data.refreshToken);
-      }
-      localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
-      setUser(res.data.user);
-      window.location.reload();
+      const { data } = await api.post("/admin/verify-pin", { challengeToken, pin });
+      finishLogin(data);
     } catch (err: any) {
-      setLoginError(err.response?.data?.error || "رمز أمان الإدارة السري غير صحيح.");
-    } finally {
-      setLoggingIn(false);
-    }
+      setLoginError(err.response?.data?.error || err.message || "رمز أمان الإدارة السري غير صحيح.");
+    } finally { setLoggingIn(false); }
   };
 
-  const handlePinChange = (val: string) => {
-    setSecurityPin(val);
-    if (val.trim().length === 6 && !loggingIn) {
-      handleVerifyPin(undefined, val.trim());
-    }
+  const handleVerifyEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loggingIn || resending || !emailCode.trim() || loginStep !== "email") return;
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const { data } = await api.post("/auth/2fa/verify", { challengeToken, code: emailCode.trim() });
+      if (!data.token || !data.refreshToken || data.user?.role !== "SUPER_ADMIN") {
+        throw new Error("تعذر إتمام تسجيل الدخول. يرجى إعادة المحاولة.");
+      }
+      if (data.backupCodes?.length) {
+        setVerifiedSession(data);
+        setLoginStep("backup-codes");
+        return;
+      }
+      finishLogin(data);
+    } catch (err: any) {
+      setLoginError(err.response?.data?.error || err.message || "كود التحقق غير صحيح.");
+    } finally { setLoggingIn(false); }
+  };
+
+  const handleResendEmail = async () => {
+    if (resendCooldown > 0 || resending || loggingIn || loginStep !== "email") return;
+    setResending(true);
+    setLoginError("");
+    try {
+      const { data } = await api.post("/auth/2fa/resend", { challengeToken });
+      if (data.challengeToken) setChallengeToken(data.challengeToken);
+      if (data.emailMasked) setMaskedEmail(data.emailMasked);
+      setResendCooldown(data.cooldownSeconds ?? 60);
+      setEmailCode("");
+    } catch (err: any) {
+      if (err.response?.data?.retryAfterSeconds) setResendCooldown(err.response.data.retryAfterSeconds);
+      setLoginError(err.response?.data?.error || "تعذر إرسال الكود. حاول مرة أخرى.");
+    } finally { setResending(false); }
   };
 
   const resetLoginFlow = () => {
     setLoginStep("credentials");
     setChallengeToken("");
     setSecurityPin("");
+    setEmailCode("");
+    setResendCooldown(0);
+    setVerifiedSession(null);
     setShowPin(false);
     setLoginError("");
   };
@@ -289,7 +331,7 @@ export default function SuperAdminLayout({
               </h1>
 
               <p className="text-sm text-muted font-medium max-w-xl leading-relaxed">
-                منظومة موحدة لإدارة المستأجرين، تتبع الاشتراكات، مراقبة العمليات المالية، والتحكم الفوري في إعدادات المنصة بأعلى معايير الأمان والتشفير.
+                منظومة موحدة لإدارة المستأجرين، تتبع الاشتراكات، مراقبة العمليات المالية، والتحكم الفوري في إعدادات المنصة بصلاحيات وصول وجلسات موثّقة وتحقق إضافي عند الدخول.
               </p>
             </div>
 
@@ -324,9 +366,9 @@ export default function SuperAdminLayout({
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="font-black text-sm text-foreground">حماية سيادية ورمز أمان سري (PIN)</p>
+                  <p className="font-black text-sm text-foreground">صلاحيات الإدارة والتحقق الإضافي</p>
                   <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
-                    طبقة حماية إضافية برمز الأمان السري، عزل تام لبيانات المستأجرين، وسجل تدقيق حي لكافة العمليات الحساسة.
+                    تحقق إضافي برمز الأمان أو كود البريد حسب إعدادات المنصة، وصلاحيات وصول وسجل تدقيق للعمليات الإدارية.
                   </p>
                 </div>
               </div>
@@ -338,7 +380,7 @@ export default function SuperAdminLayout({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
               </span>
-              <span>نظام الحماية والتشفير السيادي نشط • منصة رِواق v2.4</span>
+              <span>الدخول مقيّد بحساب إدارة وتحقق إضافي</span>
             </div>
           </div>
 
@@ -363,18 +405,18 @@ export default function SuperAdminLayout({
                   <h2 className="text-2xl font-black tracking-tight text-foreground">
                     {loginStep === "credentials"
                       ? "تسجيل دخول الإدارة العليا"
-                      : "رمز أمان الإدارة السري"}
+                      : loginStep === "pin" ? "رمز أمان الإدارة السري" : loginStep === "email" ? "تأكيد الدخول بكود البريد" : "احفظ أكواد الاسترداد"}
                   </h2>
                   <p className="mt-1 text-xs text-muted font-medium leading-relaxed">
                     {loginStep === "credentials"
                       ? "أهلاً بك مجدداً! أدخل بياناتك للمتابعة إلى لوحة التحكم السيادية"
-                      : "أدخل رمز الأمان (Security PIN) الخاص بحسابك للمتابعة"}
+                      : loginStep === "pin" ? "أدخل رمز الأمان (Security PIN) الخاص بحسابك للمتابعة" : "استخدم كود البريد أو أحد أكواد الاسترداد لإتمام التحقق"}
                   </p>
                 </div>
               </div>
 
               {loginError && (
-                <div className="mb-6 p-4 bg-danger-500/10 border border-danger-500/25 rounded-2xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center leading-relaxed animate-in fade-in flex items-center justify-center gap-2">
+                <div id="admin-login-error" role="alert" className="mb-6 p-4 bg-danger-500/10 border border-danger-500/25 rounded-2xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center leading-relaxed animate-in fade-in flex items-center justify-center gap-2">
                   <span>{loginError}</span>
                 </div>
               )}
@@ -456,6 +498,34 @@ export default function SuperAdminLayout({
                 </form>
               )}
 
+              {loginStep === "email" && (
+                <form onSubmit={handleVerifyEmail} className="space-y-4">
+                  <p className="text-sm text-muted text-center">أرسلنا كود التحقق إلى <span dir="ltr" className="block font-mono">{maskedEmail}</span></p>
+                  <label htmlFor="admin-email-code" className="block text-sm font-bold">كود البريد أو كود الاسترداد</label>
+                  <input id="admin-email-code" type="text" autoComplete="one-time-code" autoFocus required
+                    value={emailCode} onChange={e => setEmailCode(e.target.value)} maxLength={32}
+                    disabled={loggingIn || resending} aria-invalid={Boolean(loginError)}
+                    aria-describedby={loginError ? "admin-login-error" : undefined} dir="ltr"
+                    className="w-full rounded-xl border border-border-ui bg-surface-hover p-3 text-center font-mono" />
+                  <button type="submit" disabled={loggingIn || resending || !emailCode.trim()}
+                    className="w-full py-3.5 gradient-primary text-white rounded-xl font-bold disabled:opacity-50">
+                    {loggingIn ? "جاري التحقق..." : "تأكيد الدخول"}
+                  </button>
+                  <button type="button" onClick={handleResendEmail} disabled={resending || loggingIn || resendCooldown > 0}
+                    className="w-full text-sm text-primary-600 disabled:opacity-50">
+                    {resending ? "جاري الإرسال..." : `إعادة إرسال الكود${resendCooldown > 0 ? ` (${resendCooldown})` : ""}`}
+                  </button>
+                  <button type="button" onClick={resetLoginFlow} disabled={loggingIn || resending} className="w-full text-xs text-muted">← العودة لتسجيل الدخول</button>
+                </form>
+              )}
+              {loginStep === "backup-codes" && verifiedSession && (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted">تظهر هذه الأكواد مرة واحدة. احفظها في مكان آمن لاستخدامها إذا تعذّر وصول كود البريد.</p>
+                  <div className="grid grid-cols-2 gap-2">{verifiedSession.backupCodes?.map(code => <code key={code} dir="ltr" className="rounded-xl border border-border-ui p-2 text-center font-mono">{code}</code>)}</div>
+                  <button type="button" onClick={() => finishLogin(verifiedSession)} className="w-full rounded-xl gradient-primary py-3 text-white font-bold">لقد حفظتها — متابعة</button>
+                </div>
+              )}
+
               {loginStep === "pin" && (
                 <form onSubmit={handleVerifyPin} className="space-y-4">
                   <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center animate-in fade-in">
@@ -469,17 +539,22 @@ export default function SuperAdminLayout({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground/80 ms-1">
+                    <label htmlFor="admin-security-pin" className="block text-xs font-bold text-foreground/80 ms-1">
                       رمز أمان الإدارة السري (PIN)
                     </label>
                     <div className="relative">
                       <input
                         type={showPin ? "text" : "password"}
                         value={securityPin}
-                        onChange={(e) => handlePinChange(e.target.value)}
+                        onChange={(e) => setSecurityPin(e.target.value)}
                         required
                         autoFocus
-                        maxLength={6}
+                        minLength={6}
+                        maxLength={32}
+                        id="admin-security-pin"
+                        autoComplete="current-password"
+                        aria-describedby={loginError ? "admin-login-error" : undefined}
+                        aria-invalid={Boolean(loginError)}
                         placeholder="••••••"
                         className="w-full font-mono text-center text-3xl tracking-[0.5em] py-4 px-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all"
                         dir="ltr"
@@ -501,7 +576,7 @@ export default function SuperAdminLayout({
 
                   <button
                     type="submit"
-                    disabled={loggingIn || !securityPin.trim()}
+                    disabled={loggingIn || securityPin.trim().length < 6 || securityPin.trim().length > 32}
                     className="w-full py-3.5 gradient-primary hover:gradient-primary-hover active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {loggingIn ? (
@@ -521,6 +596,7 @@ export default function SuperAdminLayout({
                     <button
                       type="button"
                       onClick={resetLoginFlow}
+                      disabled={loggingIn || resending}
                       className="text-xs font-bold text-muted hover:text-foreground transition-colors cursor-pointer"
                     >
                       ← العودة لتسجيل الدخول

@@ -16,6 +16,8 @@ export type AccessTokenPayload = {
   id: string;
   role: UserRole;
   tenantId: string | null;
+  sessionVersion?: number;
+  adminFactorVersion?: number;
 };
 
 type InternalTokenPayload = {
@@ -23,6 +25,8 @@ type InternalTokenPayload = {
   userId?: string;
   role?: UserRole;
   tenantId?: string | null;
+  sessionVersion?: number;
+  adminFactorVersion?: number;
 };
 
 export const signAccessToken = (payload: AccessTokenPayload): string => {
@@ -45,6 +49,8 @@ export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
       id: userId,
       role: decoded.role,
       tenantId: decoded.tenantId ?? null,
+      sessionVersion: decoded.sessionVersion,
+      adminFactorVersion: decoded.adminFactorVersion,
     };
   } catch {
     return null;
@@ -202,29 +208,41 @@ const enforceSessionLimit = async (userId: string, keepTokenId: string): Promise
   });
 };
 
+/** All credential paths use the live role/context, never a token's claimed role. */
+export const hasSessionAssurance = (
+  user: { role: string; sessionVersion: number },
+  session: { sessionVersion?: number | null; adminFactorVersion?: number | null },
+): boolean => (session.sessionVersion ?? 0) === user.sessionVersion &&
+  (user.role !== "SUPER_ADMIN" || (session.adminFactorVersion === 1 && session.sessionVersion != null));
+
 export const createSession = async (user: {
   id: string;
   role: string;
   tenantId: string | null;
-}): Promise<{ accessToken: string; refreshToken: string }> => {
-  const accessToken = signAccessToken({
-    id: user.id,
-    role: user.role as UserRole,
-    tenantId: user.tenantId,
+  sessionVersion?: number;
+}, options: { adminFactorVerified?: true } = {}): Promise<{ accessToken: string; refreshToken: string }> => {
+  const result = await prisma.$transaction(async tx => {
+    // Serialize issuance with role/tenant changes and check the password/factor
+    // handler's snapshot before attaching assurance to the current role.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+    const live = await tx.user.findUnique({ where: { id: user.id } });
+    if (!live || live.deletedAt || live.isSuspended || live.role !== user.role || live.tenantId !== user.tenantId ||
+        (user.sessionVersion !== undefined && user.sessionVersion !== live.sessionVersion) ||
+        (live.role === "SUPER_ADMIN" && !options.adminFactorVerified)) {
+      throw Object.assign(new Error("Unauthorized: Sign in again and complete the required factor"), { statusCode: 401 });
+    }
+    const assurance = {
+      sessionVersion: live.sessionVersion,
+      ...(live.role === "SUPER_ADMIN" ? { adminFactorVersion: 1 } : {}),
+    };
+    const accessToken = signAccessToken({ id: live.id, role: live.role, tenantId: live.tenantId, ...assurance });
+    const { jti, secret, token: refreshToken } = generateRefreshToken();
+    const tokenRecord = await tx.refreshToken.create({ data: {
+      jti, tokenHash: await hashRefreshToken(secret), userId: live.id,
+      expiresAt: getRefreshTokenExpiryDate(), ...assurance,
+    } });
+    return { accessToken, refreshToken, tokenId: tokenRecord.id };
   });
-  const { jti, secret, token: refreshToken } = generateRefreshToken();
-  const refreshTokenHash = await hashRefreshToken(secret);
-
-  const tokenRecord = await prisma.refreshToken.create({
-    data: {
-      jti,
-      tokenHash: refreshTokenHash,
-      userId: user.id,
-      expiresAt: getRefreshTokenExpiryDate(),
-    },
-  });
-
-  await enforceSessionLimit(user.id, tokenRecord.id);
-
-  return { accessToken, refreshToken };
+  await enforceSessionLimit(user.id, result.tokenId);
+  return { accessToken: result.accessToken, refreshToken: result.refreshToken };
 };

@@ -163,6 +163,8 @@ model User {
   googleId     String?
   avatarUrl    String?
   role         UserRole       @default(STUDENT)
+  // Incremented by the DB on role/tenant changes, invalidating old sessions.
+  sessionVersion Int          @default(0)
   permissions  String[]       @default([])
   isSuspended  Boolean        @default(false)
   deletedAt    DateTime?
@@ -230,6 +232,9 @@ model RefreshToken {
   // successor. Re-presenting a token that has a successor is proof of theft
   // (as opposed to a cap/logout revocation, which does not).
   replacedByJti String?
+  // NULL identifies pre-assurance sessions; never sufficient for SUPER_ADMIN.
+  sessionVersion Int?
+  adminFactorVersion Int?
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt   DateTime

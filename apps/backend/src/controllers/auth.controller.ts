@@ -15,6 +15,7 @@ import {
   BCRYPT_ROUNDS,
   compareRefreshToken,
   createSession,
+  hasSessionAssurance,
   generateRefreshToken,
   getRefreshTokenExpiryDate,
   hashRefreshToken,
@@ -756,6 +757,11 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     // Rotate the refresh token: only the first concurrent request wins. The
     // conditional update guarantees the token is not already revoked/replayed.
     const rotationResult = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+      const live = await tx.user.findUnique({ where: { id: user.id } });
+      if (!live || live.deletedAt || live.isSuspended || live.role !== user.role || live.tenantId !== user.tenantId ||
+          !hasSessionAssurance(live, tokenRecord)) return { invalidContext: true };
+      const assurance = { sessionVersion: live.sessionVersion, adminFactorVersion: tokenRecord.adminFactorVersion ?? undefined };
       const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
       const { count } = await tx.refreshToken.updateMany({
         where: { id: tokenRecord.id, revokedAt: null },
@@ -773,6 +779,7 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
           tokenHash: newRefreshTokenHash,
           userId: user.id,
           expiresAt: getRefreshTokenExpiryDate(),
+          ...assurance,
         },
       });
 
@@ -780,10 +787,17 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
         id: user.id,
         role: user.role,
         tenantId: user.tenantId,
+        ...assurance,
       });
 
       return { accessToken, refreshToken: newRefreshToken };
     });
+
+    if ("invalidContext" in rotationResult) {
+      audit("AUTH_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, { reason: "session_context_or_factor_invalid" });
+      res.status(401).json({ error: "Unauthorized: Session context or required factor is no longer valid" });
+      return;
+    }
 
     if ("replayed" in rotationResult) {
       // Refresh-token reuse means the token was stolen: revoke the entire

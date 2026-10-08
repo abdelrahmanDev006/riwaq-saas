@@ -513,7 +513,7 @@ export default function StudentRequestsPage({
                       {request.status === "PENDING" && (
                         <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 shrink-0" />
-                          <span>يقوم فريق الأكاديمية بمراجعة طلبك وتفعيل حسابك خلال دقائق.</span>
+                          <span>طلبك قيد المراجعة اليدوية لدى الأكاديمية. يُفعّل الوصول إلى المحتوى بعد الموافقة.</span>
                         </p>
                       )}
 
@@ -547,7 +547,7 @@ export default function StudentRequestsPage({
             <div className="space-y-0.5">
               <h4 className="text-sm font-black text-foreground">هل لديك استفسار حول طلبك؟</h4>
               <p className="text-xs text-muted font-bold">
-                فريق الدعم الفني جاهز لمساعدتك في أي وقت لحل أي مشكلة تتعلق بالدفع والتفعيل.
+                يمكنك إرسال تذكرة دعم في أي وقت للاستفسار عن الدفع والتفعيل، ويتابعها فريق الدعم عند مراجعتها.
               </p>
             </div>
           </div>

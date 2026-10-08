@@ -10,6 +10,7 @@ import { withPresignedReceipt } from "../utils/presign";
 import { audit } from "../utils/audit";
 import { notifyTeacherNewReceipt, notifyStudentEnrollmentApproved, notifyStudentEnrollmentRejected } from "../utils/email";
 import { validateAndCalculateCoupon } from "../utils/coupon";
+import { trackBackgroundTask } from "../utils/backgroundTasks";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { isPaymobGloballyEnabled } from "../config/features";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
@@ -629,7 +630,7 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
       });
 
       if (receipt.lessonId) {
-        Promise.all([
+        trackBackgroundTask(Promise.all([
           prisma.lesson.findUnique({ where: { id: receipt.lessonId }, select: { title: true } }),
           prisma.user.findUnique({ where: { id: receipt.studentId }, select: { firstName: true, lastName: true } }),
         ]).then(([ls, st]) => {
@@ -647,9 +648,9 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
             message: `قام الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} بالدفع الإلكتروني لحصة "${ls?.title || "الحصة"}".`,
             link: "/dashboard",
           });
-        }).catch(() => {});
+        }).catch(error => { console.error("Payment notification background task failed:", error); }));
       } else if (receipt.courseId) {
-        Promise.all([
+        trackBackgroundTask(Promise.all([
           prisma.course.findUnique({ where: { id: receipt.courseId }, select: { title: true } }),
           prisma.user.findUnique({ where: { id: receipt.studentId }, select: { firstName: true, lastName: true } }),
         ]).then(([c, st]) => {
@@ -667,7 +668,7 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
             message: `قام الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} بالدفع الإلكتروني والاشتراك في كورس "${c?.title || "الدورة"}".`,
             link: "/dashboard",
           });
-        }).catch(() => {});
+        }).catch(error => { console.error("Payment notification background task failed:", error); }));
       }
 
       if (receipt.student?.email && receipt.course?.title) {
@@ -1032,7 +1033,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
           couponId: appliedCouponId,
         });
 
-        Promise.all([
+        trackBackgroundTask(Promise.all([
           prisma.user.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true } }),
           prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }),
         ]).then(([st, cr]) => {
@@ -1051,7 +1052,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
             message: `انضم الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} إلى ${itemLabel}.`,
             link: "/dashboard",
           });
-        }).catch(() => {});
+        }).catch(error => { console.error("Payment notification background task failed:", error); }));
 
         res.status(201).json({ message: lesson ? "تم تسجيلك في الحصة بنجاح وتفعيل الكوبون!" : "تم تسجيلك في الكورس بنجاح وتفعيل الكوبون!", receipt: result });
         return;
@@ -1110,7 +1111,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
     res.status(201).json({ message: "Payment receipt submitted successfully", receipt });
 
     // Notify teachers/admins of this tenant (fire-and-forget)
-    Promise.all([
+    trackBackgroundTask(Promise.all([
       prisma.user.findFirst({
         where: { tenantId, role: "TENANT_ADMIN" },
         select: { email: true },
@@ -1135,7 +1136,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         message: `قام الطالب ${studentName} بتقديم إيصال اشتراك في ${itemTitle}.`,
         link: "/dashboard",
       });
-    }).catch(() => {});
+    }).catch(error => { console.error("Payment notification background task failed:", error); }));
   } catch (error: any) {
     if (error.message === "DUPLICATE_PENDING_RECEIPT") {
       res.status(409).json({ error: "لديك بالفعل إيصال قيد المراجعة لهذا الطلب." });
@@ -1302,7 +1303,7 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
 
     const receipt = result.updatedReceipt as { studentId: string; courseId: string; lessonId?: string | null; tenantId: string };
     if (receipt.lessonId) {
-      Promise.all([
+      trackBackgroundTask(Promise.all([
         prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
         prisma.tenant.findUnique({ where: { id: receipt.tenantId }, select: { name: true } }),
       ]).then(([u, t]) => {
@@ -1317,9 +1318,9 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           message: `تهانينا! تم اعتماد إيصال الدفع وتفعيل اشتراكك في حصة "${result.lessonTitle || "الحصة"}".`,
           link: `/courses/${receipt.courseId}/lessons/${receipt.lessonId}`,
         });
-      }).catch(() => {});
+      }).catch(error => { console.error("Payment notification background task failed:", error); }));
     } else if (receipt.courseId) {
-      Promise.all([
+      trackBackgroundTask(Promise.all([
         prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
         prisma.course.findUnique({ where: { id: receipt.courseId }, select: { title: true } }),
         prisma.tenant.findUnique({ where: { id: receipt.tenantId }, select: { name: true } }),
@@ -1333,7 +1334,7 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           message: `تهانينا! تم اعتماد إيصال الدفع وتفعيل اشتراكك في كورس "${c?.title || "الدورة"}".`,
           link: `/courses/${receipt.courseId}`,
         });
-      }).catch(() => {});
+      }).catch(error => { console.error("Payment notification background task failed:", error); }));
     }
   } catch (error: any) {
     if (
@@ -1440,7 +1441,7 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
     res.json({ message: "Payment rejected", data: updatedReceipt });
 
     const rec = updatedReceipt as { studentId: string; courseId: string; tenantId: string };
-    Promise.all([
+    trackBackgroundTask(Promise.all([
       prisma.user.findUnique({ where: { id: rec.studentId }, select: { email: true } }),
       prisma.course.findUnique({ where: { id: rec.courseId }, select: { title: true } }),
       prisma.tenant.findUnique({ where: { id: rec.tenantId }, select: { name: true } }),
@@ -1454,7 +1455,7 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
         message: `تم رفض إيصال التحويل لكورس "${c?.title || "الدورة"}". يرجى مراجعة بيانات التحويل وإعادة المحاولة.`,
         link: "/requests",
       });
-    }).catch(() => {});
+    }).catch(error => { console.error("Payment notification background task failed:", error); }));
   } catch (error: any) {
     // Handle Prisma serialization errors from concurrent transactions gracefully.
     if (error.code === "P2034" || error.message?.includes("could not serialize")) {

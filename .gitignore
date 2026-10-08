@@ -45,6 +45,7 @@ scripts/*
 !scripts/compose-container.sh
 !scripts/prisma-status.cjs
 !scripts/release-verify.sh
+!scripts/release-source.sh
 !scripts/offsite-backup.sh
 !scripts/offsite-verify.sh
 !scripts/__tests__/

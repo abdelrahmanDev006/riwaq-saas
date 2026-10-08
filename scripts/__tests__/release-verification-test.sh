@@ -3,9 +3,11 @@ set -euo pipefail
 TEST_DIR=$(mktemp -d)
 trap 'rm -rf "$TEST_DIR"' EXIT
 mkdir "$TEST_DIR/bin"
+export LOOKUP_LOG="$TEST_DIR/lookups"
 export COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa BUILD=20261008T010101Z CASE=healthy
 cat > "$TEST_DIR/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
+echo docker >> "$LOOKUP_LOG"
 case "$1" in
   compose) echo scoped-id;;
   inspect)
@@ -20,6 +22,7 @@ esac
 MOCK
 cat > "$TEST_DIR/bin/curl" <<'MOCK'
 #!/usr/bin/env bash
+echo curl >> "$LOOKUP_LOG"
 if [ "$CASE" = runtime-mismatch ]; then COMMIT=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; fi
 status=healthy
 [ "$CASE" != degraded ] || status=degraded
@@ -36,3 +39,11 @@ for CASE in image-mismatch runtime-mismatch old-image degraded; do
   fi
   echo "PASS: $CASE refused"
 done
+
+CASE=healthy
+: > "$LOOKUP_LOG"
+if bash scripts/release-verify.sh "$COMMIT" http://health.example.test > "$TEST_DIR/http.log" 2>&1; then
+  echo 'FAIL: insecure HTTP health URL accepted' >&2; exit 1
+fi
+[ ! -s "$LOOKUP_LOG" ] || { echo 'FAIL: lookup occurred before rejecting HTTP' >&2; exit 1; }
+echo 'PASS: HTTP health URL refused before any lookup'

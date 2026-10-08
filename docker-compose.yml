@@ -23,7 +23,7 @@ services:
 
   riwaq-backend:
     build:
-      context: .
+      context: ${RIWAQ_BUILD_CONTEXT:-.}
       dockerfile: apps/backend/Dockerfile
       args:
         RIWAQ_BUILD_COMMIT: ${RIWAQ_BUILD_COMMIT:-unknown}
@@ -96,7 +96,7 @@ services:
 
   riwaq-frontend:
     build:
-      context: .
+      context: ${RIWAQ_BUILD_CONTEXT:-.}
       dockerfile: apps/frontend/Dockerfile
       args:
         - RIWAQ_BUILD_COMMIT=${RIWAQ_BUILD_COMMIT:-unknown}
