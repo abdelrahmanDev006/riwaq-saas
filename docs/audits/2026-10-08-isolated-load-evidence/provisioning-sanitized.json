@@ -1,0 +1,145 @@
+{
+  "capturedUTC": "2026-10-08T16:09:38.721981+00:00",
+  "configurationSource": "Preserved private disposable compose after teardown; sanitized, no credentials",
+  "services": {
+    "riwaq-postgres": {
+      "image": "postgres:15-alpine",
+      "cgroup_parent": "riwaq-load.slice",
+      "memory_limit": "512m",
+      "networks": [
+        "default"
+      ],
+      "volumes": [
+        "verify-pg:/var/lib/postgresql/data"
+      ],
+      "ports": []
+    },
+    "riwaq-redis": {
+      "image": "redis:7-alpine",
+      "cgroup_parent": "riwaq-load.slice",
+      "memory_limit": "128m",
+      "networks": [
+        "default"
+      ],
+      "volumes": [],
+      "ports": []
+    },
+    "riwaq-backend": {
+      "image": "riwaq-riwaq-backend:latest",
+      "cgroup_parent": "riwaq-load.slice",
+      "memory_limit": "768m",
+      "networks": [
+        "default"
+      ],
+      "volumes": [],
+      "ports": [],
+      "runtime": {
+        "mode": "production",
+        "databaseName": "riwaq_load",
+        "databaseHostname": "riwaq-postgres",
+        "redisEndpoint": "redis://riwaq-redis:6379",
+        "storageEndpoint": "http://minio:9000",
+        "publicStorageEndpoint": "http://minio:9000",
+        "bucket": "riwaq-load-bucket",
+        "providersBlank": true
+      }
+    },
+    "riwaq-frontend": {
+      "image": "riwaq-riwaq-frontend:latest",
+      "cgroup_parent": "riwaq-load.slice",
+      "memory_limit": "768m",
+      "networks": [
+        "default"
+      ],
+      "volumes": [],
+      "ports": [],
+      "internalApiUrl": "http://riwaq-backend:4000/api/v1"
+    },
+    "verify-proxy": {
+      "image": "nginx:alpine",
+      "cgroup_parent": "riwaq-load.slice",
+      "memory_limit": "64m",
+      "networks": [
+        "default",
+        "gateway"
+      ],
+      "volumes": [
+        "/opt/riwaq-load/20261008-b3b4a92/nginx.conf:/etc/nginx/nginx.conf:ro",
+        "/opt/riwaq-load/20261008-b3b4a92/ssl:/ssl:ro"
+      ],
+      "ports": [
+        "127.0.0.1:17443:443"
+      ]
+    },
+    "minio": {
+      "image": "minio/minio:latest",
+      "cgroup_parent": "riwaq-load.slice",
+      "memory_limit": "256m",
+      "networks": [
+        "default"
+      ],
+      "volumes": [
+        "load-media:/data"
+      ],
+      "ports": []
+    }
+  },
+  "networks": {
+    "default": {
+      "internal": true
+    },
+    "gateway": {}
+  },
+  "declaredOwnedVolumes": [
+    "verify-pg",
+    "load-media"
+  ],
+  "nginxFixedUpstreamsOnly": "events {worker_connections 2048;} http { access_log off; server { listen 443 ssl; listen 17443 ssl; server_name minio; ssl_certificate /ssl/cert.pem; ssl_certificate_key /ssl/key.pem; location / { proxy_pass http://minio:9000; proxy_set_header Host minio:9000; } } server { listen 443 ssl default_server; listen 17443 ssl default_server; server_name _; ssl_certificate /ssl/cert.pem; ssl_certificate_key /ssl/key.pem; location /health { proxy_pass http://riwaq-backend:4000; } location /api/ { proxy_pass http://riwaq-backend:4000; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https; proxy_set_header X-Forwarded-For $remote_addr; } location / { proxy_pass http://riwaq-frontend:3000; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https; } } }",
+  "productionImagesNow": [
+    {
+      "name": "/riwaq-riwaq-backend-1",
+      "imageId": "sha256:7554fe8b29fd1b643432a5dc58a4361a9c273961412f6d6e491bdfc55d5e2ef2",
+      "created": "2026-10-08T14:34:02.359421079Z",
+      "sourceSHA": "b3b4a9288308c8e34694c3ff8d4782d958f39a34"
+    },
+    {
+      "name": "/riwaq-riwaq-frontend-1",
+      "imageId": "sha256:3ac678d7248ccab8a71d8c38e2fced8b03e33b10f6c77faea293d176f81d308f",
+      "created": "2026-10-08T14:34:02.59129925Z",
+      "sourceSHA": "b3b4a9288308c8e34694c3ff8d4782d958f39a34"
+    }
+  ],
+  "earlierLiveObservations": {
+    "provenance": "Recorded tool outputs before teardown; not reconstructed live validation after removal",
+    "systemctl_show": {
+      "CPUQuotaPerSecUSec": "1.500000s",
+      "MemoryMax": "3221225472"
+    },
+    "networkInternal": true,
+    "backendAndFrontendSingleInternalNetwork": true,
+    "backendExternalProductionHealthFetch": "aborted/failure within1500ms",
+    "productionAndTestImageIdsEqual": true,
+    "volumeProjectOwnershipGuard": "cleanup inspected both volume labels and required riwaq-load-20261008 before deletion",
+    "generatorExecutionRecord": {
+      "provenance": "Controller command execution record from completed local round; not live verification of a current container after cleanup",
+      "dockerRunResourceArguments": [
+        "--cgroup-parent",
+        "riwaq-load.slice",
+        "--cpus",
+        "0.5",
+        "--memory",
+        "512m"
+      ],
+      "memoryBytes": 536870912,
+      "cpuLimit": 0.5,
+      "aggregateParent": "riwaq-load.slice",
+      "corroboration": "final-container-state.json records generator memory limit and cgroup parent; CPU argument is preserved execution record",
+      "dockerRunTransportArguments": [
+        "--network",
+        "container:riwaq-load-20261008-verify-proxy-1",
+        "--entrypoint",
+        "node"
+      ]
+    }
+  }
+}
