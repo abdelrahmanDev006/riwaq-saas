@@ -21,7 +21,7 @@ async function main() {
       const teacher = await db.user.create({data:{tenantId:tenant.id,email:`teacher@${subdomain}.invalid`,firstName:'Synthetic',lastName:'Teacher',role:'TENANT_ADMIN',passwordHash,emailVerifiedAt:new Date()}});
       const course = await db.course.create({data:{tenantId:tenant.id,title:'Synthetic load course',price:100,isPublished:true}});
       const module = await db.module.create({data:{tenantId:tenant.id,courseId:course.id,title:'Load module'}});
-      const key = `${tenant.id}/load/synthetic.bin`;
+      const key = `tenants/${tenant.id}/courses/${course.id}/synthetic.bin`;
       const lesson = await db.lesson.create({data:{tenantId:tenant.id,moduleId:module.id,title:'Synthetic lesson',videoUrl:key}});
       const quiz = await db.quiz.create({data:{tenantId:tenant.id,lessonId:lesson.id,title:'Synthetic quiz',questions:{create:{questionText:'Two plus two?',points:2,options:{create:[{optionText:'4',isCorrect:true},{optionText:'5'}]}}}},include:{questions:{include:{options:true}}}});
       const sign = u => req('jsonwebtoken').sign({id:u.id,role:u.role,tenantId:u.tenantId,sessionVersion:u.sessionVersion},e.JWT_SECRET,{algorithm:'HS256',expiresIn:'4h'});
