@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { JSDOM } from 'jsdom';
-import api, { clearLocalSession, getCsrfToken } from '../api';
+import axios, { AxiosError, type AxiosResponse } from 'axios';
+import api, { clearLocalSession, ensureCsrfToken, getCsrfToken, setCsrfToken } from '../api';
 
 const dom = new JSDOM('', { url: 'http://localhost:3000' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage });
@@ -88,4 +89,105 @@ test('browser mutations have bounded singleflight CSRF and safe recovery', { tim
       assert.equal(writes-count,1);
     }
   } finally {server.closeAllConnections(); server.close();}
+});
+
+
+test('session clear after recovery issuance prevents redispatch with the old bearer', async () => {
+  const originalApiAdapter = api.defaults.adapter;
+  const originalAxiosAdapter = axios.defaults.adapter;
+  const originalBase = api.defaults.baseURL;
+  const base = 'http://127.0.0.1:4999';
+  let resolveIssuance!: () => void;
+  let issuanceStarted!: () => void;
+  const started = new Promise<void>((resolve) => { issuanceStarted = resolve; });
+  let writes = 0;
+  let issuance = 0;
+  const dispatchedAuthorization: unknown[] = [];
+  clearLocalSession(true);
+  localStorage.setItem('riwaq_token', 'old-session');
+  setCsrfToken('stale', base);
+  api.defaults.baseURL = base;
+  axios.defaults.adapter = async (config) => {
+    issuance++;
+    if (issuance > 1) {
+      return { data: { csrfToken: 'extra' }, status: 200, statusText: 'OK', headers: {}, config };
+    }
+    const pending = new Promise<AxiosResponse>((resolve) => {
+      resolveIssuance = () => resolve({
+        data: { csrfToken: 'fresh' }, status: 200, statusText: 'OK', headers: {}, config,
+      });
+    });
+    issuanceStarted();
+    return pending;
+  };
+  api.defaults.adapter = async (config) => {
+    writes++;
+    dispatchedAuthorization.push(config.headers.Authorization);
+    if (writes === 1) {
+      throw new AxiosError('Forbidden', undefined, config, undefined, {
+        data: { error: 'CSRF token missing or invalid.' },
+        status: 403, statusText: 'Forbidden', headers: {}, config,
+      });
+    }
+    return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  try {
+    const mutation = api.post('/write', { input: 'retained' });
+    // Observe the outcome immediately so rejection cannot become unhandled.
+    const outcome = mutation.then(() => null, (error: unknown) => error);
+    await started;
+    // The recovery continuation queues Axios redispatch first. This joined
+    // consumer then clears the session before that retry interceptor runs.
+    const cleanup = ensureCsrfToken(base).then(() => clearLocalSession());
+    resolveIssuance();
+    await cleanup;
+    const error = await outcome;
+    assert.equal(writes, 1, 'old-session mutation must never be redispatched');
+    assert.match(String(error), /تعذر/);
+    assert.deepEqual(dispatchedAuthorization, ['Bearer old-session']);
+    assert.equal(issuance, 1, 'retry must reject before requesting CSRF for a new session');
+  } finally {
+    api.defaults.adapter = originalApiAdapter;
+    axios.defaults.adapter = originalAxiosAdapter;
+    api.defaults.baseURL = originalBase;
+    clearLocalSession(true);
+  }
+});
+
+
+test('401 refresh still retries the mutation with the refreshed bearer', async () => {
+  const originalAdapter = api.defaults.adapter;
+  const originalBase = api.defaults.baseURL;
+  const base = 'http://127.0.0.1:4999';
+  let refreshes = 0;
+  const mutationAuthorization: unknown[] = [];
+  clearLocalSession(true);
+  localStorage.setItem('riwaq_token', 'expired-session');
+  localStorage.setItem('riwaq_refresh_token', 'valid-refresh');
+  setCsrfToken('valid-csrf', base);
+  api.defaults.baseURL = base;
+  api.defaults.adapter = async (config) => {
+    if (config.url === '/auth/refresh') {
+      refreshes++;
+      assert.equal(config.headers['x-refresh-token'], 'valid-refresh');
+      return { data: { token: 'refreshed-session' }, status: 200, statusText: 'OK', headers: {}, config };
+    }
+    mutationAuthorization.push(config.headers.Authorization);
+    if (mutationAuthorization.length === 1) {
+      throw new AxiosError('Unauthorized', undefined, config, undefined, {
+        data: {}, status: 401, statusText: 'Unauthorized', headers: {}, config,
+      });
+    }
+    return { data: { saved: true }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  try {
+    const response = await api.post('/write', { input: 'retained' });
+    assert.deepEqual(response.data, { saved: true });
+    assert.equal(refreshes, 1);
+    assert.deepEqual(mutationAuthorization, ['Bearer expired-session', 'Bearer refreshed-session']);
+  } finally {
+    api.defaults.adapter = originalAdapter;
+    api.defaults.baseURL = originalBase;
+    clearLocalSession(true);
+  }
 });

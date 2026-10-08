@@ -132,7 +132,7 @@ if (typeof window !== 'undefined') {
   }
 }
 
-type CsrfRequestConfig = InternalAxiosRequestConfig & { _csrfGeneration?: number; _csrfRetry?: boolean };
+type CsrfRequestConfig = InternalAxiosRequestConfig & { _csrfGeneration?: number; _csrfContext?: string; _csrfRetry?: boolean };
 
 // Bind readable CSRF state to the browser origin, API base and local session.
 let inMemoryCsrfToken: string | null = null;
@@ -216,6 +216,11 @@ api.interceptors.request.use(async (config) => {
 
     // Select the API context before capturing this request's session identity.
     getCsrfToken(config.baseURL || dynamicBase);
+    const csrfRequest = config as CsrfRequestConfig;
+    if (csrfRequest._csrfRetry &&
+      (csrfRequest._csrfGeneration !== csrfGeneration || csrfRequest._csrfContext !== csrfContext)) {
+      throw new Error('تعذر تأمين الطلب. يرجى المحاولة مرة أخرى؛ بياناتك محفوظة في النموذج.');
+    }
     const requestGeneration = csrfGeneration;
 
     const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
@@ -250,7 +255,8 @@ api.interceptors.request.use(async (config) => {
       config.headers['x-csrf-token'] = token;
     }
 
-    (config as CsrfRequestConfig)._csrfGeneration = requestGeneration;
+    csrfRequest._csrfGeneration = requestGeneration;
+    csrfRequest._csrfContext = csrfContext;
 
     // Auto-detect subdomain (skip for admin routes)
     if (!isAdminPath) {
@@ -323,6 +329,10 @@ api.interceptors.response.use(
     ) {
       (originalRequest as { _csrfRetry?: boolean })._csrfRetry = true;
       resetCsrfToken();
+      // Recovery invalidates only the stale CSRF token. Carry this expected
+      // generation/context through Axios's scheduled retry interceptor so a
+      // later session clear or context change cannot adopt the old operation.
+      (originalRequest as CsrfRequestConfig)._csrfGeneration = csrfGeneration;
       const token = await ensureCsrfToken(originalRequest.baseURL);
       originalRequest.headers['x-csrf-token'] = token;
       return api(originalRequest);
