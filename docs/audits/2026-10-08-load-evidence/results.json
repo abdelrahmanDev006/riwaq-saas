@@ -1,0 +1,2760 @@
+{
+  "utc_date": "2026-10-08",
+  "scope": "Unauthenticated public GET only; no assets, video, login, quiz or writes",
+  "duration_per_stage_s": 10,
+  "stop_triggered": true,
+  "stages": [
+    {
+      "target_rps": 5,
+      "duration_s": 10.14,
+      "requests": 50,
+      "skipped_concurrency_cap": 0,
+      "statuses": {
+        "200": 50
+      },
+      "p50_ms": 288.41,
+      "p95_ms": 447.85,
+      "max_ms": 694.2,
+      "rows": [
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 419.18,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 694.2,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 333.72,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 321.04,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 291.11,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 491.07,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 257.24,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 236.21,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 298.6,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 403.02,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 290.24,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 229.5,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 296.5,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 406.44,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 252.92,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 230.16,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 288.41,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 376.67,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 244.98,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 184.6,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 313.24,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 424.26,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 259.02,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 181.54,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 295.13,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 381.04,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 251.98,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 185.51,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 357.05,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 358.81,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 240.28,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 179.79,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 275.76,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 382.2,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 273.43,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 187.53,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 356.38,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 447.85,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 238.82,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 173.94,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 285.44,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 349.96,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 240.0,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 181.28,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 281.17,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 337.03,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 251.91,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 174.18,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 293.6,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 337.87,
+          "bytes": 106307
+        }
+      ]
+    },
+    {
+      "target_rps": 15,
+      "duration_s": 10.99,
+      "requests": 150,
+      "skipped_concurrency_cap": 0,
+      "statuses": {
+        "200": 150
+      },
+      "p50_ms": 295.31,
+      "p95_ms": 500.13,
+      "max_ms": 1056.95,
+      "rows": [
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 294.85,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 349.62,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 251.92,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 241.4,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 296.13,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 333.02,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 243.62,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 185.46,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 293.15,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 350.39,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 242.24,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 192.41,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 291.58,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 375.38,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 256.03,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 220.67,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 282.14,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 339.21,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 249.79,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 182.69,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 306.33,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 360.09,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 250.04,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 186.99,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 316.41,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 368.72,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 255.14,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 178.95,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 282.66,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 341.76,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 265.67,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 188.44,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 271.57,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 353.14,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 242.57,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 210.73,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 361.68,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 383.26,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 303.91,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 249.97,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 354.86,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 351.09,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 255.15,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 224.35,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 314.23,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 353.45,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 262.68,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 202.48,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 323.32,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 366.1,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 249.62,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 174.27,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 292.47,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 361.83,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 264.12,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 192.37,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 290.92,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 336.94,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 254.75,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 203.5,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 316.89,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 347.58,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 260.36,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 186.77,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 318.66,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 364.66,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 295.2,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 178.37,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 300.05,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 422.12,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 253.29,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 179.39,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 295.31,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 366.13,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 254.91,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 195.38,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 299.18,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 358.8,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 269.07,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 193.34,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 315.25,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 346.54,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 250.59,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 185.93,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 306.92,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 367.89,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 259.03,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 194.92,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 312.87,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 373.13,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 260.1,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 203.13,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 291.65,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 364.28,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 251.92,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 185.29,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 307.63,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 358.89,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 250.21,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 204.47,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 320.15,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 356.66,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 268.73,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 202.42,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 310.36,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 372.23,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 247.05,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 186.03,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 305.73,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 366.59,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 263.23,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 197.28,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 299.09,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 374.68,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 308.24,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 241.59,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 500.13,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 453.0,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 325.01,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 299.81,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 530.6,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 722.02,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 361.04,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 336.14,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 299.57,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 566.64,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 446.59,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 354.93,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 442.57,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 424.89,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 278.28,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 179.34,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 304.25,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 520.66,
+          "bytes": 107582
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 264.65,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 180.21,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 305.53,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 387.21,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 255.71,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 175.21,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 391.12,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 770.48,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 287.75,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 239.54,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 494.47,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 759.82,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 383.41,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 211.02,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 326.66,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 1056.95,
+          "bytes": 106307
+        }
+      ]
+    },
+    {
+      "target_rps": 30,
+      "duration_s": 10.22,
+      "requests": 236,
+      "skipped_concurrency_cap": 64,
+      "statuses": {
+        "200": 227,
+        "404": 9
+      },
+      "p50_ms": 303.66,
+      "p95_ms": 771.69,
+      "max_ms": 1843.57,
+      "rows": [
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 380.18,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 1257.1,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 291.57,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 235.08,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 314.79,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 1804.35,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 590.69,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 497.37,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 718.01,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 1843.57,
+          "bytes": 107625
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 385.66,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 603.8,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 1599.37,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 597.3,
+          "bytes": 68702
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 403.36,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 239.98,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 437.61,
+          "bytes": 111024
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 499.1,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 215.06,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 486.41,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 1059.86,
+          "bytes": 107625
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 192.83,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 637.11,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 249.99,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 615.04,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 998.6,
+          "bytes": 106307
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 780.66,
+          "bytes": 107625
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 404.51,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 486.05,
+          "bytes": 111024
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 275.88,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 192.87,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 336.88,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 566.99,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 291.34,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 220.19,
+          "bytes": 197
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 531.23,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 278.48,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 204.78,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 379.55,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 771.69,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 279.18,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 185.5,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 322.53,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 742.55,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 283.59,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 230.46,
+          "bytes": 197
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 760.92,
+          "bytes": 106307
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 194.33,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 360.55,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 809.94,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 402.51,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 176.58,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 388.89,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 839.42,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 352.88,
+          "bytes": 68702
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 736.66,
+          "bytes": 106307
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 230.5,
+          "bytes": 197
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 623.71,
+          "bytes": 106307
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 220.77,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 317.85,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 469.31,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 272.03,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 215.16,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 338.75,
+          "bytes": 111024
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 289.95,
+          "bytes": 68702
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 267.98,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 191.93,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 345.0,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 463.58,
+          "bytes": 106307
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 187.5,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 304.23,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 543.85,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 274.81,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 195.88,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 284.53,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 668.55,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 298.19,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 201.45,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 310.59,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 596.74,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 264.21,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 275.51,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 301.5,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 585.92,
+          "bytes": 107582
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 291.85,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 202.1,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 267.65,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 192.57,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 344.03,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 467.11,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 265.57,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 196.48,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 287.94,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 465.02,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 282.91,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 188.38,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 295.52,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 481.98,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 250.03,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 186.5,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 305.03,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 507.16,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 275.75,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 206.0,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 301.61,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 407.95,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 289.88,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 188.8,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 309.6,
+          "bytes": 111024
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 267.6,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 213.35,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 311.22,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 495.96,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 275.95,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 195.4,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 297.98,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 456.38,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 251.6,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 198.18,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 288.79,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 528.0,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 252.63,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 209.49,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 309.58,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 425.99,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 276.24,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 210.27,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 311.15,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 547.3,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 268.73,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 205.35,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 303.66,
+          "bytes": 111024
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 264.11,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 207.84,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 315.19,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 409.06,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 275.67,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 196.66,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 289.46,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 398.75,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 268.83,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 179.06,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 284.75,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 493.14,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 257.41,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 183.43,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 303.1,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 747.09,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 314.38,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 193.05,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 313.17,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 595.05,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 275.6,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 205.28,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 285.25,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 612.13,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 340.7,
+          "bytes": 68702
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 378.4,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 525.66,
+          "bytes": 107625
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 286.32,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 212.57,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 305.6,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 680.94,
+          "bytes": 106307
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 537.28,
+          "bytes": 107582
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 253.78,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 187.92,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 349.72,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 492.13,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 313.32,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 231.16,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 327.92,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 506.27,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 281.76,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 217.68,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 275.29,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 198.07,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 302.26,
+          "bytes": 111024
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 398.99,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 193.88,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 297.67,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 514.48,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 266.78,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 187.71,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 290.62,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 497.35,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 277.49,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 198.43,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 367.39,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 505.42,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 258.19,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 212.01,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 312.85,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 495.11,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 253.36,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 189.07,
+          "bytes": 197
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 515.15,
+          "bytes": 107582
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 265.03,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 196.68,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 337.65,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 200,
+          "ms": 632.1,
+          "bytes": 106307
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 305.08,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 191.07,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 318.7,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 389.26,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 281.55,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 195.32,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 340.9,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 320.53,
+          "bytes": 0
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 214.03,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 298.82,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 367.54,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 288.1,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 209.43,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 325.55,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 659.59,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 356.91,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 207.15,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 363.72,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 981.46,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 274.02,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 222.83,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 453.22,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 852.77,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 416.7,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 391.47,
+          "bytes": 197
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 707.07,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 507.54,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 265.44,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 621.11,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 551.49,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 497.52,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 214.04,
+          "bytes": 197
+        },
+        {
+          "route": "https://riwaq-academy.org/",
+          "status": 200,
+          "ms": 472.4,
+          "bytes": 111024
+        },
+        {
+          "route": "https://the-eagle.riwaq-academy.org/",
+          "status": 404,
+          "ms": 415.37,
+          "bytes": 0
+        },
+        {
+          "route": "https://riwaq-academy.org/pricing",
+          "status": 200,
+          "ms": 283.45,
+          "bytes": 68702
+        },
+        {
+          "route": "https://api.riwaq-academy.org/health",
+          "status": 200,
+          "ms": 178.52,
+          "bytes": 197
+        }
+      ]
+    }
+  ],
+  "server_samples": [
+    {
+      "time": 1791472186.1516402,
+      "cpu_pct": 7.71,
+      "steal_pct": 0.0,
+      "available_mib": 6652
+    },
+    {
+      "time": 1791472188.1529775,
+      "cpu_pct": 14.41,
+      "steal_pct": 0.0,
+      "available_mib": 6652
+    },
+    {
+      "time": 1791472190.1545339,
+      "cpu_pct": 12.2,
+      "steal_pct": 0.0,
+      "available_mib": 6660
+    },
+    {
+      "time": 1791472192.1556973,
+      "cpu_pct": 7.81,
+      "steal_pct": 0.0,
+      "available_mib": 6658
+    },
+    {
+      "time": 1791472194.1566105,
+      "cpu_pct": 16.26,
+      "steal_pct": 0.0,
+      "available_mib": 6657
+    },
+    {
+      "time": 1791472196.1573064,
+      "cpu_pct": 20.15,
+      "steal_pct": 0.0,
+      "available_mib": 6658
+    },
+    {
+      "time": 1791472198.1583893,
+      "cpu_pct": 19.24,
+      "steal_pct": 0.0,
+      "available_mib": 6655
+    },
+    {
+      "time": 1791472200.1593328,
+      "cpu_pct": 15.97,
+      "steal_pct": 0.0,
+      "available_mib": 6655
+    },
+    {
+      "time": 1791472202.162306,
+      "cpu_pct": 30.53,
+      "steal_pct": 0.0,
+      "available_mib": 6661
+    },
+    {
+      "time": 1791472204.1643393,
+      "cpu_pct": 30.5,
+      "steal_pct": 0.0,
+      "available_mib": 6667
+    },
+    {
+      "time": 1791472206.165019,
+      "cpu_pct": 55.27,
+      "steal_pct": 0.0,
+      "available_mib": 6654
+    },
+    {
+      "time": 1791472208.1672173,
+      "cpu_pct": 47.99,
+      "steal_pct": 0.0,
+      "available_mib": 6650
+    },
+    {
+      "time": 1791472210.1704986,
+      "cpu_pct": 41.71,
+      "steal_pct": 0.0,
+      "available_mib": 6642
+    },
+    {
+      "time": 1791472212.1721768,
+      "cpu_pct": 45.47,
+      "steal_pct": 0.0,
+      "available_mib": 6644
+    }
+  ],
+  "limits": {
+    "max_concurrency": 10,
+    "cpu_stop_pct": 85,
+    "available_memory_stop_mib": 1024,
+    "request_latency_stop_ms": 2000,
+    "request_timeout_s": 3
+  }
+}

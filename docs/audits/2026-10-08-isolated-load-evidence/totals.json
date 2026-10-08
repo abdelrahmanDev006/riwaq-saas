@@ -1,0 +1,16 @@
+{
+  "requests": 24745,
+  "statuses": {
+    "200": 16455,
+    "403": 615,
+    "429": 1795,
+    "0": 5701,
+    "206": 179
+  },
+  "transport_errors": {
+    "timeout_5s": 5701
+  },
+  "real_password_logins": 30,
+  "productionCodeUnchanged": true,
+  "deployedSHA": "b3b4a9288308c8e34694c3ff8d4782d958f39a34"
+}

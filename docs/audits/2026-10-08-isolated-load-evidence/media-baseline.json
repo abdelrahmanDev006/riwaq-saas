@@ -1,0 +1,10 @@
+{
+  "type": "single_whole_object_baseline",
+  "streamStatus": 200,
+  "status": 200,
+  "bytes": 2097152,
+  "ms": 4079,
+  "integrityMatches": true,
+  "mbps": 4.1130708506987,
+  "syntheticNotPlayable": true
+}

@@ -1,0 +1,675 @@
+{
+  "createdAt": "2026-10-08T15:43:37.425Z",
+  "profile": "isolated_public_ssr",
+  "virtualUsers": 10,
+  "plannedSeconds": 30,
+  "elapsedSeconds": 33.999900443,
+  "completed": true,
+  "stopped": false,
+  "outcome": "failed",
+  "rateLimitReset": false,
+  "authentication": "anonymous; no login or fixture sessions",
+  "routes": {
+    "tenant_ssr": {
+      "count": 89,
+      "p50": 1696.281866,
+      "p95": 5002.279693,
+      "p99": 5006.171157999999,
+      "max": 5006.171157999999,
+      "statuses": {
+        "0": 40,
+        "200": 49
+      },
+      "offeredRequestRps": 2.6176547237015093,
+      "achievedResponseRps": 1.4411806905772355,
+      "failedRequests": 40,
+      "errorRate": 0.449438202247191
+    },
+    "public_api_after_ssr": {
+      "count": 1,
+      "p50": 258.37462100000266,
+      "p95": 258.37462100000266,
+      "p99": 258.37462100000266,
+      "max": 258.37462100000266,
+      "statuses": {
+        "429": 1
+      },
+      "offeredRequestRps": 0.02941185082810685,
+      "achievedResponseRps": 0.02941185082810685,
+      "failedRequests": 1,
+      "errorRate": 1
+    }
+  },
+  "requests": [
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1582.133214
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1603.647166
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1625.8894779999998
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1656.941161
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1671.932206
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1696.281866
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1724.949257
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1746.4352640000002
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1769.216541
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1792.120874
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 276.6368749999997
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 707.7579989999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 745.485385
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 821.4514220000001
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 985.861856
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1061.8313039999998
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1091.9732040000004
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1089.7866290000002
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1103.915067
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 1087.193385
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 152.3037479999998
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 271.27126299999964
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 272.3531380000004
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 225.61592399999972
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 158.98176300000068
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 146.95736999999917
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 310.954839
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 322.7892750000001
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 313.16930800000046
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 356.34839700000066
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 274.43436499999916
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 145.83681100000013
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 149.0925989999996
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 86293,
+      "error": null,
+      "ms": 149.08136099999956
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 152.91302900000028
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 144.70603599999959
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 199.38955899999928
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 197.89534699999967
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 196.86605500000042
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 210.01240700000017
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 209.87513899999976
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 148.72307600000022
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 166.63824999999997
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 167.1966250000005
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 140.20098099999996
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 146.1507159999992
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 200.89117599999918
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 279.8242970000001
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 200,
+      "bytes": 85018,
+      "error": null,
+      "ms": 328.35030199999983
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 4999.575482
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.182634999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5002.674129999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 4999.997498
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.263627
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.502254999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.149515000001
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.330238999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.544521
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.616473
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5006.171157999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.330322999998
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5002.279693
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.2642510000005
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.300240999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.274664000002
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.2816539999985
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.02817
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.616889999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.325783000002
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5004.437235000001
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5002.073922
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.143470999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.089902
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.4029660000015
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.2860980000005
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.722390999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.204730000001
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.822843999998
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.341575999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5003.839105000003
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.8489759999975
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.055855999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.648926999998
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.420726
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.113012999998
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.9993840000025
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.504144000002
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5001.979051999999
+    },
+    {
+      "route": "tenant_ssr",
+      "status": 0,
+      "bytes": 0,
+      "error": "timeout_5s",
+      "ms": 5000.900013999999
+    },
+    {
+      "route": "public_api_after_ssr",
+      "status": 429,
+      "bytes": 61,
+      "error": null,
+      "ms": 258.37462100000266
+    }
+  ]
+}
