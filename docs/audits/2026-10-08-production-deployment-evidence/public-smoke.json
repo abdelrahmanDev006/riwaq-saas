@@ -1,0 +1,70 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "url": "https://riwaq-academy.org/",
+      "status": 200,
+      "bytes": 110657
+    },
+    {
+      "url": "https://riwaq-academy.org/login",
+      "status": 200,
+      "bytes": 34034
+    },
+    {
+      "url": "https://riwaq-academy.org/register",
+      "status": 200,
+      "bytes": 35703
+    },
+    {
+      "url": "https://riwaq-academy.org/admin",
+      "status": 200,
+      "bytes": 28044
+    },
+    {
+      "url": "https://riwaq-academy.org/pricing",
+      "status": 200,
+      "bytes": 68335
+    },
+    {
+      "url": "https://riwaq-academy.org/terms",
+      "status": 200,
+      "bytes": 37361
+    },
+    {
+      "url": "https://riwaq-academy.org/privacy",
+      "status": 200,
+      "bytes": 40955
+    },
+    {
+      "url": "https://riwaq-academy.org/refund",
+      "status": 200,
+      "bytes": 37786
+    },
+    {
+      "url": "https://riwaq-academy.org/robots.txt",
+      "status": 200,
+      "bytes": 87
+    },
+    {
+      "url": "https://riwaq-academy.org/sitemap.xml",
+      "status": 200,
+      "bytes": 458
+    },
+    {
+      "url": "https://the-eagle.riwaq-academy.org/",
+      "status": 200,
+      "bytes": 105940
+    },
+    {
+      "url": "https://the-eagle.riwaq-academy.org/login",
+      "status": 200,
+      "bytes": 33681
+    },
+    {
+      "url": "https://the-eagle.riwaq-academy.org/refund",
+      "status": 200,
+      "bytes": 37396
+    }
+  ]
+}

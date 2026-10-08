@@ -1,0 +1,34 @@
+{
+  "source": "b3b4a9288308c8e34694c3ff8d4782d958f39a34",
+  "build": "prod-20261008-b3b4a92",
+  "productionDeployment": true,
+  "exits": {
+    "live-smoke.exit": 0,
+    "frontend-build.exit": 0,
+    "backend-build.exit": 0,
+    "predeploy-backup.exit": 0
+  },
+  "liveChecks": 17,
+  "publicChecks": 13,
+  "infrastructureContainersUnchanged": {
+    "minio": true,
+    "postgres-db": true,
+    "riwaq-redis": true
+  },
+  "rolloutWindowSeconds": 18,
+  "postPreflight": {
+    "pass": 30,
+    "warn": 0,
+    "fail": 0
+  },
+  "encryptedSnapshotOutsideServer": {
+    "oneTime": true,
+    "verifiedDecryptionAndArchive": true,
+    "periodicDestinationConfigured": false
+  },
+  "migrations": {
+    "appliedRows": 27,
+    "uniqueNames": 26,
+    "historicalDuplicatePreserved": true
+  }
+}
