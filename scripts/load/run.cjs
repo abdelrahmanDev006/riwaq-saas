@@ -56,7 +56,7 @@ async function smoke(){
   const landing=await request('smoke','tenant_ssr','/',null,{host:'load-one.riwaq-academy.org'});check('tenant SSR returns 200',landing.status===200);
 }
 async function profile(name,vu,seconds,storage=false){
-  const start=performance.now(),lagStart=lag.length,rowStart=rows.length; let offered=0;
+  const start=performance.now(),lagStart=lag.length,rowStart=rows.length,assertionStart=assertions.length; let offered=0;
   await Promise.all(Array.from({length:vu},async(_,i)=>{const u=fixture.students[i],t=fixture.tenants[u.tenant];let n=0;const headers=storage?null:await csrf(u,name);let signed;
     while(!stopping()&&performance.now()-start<seconds*1000){offered++;let r;
       if(storage){if(!signed){r=await request(name,'stream_url',`${api}/lessons/${t.lessonId}/stream-url`,u);try{const url=new URL(r.json.streamUrl);if(url.host!=='minio:9000')throw Error();signed=url.pathname+url.search;}catch{check('isolated media URL',false);break;}}r=await request(name,n%2?'media_full':'media_range',signed,null,{host:'minio:9000',headers:n%2?{}:{range:'bytes=0-262143'}});check('synthetic media size and range',n%2?r.status===200&&r.bytes===2097152:r.status===206&&r.bytes===262144);}
@@ -66,7 +66,7 @@ async function profile(name,vu,seconds,storage=false){
       n++;
     }
   }));
-  const elapsed=(performance.now()-start)/1000;stages.push({name,vu,plannedSeconds:seconds,elapsedSeconds:elapsed,offeredIterations:offered,offeredIterationsPerSecond:offered/elapsed,achievedRequestRps:rows.filter(r=>r.stage===name).length/elapsed,generatorLagMs:stats(lag.slice(lagStart)),stopped:stopping(),completed:!stopping()&&elapsed>=seconds,outcome:stopping()?'incomplete':rows.slice(rowStart).some(failedRequest)?'failed':'passed'});console.log(JSON.stringify({stage:name,completed:stages.at(-1).completed,outcome:stages.at(-1).outcome,requests:rows.length-rowStart}));
+  const elapsed=(performance.now()-start)/1000;stages.push({name,vu,plannedSeconds:seconds,elapsedSeconds:elapsed,offeredIterations:offered,offeredIterationsPerSecond:offered/elapsed,achievedRequestRps:rows.filter(r=>r.stage===name).length/elapsed,generatorLagMs:stats(lag.slice(lagStart)),stopped:stopping(),completed:!stopping()&&elapsed>=seconds,outcome:stopping()?'incomplete':rows.slice(rowStart).some(failedRequest)||assertions.slice(assertionStart).some(a=>!a.passed)?'failed':'passed'});console.log(JSON.stringify({stage:name,completed:stages.at(-1).completed,outcome:stages.at(-1).outcome,requests:rows.length-rowStart}));
 }
 function failedRequest(r){if(['cross_tenant','csrf_denial','frozen_teacher'].includes(r.route))return r.status!==403||Boolean(r.error);if(r.route==='login_burst')return ![401,429].includes(r.status)||Boolean(r.error);return r.status<200||r.status>=300||Boolean(r.error);}
 function stats(values){const a=[...values].sort((x,y)=>x-y);const p=q=>a.length?a[Math.max(0,Math.ceil(a.length*q)-1)]:null;return{count:a.length,p50:p(.5),p95:p(.95),p99:p(.99),max:a.length?a[a.length-1]:null};}
