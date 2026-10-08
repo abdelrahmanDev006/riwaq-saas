@@ -42,7 +42,7 @@ async function smoke(){
     const u=i<2?{...fixture.tenants[i].teacher,tenant:i}:fixture.students[i-2];
     const r=await request('smoke','password_login',api+'/auth/login',u,{method:'POST',headers:await csrf(u,'smoke'),body:{email:u.email,password:fixture.password}});
     check(`real password login ${i+1}`,r.status===200);
-    if(i===0){const cookies=sessionCookies(r);const me=await request('smoke','cookie_me',api+'/auth/me',null,{headers:{cookie:cookies}});check('secure HttpOnly auth cookie and cookie session',r.headers['set-cookie']?.some(c=>c.includes('Secure')&&c.includes('HttpOnly')&&c.includes('riwaq_access'))&&me.status===200);}
+    if(i===0){const cookies=sessionCookies(r);const me=await request('smoke','cookie_me',api+'/auth/me',null,{headers:{cookie:cookies}});check('secure HttpOnly auth cookie and cookie session',r.headers['set-cookie']?.some(c=>c.includes('Secure')&&c.includes('HttpOnly')&&c.includes('riwaq_token='))&&me.status===200);}
   }
   for(const t of fixture.tenants){const u=fixture.students.find(s=>fixture.tenants[s.tenant].id===t.id);const headers=await csrf(u,'smoke');
     for(const [label,path] of [['courses',`${api}/courses`],['course',`${api}/courses/${t.courseId}`],['quiz',`${api}/lessons/${t.lessonId}/quiz`],['stream',`${api}/lessons/${t.lessonId}/stream-url`],['dashboard',`${api}/progress/dashboard`]]){const r=await request('smoke',label,path,u);check(`${t.subdomain} enrolled ${label}`,r.status===200);}
