@@ -50,3 +50,25 @@ Targeted frontend ESLint completed with exit 0, zero errors and one pre-existing
 - Tests independently calculate signatures rather than importing the frontend signer into backend tests. They exercise real Express middleware and HTTP, reject raw/spoofed headers, verify credential IP limits ignore even valid public signatures, and prove protected API paths cannot receive SSR identity.
 - Runtime key mismatch check is enabled for post-launch preflight, allowing legacy running containers during the pre-build preflight. Standalone operators should set PREFLIGHT_CHECK_RUNTIME_SSR=true after both services run.
 - Actual Nginx reload, production key creation/rotation, immutable builds, full backend/UI/E2E gates and production deployment are root-owned outstanding gates. These targeted Express tests do not replace the root's full real PostgreSQL regression suite.
+
+## Fix round 1: actual standalone runtime key validation
+
+The independent review correctly identified that the original frontend next.config.ts check runs during build but the generated standalone entrypoint uses serialized configuration and bypasses that check at container startup. The original frontend boot-rejection claim above was incomplete until this fix.
+
+Added `apps/frontend/scripts/validate-ssr-runtime.cjs`, preloaded by Docker's Node command with `--require` before the generated server module loads. It rejects a present key shorter than 32 bytes or equal to available JWT_SECRET with exit 1 and a generic message that contains no key. An absent/empty key remains disabled for legacy deployments. This retains a single Node process, the same standalone server entrypoint, HOSTNAME and PORT environment variables, and direct signal delivery. The key remains a runtime environment value and is not a build argument or client import.
+
+RED command:
+`node_modules/.bin/tsx --test --test-force-exit apps/frontend/src/lib/__tests__/standaloneRuntime.test.ts`
+
+`/tmp/task1-runtime-red.log`: tests 2, pass 0, fail 2. The test read Docker's exact CMD and launched the existing generated standalone server with the fake weak key. Output showed `Next.js 16.3.8`, `Local: http://127.0.0.1:3117`, `Ready in 0ms`, followed by `true !== false` because the server incorrectly listened. The separate process harness likewise listened with a weak key.
+
+GREEN commands:
+`node_modules/.bin/tsx --test --test-force-exit apps/frontend/src/lib/__tests__/standaloneRuntime.test.ts apps/frontend/src/lib/__tests__/serverApi.test.ts apps/backend/src/__tests__/public-ssr.test.ts`
+
+`/tmp/task1-runtime-green.log`: tests 9, pass 9, fail 0, skipped 0. This includes existing SSR identity/transport tests plus the new startup guard and real HTTP process harness.
+
+`node_modules/.bin/tsx --test --test-force-exit apps/frontend/src/lib/__tests__/standaloneRuntime.test.ts`
+
+`/tmp/task1-runtime-only-green.log`: tests 2, pass 2, fail 0, skipped 0. Final version additionally launches the actual generated standalone server successfully with both an unset and a valid dedicated key. Harness verifies weak and JWT-reused key rejection, valid/unset key launch, exact HOSTNAME/PORT and direct graceful SIGTERM handling. The actual standalone part skips when a build artifact is absent; the always-run harness still reads and exercises Docker's real CMD wiring. Immutable Docker-image rejection remains the root-owned production gate.
+
+Frontend tsc initially found the new harness environment object's NODE_ENV inferred as general string; annotating it as NodeJS.ProcessEnv fixed that test-only type error. Final frontend `tsc --noEmit` and targeted ESLint for the new test/runtime script completed with exit 0; `git diff --check` also passed.

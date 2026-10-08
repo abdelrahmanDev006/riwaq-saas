@@ -27,4 +27,4 @@ RUN cp -R public .next/standalone/apps/frontend/public
 
 EXPOSE 3000
 ENV HOSTNAME=0.0.0.0
-CMD ["node", ".next/standalone/apps/frontend/server.js"]
+CMD ["node", "--require", "./scripts/validate-ssr-runtime.cjs", ".next/standalone/apps/frontend/server.js"]
