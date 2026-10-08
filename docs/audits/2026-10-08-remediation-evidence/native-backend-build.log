@@ -1,0 +1,218 @@
+ Image riwaq-verify-backend:6ae22ff Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 749B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 1.74kB 0.0s done
+#2 DONE 0.2s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 3.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 466B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [builder  1/14] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.2s done
+#6 DONE 0.6s
+
+#5 [internal] load build context
+#5 transferring context: 1.70MB 0.4s done
+#5 DONE 0.5s
+
+#7 [builder  2/14] WORKDIR /app
+#7 DONE 0.2s
+
+#8 [builder  3/14] COPY package*.json ./
+#8 DONE 0.1s
+
+#9 [builder  4/14] COPY packages/database/package*.json ./packages/database/
+#9 DONE 0.1s
+
+#10 [builder  5/14] COPY apps/backend/package*.json ./apps/backend/
+#10 DONE 0.1s
+
+#11 [builder  6/14] RUN npm ci --workspace=packages/database
+#11 ...
+
+#12 [stage-1  6/17] RUN npm i -g tsx typescript
+#12 16.29
+#12 16.29 added 5 packages in 14s
+#12 16.31 npm notice
+#12 16.31 npm notice New major version of npm available! 10.9.9 -> 12.2.0
+#12 16.31 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+#12 16.31 npm notice To update run: npm install -g npm@12.2.0
+#12 16.31 npm notice
+#12 DONE 17.8s
+
+#11 [builder  6/14] RUN npm ci --workspace=packages/database
+#11 ...
+
+#13 [stage-1  7/17] RUN npm ci --workspace=packages/database --omit=dev
+#13 ...
+
+#11 [builder  6/14] RUN npm ci --workspace=packages/database
+#11 55.21
+#11 55.21 added 37 packages, and audited 39 packages in 53s
+#11 55.21
+#11 55.21 6 packages are looking for funding
+#11 55.21   run `npm fund` for details
+#11 55.21
+#11 55.21 found 0 vulnerabilities
+#11 55.22 npm notice
+#11 55.22 npm notice New major version of npm available! 10.9.9 -> 12.2.0
+#11 55.22 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+#11 55.22 npm notice To update run: npm install -g npm@12.2.0
+#11 55.22 npm notice
+#11 DONE 57.3s
+
+#13 [stage-1  7/17] RUN npm ci --workspace=packages/database --omit=dev
+#13 ...
+
+#14 [builder  7/14] RUN npm ci --workspace=apps/backend
+#14 ...
+
+#13 [stage-1  7/17] RUN npm ci --workspace=packages/database --omit=dev
+#13 52.38
+#13 52.38 added 37 packages, and audited 39 packages in 50s
+#13 52.38
+#13 52.38 6 packages are looking for funding
+#13 52.38   run `npm fund` for details
+#13 52.38
+#13 52.38 found 0 vulnerabilities
+#13 DONE 53.0s
+
+#14 [builder  7/14] RUN npm ci --workspace=apps/backend
+#14 ...
+
+#15 [stage-1  8/17] RUN npm ci --workspace=apps/backend --omit=dev
+#15 ...
+
+#14 [builder  7/14] RUN npm ci --workspace=apps/backend
+#14 23.52 npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+#14 ...
+
+#15 [stage-1  8/17] RUN npm ci --workspace=apps/backend --omit=dev
+#15 20.28 npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+#15 ...
+
+#14 [builder  7/14] RUN npm ci --workspace=apps/backend
+#14 61.31
+#14 61.31 added 316 packages, and audited 319 packages in 60s
+#14 61.31
+#14 61.31 59 packages are looking for funding
+#14 61.31   run `npm fund` for details
+#14 61.31
+#14 61.31 found 0 vulnerabilities
+#14 DONE 63.5s
+
+#15 [stage-1  8/17] RUN npm ci --workspace=apps/backend --omit=dev
+#15 ...
+
+#16 [builder  8/14] COPY packages/database ./packages/database
+#16 DONE 0.7s
+
+#15 [stage-1  8/17] RUN npm ci --workspace=apps/backend --omit=dev
+#15 ...
+
+#17 [builder  9/14] COPY apps/backend ./apps/backend
+#17 DONE 0.2s
+
+#15 [stage-1  8/17] RUN npm ci --workspace=apps/backend --omit=dev
+#15 ...
+
+#18 [builder 10/14] COPY scripts/prisma-status.cjs ./scripts/prisma-status.cjs
+#18 DONE 0.1s
+
+#19 [builder 11/14] RUN rm -f apps/backend/.env apps/backend/.env.local apps/backend/.env.test
+#19 DONE 0.5s
+
+#15 [stage-1  8/17] RUN npm ci --workspace=apps/backend --omit=dev
+#15 ...
+
+#20 [builder 12/14] RUN npm run generate -w @riwaq/database
+#20 1.868
+#20 1.868 > @riwaq/database@1.0.0 generate
+#20 1.868 > prisma generate --schema prisma/schema.prisma
+#20 1.868
+#20 ...
+
+#15 [stage-1  8/17] RUN npm ci --workspace=apps/backend --omit=dev
+#15 53.03
+#15 53.03 added 268 packages, and audited 271 packages in 52s
+#15 53.03
+#15 53.03 55 packages are looking for funding
+#15 53.03   run `npm fund` for details
+#15 53.03
+#15 53.03 found 0 vulnerabilities
+#15 DONE 53.6s
+
+#21 [stage-1  9/17] COPY packages/database ./packages/database
+#21 DONE 0.6s
+
+#20 [builder 12/14] RUN npm run generate -w @riwaq/database
+#20 ...
+
+#22 [stage-1 10/17] COPY apps/backend ./apps/backend
+#22 DONE 0.3s
+
+#23 [stage-1 11/17] COPY scripts/prisma-status.cjs ./scripts/prisma-status.cjs
+#23 DONE 0.1s
+
+#24 [stage-1 12/17] RUN rm -f apps/backend/.env apps/backend/.env.local apps/backend/.env.test
+#24 DONE 0.6s
+
+#20 [builder 12/14] RUN npm run generate -w @riwaq/database
+#20 5.761 Prisma schema loaded from prisma/schema.prisma
+#20 8.188
+#20 8.188 ✔ Generated Prisma Client (v6.19.3) to ./../../node_modules/@prisma/client in 884ms
+#20 8.188
+#20 8.188 Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+#20 8.188
+#20 8.188 Tip: Want to turn off tips and other hints? https://pris.ly/tip-4-nohints
+#20 8.188
+#20 DONE 8.4s
+
+#25 [builder 13/14] WORKDIR /app/apps/backend
+#25 DONE 0.1s
+
+#26 [builder 14/14] RUN npx tsc
+#26 DONE 44.9s
+
+#27 [stage-1 13/17] COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
+#27 DONE 0.2s
+
+#28 [stage-1 14/17] COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
+#28 DONE 0.4s
+
+#29 [stage-1 15/17] COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+#29 DONE 0.2s
+
+#30 [stage-1 16/17] WORKDIR /app/apps/backend
+#30 DONE 0.1s
+
+#31 [stage-1 17/17] RUN chmod +x docker-entrypoint.sh
+#31 DONE 0.6s
+
+#32 exporting to image
+#32 exporting layers
+#32 exporting layers 42.6s done
+#32 exporting manifest sha256:76a0c481fdd775cd647528cd03fb7fbe8048d526d136754c5f0ca35daac5cc6b 0.0s done
+#32 exporting config sha256:2ae3d740a7b0e791f9ee90a1e8f07d9300dc6204348c8ab19bf8b52ba78578c0 0.0s done
+#32 exporting attestation manifest sha256:b62a40a4ae0a8b4408b620e34eb94d341d687f2a7c4f586d14c25cbe2af01337 0.0s done
+#32 exporting manifest list sha256:0807175b01d3d184a6ced38f691ee88c1faf0d50465110652f0abfcdd030c19a
+#32 exporting manifest list sha256:0807175b01d3d184a6ced38f691ee88c1faf0d50465110652f0abfcdd030c19a 0.0s done
+#32 naming to docker.io/library/riwaq-verify-backend:6ae22ff done
+#32 unpacking to docker.io/library/riwaq-verify-backend:6ae22ff
+#32 unpacking to docker.io/library/riwaq-verify-backend:6ae22ff 41.1s done
+#32 DONE 84.0s
+
+#33 resolving provenance for metadata file
+#33 DONE 0.1s
+ Image riwaq-verify-backend:6ae22ff Built
