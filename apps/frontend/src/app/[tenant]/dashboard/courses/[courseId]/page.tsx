@@ -1147,7 +1147,7 @@ export default function CourseBuilderPage() {
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
                                           <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">تم رفع الفيديو بنجاح</span>
-                                          <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">سيرفر مباشر مشفر</span>
+                                          <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">فيديو مستضاف</span>
                                         </div>
                                         <p className="text-[11px] text-muted font-medium truncate max-w-[240px] mt-0.5" dir="ltr">{uploadState?.key || lesson.videoUrl}</p>
                                       </div>
@@ -1476,12 +1476,12 @@ export default function CourseBuilderPage() {
               <div className="p-4 bg-primary-50/50 dark:bg-primary-950/20 border border-primary-200/60 dark:border-primary-800/40 rounded-2xl text-xs space-y-2">
                 <span className="font-black text-primary-700 dark:text-primary-300 block flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>مميزات درع حماية رِواق لليوتيوب:</span>
+                  <span>ضوابط العرض والعلامة المائية لليوتيوب:</span>
                 </span>
                 <ul className="text-muted space-y-1 text-[11px] list-disc list-inside">
-                  <li>حظر الضغط على عنوان الفيديو وشعار يوتيوب لمنع فتح الفيديو خارج المنصة.</li>
-                  <li>إخفاء الفيديوهات المقترحة وأزرار المشاركة.</li>
-                  <li>حظر كليك يمين لنسخ الرابط + عرض علامة مائية متحركة باسم ورقم الطالب.</li>
+                  <li>طبقة في المتصفح تقلل النقر على روابط يوتيوب داخل المشغل.</li>
+                  <li>تقييد بعض عناصر واجهة يوتيوب أثناء العرض داخل المشغل.</li>
+                  <li>تقييد القائمة السياقية وعرض علامة مائية ببيانات الطالب. لا تضمن هذه الضوابط منع النسخ أو التسجيل.</li>
                 </ul>
               </div>
             </div>
@@ -1584,7 +1584,7 @@ export default function CourseBuilderPage() {
             <div className="px-5 py-3 border-t border-border-ui bg-surface-hover/30 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2 text-muted text-[11px]">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>مشغل فيديو رِواق المشفر والمحمي ضد التحميل المباشر</span>
+                <span>مشغل رِواق بعلامة مائية والتحقق من صلاحية الوصول</span>
               </div>
               <button
                 type="button"

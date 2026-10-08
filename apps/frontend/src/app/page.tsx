@@ -32,10 +32,10 @@ const plans = [
     name: "التجربة المجانية",
     price: "0",
     period: "7 أيام مجانية كاملة",
-    desc: "ابدأ تجربة منصتك التعليمية بكامل إمكانياتها بدون أي التزام مالي.",
+    desc: "تجربة بمزايا ULTRA لمدة 7 أيام؛ تنتهي المزايا عند الموعد المحدد.",
     features: [
-      "كورس تعليمي واحد بجميع وحداته ودروسه",
-      "حتى 50 طالباً مسجلاً",
+      "حتى 20 دورة خلال التجربة",
+      "حتى 1000 طالب خلال التجربة",
       "نطاق فرعي رسمي لأكاديميتك (subdomain)",
       "مشغل فيديو محمي بعلامة مائية باسم ورقم الطالب",
       "استقبال وتأكيد إيصالات التحويل (محفظة إلكترونية وإنستا باي)",
@@ -286,13 +286,13 @@ export default function SaaSLandingPage() {
             <div className="max-w-2xl mx-auto space-y-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold shadow-2xs">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>انضم اليوم لأكثر من 350 أكاديمية ناجحة</span>
+                <span>ابدأ بإعداد أكاديميتك التعليمية</span>
               </div>
               <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white text-balance leading-tight">
                 جاهز لبناء أكاديميتك ومضاعفة أرباحك؟
               </h2>
               <p className="text-sm md:text-base text-white/90 font-medium leading-relaxed max-w-xl mx-auto">
-                ابدأ الآن تجربتك المجانية لمدة 7 أيام بكامل الصلاحيات وبدون الحاجة لبطاقة بنكية.
+                ابدأ الآن تجربتك المجانية لمدة 7 أيام بمزايا ULTRA حتى 20 دورة و1000 طالب. تنتهي المزايا عند الموعد المحدد، دون الحاجة لبطاقة بنكية.
               </p>
               <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3.5">
                 <Link

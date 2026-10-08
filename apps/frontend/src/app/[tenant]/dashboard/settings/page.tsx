@@ -489,27 +489,27 @@ export default function TeacherSettingsPage() {
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-black text-foreground">بوابة الدفع الإلكتروني المباشر (Paymob)</h2>
                   <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                    فيزا / ماستركارد ومحافظ
+                    غير متاح حالياً
                   </span>
                 </div>
                 <p className="text-xs text-muted font-medium mt-0.5">
-                  استقبال مدفوعات الطلاب وتفعيل اشتراكاتهم تلقائياً فور نجاح العملية.
+                  الدفع الإلكتروني غير متاح حالياً. يحوّل الطالب يدوياً ويرفع إيصالاً لمراجعة المعلم.
                 </p>
               </div>
             </div>
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs font-black self-start sm:self-center">
               <Lock className="w-3.5 h-3.5" />
-              <span>قيد الاعتماد النهائي</span>
+              <span>غير متاح حالياً</span>
             </span>
           </div>
 
           <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs text-muted leading-relaxed flex items-start gap-3">
             <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-black text-foreground">بوابة الدفع التلقائي قادمة قريباً</p>
+              <p className="font-black text-foreground">الدفع الإلكتروني غير مفعّل</p>
               <p>
-                جاري العمل على إنهاء الاعتماد التجاري والتكامل المباشر مع سيرفرات Paymob. حالياً يدعم النظام نظام الإيصالات الموثقة والمحافظ والتحويل البنكي بكفاءة تامة.
+                تستخدم الأكاديمية حالياً التحويل اليدوي إلى بيانات المعلم، ثم رفع الإيصال ومراجعته قبل تفعيل المحتوى. لا تحدد هذه الصفحة موعداً لتفعيل بوابة الدفع.
               </p>
             </div>
           </div>

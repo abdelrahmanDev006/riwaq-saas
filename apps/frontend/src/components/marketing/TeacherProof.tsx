@@ -14,7 +14,7 @@ export interface TopTeacherItem {
   teacherName: string;
   totalCourses: number;
   totalStudents: number;
-  avgRating: number;
+  avgRating: number | null;
   totalReviews: number;
   featuredCourses: string[];
 }
@@ -47,13 +47,13 @@ export function TeacherProof({ teachers, loading }: TeacherProofProps) {
       <div className="max-w-7xl mx-auto px-5">
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <p className="text-xs font-black text-primary-600 uppercase tracking-wider">
-            قصص نجاح حقيقية
+            أكاديميات على رِواق
           </p>
           <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground text-balance">
             أكاديميات ومعلمون يثقون برِواق
           </h2>
           <p className="text-base text-muted font-medium leading-relaxed text-pretty">
-            انضم إلى نخبة المعلمين وصناع المحتوى الذين أطلقوا أكاديمياتهم المستقلة وحققوا مبيعات بمئات الآلاف.
+            تصفح الأكاديميات والدورات المنشورة، واطلع على أعداد الطلاب والتقييمات المتاحة لكل أكاديمية.
           </p>
         </div>
 
@@ -94,8 +94,8 @@ export function TeacherProof({ teachers, loading }: TeacherProofProps) {
                         {t.academyName}
                       </p>
                       <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-500 font-black">
-                        <Star className="w-3.5 h-3.5 fill-current text-amber-500" />
-                        <span>{t.avgRating ? t.avgRating.toFixed(1) : "5.0"}</span>
+                        {t.totalReviews > 0 && t.avgRating != null && <Star className="w-3.5 h-3.5 fill-current text-amber-500" />}
+                        <span>{t.totalReviews > 0 && t.avgRating != null ? t.avgRating.toFixed(1) : "لا توجد تقييمات بعد"}</span>
                         <span className="text-[11px] font-medium text-muted">
                           ({t.totalReviews || 0} تقييم)
                         </span>

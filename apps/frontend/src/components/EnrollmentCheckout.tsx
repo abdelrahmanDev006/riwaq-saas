@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import axios, { AxiosProgressEvent } from "axios";
 import api, { isAuthenticated, clearLocalSession } from "@/lib/api";
 import Link from "next/link";
+import PolicyLinks from "@/components/policies/PolicyLinks";
 import { Wallet, FileText, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck, Sparkles, Copy, Check, Gift, Lock } from "lucide-react";
 
 interface EnrollmentCheckoutProps {
@@ -627,12 +628,12 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
               type="button"
               disabled
               className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg font-bold text-xs transition-colors opacity-60 cursor-not-allowed bg-surface/40 text-muted border border-border-ui/40 min-h-[44px]"
-              title="خدمة الدفع عبر Paymob ستتوفر قريباً"
+              title="الدفع عبر Paymob غير متاح حالياً"
             >
               <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>دفع أونلاين (Paymob)</span>
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                قريباً
+                غير متاح
               </span>
             </button>
 
@@ -650,6 +651,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
             </button>
           </div>
 
+          <PolicyLinks />
           {/* ONLINE PAYMOB PAYMENT OPTION - LOCKED / COMING SOON */}
           {checkoutMode === "PAYMOB" && (
             <div className="space-y-3 bg-amber-50 dark:bg-amber-500/10 p-5 rounded-xl border border-amber-200 dark:border-amber-500/20 text-center">
@@ -657,9 +659,9 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
                 <Lock className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-foreground">خدمة الدفع الفوري (Paymob) ستتوفر قريباً 🔒</h4>
+                <h4 className="text-sm font-bold text-foreground">الدفع الإلكتروني (Paymob) غير متاح حالياً</h4>
                 <p className="text-xs text-muted mt-1 leading-relaxed max-w-md mx-auto font-medium">
-                  نقوم حالياً بالتجهيزات التقنية لتوفير الدفع المباشر بالبطاقات والمحافظ الإلكترونية. يمكنك استخدام التحويل اليدوي لإتمام اشتراكك فوراً.
+                  حوّل إلى بيانات المعلم ثم ارفع إيصال التحويل. يفتح المحتوى بعد مراجعة المعلم واعتماد الإيصال.
                 </p>
               </div>
               <button

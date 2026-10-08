@@ -1,14 +1,14 @@
-import { ShieldCheck, Users, GraduationCap, Star } from "lucide-react";
+import { ShieldCheck, Users, GraduationCap, Star, type LucideIcon } from "lucide-react";
 
 export const defaultTrustStats = [
-  { value: "+350", label: "أكاديمية تعليمية نشطة", icon: GraduationCap },
-  { value: "+25,000", label: "طالب مسجل بالمنصة", icon: Users },
-  { value: "0%", label: "عمولة مستقطعة من مبيعاتك", icon: ShieldCheck },
-  { value: "4.9/5", label: "تقييم رضا المعلمين", icon: Star },
+  { value: "7 أيام", label: "تجربة بمزايا ULTRA حتى الموعد المحدد", icon: GraduationCap },
+  { value: "20 دورة", label: "الحد الأقصى للدورات في التجربة", icon: GraduationCap },
+  { value: "1000 طالب", label: "الحد الأقصى للطلاب في التجربة", icon: Users },
+  { value: "0%", label: "عمولة المنصة على التحويلات اليدوية", icon: ShieldCheck },
 ];
 
 export interface TrustStripProps {
-  stats?: { value: string; label: string; icon?: any }[];
+  stats?: { value: string; label: string; icon?: LucideIcon }[];
 }
 
 export function TrustStrip({ stats = defaultTrustStats }: TrustStripProps) {
@@ -42,7 +42,7 @@ export function TrustStrip({ stats = defaultTrustStats }: TrustStripProps) {
         <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-border-ui text-xs font-bold text-muted">
           <span className="flex items-center gap-2 text-foreground font-bold">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            استقبال أرباحك مباشرة وبنسبة 100% عبر:
+            تحويل الطالب إلى بيانات المعلم ثم رفع الإيصال للمراجعة عبر:
           </span>
           <div className="flex flex-wrap items-center gap-3 text-xs font-mono font-bold">
             <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
@@ -52,10 +52,10 @@ export function TrustStrip({ stats = defaultTrustStats }: TrustStripProps) {
               محافظ إلكترونية وهاتف
             </span>
             <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
-              كروت ميزة والبطاقات البنكية
+              إيصال تحويل ومراجعة المعلم
             </span>
             <span className="px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300">
-              بدون وسيط مالي
+              التفعيل بعد اعتماد الإيصال
             </span>
           </div>
         </div>
