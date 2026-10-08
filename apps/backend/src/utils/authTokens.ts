@@ -1,4 +1,6 @@
 import jwt from "jsonwebtoken";
+import type { Request } from "express";
+import { getRequestToken } from "./authCookies";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
 import { prisma, UserRole } from "@riwaq/database";
@@ -36,9 +38,12 @@ export const signAccessToken = (payload: AccessTokenPayload): string => {
   });
 };
 
+// jsonwebtoken otherwise attempts public-key parsing for each HMAC verification.
+const accessVerificationKey = crypto.createSecretKey(Buffer.from(env.JWT_SECRET));
+
 export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET, {
+    const decoded = jwt.verify(token, accessVerificationKey, {
       algorithms: ["HS256"],
     }) as InternalTokenPayload;
 
@@ -55,6 +60,25 @@ export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
   } catch {
     return null;
   }
+};
+
+// Cache crypto only within this Request and clock second. Selecting the token
+// again honours changed headers/cookies/routes; claims are never DB authority.
+const requestAccessTokens = new WeakMap<Request, {
+  token: string | undefined;
+  second: number;
+  payload: AccessTokenPayload | null;
+}>();
+
+export const verifyRequestAccessToken = (req: Request): AccessTokenPayload | null => {
+  const token = getRequestToken(req);
+  const second = Math.floor(Date.now() / 1000);
+  const cached = requestAccessTokens.get(req);
+  if (cached && cached.token === token && cached.second === second) return cached.payload;
+  const payload = token ? verifyAccessToken(token) : null;
+  if (payload) Object.freeze(payload);
+  requestAccessTokens.set(req, { token, second, payload });
+  return payload;
 };
 
 export type TwoFactorAudience = "admin" | "app";

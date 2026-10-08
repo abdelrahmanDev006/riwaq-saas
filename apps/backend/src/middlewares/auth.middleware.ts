@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getRequestToken } from "../utils/authCookies";
-import { hasSessionAssurance, verifyAccessToken } from "../utils/authTokens";
+import { hasSessionAssurance, verifyRequestAccessToken } from "../utils/authTokens";
 // Session authorization always reads authoritative context. Caching these fields
 // could retain a privileged role or version after an owner changes the account.
 const findSessionUser = (id: string) => prisma.user.findUnique({
@@ -10,13 +10,14 @@ const findSessionUser = (id: string) => prisma.user.findUnique({
 });
 
 export const authenticateJWT = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  delete req.user;
   const token = getRequestToken(req);
   if (!token) {
     res.status(401).json({ error: "Unauthorized: Token missing" });
     return;
   }
 
-  const payload = verifyAccessToken(token);
+  const payload = verifyRequestAccessToken(req);
   if (!payload) {
     res.status(401).json({ error: "Unauthorized: Invalid or expired token" });
     return;
@@ -50,10 +51,11 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
 };
 
 export const optionalAuthenticateJWT = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  delete req.user;
   const token = getRequestToken(req);
   if (!token) return next();
 
-  const payload = verifyAccessToken(token);
+  const payload = verifyRequestAccessToken(req);
   if (!payload) return next();
 
   const user = await findSessionUser(payload.id);

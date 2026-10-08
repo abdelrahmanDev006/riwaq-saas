@@ -5,7 +5,7 @@ import Redis from "ioredis";
 import { prisma } from "@riwaq/database";
 import { getRefreshToken, getRequestToken } from "../utils/authCookies";
 import { verifiedSSRVisitorIP } from "../utils/ssrProxy";
-import { parseRefreshToken, verifyAccessToken } from "../utils/authTokens";
+import { parseRefreshToken, verifyRequestAccessToken } from "../utils/authTokens";
 
 const isTest = process.env.NODE_ENV === "test";
 const isDev = process.env.NODE_ENV === 'development';
@@ -71,7 +71,7 @@ const getUserIdFromRequest = async (req: Request): Promise<string | null> => {
   try {
     const token = getRequestToken(req);
     if (token) {
-      const payload = verifyAccessToken(token);
+      const payload = verifyRequestAccessToken(req);
       if (payload) return payload.id;
     }
 
