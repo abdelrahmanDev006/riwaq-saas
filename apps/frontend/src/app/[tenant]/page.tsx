@@ -1,3 +1,5 @@
+import PublicUnavailable from "@/components/PublicUnavailable";
+import { ServerApiTemporaryError } from "@/lib/serverApi";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -56,7 +58,13 @@ export async function generateMetadata({
   params: Promise<{ tenant: string }>;
 }): Promise<Metadata> {
   const { tenant: subdomain } = await params;
-  const data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  let data: PublicTenantResponse | null;
+  try {
+    data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return { title: "منصة رِواق التعليمية" };
+  }
 
   if (!data) return { title: "الأكاديمية غير موجودة" };
 
@@ -148,7 +156,13 @@ export default async function TenantLandingPage({
     notFound();
   }
 
-  const data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  let data: PublicTenantResponse | null;
+  try {
+    data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return <PublicUnavailable />;
+  }
 
   if (!data) {
     notFound();

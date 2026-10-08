@@ -59,6 +59,13 @@ if [ -n "${JWT_SECRET:-}" ]; then
   if [ "${#JWT_SECRET}" -ge 32 ]; then ok "JWT_SECRET length (${#JWT_SECRET} chars)"; else bad "JWT_SECRET must be at least 32 characters"; fi
 fi
 
+if [ -n "${SSR_PROXY_SECRET:-}" ]; then
+  if [ "$(LC_ALL=C printf '%s' "$SSR_PROXY_SECRET" | wc -c)" -ge 32 ]; then ok "SSR_PROXY_SECRET meets minimum length"; else bad "SSR_PROXY_SECRET must be at least 32 bytes"; fi
+  if [ "$SSR_PROXY_SECRET" = "${JWT_SECRET:-}" ]; then bad "SSR_PROXY_SECRET must be dedicated, not JWT_SECRET"; fi
+else
+  warn "SSR_PROXY_SECRET is absent; public SSR uses the normal IP budget"
+fi
+
 if [ "${COOKIE_SECURE:-}" = "true" ]; then ok "COOKIE_SECURE=true"; else bad "COOKIE_SECURE must be true"; fi
 
 if [ "${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}" = "true" ]; then
@@ -104,6 +111,21 @@ POSTGRES_CONTAINER_ID=$(compose_container postgres-db)
 POSTGRES_LOOKUP_STATUS=$?
 BACKEND_CONTAINER_ID=$(compose_container riwaq-backend)
 BACKEND_LOOKUP_STATUS=$?
+if [ "${PREFLIGHT_CHECK_RUNTIME_SSR:-false}" = "true" ] && [ -n "${SSR_PROXY_SECRET:-}" ]; then
+  FRONTEND_CONTAINER_ID=$(compose_container riwaq-frontend)
+  if [ -n "$BACKEND_CONTAINER_ID" ] && [ -n "$FRONTEND_CONTAINER_ID" ]; then
+    # Compare fingerprints so runtime secrets never appear in command output.
+    EXPECTED_SSR_HASH=$(printf '%s' "$SSR_PROXY_SECRET" | sha256sum | cut -d' ' -f1)
+    SSR_RUNTIME_OK=true
+    for SSR_CONTAINER_ID in "$BACKEND_CONTAINER_ID" "$FRONTEND_CONTAINER_ID"; do
+      ACTUAL_SSR_HASH=$(docker exec "$SSR_CONTAINER_ID" node -e 'process.stdout.write(require("node:crypto").createHash("sha256").update(process.env.SSR_PROXY_SECRET || "").digest("hex"))' 2>/dev/null) || SSR_RUNTIME_OK=false
+      if [ "$ACTUAL_SSR_HASH" != "$EXPECTED_SSR_HASH" ]; then SSR_RUNTIME_OK=false; fi
+    done
+    if [ "$SSR_RUNTIME_OK" = true ]; then ok "Frontend/backend runtime SSR secret matches deployment configuration"; else bad "Frontend/backend SSR secret mismatch"; fi
+  else
+    bad "Frontend/backend containers required to verify runtime SSR identity"
+  fi
+fi
 if [ "$POSTGRES_LOOKUP_STATUS" -eq 2 ] || [ "$BACKEND_LOOKUP_STATUS" -eq 2 ]; then
   bad "Compose container lookup failed; fix the deployment project before checking migrations"
 fi

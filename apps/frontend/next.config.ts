@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+if (process.env.SSR_PROXY_SECRET && (Buffer.byteLength(process.env.SSR_PROXY_SECRET) < 32 || process.env.SSR_PROXY_SECRET === process.env.JWT_SECRET)) {
+  throw new Error("SSR_PROXY_SECRET must be a dedicated secret of at least 32 bytes");
+}
+
 const isDevelopment = process.env.NODE_ENV !== "production";
 
 const securityHeaders = [

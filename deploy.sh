@@ -89,6 +89,7 @@ if [ -f "$APP_DIR/.env" ]; then
 fi
 
 JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 48)}"
+SSR_PROXY_SECRET="${SSR_PROXY_SECRET:-$(openssl rand -hex 32)}"
 POSTGRES_USER="${POSTGRES_USER:-riwaq_admin}"
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
 MINIO_ROOT_USER="${MINIO_ROOT_USER:-riwaqminio}"
@@ -158,6 +159,7 @@ POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 DATABASE_URL=$DATABASE_URL
 
 JWT_SECRET=$JWT_SECRET
+SSR_PROXY_SECRET=$SSR_PROXY_SECRET
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 REFRESH_TOKEN_COOKIE_MAX_AGE_MS=604800000
@@ -340,6 +342,7 @@ server {
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header Host \$host;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection \$connection_upgrade;
@@ -412,6 +415,7 @@ server {
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header Host \$host;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection \$connection_upgrade;
@@ -475,7 +479,7 @@ echo "Backend started successfully."
 # Post-start verification: migrations must now be applied and the live health
 # endpoint must report healthy. Any failure halts deployment with a clear error.
 echo ""
-if ! HEALTH_URL="https://$API_DOMAIN/health" bash scripts/preflight.sh; then
+if ! PREFLIGHT_CHECK_RUNTIME_SSR=true HEALTH_URL="https://$API_DOMAIN/health" bash scripts/preflight.sh; then
   echo "ERROR: Post-launch health verification failed. Deployment is NOT complete." >&2
   exit 1
 fi
