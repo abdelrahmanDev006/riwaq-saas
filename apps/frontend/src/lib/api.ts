@@ -214,6 +214,10 @@ api.interceptors.request.use(async (config) => {
       config.baseURL = dynamicBase;
     }
 
+    // Select the API context before capturing this request's session identity.
+    getCsrfToken(config.baseURL || dynamicBase);
+    const requestGeneration = csrfGeneration;
+
     const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
 
     // Attach Authorization header fallback from localStorage if present
@@ -240,13 +244,13 @@ api.interceptors.request.use(async (config) => {
       const base = config.baseURL || dynamicBase;
       const context = csrfContextFor(base);
       const token = await ensureCsrfToken(base);
-      if (context !== csrfContextFor(base) || context !== csrfContext) {
+      if (requestGeneration !== csrfGeneration || context !== csrfContextFor(base) || context !== csrfContext) {
         throw new Error('تعذر تأمين الطلب. يرجى المحاولة مرة أخرى؛ بياناتك محفوظة في النموذج.');
       }
       config.headers['x-csrf-token'] = token;
     }
 
-    (config as CsrfRequestConfig)._csrfGeneration = csrfGeneration;
+    (config as CsrfRequestConfig)._csrfGeneration = requestGeneration;
 
     // Auto-detect subdomain (skip for admin routes)
     if (!isAdminPath) {

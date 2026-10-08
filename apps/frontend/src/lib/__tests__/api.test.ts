@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { JSDOM } from 'jsdom';
-import api, { clearLocalSession } from '../api';
+import api, { clearLocalSession, getCsrfToken } from '../api';
 
 const dom = new JSDOM('', { url: 'http://localhost:3000' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage });
@@ -20,6 +20,7 @@ test('browser mutations have bounded singleflight CSRF and safe recovery', { tim
     }
     writes++;
     if(mode==='429' || mode==='500') {res.statusCode=Number(mode); res.end('{}'); return;}
+    if(mode==='late') {setTimeout(()=>{res.setHeader('x-csrf-token','previous-session-header'); res.end('{}');},50); return;}
     if(mode==='writehang') return;
     if(mode==='stale' || mode==='business') {
       res.statusCode=403;
@@ -36,6 +37,14 @@ test('browser mutations have bounded singleflight CSRF and safe recovery', { tim
     await Promise.all([api.post('/write',{input:'retained'}),api.post('/write')]);
     assert.equal(issuance,1,'concurrent writes must share issuance');
     assert.equal(writes,2);
+    localStorage.setItem('riwaq_token','previous-session');
+    const cachedCount: number=writes;
+    const cachedWrite=api.post('/write',{input:'preserved'});
+    const clearBetween=Promise.resolve().then(()=>clearLocalSession());
+    await clearBetween;
+    await assert.rejects(cachedWrite,/تعذر/);
+    assert.equal(writes,cachedCount,'session clear during cached CSRF wait prevents dispatch');
+
     for(const failure of ['fail','hang']) {
       clearLocalSession(); mode=failure; const before: number=writes;
       await assert.rejects(api.post('/write'), /تعذر/);
@@ -60,6 +69,19 @@ test('browser mutations have bounded singleflight CSRF and safe recovery', { tim
     const newWrite=api.post('/write');
     await assert.rejects(oldWrite,/تعذر/);
     await newWrite;
+    clearLocalSession();
+    const waitingWrite=api.post('/write');
+    await new Promise(resolve=>setTimeout(resolve,10));
+    clearLocalSession();
+    await assert.rejects(waitingWrite,/تعذر/);
+    await api.post('/write');
+    mode='late';
+    const received=once(server,'request');
+    const dispatchedWrite=api.post('/write');
+    await received;
+    clearLocalSession();
+    await dispatchedWrite;
+    assert.equal(getCsrfToken(api.defaults.baseURL),null,'late response cannot seed new session');
     for(const status of [429,500]) {
       mode=String(status); const count: number=writes;
       await assert.rejects(api.post('/write'));
