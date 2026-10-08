@@ -33,7 +33,7 @@ function rawRequest(stage,label,path,user,opts={}) {
     if(body)r.write(body);r.end();
   });
 }
-async function request(...args){const result=await rawRequest(...args);await sleep(1000);return result;}
+async function request(...args){if(stopping())return {status:0,json:{},headers:{},bytes:0};const result=await rawRequest(...args);if(!stopping())await sleep(1000);return result;}
 function check(name,ok){assertions.push({name,passed:Boolean(ok)});return Boolean(ok);}
 function sessionCookies(response,old=''){const jar=new Map(old.split('; ').filter(Boolean).map(v=>{const i=v.indexOf('=');return[v.slice(0,i),v.slice(i+1)];}));for(const line of response.headers['set-cookie']||[]){const pair=line.split(';')[0],i=pair.indexOf('=');jar.set(pair.slice(0,i),pair.slice(i+1));}return [...jar].map(([k,v])=>`${k}=${v}`).join('; ');}
 const api='/api/v1';
@@ -45,7 +45,7 @@ async function smoke(){
     check(`real password login ${i+1}`,r.status===200);
     if(i===0){const cookies=sessionCookies(r);const me=await request('smoke','cookie_me',api+'/auth/me',null,{headers:{cookie:cookies}});check('secure HttpOnly auth cookie and cookie session',r.headers['set-cookie']?.some(c=>c.includes('Secure')&&c.includes('HttpOnly')&&c.includes('riwaq_token='))&&me.status===200);}
   }
-  for(const t of fixture.tenants){const u=fixture.students.find(s=>fixture.tenants[s.tenant].id===t.id);const headers=await csrf(u,'smoke');
+  for(const t of fixture.tenants){if(stopping())return;const u=fixture.students.find(s=>fixture.tenants[s.tenant].id===t.id);const headers=await csrf(u,'smoke');
     for(const [label,path] of [['courses',`${api}/courses`],['course',`${api}/courses/${t.courseId}`],['quiz',`${api}/lessons/${t.lessonId}/quiz`],['stream',`${api}/lessons/${t.lessonId}/stream-url`],['dashboard',`${api}/progress/dashboard`]]){const r=await request('smoke',label,path,u);check(`${t.subdomain} enrolled ${label}`,r.status===200);}
     const deny=await request('smoke','cross_tenant',api+'/courses',u,{headers:{'x-tenant-subdomain':fixture.tenants[1-u.tenant].subdomain}});check('cross tenant denied',deny.status===403);
     const noCsrf=await request('smoke','csrf_denial',`${api}/progress/lessons/${t.lessonId}/watch`,u,{method:'POST',body:{watchedSeconds:1}});check('missing CSRF denied',noCsrf.status===403);
@@ -53,7 +53,7 @@ async function smoke(){
     const persisted=await request('smoke','progress_verify',`${api}/progress/courses/${t.courseId}`,u);check('progress persisted',persisted.json.progress?.some(p=>p.lessonId===t.lessonId&&p.watchedSeconds>=30));
     if(u.tenant===1){const teacher={...t.teacher,tenant:1};const frozen=await request('smoke','frozen_teacher',api+'/courses',teacher,{method:'POST',headers:await csrf(teacher,'smoke'),body:{title:'Blocked',price:1}});check('expired teacher mutations denied',frozen.status===403&&frozen.json.code==='ACADEMY_SUBSCRIPTION_EXPIRED');}
   }
-  const landing=await request('smoke','tenant_ssr','/',null,{host:'load-one.riwaq-academy.org'});check('tenant SSR returns 200',landing.status===200);
+  if(stopping())return;const landing=await request('smoke','tenant_ssr','/',null,{host:'load-one.riwaq-academy.org'});check('tenant SSR returns 200',landing.status===200);
 }
 async function profile(name,vu,seconds,storage=false){
   const start=performance.now(),lagStart=lag.length,rowStart=rows.length,assertionStart=assertions.length; let offered=0;
