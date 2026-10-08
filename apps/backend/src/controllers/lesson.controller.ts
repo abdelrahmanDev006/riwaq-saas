@@ -4,7 +4,6 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength } from "../utils/request";
 import { env } from "../config/env";
-import { getPlanLimits } from "../config/plans";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
 import { verifyUploadedObject } from "../utils/uploadVerification";
@@ -225,20 +224,8 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       }
     }
 
-    // YouTube URLs: return streamUrl directly for the secure player wrapper.
-    // The plan gate is enforced here as well, otherwise a tenant that
-    // downgraded keeps streaming YouTube lessons configured on a higher plan.
+    // Purchased lessons remain available after expiry or a plan downgrade.
     if (isYouTubeUrl(lesson.videoUrl)) {
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { plan: true },
-      });
-      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
-        res.status(403).json({
-          error: "فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية (متاحة في باقة ULTRA فقط). يرجى التواصل مع إدارة الأكاديمية.",
-        });
-        return;
-      }
       res.json({ streamUrl: lesson.videoUrl, isYouTube: true });
       return;
     }

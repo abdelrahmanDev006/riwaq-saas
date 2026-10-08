@@ -7,6 +7,7 @@ import { app } from "../app";
 import { env } from "../config/env";
 import { cleanupRefreshTokens } from "../utils/authTokens";
 import {
+  activateTenantPlan,
   createAgent,
   createSuperAdmin,
   login,
@@ -525,7 +526,8 @@ describe("Adversarial Security Verification", () => {
         data: { name: "Free Tenant", subdomain: "free-tenant", status: "ACTIVE", plan: "FREE" },
       });
 
-      // Fill the FREE plan to its 50-student limit.
+      await activateTenantPlan(tenant.id);
+      // Fill the FREE ACTIVE plan to its 50-student limit.
       for (let i = 0; i < 50; i++) {
         await prisma.user.create({
           data: {

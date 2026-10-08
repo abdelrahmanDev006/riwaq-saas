@@ -1,3 +1,4 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma, RefundStatus } from "@riwaq/database";
 import { reversePaymentEntitlements, withRefundTransaction } from "../utils/paymentEntitlements";
@@ -10,7 +11,6 @@ import { audit } from "../utils/audit";
 import { notifyTeacherNewReceipt, notifyStudentEnrollmentApproved, notifyStudentEnrollmentRejected } from "../utils/email";
 import { validateAndCalculateCoupon } from "../utils/coupon";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
-import { getPlanLimits } from "../config/plans";
 import { isPaymobGloballyEnabled } from "../config/features";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 import {
@@ -225,7 +225,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
 
     let lesson: { id: string; title: string; price: any } | null = null;
     if (lessonId && isNonEmptyString(lessonId)) {
-      const planLimits = getPlanLimits(tenant.plan);
+      const planLimits = (await getTenantEntitlements(tenantId)).limits;
       if (!planLimits.allowPerLessonSales) {
         res.status(403).json({ error: "شراء الحصص المنفردة غير متاح في باقة هذه الأكاديمية." });
         return;
@@ -869,7 +869,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
 
     let lesson: { id: string; title: string; price: any } | null = null;
     if (lessonId && isNonEmptyString(lessonId)) {
-      const planLimits = getPlanLimits(tenant?.plan || "FREE");
+      const planLimits = (await getTenantEntitlements(tenantId)).limits;
       if (!planLimits.allowPerLessonSales) {
         res.status(403).json({ error: "شراء الحصص المنفردة غير متاح في باقة هذه الأكاديمية." });
         return;

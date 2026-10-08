@@ -1,3 +1,4 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { OAuth2Client } from "google-auth-library";
 import { prisma } from "@riwaq/database";
@@ -6,7 +7,7 @@ import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { isNonEmptyString } from "../utils/request";
 import { setAuthCookie, setRefreshCookie } from "../utils/authCookies";
 import { createSession } from "../utils/authTokens";
-import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
+import { TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
 import { createHandoffCode } from "../utils/handoff";
 import { notifyTeacherNewStudent } from "../utils/email";
@@ -117,7 +118,7 @@ export const resolveGoogleUser = async (
         return { ok: false, status: 403, error: "حسابك موقوف مؤقتاً في هذه الأكاديمية." };
       }
     } else {
-      const limits = getPlanLimits(tenant.plan);
+      const limits = (await getTenantEntitlements(tenant.id)).limits;
       try {
         user = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;

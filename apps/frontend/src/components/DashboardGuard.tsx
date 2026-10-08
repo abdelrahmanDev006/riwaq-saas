@@ -89,13 +89,14 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
 
   const isSubscriptionPage = pathname === "/dashboard/subscription" || pathname?.endsWith("/dashboard/subscription");
   const isReceiptReviewPage = pathname === "/dashboard" || pathname?.endsWith("/dashboard");
+  const isFreezeExceptionPage = ["/dashboard/receipts", "/dashboard/refunds", "/dashboard/support", "/dashboard/settings"].some((path) => pathname === path || pathname?.endsWith(path) || pathname?.includes(`${path}/`));
 
   // Previously submitted receipts remain reviewable after the admin grace period.
   useEffect(() => {
-    if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage) {
+    if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage && !isFreezeExceptionPage) {
       router.replace("/dashboard/subscription");
     }
-  }, [loading, lifecycle?.isFrozen, isSubscriptionPage, isReceiptReviewPage, router]);
+  }, [loading, lifecycle?.isFrozen, isSubscriptionPage, isReceiptReviewPage, isFreezeExceptionPage, router]);
 
   if (loading) {
     return (
@@ -130,7 +131,7 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
   }
 
   // If frozen and trying to access any dashboard page other than /dashboard/subscription
-  if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage) {
+  if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage && !isFreezeExceptionPage) {
     return (
       <div className="space-y-6">
         <SubscriptionLifecycleBanner />

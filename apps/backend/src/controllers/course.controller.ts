@@ -1,7 +1,7 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
 import { getParam, getPagination, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
-import { getPlanLimits } from "../config/plans";
 import { isValidThumbnailUrl, validateVideoUrl, isYouTubeUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { logger } from "../utils/logger";
@@ -113,7 +113,7 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const limits = getPlanLimits(tenant.plan);
+    const limits = (await getTenantEntitlements(tenantId)).limits;
     if (existingCoursesCount >= limits.maxCourses) {
       res.status(403).json({
         error: `لقد وصلت للحد الأقصى لعدد الكورسات المسموح بها في باقتك الحالية (${tenant.plan}: ${limits.maxCourses} كورس). يرجى ترقية الباقة لإنشاء المزيد من الكورسات.`,
@@ -268,7 +268,7 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
         where: { id: tenantId },
         select: { plan: true },
       });
-      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
+      if (!tenant || !(await getTenantEntitlements(tenantId)).limits.allowYouTubeVideos) {
         res.status(403).json({
           error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
           code: "PLAN_UPGRADE_REQUIRED",
@@ -283,7 +283,7 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
         where: { id: tenantId },
         select: { plan: true },
       });
-      if (!tenant || !getPlanLimits(tenant.plan).allowPerLessonSales) {
+      if (!tenant || !(await getTenantEntitlements(tenantId)).limits.allowPerLessonSales) {
         res.status(403).json({
           error: "ميزة بيع الكورس بالحصة متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
           code: "PLAN_UPGRADE_REQUIRED",
@@ -596,7 +596,7 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
           where: { id: tenantId },
           select: { plan: true },
         });
-        if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
+        if (!tenant || !(await getTenantEntitlements(tenantId)).limits.allowYouTubeVideos) {
           res.status(403).json({
             error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
             code: "PLAN_UPGRADE_REQUIRED",
@@ -611,7 +611,7 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
         where: { id: tenantId },
         select: { plan: true },
       });
-      if (!tenant || !getPlanLimits(tenant.plan).allowPerLessonSales) {
+      if (!tenant || !(await getTenantEntitlements(tenantId)).limits.allowPerLessonSales) {
         res.status(403).json({
           error: "ميزة بيع الكورس بالحصة متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
           code: "PLAN_UPGRADE_REQUIRED",

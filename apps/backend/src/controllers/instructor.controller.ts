@@ -1,9 +1,9 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength, normalizeEmail, LENGTH_LIMITS } from "../utils/request";
 import { audit } from "../utils/audit";
-import { getPlanLimits } from "../config/plans";
 import { cacheDelete } from "../utils/cache";
 
 const BCRYPT_ROUNDS = 12;
@@ -23,7 +23,7 @@ export const assertInstructorsAllowed = async (tenantId: string): Promise<boolea
     where: { id: tenantId },
     select: { plan: true },
   });
-  return !!tenant && getPlanLimits(tenant.plan).allowInstructors;
+  return !!tenant && (await getTenantEntitlements(tenantId)).limits.allowInstructors;
 };
 
 export const getTenantInstructors = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

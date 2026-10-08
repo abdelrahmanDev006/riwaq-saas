@@ -216,3 +216,11 @@ export const createSuperAdmin = async (email: string, password: string) => {
     },
   });
 };
+
+/** Paid-plan limit tests must use ACTIVE billing rather than an implicit fresh trial. */
+export const activateTenantPlan = async (tenantId: string): Promise<void> => {
+  const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { plan: true } });
+  const data = { plan: tenant.plan, status: "ACTIVE" as const, trialEndsAt: null,
+    currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000) };
+  await prisma.tenantSubscription.upsert({ where: { tenantId }, create: { tenantId, ...data }, update: data });
+};

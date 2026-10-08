@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
-import { createAgent, resetDatabase, seedTestData, login, SeedResult, TestAgent, prisma } from "./setup";
+import { activateTenantPlan, createAgent, resetDatabase, seedTestData, login, SeedResult, TestAgent, prisma } from "./setup";
 
 const QUIZ_GATE_MESSAGE =
   "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
@@ -13,6 +13,8 @@ const createFreeTenantWithQuiz = async () => {
   const tenant = await prisma.tenant.create({
     data: { name: "Tenant Free", subdomain: "tenant-free", status: "ACTIVE", plan: "FREE" },
   });
+
+  await activateTenantPlan(tenant.id);
 
   const admin = await prisma.user.create({
     data: {
@@ -57,7 +59,7 @@ const createFreeTenantWithQuiz = async () => {
   });
 
   // Create the quiz directly so the tenant is in a "has quizzes but was
-  // downgraded / bypassed" state — the plan gate must still block everything.
+  // downgraded / bypassed" state — creation gates stay closed, learning survives.
   const quiz = await prisma.quiz.create({
     data: {
       title: "Existing Quiz",
@@ -148,21 +150,19 @@ describe("Quiz feature plan gates", () => {
       assert.equal(res.body.error, QUIZ_GATE_MESSAGE);
     });
 
-    it("blocks students from viewing a quiz", async () => {
+    it("allows students to view an existing quiz after downgrade", async () => {
       const res = await studentAgent
         .get(`/api/v1/lessons/${free.lesson.id}/quiz`)
         .set("x-tenant-subdomain", free.tenant.subdomain);
-      assert.equal(res.status, 403);
-      assert.equal(res.body.error, QUIZ_GATE_MESSAGE);
+      assert.equal(res.status, 200);
     });
 
-    it("blocks students from submitting a quiz", async () => {
+    it("allows students to submit an existing quiz after downgrade", async () => {
       const res = await studentAgent
         .post(`/api/v1/lessons/${free.lesson.id}/quiz/submit`)
         .set("x-tenant-subdomain", free.tenant.subdomain)
         .send({ answers: {} });
-      assert.equal(res.status, 403);
-      assert.equal(res.body.error, QUIZ_GATE_MESSAGE);
+      assert.equal(res.status, 200);
     });
   });
 

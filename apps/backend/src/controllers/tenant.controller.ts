@@ -1,13 +1,12 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
 import bcrypt from "bcrypt";
 import { BCRYPT_ROUNDS } from "../utils/authTokens";
-import { getPlanLimits } from "../config/plans";
 import { isNonEmptyString, getPagination, paginationMeta } from "../utils/request";
 import { isTenantObjectKey, isValidHttpUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { cacheGet, cacheSet, cacheDelete } from "../utils/cache";
-import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const getTenantStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -17,7 +16,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
       return;
     }
 
-    const [tenant, totalStudents, totalCourses, revenueAggregation, subRevenueAggregation, health] = await Promise.all([
+    const [tenant, totalStudents, totalCourses, revenueAggregation, entitlements] = await Promise.all([
       prisma.tenant.findUnique({
         where: { id: tenantId },
         select: { id: true, name: true, subdomain: true, plan: true, status: true },
@@ -28,11 +27,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
         _sum: { amount: true },
         where: { tenantId, status: "APPROVED" },
       }),
-      prisma.subscriptionPayment.aggregate({
-        _sum: { amount: true },
-        where: { tenantId, status: "APPROVED" },
-      }),
-      getTenantSubscriptionHealth(tenantId),
+      getTenantEntitlements(tenantId),
     ]);
 
     if (!tenant) {
@@ -41,9 +36,8 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
     }
 
     const receiptRevenue = revenueAggregation._sum.amount ? Number(revenueAggregation._sum.amount) : 0;
-    const subRevenue = subRevenueAggregation._sum.amount ? Number(subRevenueAggregation._sum.amount) : 0;
-    const totalRevenue = receiptRevenue + subRevenue;
-    const planLimits = getPlanLimits(tenant.plan);
+    const totalRevenue = receiptRevenue;
+    const planLimits = entitlements.limits;
 
     res.json({
       stats: {
@@ -65,7 +59,9 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
         studentsUsed: totalStudents,
         studentsLimit: planLimits.maxStudents,
       },
-      lifecycle: health,
+      lifecycle: entitlements.lifecycle,
+      effectivePlan: entitlements.effectivePlan,
+      isTrialActive: entitlements.isTrialActive,
     });
   } catch (error) {
     next(error);
@@ -257,7 +253,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     if (!tenantId) { res.status(403).json({ error: "Tenant context required" }); return; }
 
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-    if (!tenant || !getPlanLimits(tenant.plan).allowAdvancedAnalytics) {
+    if (!tenant || !(await getTenantEntitlements(tenantId)).limits.allowAdvancedAnalytics) {
       res.status(403).json({
         error: "التقارير المتقدمة والتحليلات غير متاحة في باقتك الحالية. قم بالترقية إلى باقة ULTRA لتفعيلها.",
       });
@@ -579,7 +575,7 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       where: { id: tenantId },
       select: { plan: true },
     });
-    if (!tenant || !getPlanLimits(tenant.plan).allowAdvancedAnalytics) {
+    if (!tenant || !(await getTenantEntitlements(tenantId)).limits.allowAdvancedAnalytics) {
       res.status(403).json({
         error: "ميزة إحصائيات المشاهدة وتفاعل الطلاب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
         code: "PLAN_UPGRADE_REQUIRED",

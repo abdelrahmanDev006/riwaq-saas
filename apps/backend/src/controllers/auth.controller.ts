@@ -1,3 +1,4 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
@@ -20,7 +21,7 @@ import {
   parseRefreshToken,
   signAccessToken,
 } from "../utils/authTokens";
-import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
+import { TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
 import { issueSuperAdminLoginChallenge, recordSuperAdminLoginFailure } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
@@ -126,7 +127,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
-      const limits = getPlanLimits(tenant.plan);
+      const limits = (await getTenantEntitlements(tenant.id)).limits;
       try {
         user = await prisma.$transaction(async (tx) => {
           const existingUserInTx = await tx.user.findFirst({
