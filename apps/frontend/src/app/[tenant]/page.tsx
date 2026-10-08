@@ -472,7 +472,7 @@ export default async function TenantLandingPage({
               </div>
               <h3 className="text-base font-bold text-foreground">سرعة وسلاسة المشاهدة</h3>
               <p className="text-xs sm:text-sm text-muted leading-relaxed font-medium">
-                سيرفرات فائقة السرعة تتكيف مع سرعة اتصالك لتشاهد محاضراتك بدون توقف حتى مع شبكات الهاتف الضعيفة.
+                يمكنك اختيار جودة المشاهدة المناسبة لاتصالك؛ تعتمد سلاسة التشغيل على سرعة الشبكة وتوفر الفيديو.
               </p>
             </div>
 
@@ -502,7 +502,7 @@ export default async function TenantLandingPage({
               </div>
               <h3 className="text-base font-bold text-foreground">دعم ومتابعة مستمرة</h3>
               <p className="text-xs sm:text-sm text-muted leading-relaxed font-medium">
-                فريق دعم فني وأكاديمي متواجد لمساعدتك في أي استفسار حول المحتوى أو تفعيل الاشتراكات دون تأخير.
+                يمكنك إرسال استفسارك عن المحتوى أو تفعيل الاشتراك عبر قنوات دعم الأكاديمية، ويتابعه الفريق عند مراجعته.
               </p>
             </div>
           </div>
