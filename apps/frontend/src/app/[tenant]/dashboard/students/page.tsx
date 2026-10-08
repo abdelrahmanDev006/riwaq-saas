@@ -114,11 +114,7 @@ export default function StudentsPage() {
       setStudents((prev) =>
         prev.map((s) => {
           if (s.id === studentId) {
-            const updatedEnrollments = (s.enrollments || []).map((e: any) => ({
-              ...e,
-              status: isSuspended ? "SUSPENDED" : "ACTIVE",
-            }));
-            return { ...s, isSuspended, enrollments: updatedEnrollments };
+            return { ...s, isSuspended };
           }
           return s;
         })
@@ -247,7 +243,7 @@ export default function StudentsPage() {
 
   // Filter students
   const filteredStudents = students.filter((s) => {
-    const isSusp = s.isSuspended || (s.enrollments && s.enrollments.some((e: any) => e.status === "SUSPENDED"));
+    const isSusp = s.isSuspended;
     if (statusFilter === "ACTIVE") return !isSusp;
     if (statusFilter === "SUSPENDED") return isSusp;
     if (statusFilter === "FREE_COUPON") return hasFreeCoupon(s);
@@ -256,10 +252,10 @@ export default function StudentsPage() {
 
   const totalCount = meta.total || students.length;
   const activeCount = students.filter(
-    (s) => !(s.isSuspended || (s.enrollments && s.enrollments.some((e: any) => e.status === "SUSPENDED")))
+    (s) => !s.isSuspended
   ).length;
   const suspendedCount = students.filter(
-    (s) => s.isSuspended || (s.enrollments && s.enrollments.some((e: any) => e.status === "SUSPENDED"))
+    (s) => s.isSuspended
   ).length;
   const totalEnrollmentsCount = students.reduce((acc, s) => acc + (s.enrollments?.length || 0), 0);
 
@@ -309,7 +305,7 @@ export default function StudentsPage() {
             </div>
           </div>
           <Link
-            href="/dashboard#pending-receipts"
+            href="/dashboard/receipts"
             className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0 transition-colors inline-flex items-center gap-2 shadow-xs"
           >
             <span>مراجعة واعتماد الطلبات</span>
@@ -431,9 +427,7 @@ export default function StudentsPage() {
               </thead>
               <tbody className="divide-y divide-border-ui bg-surface">
                 {filteredStudents.map((student) => {
-                  const isSuspended =
-                    student.isSuspended ||
-                    (student.enrollments && student.enrollments.some((e: any) => e.status === "SUSPENDED"));
+                  const isSuspended = student.isSuspended;
 
                   return (
                     <tr key={student.id} className="group hover:bg-surface-hover/50 transition-colors">
@@ -555,7 +549,7 @@ export default function StudentsPage() {
                                   {pendingReceipts.map((pr: any) => (
                                     <Link
                                       key={pr.id}
-                                      href="/dashboard#pending-receipts"
+                                      href="/dashboard/receipts"
                                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors"
                                       title="انقر لمراجعة واعتماد الإيصال"
                                     >

@@ -19,7 +19,7 @@ const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
     >
       <div>
         <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">{title}</h1>
-        {description && <p className="mt-2 text-base font-medium text-muted">{description}</p>}
+        {description && <div className="mt-2 text-base font-medium text-muted">{description}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-3 md:ms-auto">{actions}</div>}
     </div>

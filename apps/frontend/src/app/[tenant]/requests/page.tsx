@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
+import RefundRequests from "@/components/RefundRequests";
 import TenantHeader from "../../../components/TenantHeader";
 
 interface CourseInfo {
@@ -41,7 +42,7 @@ interface RequestItem {
   id: string;
   amount: number | string;
   currency?: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "REFUNDED";
   notes?: string | null;
   rejectionReason?: string | null;
   createdAt: string;
@@ -53,7 +54,7 @@ interface RequestItem {
   referenceNumber?: string | null;
 }
 
-type FilterStatus = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
+type FilterStatus = "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "REFUNDED";
 
 export default function StudentRequestsPage({
   params,
@@ -193,6 +194,8 @@ export default function StudentRequestsPage({
             تابع حالة فواتيرك وإيصالات الدفع للكورسات المسجلة، واطلع على حالة المراجعة والتفعيل فوراً.
           </p>
         </header>
+
+        <RefundRequests mode="student" />
 
         {/* Statistics Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
@@ -423,6 +426,7 @@ export default function StudentRequestsPage({
                           </span>
                         )}
 
+                        {request.status === "REFUNDED" && <span className="font-bold text-primary-600">استرداد معتمد — تحويل المبلغ منفصل</span>}
                         {request.status === "REJECTED" && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/30 rounded-xl text-xs font-black shadow-sm">
                             <XCircle className="w-3.5 h-3.5 text-rose-500" />
