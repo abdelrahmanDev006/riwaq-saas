@@ -30,15 +30,31 @@ if [ -f "$APP_DIR/.env" ]; then
   set +a
 fi
 
+. "$(dirname "${BASH_SOURCE[0]}")/scripts/compose-container.sh"
+
 BACKUP_DIR="${BACKUP_DIR:-/opt/riwaq/backups}"
 RETENTION_DAYS=30
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 # pg_dump --format=custom produces a pg_restore archive, not a gzip stream.
 BACKUP_FILE="${BACKUP_DIR}/riwaq_${TIMESTAMP}.dump"
+CONTAINER_DUMP="/tmp/riwaq_backup_${TIMESTAMP}_$$.dump"
 POSTGRES_USER_="${POSTGRES_USER:-riwaq_admin}"
 POSTGRES_DB_="${POSTGRES_DB:-riwaq}"
 
 mkdir -p "$BACKUP_DIR"
+# Prevent overlapping snapshots and conflicting /tmp container dump paths.
+exec 9>"$BACKUP_DIR/.backup.lock"
+if ! flock -n 9; then
+  echo "ERROR: Another backup is running in $BACKUP_DIR; refusing concurrent snapshot." >&2
+  exit 1
+fi
+umask 077
+if [ -e "$BACKUP_FILE" ] || [ -e "$BACKUP_DIR/storage_$TIMESTAMP" ]; then
+  echo "ERROR: Snapshot timestamp already exists; refusing to overwrite it." >&2
+  exit 1
+fi
+STORAGE_LOG="$BACKUP_DIR/storage_${TIMESTAMP}.log"
+: > "$STORAGE_LOG"
 
 # ----------------------------------------------------------------------------
 # Consistency Model & Write-Freeze Mechanism:
@@ -62,33 +78,54 @@ mkdir -p "$BACKUP_DIR"
 # ----------------------------------------------------------------------------
 SHOULD_UNPAUSE=false
 BACKEND_CONTAINER_ID=""
+WRITES_FROZEN=false
 cleanup_freeze() {
+  local status=$?
+  trap - EXIT
   if [ "$SHOULD_UNPAUSE" = true ]; then
     echo "[$(date)] Resuming riwaq-backend container..."
-    docker unpause "$BACKEND_CONTAINER_ID" >/dev/null 2>&1 || true
+    if ! docker unpause "$BACKEND_CONTAINER_ID"; then
+      echo "ERROR: Failed to resume backend $BACKEND_CONTAINER_ID. Application may still be paused; run docker compose unpause riwaq-backend and verify health." >&2
+      status=1
+    fi
     SHOULD_UNPAUSE=false
   fi
+  if [ "$status" -eq 0 ] && [ "${storage_backup_done:-false}" = true ]; then
+    if ! printf 'CONSISTENCY=%s\n' "$([ "$WRITES_FROZEN" = true ] && echo frozen || echo unfrozen)" > "$BACKUP_FILE.complete"; then
+      echo "ERROR: Failed to record completed snapshot." >&2
+      status=1
+    fi
+  fi
+  exit "$status"
 }
-trap cleanup_freeze EXIT INT TERM
+trap cleanup_freeze EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 FREEZE_WRITES="${FREEZE_WRITES:-true}"
 ALLOW_UNFROZEN_WRITES="${ALLOW_UNFROZEN_WRITES:-false}"
 
 if [ "$FREEZE_WRITES" = "true" ]; then
   if command -v docker >/dev/null 2>&1; then
-    BACKEND_CONTAINER_ID=$(docker ps -q --filter 'label=com.docker.compose.service=riwaq-backend' 2>/dev/null) || BACKEND_CONTAINER_ID=""
+    BACKEND_CONTAINER_ID=$(compose_container riwaq-backend) || {
+      lookup_status=$?
+      [ "$lookup_status" -ne 2 ] || exit 1
+      BACKEND_CONTAINER_ID=""
+    }
   fi
   if [ -n "$BACKEND_CONTAINER_ID" ]; then
     echo "[$(date)] Pausing riwaq-backend container to freeze writes during backup..."
     if docker pause "$BACKEND_CONTAINER_ID"; then
       SHOULD_UNPAUSE=true
+      WRITES_FROZEN=true
       echo "[$(date)] riwaq-backend paused. Application writes are frozen for point-in-time consistency."
     else
       echo "[$(date)] ERROR: 'docker pause' failed for riwaq-backend. Cannot freeze writes." >&2
       echo "[$(date)] ERROR: Aborting backup immediately to prevent inconsistent database and storage snapshot." >&2
       exit 1
     fi
-  elif command -v docker >/dev/null 2>&1 && [ -n "$(docker ps -a -q --filter 'label=com.docker.compose.service=riwaq-backend' 2>/dev/null)" ]; then
+  elif STOPPED_BACKEND_ID=$(compose_container riwaq-backend all); then
+    WRITES_FROZEN=true
     echo "[$(date)] riwaq-backend container is stopped; no active application writes are occurring."
   else
     if [ "$ALLOW_UNFROZEN_WRITES" != "true" ]; then
@@ -129,11 +166,12 @@ verify_dump() {
   fi
 }
 
-echo "[$(date)] Starting backup of Postgres (riwaq-postgres container)..."
-if docker exec riwaq-postgres pg_dump -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
-  --no-owner --no-acl --format=custom --compress=9 -f /tmp/riwaq_backup.dump; then
-  docker cp riwaq-postgres:/tmp/riwaq_backup.dump "$BACKUP_FILE"
-  docker exec riwaq-postgres rm -f /tmp/riwaq_backup.dump
+POSTGRES_CONTAINER_ID=$(compose_container postgres-db) || { status=$?; [ "$status" -ne 2 ] || exit 1; POSTGRES_CONTAINER_ID=""; }
+echo "[$(date)] Starting backup of Postgres..."
+if [ -n "$POSTGRES_CONTAINER_ID" ] && docker exec "$POSTGRES_CONTAINER_ID" pg_dump -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
+  --no-owner --no-acl --format=custom --compress=9 -f "$CONTAINER_DUMP"; then
+  docker cp "$POSTGRES_CONTAINER_ID":"$CONTAINER_DUMP" "$BACKUP_FILE"
+  docker exec "$POSTGRES_CONTAINER_ID" rm -f "$CONTAINER_DUMP"
 
   # Verify the archive is readable before declaring success.
   if ! verify_dump "$BACKUP_FILE"; then
@@ -169,16 +207,18 @@ storage_backup_done=false
 if command -v mc >/dev/null 2>&1 && [ -n "${MINIO_ROOT_PASSWORD:-}" ]; then
   MINIO_HOST="${MINIO_HOST:-127.0.0.1}"
   MINIO_PORT="${MINIO_PORT:-9000}"
-  if mc alias set riwaq "http://${MINIO_HOST}:${MINIO_PORT}" "${MINIO_ROOT_USER:-riwaqminio}" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 \
-      && mc ls "riwaq/${S3_BUCKET}" >/dev/null 2>&1; then
+  if mc alias set riwaq "http://${MINIO_HOST}:${MINIO_PORT}" "${MINIO_ROOT_USER:-riwaqminio}" "$MINIO_ROOT_PASSWORD" >>"$STORAGE_LOG" 2>&1 \
+      && mc ls "riwaq/${S3_BUCKET}" >>"$STORAGE_LOG" 2>&1; then
     mirror_output=$(mc mirror --overwrite "riwaq/${S3_BUCKET}" "$STORAGE_BACKUP_DIR" 2>&1) || mirror_output="<ERROR> $mirror_output"
-    printf '%s\n' "$mirror_output"
+    printf '%s\n' "$mirror_output" | tee -a "$STORAGE_LOG"
     if [[ "$mirror_output" != *'<ERROR>'* ]]; then
       diff_output=$(mc diff "riwaq/${S3_BUCKET}" "$STORAGE_BACKUP_DIR" 2>&1) || diff_output="<ERROR> $diff_output"
       if [ -z "$diff_output" ]; then
         storage_backup_done=true
+      elif [[ "$diff_output" == *'<ERROR>'* ]]; then
+        echo "[$(date)] ERROR: MinIO verification command failed: $diff_output" | tee -a "$STORAGE_LOG" >&2
       else
-        echo "[$(date)] ERROR: MinIO mirror verification failed: $diff_output" >&2
+        echo "[$(date)] ERROR: MinIO mirror verification failed: bucket changed during snapshot: $diff_output" | tee -a "$STORAGE_LOG" >&2
       fi
     fi
   fi
@@ -187,18 +227,18 @@ fi
 # Fallback for Docker-only hosts: mirror through the official MinIO client
 # container on the compose network, using credentials from .env.
 if [ "$storage_backup_done" = false ] && command -v docker >/dev/null 2>&1 \
-   && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^riwaq-minio$'; then
+   && MINIO_CONTAINER_ID=$(compose_container minio); then
   if [ -z "${MINIO_ROOT_PASSWORD:-}" ]; then
     echo "[$(date)] WARNING: MINIO_ROOT_PASSWORD is not set — cannot mirror object storage."
   else
-    MC_NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' riwaq-minio | awk '{print $1}')
+    MC_NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$MINIO_CONTAINER_ID" | awk '{print $1}')
     if docker run --rm --network "$MC_NETWORK" \
         -v "${STORAGE_BACKUP_DIR}:/backup" \
         -e MINIO_ROOT_USER="${MINIO_ROOT_USER:-riwaqminio}" \
         -e MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD}" \
         -e S3_BUCKET="${S3_BUCKET}" \
         --entrypoint /bin/sh minio/mc -c \
-        'mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null && mc ls "local/$S3_BUCKET" >/dev/null && mc mirror --overwrite "local/$S3_BUCKET" /backup && [ -z "$(mc diff "local/$S3_BUCKET" /backup)" ]'; then
+        'mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null && mc ls "local/$S3_BUCKET" >/dev/null && mc mirror --overwrite "local/$S3_BUCKET" /backup && diff_output=$(mc diff "local/$S3_BUCKET" /backup) && [ -z "$diff_output" ]' >>"$STORAGE_LOG" 2>&1; then
       storage_backup_done=true
     fi
   fi
@@ -209,11 +249,12 @@ if [ "$storage_backup_done" = true ]; then
   ln -sfn "storage_${TIMESTAMP}" "${BACKUP_DIR}/storage" 2>/dev/null || true
   echo "[$(date)] Storage mirror completed: $STORAGE_BACKUP_DIR"
 else
-  echo "[$(date)] ERROR: object storage backup failed. MinIO files were not mirrored." >&2
+  echo "[$(date)] ERROR: object storage backup failed or changed during verification. MinIO files were not mirrored consistently. Diagnostic log: $STORAGE_LOG" >&2
   exit 1
 fi
 
 # Clean up backups older than RETENTION_DAYS
+find "$BACKUP_DIR" -maxdepth 1 -name "riwaq_*.dump.complete" -mtime +"$RETENTION_DAYS" -delete 2>/dev/null || true
 find "$BACKUP_DIR" -maxdepth 1 -name "riwaq_*.dump" -mtime +"$RETENTION_DAYS" -delete 2>/dev/null || true
 find "$BACKUP_DIR" -maxdepth 1 -name "storage_*" -type d -mtime +"$RETENTION_DAYS" -exec rm -rf {} + 2>/dev/null || true
 # Legacy .sql.gz backups produced by older versions of this script.

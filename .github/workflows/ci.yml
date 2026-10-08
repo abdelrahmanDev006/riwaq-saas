@@ -59,9 +59,16 @@ jobs:
       - name: Build (Frontend)
         run: npm run build:frontend
 
-      - name: Dependency audit (informational)
+      - name: Operational shell regressions
+        run: |
+          bash scripts/__tests__/operations-security-test.sh
+          bash scripts/__tests__/backup-compose-smoke-test.sh
+          bash scripts/__tests__/dr-isolation-test.sh
+          bash scripts/__tests__/release-verification-test.sh
+
+      - name: Dependency audit (high/critical runtime gate)
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
+
 
   test:
     name: Backend Tests
@@ -101,6 +108,14 @@ jobs:
         run: npm run migrate:deploy -w @riwaq/database
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_test?schema=public
+
+      - name: Verify pending migrations with exact release Prisma (read-only)
+        run: bash scripts/__tests__/prisma-pending-test.sh
+
+      - name: Verify local encrypted backup roundtrip (no remote upload)
+        run: bash scripts/__tests__/offsite-local-test.sh
+        env:
+          PGPASSWORD: postgres
 
       - name: Run tests
         run: npm run test:backend

@@ -1,4 +1,8 @@
 FROM node:22-alpine
+ARG RIWAQ_BUILD_COMMIT=unknown
+ARG RIWAQ_BUILD_ID=unknown
+LABEL org.opencontainers.image.revision=$RIWAQ_BUILD_COMMIT
+LABEL org.opencontainers.image.version=$RIWAQ_BUILD_ID
 WORKDIR /app
 COPY package*.json ./
 COPY packages/database/package*.json ./packages/database/

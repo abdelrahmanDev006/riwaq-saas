@@ -8,7 +8,7 @@ mkdir -p "$test_dir/bin" "$test_dir/app" "$test_dir/backups"
 cat > "$test_dir/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  ps)
+  compose)
     echo compose-backend-id
     ;;
   pause)

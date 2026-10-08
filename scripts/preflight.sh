@@ -11,6 +11,7 @@
 # Exit code 0 = safe to deploy. Non-zero = at least one blocking problem.
 # ============================================================================
 set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/compose-container.sh"
 
 PASS=0
 FAIL=0
@@ -29,8 +30,11 @@ echo ""
 echo "[1/8] Runtime & required environment"
 
 if command -v node >/dev/null 2>&1; then
-  NODE_MAJOR=$(node -p "process.versions.node.split('.')[0]" 2>/dev/null || echo 0)
-  if [ "$NODE_MAJOR" -ge 20 ]; then ok "Node.js $(node -v)"; else bad "Node.js 20+ required (found $(node -v 2>/dev/null))"; fi
+  if node -e 'const [major,minor]=process.versions.node.split(".").map(Number); process.exit((major===20&&minor>=19)||(major===22&&minor>=12)||(major===23&&minor>=2)||major>23 ? 0 : 1)' 2>/dev/null; then
+    ok "Node.js $(node -v)"
+  else
+    bad "Node.js supported by Sentry v11 required (20.19+, 22.12+, or 23.2+; found $(node -v 2>/dev/null))"
+  fi
 else
   bad "Node.js is not installed"
 fi
@@ -96,12 +100,27 @@ echo ""
 echo "[3/8] Database & migrations"
 
 DB_OK=0
-if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^riwaq-postgres$'; then
-  if docker exec riwaq-postgres pg_isready -U "${POSTGRES_USER:-riwaq_admin}" -d "${POSTGRES_DB:-riwaq}" >/dev/null 2>&1; then
+POSTGRES_CONTAINER_ID=$(compose_container postgres-db)
+POSTGRES_LOOKUP_STATUS=$?
+BACKEND_CONTAINER_ID=$(compose_container riwaq-backend)
+BACKEND_LOOKUP_STATUS=$?
+if [ "$POSTGRES_LOOKUP_STATUS" -eq 2 ] || [ "$BACKEND_LOOKUP_STATUS" -eq 2 ]; then
+  bad "Compose container lookup failed; fix the deployment project before checking migrations"
+fi
+if [ -n "$POSTGRES_CONTAINER_ID" ]; then
+  if docker exec "$POSTGRES_CONTAINER_ID" pg_isready -U "${POSTGRES_USER:-riwaq_admin}" -d "${POSTGRES_DB:-riwaq}" >/dev/null 2>&1; then
     ok "PostgreSQL container is accepting connections"
     DB_OK=1
   else
     bad "PostgreSQL container is not accepting connections"
+  fi
+elif [ -n "$BACKEND_CONTAINER_ID" ]; then
+  # External/private databases may be reachable only from the backend network.
+  if docker exec "$BACKEND_CONTAINER_ID" node -e 'const {PrismaClient}=require("@prisma/client"); const client=new PrismaClient(); client.$queryRaw`SELECT 1`.then(()=>client.$disconnect()).catch(error=>{console.error(error.message);process.exit(1)})' >/dev/null 2>&1; then
+    ok "Database is reachable from the backend container"
+    DB_OK=1
+  else
+    bad "Database is not reachable from the backend container"
   fi
 elif command -v psql >/dev/null 2>&1 && [ -n "${DATABASE_URL:-}" ]; then
   # psql does not understand Prisma's ?schema= query parameter.
@@ -119,13 +138,18 @@ fi
 if [ "$DB_OK" = "1" ]; then
   if [ "${PREFLIGHT_SKIP_MIGRATIONS:-false}" = "true" ]; then
     warn "Migration check skipped (PREFLIGHT_SKIP_MIGRATIONS=true — the container entrypoint applies them on boot)"
-  elif command -v npx >/dev/null 2>&1 && [ -d packages/database ]; then
-    MIGRATE_OUTPUT=$(cd packages/database && DATABASE_URL="${DATABASE_URL:-}" npx prisma migrate status 2>&1)
-    if echo "$MIGRATE_OUTPUT" | grep -qi "up to date"; then
-      ok "All Prisma migrations are applied"
+  else
+    if [ -n "$BACKEND_CONTAINER_ID" ]; then
+      MIGRATE_OUTPUT=$(docker exec "$BACKEND_CONTAINER_ID" node /app/scripts/prisma-status.cjs 2>&1)
     else
-      bad "Pending or failed migrations — run: npm run migrate:deploy -w @riwaq/database"
-      echo "$MIGRATE_OUTPUT" | tail -5 | sed 's/^/         /'
+      MIGRATE_OUTPUT=$(node "$(dirname "${BASH_SOURCE[0]}")/prisma-status.cjs" 2>&1)
+    fi
+    MIGRATE_STATUS=$?
+    if [ "$MIGRATE_STATUS" -eq 0 ]; then
+      ok "All Prisma migrations are applied (exact release CLI)"
+    else
+      bad "Migration status failed (exit $MIGRATE_STATUS) — inspect diagnostic; apply pending migrations with npm run migrate:deploy -w @riwaq/database"
+      printf '%s\n' "$MIGRATE_OUTPUT" | sed 's/^/         /'
     fi
   fi
 else
@@ -140,14 +164,14 @@ if command -v redis-cli >/dev/null 2>&1 && [ -n "${REDIS_URL:-}" ]; then
   if [ "$(redis-cli -u "$REDIS_URL" ping 2>/dev/null)" = "PONG" ]; then
     ok "Redis responded to PING"
   else
-    bad "Redis did not respond to PING ($REDIS_URL)"
+    bad "Redis did not respond to PING (configured REDIS_URL)"
   fi
-elif command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^riwaq-redis$'; then
-  REDIS_AUTH_FLAG=""
+elif REDIS_CONTAINER_ID=$(compose_container riwaq-redis); then
+  REDIS_AUTH_FLAG=()
   if [ -n "${REDIS_PASSWORD:-}" ]; then
-    REDIS_AUTH_FLAG="-a ${REDIS_PASSWORD}"
+    REDIS_AUTH_FLAG=(-a "$REDIS_PASSWORD")
   fi
-  if docker exec riwaq-redis redis-cli ${REDIS_AUTH_FLAG} ping 2>/dev/null | grep -q PONG; then
+  if docker exec "$REDIS_CONTAINER_ID" redis-cli "${REDIS_AUTH_FLAG[@]}" ping 2>/dev/null | grep -q PONG; then
     ok "Redis container responded to PING"
   else
     bad "Redis container did not respond"
@@ -302,9 +326,9 @@ if [ -n "$HEALTH_URL" ]; then
   if echo "$HEALTH_BODY" | grep -q '"status":"healthy"'; then
     ok "Health endpoint reports healthy"
   elif echo "$HEALTH_BODY" | grep -q '"status":"degraded"'; then
-    warn "Health endpoint reports degraded (Redis down?)"
+    bad "Health endpoint reports degraded (Redis down?)"
   else
-    warn "Health endpoint unreachable or unhealthy ($HEALTH_URL)"
+    bad "Health endpoint unreachable or unhealthy ($HEALTH_URL)"
   fi
 else
   echo "  [INFO] Set HEALTH_URL=https://api.\$ROOT_DOMAIN/health to include a live health check"

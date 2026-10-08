@@ -2,6 +2,15 @@ import { Resend } from "resend";
 import nodemailer, { type Transporter } from "nodemailer";
 import { prisma } from "@riwaq/database";
 import { logger } from "./logger";
+import { trackBackgroundTask } from "./backgroundTasks";
+
+type TestDelivery = (to: string, subject: string, html: string) => Promise<boolean>;
+let testDelivery: TestDelivery | undefined;
+// Explicit injected boundary for queue tests; test mode never initializes real providers.
+export const setTestEmailDelivery = (delivery?: TestDelivery): void => {
+  if (process.env.NODE_ENV !== "test") throw new Error("Test email delivery is available only in test mode");
+  testDelivery = delivery;
+};
 
 let resend: Resend | null = null;
 let smtpTransport: Transporter | null = null;
@@ -33,6 +42,7 @@ const from = process.env.RESEND_FROM_EMAIL || process.env.SMTP_FROM || "Riwaq <n
 // Attempt delivery through Resend, then SMTP. Returns true only when a provider
 // actually accepted the message.
 const deliver = async (to: string, subject: string, html: string): Promise<boolean> => {
+  if (process.env.NODE_ENV === "test") return testDelivery ? testDelivery(to, subject, html) : true;
   const providerResend = getResend();
   if (providerResend) {
     try {
@@ -77,7 +87,7 @@ export const enqueueEmail = async (to: string, subject: string, html: string): P
   });
 
   // Trigger delivery immediately in background (zero lag!)
-  setImmediate(() => {
+  if (process.env.NODE_ENV !== "test") setImmediate(() => {
     processEmailQueue().catch((err) => {
       logger.error("[EMAIL] Immediate delivery trigger failed:", { error: err instanceof Error ? err.message : String(err) });
     });
@@ -86,7 +96,7 @@ export const enqueueEmail = async (to: string, subject: string, html: string): P
 
 // Fire-and-forget enqueue with a direct-delivery fallback.
 export const notify = (to: string, subject: string, html: string): void => {
-  enqueueEmail(to, subject, html).catch((error) => {
+  trackBackgroundTask(enqueueEmail(to, subject, html)).catch((error) => {
     logger.error("[EMAIL] Failed to enqueue email job, attempting direct delivery:", { error: error instanceof Error ? error.message : String(error) });
     deliver(to, subject, html).catch(() => {});
   });

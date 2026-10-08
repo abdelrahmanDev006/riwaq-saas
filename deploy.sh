@@ -446,6 +446,8 @@ fi
 
 # Build the new images while the old stack keeps serving traffic, then swap
 # containers. Avoids the multi-minute full-site outage of `down` + build.
+export RIWAQ_BUILD_COMMIT="$(git rev-parse HEAD)"
+export RIWAQ_BUILD_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 docker compose build --no-cache
 docker compose up -d --remove-orphans
 
@@ -469,6 +471,8 @@ if ! HEALTH_URL="https://$API_DOMAIN/health" bash scripts/preflight.sh; then
   echo "ERROR: Post-launch health verification failed. Deployment is NOT complete." >&2
   exit 1
 fi
+
+bash scripts/release-verify.sh "$RIWAQ_BUILD_COMMIT" "https://$API_DOMAIN/health"
 
 BOOTSTRAP_ENABLED="${ALLOW_SUPER_ADMIN_BOOTSTRAP:-false}"
 echo "[8/8] Deployment finished. Super-admin bootstrap enabled: $BOOTSTRAP_ENABLED"

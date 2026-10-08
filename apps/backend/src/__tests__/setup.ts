@@ -25,9 +25,12 @@ export const createAgent = (): TestAgent => {
   return agent;
 };
 
+import { drainBackgroundTasks } from "../utils/backgroundTasks";
+
 import { cacheClear } from "../utils/cache";
 
 export const resetDatabase = async (): Promise<void> => {
+  await drainBackgroundTasks();
   cacheClear();
   // TRUNCATE ... CASCADE keeps working when new models are added — no more
   // hand-maintained deletion order that silently misses tables.

@@ -1,4 +1,5 @@
 import { prisma, NotificationType } from "@riwaq/database";
+import { trackBackgroundTask } from "./backgroundTasks";
 
 export interface CreateNotificationParams {
   userId: string;
@@ -9,7 +10,7 @@ export interface CreateNotificationParams {
   link?: string;
 }
 
-export const createNotification = async (params: CreateNotificationParams) => {
+export const createNotification = (params: CreateNotificationParams) => trackBackgroundTask((async () => {
   try {
     return await prisma.notification.create({
       data: {
@@ -25,12 +26,12 @@ export const createNotification = async (params: CreateNotificationParams) => {
     console.error("Failed to create notification:", err);
     return null;
   }
-};
+})());
 
-export const notifyTenantStaff = async (
+export const notifyTenantStaff = (
   tenantId: string,
   params: Omit<CreateNotificationParams, "userId" | "tenantId">
-) => {
+) => trackBackgroundTask((async () => {
   try {
     const staffUsers = await prisma.user.findMany({
       where: {
@@ -57,4 +58,4 @@ export const notifyTenantStaff = async (
   } catch (err) {
     console.error("Failed to notify tenant staff:", err);
   }
-};
+})());

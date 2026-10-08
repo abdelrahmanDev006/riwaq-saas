@@ -17,6 +17,7 @@
 #   bash scripts/restore.sh <path-to.dump> [path-to-storage-dir]
 # ============================================================================
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/compose-container.sh"
 
 STORAGE_ONLY="${STORAGE_ONLY:-false}"
 if [ "${1:-}" = "--storage-only" ]; then
@@ -245,7 +246,8 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 DOCKER_POSTGRES_RUNNING=false
-if [ "$HAS_DOCKER" = true ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^riwaq-postgres$'; then
+POSTGRES_CONTAINER_ID=$(compose_container postgres-db) || { status=$?; [ "$status" -ne 2 ] || exit 1; POSTGRES_CONTAINER_ID=""; }
+if [ -n "$POSTGRES_CONTAINER_ID" ]; then
   DOCKER_POSTGRES_RUNNING=true
 fi
 
@@ -344,9 +346,9 @@ if [ -n "$STORAGE_DIR" ] && [ -d "$STORAGE_DIR" ]; then
 
   # 2. Test via Docker container
   if [ "$minio_ready" = false ] && [ "$HAS_DOCKER" = true ] \
-     && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^riwaq-minio$'; then
+     && MINIO_CONTAINER_ID=$(compose_container minio); then
     if [ -n "$MINIO_PASS_" ]; then
-      MC_NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' riwaq-minio | awk '{print $1}')
+      MC_NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$MINIO_CONTAINER_ID" | awk '{print $1}')
       if docker run --rm --network "$MC_NETWORK" \
           -e MINIO_ROOT_USER="${MINIO_USER_}" \
           -e MINIO_ROOT_PASSWORD="${MINIO_PASS_}" \
@@ -409,10 +411,10 @@ else
 
   safety_dump_created=false
   if [ "$DOCKER_POSTGRES_RUNNING" = true ]; then
-    if docker exec riwaq-postgres pg_dump -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
+    if docker exec "$POSTGRES_CONTAINER_ID" pg_dump -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
       --no-owner --no-acl --format=custom --compress=9 -f /tmp/safety_pre_restore.dump 2>/dev/null; then
-      if docker cp riwaq-postgres:/tmp/safety_pre_restore.dump "$SAFETY_DUMP" 2>/dev/null; then
-        docker exec riwaq-postgres rm -f /tmp/safety_pre_restore.dump 2>/dev/null || true
+      if docker cp "$POSTGRES_CONTAINER_ID":/tmp/safety_pre_restore.dump "$SAFETY_DUMP" 2>/dev/null; then
+        docker exec "$POSTGRES_CONTAINER_ID" rm -f /tmp/safety_pre_restore.dump 2>/dev/null || true
         safety_dump_created=true
       fi
     fi
@@ -460,12 +462,12 @@ EOF
 
   echo "Restoring database (clean + if-exists)..."
   if [ "$DOCKER_POSTGRES_RUNNING" = true ]; then
-    docker cp "$DUMP_FILE" riwaq-postgres:/tmp/riwaq_restore.dump
-    docker exec riwaq-postgres pg_restore \
+    docker cp "$DUMP_FILE" "$POSTGRES_CONTAINER_ID":/tmp/riwaq_restore.dump
+    docker exec "$POSTGRES_CONTAINER_ID" pg_restore \
       -U "$POSTGRES_USER_" -d "$POSTGRES_DB_" \
       --clean --if-exists --no-owner --no-acl \
       /tmp/riwaq_restore.dump
-    docker exec riwaq-postgres rm -f /tmp/riwaq_restore.dump
+    docker exec "$POSTGRES_CONTAINER_ID" rm -f /tmp/riwaq_restore.dump
   else
     export PGPASSWORD="${POSTGRES_PASSWORD:-}"
     pg_restore -h "${POSTGRES_HOST:-127.0.0.1}" -p "${POSTGRES_PORT:-5432}" \
@@ -495,8 +497,8 @@ if [ -n "$STORAGE_DIR" ] && [ -d "$STORAGE_DIR" ]; then
   fi
 
   if [ "$storage_restore_done" = false ] && [ "$HAS_DOCKER" = true ] \
-     && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^riwaq-minio$'; then
-    MC_NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' riwaq-minio | awk '{print $1}')
+     && MINIO_CONTAINER_ID=$(compose_container minio); then
+    MC_NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$MINIO_CONTAINER_ID" | awk '{print $1}')
     if docker run --rm --network "$MC_NETWORK" \
         -v "${STORAGE_DIR}:/backup:ro" \
         -e MINIO_ROOT_USER="${MINIO_USER_}" \

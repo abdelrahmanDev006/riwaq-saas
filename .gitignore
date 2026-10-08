@@ -42,6 +42,11 @@ scripts/*
 !scripts/load-test.mjs
 !scripts/preflight.sh
 !scripts/restore.sh
+!scripts/compose-container.sh
+!scripts/prisma-status.cjs
+!scripts/release-verify.sh
+!scripts/offsite-backup.sh
+!scripts/offsite-verify.sh
 !scripts/__tests__/
 !scripts/__tests__/**
 

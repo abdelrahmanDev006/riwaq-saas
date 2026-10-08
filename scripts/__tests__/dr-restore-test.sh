@@ -7,27 +7,50 @@ set -euo pipefail
 TEST_DIR="/tmp/riwaq-dr-test-$$"
 mkdir -p "$TEST_DIR/backups" "$TEST_DIR/minio_data"
 export BACKUP_DIR="$TEST_DIR/backups"
+export MC_CONFIG_DIR="$TEST_DIR/mc-config"
+mkdir -p "$MC_CONFIG_DIR"
+DATABASE_TOUCHED=false
 
 echo "=== Starting Disaster Recovery Verification Test ==="
 echo "Working directory: $TEST_DIR"
 
 cleanup() {
-  if [ -n "${MINIO_PID:-}" ] && kill -0 "$MINIO_PID" 2>/dev/null; then
-    kill -9 "$MINIO_PID" 2>/dev/null || true
+  local status=$?
+  trap - EXIT
+  if [ -n "${WRITER_PID:-}" ] && kill -0 "$WRITER_PID" 2>/dev/null; then
+    kill "$WRITER_PID" 2>/dev/null || true
+    wait "$WRITER_PID" 2>/dev/null || true
   fi
-  psql -h 127.0.0.1 -p 5432 -U postgres -d riwaq_test -c "DROP TABLE IF EXISTS dr_point_in_time;" >/dev/null 2>&1 || true
-  rm -rf "$TEST_DIR"
-  echo "Cleaned up test environment."
+  if [ -n "${MINIO_PID:-}" ] && kill -0 "$MINIO_PID" 2>/dev/null; then
+    kill "$MINIO_PID" 2>/dev/null || true
+    wait "$MINIO_PID" 2>/dev/null || true
+  fi
+  if [ "$DATABASE_TOUCHED" = true ]; then
+    psql -h 127.0.0.1 -p 5432 -U postgres -d riwaq_test -c "DROP TABLE IF EXISTS dr_point_in_time;" >/dev/null 2>&1 || true
+  fi
+  if [ "$status" -eq 0 ]; then
+    rm -rf "$TEST_DIR"
+    echo "Cleaned up test environment."
+  else
+    echo "DR failed (exit $status); diagnostics retained in $TEST_DIR" >&2
+  fi
+  exit "$status"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # ----------------------------------------------------------------------------
 # Step 1: Start temporary MinIO instance on port 9015 for testing
 # ----------------------------------------------------------------------------
 export MINIO_PORT=9015
+if nc -z 127.0.0.1 "$MINIO_PORT" 2>/dev/null; then
+  echo "ERROR: temporary MinIO port 9015 is already occupied; refusing to use or alter an existing server." >&2
+  exit 1
+fi
 export MINIO_ROOT_USER=minioadmin
 export MINIO_ROOT_PASSWORD=minioadmin
-minio server "$TEST_DIR/minio_data" --address "127.0.0.1:${MINIO_PORT}" >/dev/null 2>&1 &
+minio server "$TEST_DIR/minio_data" --address "127.0.0.1:${MINIO_PORT}" >"$TEST_DIR/minio.log" 2>&1 &
 MINIO_PID=$!
 
 # Wait for MinIO port to accept connections
@@ -38,6 +61,11 @@ for i in {1..30}; do
   sleep 0.2
 done
 
+if ! kill -0 "$MINIO_PID" 2>/dev/null || ! curl -fsS "http://127.0.0.1:$MINIO_PORT/minio/health/ready" >/dev/null; then
+  echo "ERROR: temporary MinIO failed to start; see $TEST_DIR/minio.log" >&2
+  exit 1
+fi
+
 mc alias set riwaq_test_alias "http://127.0.0.1:${MINIO_PORT}" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
 mc mb "riwaq_test_alias/riwaq-storage-bucket" >/dev/null
 
@@ -45,6 +73,7 @@ mc mb "riwaq_test_alias/riwaq-storage-bucket" >/dev/null
 # Step 2: Create State T1 (Database row + MinIO files)
 # ----------------------------------------------------------------------------
 T1="20260101_100000"
+DATABASE_TOUCHED=true
 psql -h 127.0.0.1 -p 5432 -U postgres -d riwaq_test -c "
   DROP TABLE IF EXISTS dr_point_in_time;
   CREATE TABLE dr_point_in_time (id serial primary key, marker text);
@@ -205,7 +234,7 @@ MOCK_DOCKER_DIR="$TEST_DIR/mock_docker_fail"
 mkdir -p "$MOCK_DOCKER_DIR"
 cat << 'EOF' > "$MOCK_DOCKER_DIR/docker"
 #!/usr/bin/env bash
-if [ "$1" = "ps" ]; then
+if [ "$1" = "compose" ] && [[ "$*" == *"riwaq-backend"* ]]; then
   echo "mock-backend-container-id"
 elif [ "$1" = "pause" ]; then
   echo "Error response from daemon: cannot pause container riwaq-backend: permission denied" >&2
@@ -289,13 +318,23 @@ bash "$WRITER_DIR/writer.sh" &
 WRITER_PID=$!
 
 sleep 0.1
-# Run backup with ALLOW_UNFROZEN_WRITES=true
+# Run backup with ALLOW_UNFROZEN_WRITES=true. A changing bucket may be refused
+# by mirror verification; unrelated failures must still fail the drill.
+set +e
 BACKUP_T8_DIR="$TEST_DIR/backups_test8"
 MINIO_HOST=127.0.0.1 MINIO_PORT="$MINIO_PORT" MINIO_ROOT_USER="$MINIO_ROOT_USER" MINIO_ROOT_PASSWORD="$MINIO_ROOT_PASSWORD" \
 POSTGRES_USER=postgres POSTGRES_DB=riwaq_test \
-ALLOW_UNFROZEN_WRITES=true FREEZE_WRITES=false BACKUP_DIR="$BACKUP_T8_DIR" bash backup.sh >"$TEST_DIR/backup_t8.log" 2>&1
+APP_DIR="$TEST_DIR" ALLOW_UNFROZEN_WRITES=true FREEZE_WRITES=false BACKUP_DIR="$BACKUP_T8_DIR" bash backup.sh >"$TEST_DIR/backup_t8.log" 2>&1
 
-wait $WRITER_PID 2>/dev/null || true
+STATUS_TEST8=$?
+set -e
+wait "$WRITER_PID"
+unset WRITER_PID
+if [ "$STATUS_TEST8" -ne 0 ] && ! grep -q "MinIO mirror verification failed" "$TEST_DIR/backup_t8.log"; then
+  echo "FAIL: unfrozen backup failed for an unrelated reason (exit $STATUS_TEST8)" >&2
+  cat "$TEST_DIR/backup_t8.log" >&2
+  exit 1
+fi
 
 # Verify warning was logged in unfrozen backup
 if grep -q "Point-in-time consistency between PostgreSQL and MinIO is NOT guaranteed" "$TEST_DIR/backup_t8.log"; then
