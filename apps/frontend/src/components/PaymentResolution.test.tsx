@@ -76,3 +76,33 @@ test("reviewing the last receipt on page two returns to remaining receipts", asy
     });
   }, (async () => { reviewed = true; return { data: {} }; }) as typeof api.post);
 });
+for (const [kind, actionLabel] of [["approve", "تأكيد واعتماد"], ["reject", "رفض"]] as const) {
+  test(`receipt preview announces ${kind} failure inside the open dialog and supports retry`, async () => {
+    let receipts = [{ id: "r", amount: 100, createdAt: "2026-10-01", student: { firstName: "أحمد", lastName: "طالب" }, receiptImageUrl: "http://localhost/receipt.png" }];
+    let attempts = 0;
+    await network((async (url: string) => ({ data: url === "/auth/me" ? { user: { role: "TENANT_ADMIN" } } : { receipts } })) as typeof api.get, async () => {
+      const { default: PendingReceiptReview } = await import("./PendingReceiptReview");
+      await withRenderedDom(() => <PendingReceiptReview />, async window => {
+        const preview = Array.from(window.document.querySelectorAll("button")).find(button => button.textContent?.includes("معاينة صورة الإيصال"))!;
+        await act(async () => preview.click());
+        const dialog = window.document.querySelector('[role="dialog"]')!;
+        const action = Array.from(dialog.querySelectorAll("button")).find(button => button.textContent === actionLabel)!;
+        await act(async () => action.click());
+        assert.ok(window.document.querySelector('[role="dialog"]'), "failure must keep the preview open");
+        const alert = dialog.querySelector('[role="alert"]');
+        assert.ok(alert, "API failure must be announced inside the visible modal");
+        assert.match(alert.textContent!, /تعذرت مراجعة الإيصال من الخادم/);
+        assert.ok(dialog.querySelector('img[alt="صورة إيصال الدفع"]'), "receipt stays visible for review");
+        assert.equal(action.disabled, false, "failed action permits retry");
+        await act(async () => action.click());
+        assert.ok(!window.document.querySelector('[role="dialog"]'), "successful retry closes preview");
+        assert.ok(window.document.querySelector('[role="status"]'));
+      });
+    }, (async (url: string) => {
+      assert.equal(url, `/payments/r/${kind}`);
+      if (++attempts === 1) throw { response: { data: { error: "تعذرت مراجعة الإيصال من الخادم" } } };
+      receipts = [];
+      return { data: {} };
+    }) as typeof api.post);
+  });
+}

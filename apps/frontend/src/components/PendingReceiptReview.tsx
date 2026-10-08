@@ -103,7 +103,7 @@ export default function PendingReceiptReview({ onResolved, onCountChange }: { on
   const formatRelativeTime = (iso: string) => new Date(iso).toLocaleDateString("ar-EG");
   const close = useCallback(() => { if (!processingRef.current) setSelectedReceipt(null); }, []);
   return <div className="space-y-4">
-    {error && <Alert variant="error">{error}</Alert>}
+    {error && !selectedReceipt && <Alert variant="error">{error}</Alert>}
     {notice && <Alert variant="success" role="status">{notice}</Alert>}
     {loading && <p role="status">جاري تحميل الإيصالات...</p>}
     {allowed && <Button variant="outline" onClick={load} disabled={loading || processingId !== null}>تحديث الإيصالات</Button>}
@@ -285,6 +285,7 @@ export default function PendingReceiptReview({ onResolved, onCountChange }: { on
     </>}
     <Modal open={!!selectedReceipt} onClose={close} title="معاينة إيصال الدفع" size="lg">
       {selectedReceipt && <div className="space-y-4">
+        {error && <Alert variant="error">{error}</Alert>}
         <p>{(selectedReceipt.student || selectedReceipt.user)?.firstName} {(selectedReceipt.student || selectedReceipt.user)?.lastName} — {selectedReceipt.lesson?.title || selectedReceipt.course?.title}</p>
         <p>{selectedReceipt.amount} ج.م</p>
         <img src={resolveStorageUrl(selectedReceipt.receiptImageUrl || selectedReceipt.receiptUrl || "") || undefined} alt="صورة إيصال الدفع" className="max-h-[60vh] w-full object-contain" />
