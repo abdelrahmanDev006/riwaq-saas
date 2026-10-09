@@ -165,6 +165,12 @@ model User {
   role         UserRole       @default(STUDENT)
   // Incremented by the DB on role/tenant changes, invalidating old sessions.
   sessionVersion Int          @default(0)
+  platformAdminRole String?
+  adminPasskeysEnabled Boolean @default(false)
+  adminPasskeys AdminPasskey[]
+  adminChallenges AdminWebAuthnChallenge[]
+  adminRecoveryCodes AdminRecoveryCode[]
+  adminApprovals AdminStepUpApproval[]
   permissions  String[]       @default([])
   isSuspended  Boolean        @default(false)
   deletedAt    DateTime?
@@ -203,6 +209,7 @@ model User {
   enrollments  Enrollment[]
   payments     PaymentReceipt[]
   reviews      CourseReview[]
+  adminInvitations AdminInvitation[]
   refreshTokens RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   lessonComments LessonComment[]
@@ -932,4 +939,63 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@index([createdAt])
+}
+model AdminPasskey {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey Bytes
+  counter BigInt
+  transports String[] @default([])
+  name String @default("Passkey")
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+  @@index([userId])
+}
+model AdminWebAuthnChallenge {
+  id String @id @default(uuid())
+  challenge String
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose String
+  sessionVersion Int
+  method String?
+  path String?
+  expiresAt DateTime
+  consumedAt DateTime?
+  @@index([userId])
+  @@index([expiresAt])
+}
+model AdminRecoveryCode {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash String @unique
+  consumedAt DateTime?
+  @@index([userId])
+}
+model AdminStepUpApproval {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionVersion Int
+  method String
+  path String
+  expiresAt DateTime
+  consumedAt DateTime?
+  @@index([userId])
+}
+
+model AdminInvitation {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+  role String
+  sessionVersion Int
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  createdById String
+  @@index([userId])
 }

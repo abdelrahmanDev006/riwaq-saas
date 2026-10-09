@@ -30,7 +30,7 @@ export default function AdminInvitation() {
       return;
     }
     api
-      .get(`/admin/invitations/${encodeURIComponent(value)}`)
+      .post("/admin/invitations/preview", {token:value})
       .then(({ data }) => {
         if (active) setInvitation(data);
       })
@@ -47,12 +47,12 @@ export default function AdminInvitation() {
     setBusy(true);
     setError("");
     try {
-      const base = `/admin/invitations/${encodeURIComponent(token)}`;
+      const base = "/admin/invitations";
       const result = await registerAdminPasskey(
         `${base}/options`,
         `${base}/accept`,
-        {},
-        { password },
+        { token },
+        { password, token },
       );
       setPassword("");
       setCodes(result.recoveryCodes);

@@ -74,14 +74,15 @@ test("recovery starts on submit, displays codes only in memory and clears after 
   }
 });
 test("invitation token is read from fragment and invalid invitations cannot register", async () => {
-  const get = api.get,
+  const post = api.post,
     register = browserCeremonies.register;
   let requested = "";
   let ceremonies = 0;
-  api.get = (async (path: string) => {
+  api.post = (async (path: string, body: {token:string}) => {
     requested = path;
+    assert.equal(body.token,"private-token");
     throw { response: { data: { error: "الدعوة منتهية" } } };
-  }) as typeof api.get;
+  }) as typeof api.post;
   browserCeremonies.register = (async () => {
     ceremonies++;
     return {
@@ -96,7 +97,7 @@ test("invitation token is read from fragment and invalid invitations cannot regi
     await withRenderedDom(
       () => <AdminInvitation />,
       async (w) => {
-        assert.equal(requested, "/admin/invitations/private-token");
+        assert.equal(requested, "/admin/invitations/preview");
         assert.equal(w.location.hash, "");
         assert.equal(ceremonies, 0);
         assert.match(
@@ -108,7 +109,7 @@ test("invitation token is read from fragment and invalid invitations cannot regi
       "http://localhost/admin-invite#private-token",
     );
   } finally {
-    api.get = get;
+    api.post = post;
     browserCeremonies.register = register;
   }
 });
@@ -195,7 +196,7 @@ test("invitation accepts a key after submit, saves recovery codes before offerin
     data: { email: "member@example.com" },
   })) as typeof api.get;
   api.post = (async (path: string) => ({
-    data: path.endsWith("/options")
+    data: path.endsWith("/preview") ? {email:"member@example.com"} : path.endsWith("/options")
       ? { challengeId: "c", options: {} }
       : { message: "activated", recoveryCodes: ["INVITE-CODE"] },
   })) as typeof api.post;
@@ -318,4 +319,15 @@ test('password change submits both passwords and exits the invalidated session',
  await act(async()=>w.document.querySelector('input[name="currentPassword"]')!.closest('form')!.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})));
  assert.equal(reads,2);assert.ok(w.document.querySelector('a[href="/admin"]'));
  });}finally{api.get=get;api.post=post;}
+});
+test('recovery code rotation shows codes before sign-in and never reloads a revoked session',async()=>{
+ const oldGet=api.get,oldPost=api.post;let gets=0;
+ api.get=(async path=>{gets++;return {data:path.endsWith('/sessions')?{sessions:[]}:{enabled:true,passkeys:[{id:'key',name:'Device',createdAt:'2026-10-09'}],recoveryCodesRemaining:9}};}) as typeof api.get;
+ api.post=(async()=>({data:{recoveryCodes:['REPLACEMENT-ONCE'],requiresLogin:true}})) as typeof api.post;
+ try{await withRenderedDom(()=><AdminSecurityPanel/>,async w=>{
+  const before=gets;await act(async()=>Array.from(w.document.querySelectorAll('button')).find(b=>b.textContent?.includes('إنشاء رموز جديدة'))!.click());
+  assert.equal(gets,before,'no authenticated request after revocation');assert.match(w.document.body.textContent!,/REPLACEMENT-ONCE/);
+  await act(async()=>Array.from(w.document.querySelectorAll('button')).find(b=>b.textContent?.includes('لقد حفظتها'))!.click());
+  assert.match(w.document.body.textContent!,/تسجيل الدخول بمفتاح المرور/);assert.doesNotMatch(w.document.body.textContent!,/REPLACEMENT-ONCE/);
+ });}finally{api.get=oldGet;api.post=oldPost;}
 });

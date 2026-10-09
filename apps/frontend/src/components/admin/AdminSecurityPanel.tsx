@@ -201,11 +201,13 @@ export default function AdminSecurityPanel() {
                       "/admin/security/recovery-codes",
                     );
                     setCodes(data.recoveryCodes);
-                    await load();
+                    setRequiresLogin(Boolean(data.requiresLogin));
+                    if (data.requiresLogin) clearLocalSession(true);
+                    else await load();
                   })
                 }
               >
-                إنشاء رموز جديدة وإلغاء القديمة
+                إنشاء رموز جديدة وإلغاء القديمة والجلسات
               </button>
             </section>
           )}

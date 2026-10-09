@@ -15,7 +15,7 @@ export const errorHandler = (err: AppError, req: Request, res: Response, _next: 
   const errorContext = {
     status,
     method: req.method,
-    path: req.path,
+    path: req.path.replace(/(\/api\/v1\/admin\/invitations\/)[^/?]+/gi, "$1[REDACTED]"),
     requestId: req.requestId || null,
     errorName: err.name || null,
     tenantId: req.tenant?.id || null,

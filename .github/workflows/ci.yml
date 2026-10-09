@@ -176,3 +176,17 @@ jobs:
         env:
           E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_e2e?schema=public
           REDIS_URL: redis://localhost:6379
+
+      - name: Create isolated administrator HTTPS database
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c 'CREATE DATABASE riwaq_admin_https'
+
+      - name: Apply migrations to administrator HTTPS database
+        run: npm run migrate:deploy -w @riwaq/database
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_admin_https?schema=public
+
+      - name: Verify passkeys and team permissions over HTTPS with trusted test certificate
+        run: npm run test:admin:https
+        env:
+          ADMIN_E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/riwaq_admin_https?schema=public
+          ADMIN_E2E_REDIS_URL: redis://localhost:6379/3

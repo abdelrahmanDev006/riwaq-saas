@@ -84,3 +84,5 @@ backups/
 # Local remote server backups
 backups_remote/
 
+
+!scripts/admin-passkeys-https.mts

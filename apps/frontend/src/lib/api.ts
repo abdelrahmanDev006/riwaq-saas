@@ -311,7 +311,7 @@ api.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _adminApprovalRetry?: boolean };
 
     // Express 5 axios type quirk: interceptor config may be undefined on canceled requests
     if (!originalRequest?.url) {
@@ -341,9 +341,18 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const url = originalRequest.url ?? '';
 
+    if (status === 428 && (error.response?.data as { code?: string } | undefined)?.code === 'ADMIN_STEP_UP_REQUIRED' &&
+        /^\/admin\/[A-Za-z0-9/_-]+$/.test(url) && !url.includes('/step-up/') && !originalRequest._adminApprovalRetry) {
+      originalRequest._adminApprovalRetry = true;
+      const { approveAdminAction } = await import('./adminPasskeys');
+      const token = await approveAdminAction((originalRequest.method || 'POST').toUpperCase(), `/api/v1${url}`);
+      originalRequest.headers['x-admin-approval'] = token;
+      return api(originalRequest);
+    }
+
     // PIN/OTP challenge rejection must remain in the form, without refreshing
     // or replaying a one-time authentication operation.
-    const isLoginChallenge = /\/(?:admin\/verify-pin|auth\/2fa\/(?:verify|resend))(?:[?#]|$)/.test(url);
+    const isLoginChallenge = /\/(?:admin\/(?:verify-pin|invitations\/(?:preview|options|accept)|passkeys\/(?:login|recovery)\/(?:options|verify))|auth\/2fa\/(?:verify|resend))(?:[?#]|$)/.test(url);
 
     // Only refresh authenticated requests, never login/challenge/logout requests.
     if (status === 401 && !originalRequest._retry && !isLoginChallenge && !url.includes('/refresh') && !url.includes('/login') && !url.includes('/logout')) {
