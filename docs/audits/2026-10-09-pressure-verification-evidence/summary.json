@@ -1,0 +1,162 @@
+{
+  "release": "1dd5f5113a2c6612dabf7369f2c495de876805e0",
+  "outcome": "failed",
+  "totalRequests": 12993,
+  "unexpectedFailedRequests": 2972,
+  "timeoutSeconds": 5,
+  "stages": [
+    {
+      "stage": "smoke",
+      "outcome": "passed",
+      "requests": 44,
+      "failedRequests": 0,
+      "p95Seconds": 0.692,
+      "elapsedSeconds": 52.830173841000004,
+      "generatorLagMs": null
+    },
+    {
+      "stage": "step_25",
+      "outcome": "passed",
+      "requests": 656,
+      "failedRequests": 0,
+      "p95Seconds": 0.897,
+      "elapsedSeconds": 30.999240095000008,
+      "generatorLagMs": {
+        "count": 305,
+        "p50": 0.5993530000050669,
+        "p95": 3.2163040000014007,
+        "p99": 9.179738000006182,
+        "max": 150.5249709999989
+      }
+    },
+    {
+      "stage": "step_50",
+      "outcome": "passed",
+      "requests": 1088,
+      "failedRequests": 0,
+      "p95Seconds": 1.245,
+      "elapsedSeconds": 31.060082767,
+      "generatorLagMs": {
+        "count": 307,
+        "p50": 0.4856779999972787,
+        "p95": 2.9950110000063432,
+        "p99": 12.992299000005005,
+        "max": 114.89116600000125
+      }
+    },
+    {
+      "stage": "step_100",
+      "outcome": "passed",
+      "requests": 1323,
+      "failedRequests": 0,
+      "p95Seconds": 2.587,
+      "elapsedSeconds": 31.707759734000007,
+      "generatorLagMs": {
+        "count": 309,
+        "p50": 0.5659250000026077,
+        "p95": 3.1705030000011902,
+        "p99": 22.42099600000074,
+        "max": 394.5153169999976
+      }
+    },
+    {
+      "stage": "step_200",
+      "outcome": "failed",
+      "requests": 1501,
+      "failedRequests": 636,
+      "p95Seconds": 5.019,
+      "elapsedSeconds": 33.78734168700001,
+      "generatorLagMs": {
+        "count": 319,
+        "p50": 0.5387690000061411,
+        "p95": 11.547795999998925,
+        "p99": 92.85078300000168,
+        "max": 614.5752800000191
+      }
+    },
+    {
+      "stage": "step_400",
+      "outcome": "failed",
+      "requests": 2436,
+      "failedRequests": 1786,
+      "p95Seconds": 5.123,
+      "elapsedSeconds": 35.87376200200001,
+      "generatorLagMs": {
+        "count": 288,
+        "p50": 0.6270910000021104,
+        "p95": 113.08421499998076,
+        "p99": 433.6242670000065,
+        "max": 1582.3440109999792
+      }
+    },
+    {
+      "stage": "soak_50",
+      "outcome": "failed",
+      "requests": 3834,
+      "failedRequests": 150,
+      "p95Seconds": 3.538,
+      "elapsedSeconds": 121.119581606,
+      "generatorLagMs": {
+        "count": 1186,
+        "p50": 0.4969919999712147,
+        "p95": 5.121729999984382,
+        "p99": 37.024096999986796,
+        "max": 321.60840900000767
+      }
+    },
+    {
+      "stage": "spike_400",
+      "outcome": "failed",
+      "requests": 1053,
+      "failedRequests": 400,
+      "p95Seconds": 5.028,
+      "elapsedSeconds": 17.29212097400002,
+      "generatorLagMs": {
+        "count": 126,
+        "p50": 0.6774250000016764,
+        "p95": 61.69134200003464,
+        "p99": 769.4545990000479,
+        "max": 2180.4477319999714
+      }
+    },
+    {
+      "stage": "recovery_25",
+      "outcome": "passed",
+      "requests": 703,
+      "failedRequests": 0,
+      "p95Seconds": 0.277,
+      "elapsedSeconds": 31.056471489999968,
+      "generatorLagMs": {
+        "count": 307,
+        "p50": 0.5310600000084378,
+        "p95": 2.938323999987915,
+        "p99": 8.892385999963153,
+        "max": 50.14504700002726
+      }
+    },
+    {
+      "stage": "storage_50",
+      "outcome": "passed",
+      "requests": 315,
+      "failedRequests": 0,
+      "p95Seconds": 1.499,
+      "elapsedSeconds": 11.173377003999951,
+      "generatorLagMs": {
+        "count": 67,
+        "p50": 2.617807000002358,
+        "p95": 294.6300239999546,
+        "p99": 674.8599340000073,
+        "max": 674.8599340000073
+      }
+    },
+    {
+      "stage": "login_security",
+      "outcome": "passed",
+      "requests": 40,
+      "failedRequests": 0,
+      "p95Seconds": 0.021,
+      "elapsedSeconds": 40.49331658400001,
+      "generatorLagMs": null
+    }
+  ]
+}

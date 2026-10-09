@@ -1,0 +1,69 @@
+[
+  {
+    "service": "riwaq-backend",
+    "running": true,
+    "oom": false,
+    "restarts": 0,
+    "image": "sha256:c38f82cecffd7e6571de52fb8bbd2008be25a2c183f5e8e73fb87e01c33948ce",
+    "revision": "1dd5f5113a2c6612dabf7369f2c495de876805e0",
+    "network": [
+      "riwaq-pressure-20261009_default"
+    ]
+  },
+  {
+    "service": "riwaq-frontend",
+    "running": true,
+    "oom": false,
+    "restarts": 0,
+    "image": "sha256:8b817b43b89b0fb8e5d416edfaf7fe7f3e469454c1886a115ecd9f5b3312557e",
+    "revision": "1dd5f5113a2c6612dabf7369f2c495de876805e0",
+    "network": [
+      "riwaq-pressure-20261009_default"
+    ]
+  },
+  {
+    "service": "riwaq-postgres",
+    "running": true,
+    "oom": false,
+    "restarts": 0,
+    "image": "sha256:3d0f7584ed7d04e27fa050d6683a74746608faf21f202be78460d679cc56461f",
+    "revision": null,
+    "network": [
+      "riwaq-pressure-20261009_default"
+    ]
+  },
+  {
+    "service": "riwaq-redis",
+    "running": true,
+    "oom": false,
+    "restarts": 0,
+    "image": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+    "revision": null,
+    "network": [
+      "riwaq-pressure-20261009_default"
+    ]
+  },
+  {
+    "service": "minio",
+    "running": true,
+    "oom": false,
+    "restarts": 0,
+    "image": "sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e",
+    "revision": null,
+    "network": [
+      "riwaq-pressure-20261009_default"
+    ]
+  },
+  {
+    "service": "verify-proxy",
+    "running": true,
+    "oom": false,
+    "restarts": 0,
+    "image": "sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2",
+    "revision": null,
+    "network": [
+      "riwaq-pressure-20261009_default",
+      "riwaq-pressure-20261009_gateway"
+    ]
+  }
+]
