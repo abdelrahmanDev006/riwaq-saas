@@ -60,4 +60,7 @@ try {
  check((await member.get('/api/v1/admin/finance/summary')).status===403,'support cannot read finance');
  check((await post(fresh,'/api/v1/admin/invitations/preview',{token})).status===404,'invitation is single-use');
  console.log(`ADMIN HTTPS JOURNEY: ${checks} passed`);
-} finally {await new Promise<void>(r=>server.close(()=>r()));await prisma.$disconnect();const {getRedisClient}=await import('../apps/backend/src/config/redis');await getRedisClient()?.quit();}
+} finally {server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));await prisma.$disconnect();const {getRedisClient}=await import('../apps/backend/src/config/redis');await getRedisClient()?.quit();}
+
+// Redis rate-limit stores can retain their own timers; failures above still exit nonzero.
+process.exit(0);
