@@ -1,0 +1,1 @@
+PASS: backup resolves the Compose backend and aborts if pause fails

@@ -1,0 +1,17 @@
+PASS: healthy scoped container ignores incompatible host CLI
+PASS: never invoke npx
+PASS: pending migrations fail with named diagnostic
+PASS: pending migrations nonzero
+PASS: original diagnostic retained in full
+PASS: missing exact local Prisma blocks deployment
+PASS: missing exact Prisma has actionable diagnostic
+PASS: multiple backend containers refused
+PASS: resume failure returns nonzero
+PASS: resume failure visible
+PASS: mirror failure returns nonzero
+PASS: failed storage mirror retains diagnostic file
+PASS: diff failure returns nonzero
+PASS: changing storage produces explicit consistency refusal
+PASS: failed snapshots lack completion record
+PASS: concurrent backup refuses locked snapshot directory
+PASS: concurrent backup has actionable diagnostic

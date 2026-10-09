@@ -1,0 +1,152 @@
+[
+  {
+    "id": "B01",
+    "scenario": "رفض دخول المدرس بكلمة مرور خاطئة",
+    "status": "PASS",
+    "evidence": "Browser rendered Arabic incorrect email/password message; local API401"
+  },
+  {
+    "id": "B02",
+    "scenario": "دخول المدرس الصحيح وتحويله لأكاديميته",
+    "status": "PASS",
+    "evidence": "root login→qa-active.localhost dashboard; QA Teacher, course1/student1 displayed"
+  },
+  {
+    "id": "B03",
+    "scenario": "قائمة الدورات وبياناتها",
+    "status": "PASS",
+    "evidence": "one published QA Test Course priced100, module1 lesson1"
+  },
+  {
+    "id": "B04",
+    "scenario": "منع إنشاء دورة بدون عنوان",
+    "status": "PASS",
+    "evidence": "Create button disabled before title entry"
+  },
+  {
+    "id": "B05",
+    "scenario": "إنشاء دورة من المتصفح",
+    "status": "PASS",
+    "evidence": "saved synthetic title/description/price25; sidebar course count2; detail render pending"
+  },
+  {
+    "id": "B06",
+    "scenario": "حفظ SEO وبقاء القيم بعد تحميل تبويب جديد",
+    "status": "PASS",
+    "evidence": "Saved toast; new tab retained20char title/52char description"
+  },
+  {
+    "id": "B07",
+    "scenario": "إنشاء وحدة ودرس داخل الدورة",
+    "status": "PASS",
+    "evidence": "module1,lesson1 shown; default module title persisted; renaming needs Save"
+  },
+  {
+    "id": "B08",
+    "scenario": "رفع الفيديو عبر مسار التطوير المحلي",
+    "status": "FAIL",
+    "evidence": "Browser alert CSRF token missing or invalid; API local-direct PUT missing header confirmed; actualMinIO path tested separately"
+  },
+  {
+    "id": "B09",
+    "scenario": "رفع الملف عبر المتصفح إلى MinIO",
+    "status": "NOT_TESTED",
+    "evidence": "filechooser/browser control timeout; HTTP real storage23PASS does not prove browser upload"
+  },
+  {
+    "id": "B10",
+    "scenario": "تسجيل الخروج عبر المتصفح",
+    "status": "PASS",
+    "evidence": "Visible mobile hamburger opened; logout redirected to tenant login; earlier no-change was offscreen control"
+  },
+  {
+    "id": "B11",
+    "scenario": "دخول الطالب ورؤية الكورس المشترك فيه",
+    "status": "PASS",
+    "evidence": "student login→QA academy; course says أنت مشترك بالفعل and offers lesson link"
+  },
+  {
+    "id": "B12",
+    "scenario": "تشغيل فيديو فعلي داخل متصفح الطالب",
+    "status": "PASS",
+    "evidence": "5.055sec MP4 played/replayed from0 to5.055; readyState4, errornull, decoded dimensions960x540"
+  },
+  {
+    "id": "B13",
+    "scenario": "عرض نتيجة اختبار محفوظة",
+    "status": "PASS",
+    "evidence": "UI modal shows100%,1/1,successful,recorded attempt"
+  },
+  {
+    "id": "B14",
+    "scenario": "عرض390px بدون امتداد أفقي في الصفحة والدرس",
+    "status": "PASS",
+    "evidence": "Browser viewport390x844; DOMscrollWidth380; simulated viewport, not physical phone"
+  },
+  {
+    "id": "B15",
+    "scenario": "حل اختبار جديد وتسليمه من المتصفح",
+    "status": "PASS",
+    "evidence": "Selectedanswer4; explicit single-attempt confirmation; UI100%,1/1,success"
+  },
+  {
+    "id": "B16",
+    "scenario": "إرسال سؤال في مناقشة الدرس",
+    "status": "PASS",
+    "evidence": "Synthetic question displayed underQA Student; count0→1"
+  },
+  {
+    "id": "B17",
+    "scenario": "عرض الكمبيوتر1280px بدون امتداد أفقي",
+    "status": "PASS",
+    "evidence": "DOM width1280,scrollWidth1280; viewport emulation, not alternatebrowser"
+  },
+  {
+    "id": "B18",
+    "scenario": "رفض PIN خاطئ للمشرف",
+    "status": "PASS",
+    "evidence": "verify-pin401; no admin access granted"
+  },
+  {
+    "id": "B19",
+    "scenario": "بقاء خطوة PIN ورسالة الخطأ بعد رمز خاطئ",
+    "status": "FAIL",
+    "evidence": "verify-pin401→automaticadminrefresh401→page reload→email/password stage empty"
+  },
+  {
+    "id": "B20",
+    "scenario": "دخول المشرف برمز صحيح",
+    "status": "PASS",
+    "evidence": "admin portal two academies/users displayed after synthetic correctPIN"
+  },
+  {
+    "id": "B21",
+    "scenario": "إيقاف وإعادة تفعيل أكاديمية من الواجهة",
+    "status": "PASS",
+    "evidence": "card ACTIVE→SUSPENDED→ACTIVE; counters eventually1active/1suspended, thenreactivated; protectedAPI403 while suspended"
+  },
+  {
+    "id": "B22",
+    "scenario": "صفحة المالية للمشرف وتمييز مصدر الإيرادات",
+    "status": "PASS",
+    "evidence": "platform subscriptions0 vs academy sales0 shown separately; pending0; no-record filters; CSV disabled for emptydata"
+  },
+  {
+    "id": "B23",
+    "scenario": "تصفية تقارير المشرف إلى ثلاثة أشهر وعرضها كجدول",
+    "status": "PASS",
+    "evidence": "Browser table August/September/October; October synthetic totals2students/2teachers/2academies"
+  },
+  {
+    "id": "B24",
+    "scenario": "تجميد لوحة المدرس المنتهي اشتراكه",
+    "status": "PASS",
+    "evidence": "Redirect subscription; locked editing links; renewal/legacy receipts allowed; expired-teacher.png"
+  },
+  {
+    "id": "B25",
+    "scenario": "استمرار دخول الطالب ومشاهدة الدرس بعد انتهاء اشتراك المدرس",
+    "status": "PASS",
+    "evidence": "Existing enrollment CTA; actual MP4 replay0→5.055sec, endedtrue/errornull/readyState4; expired-student-video.png"
+  }
+]

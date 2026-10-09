@@ -1,0 +1,745 @@
+id,scenario,result,layer,group,source,evidence
+AUTO-001,sets httpOnly cookies on superadmin login and authenticates purely via cookies without Authorization header,PASS,backend API/DB or unit,Admin HttpOnly Cookie Authentication & Refresh,apps/backend/src/__tests__/admin-cookie-auth.test.ts:13,backend-configured.junit.xml
+AUTO-002,rotates refresh token and issues new access token using httpOnly cookie alone,PASS,backend API/DB or unit,Admin HttpOnly Cookie Authentication & Refresh,apps/backend/src/__tests__/admin-cookie-auth.test.ts:48,backend-configured.junit.xml
+AUTO-003,clears admin auth cookies on logout,PASS,backend API/DB or unit,Admin HttpOnly Cookie Authentication & Refresh,apps/backend/src/__tests__/admin-cookie-auth.test.ts:84,backend-configured.junit.xml
+AUTO-004,safely rejects login when wrong PIN is provided and when PIN is unconfigured,PASS,backend API/DB or unit,Admin HttpOnly Cookie Authentication & Refresh,apps/backend/src/__tests__/admin-cookie-auth.test.ts:106,backend-configured.junit.xml
+AUTO-005,enforces two-step PIN challenge when PIN is omitted from initial login and completes via verify-pin,PASS,backend API/DB or unit,Admin HttpOnly Cookie Authentication & Refresh,apps/backend/src/__tests__/admin-cookie-auth.test.ts:134,backend-configured.junit.xml
+AUTO-006,rejects super admin bootstrap when 2FA is disabled and PIN is unconfigured,PASS,backend API/DB or unit,Admin HttpOnly Cookie Authentication & Refresh,apps/backend/src/__tests__/admin-cookie-auth.test.ts:169,backend-configured.junit.xml
+AUTO-007,REGRESSION: finance summary separates platform vs academy revenue streams,PASS,backend API/DB or unit,Admin finance summary & filtered ledgers,apps/backend/src/__tests__/admin-finance-reporting.test.ts:17,backend-configured.junit.xml
+AUTO-008,"REGRESSION: the payments ledger supports status, search and export",PASS,backend API/DB or unit,Admin finance summary & filtered ledgers,apps/backend/src/__tests__/admin-finance-reporting.test.ts:106,backend-configured.junit.xml
+AUTO-009,REGRESSION: reports respect the months parameter and expose subscription revenue,PASS,backend API/DB or unit,Admin finance summary & filtered ledgers,apps/backend/src/__tests__/admin-finance-reporting.test.ts:156,backend-configured.junit.xml
+AUTO-010,allows super admin to impersonate a tenant admin,PASS,backend API/DB or unit,Admin Impersonation,apps/backend/src/__tests__/admin-impersonation.test.ts:21,backend-configured.junit.xml
+AUTO-011,rejects impersonation by tenant admin,PASS,backend API/DB or unit,Admin Impersonation,apps/backend/src/__tests__/admin-impersonation.test.ts:31,backend-configured.junit.xml
+AUTO-012,impersonated session stays within the tenant,PASS,backend API/DB or unit,Admin Impersonation,apps/backend/src/__tests__/admin-impersonation.test.ts:44,backend-configured.junit.xml
+AUTO-013,refresh endpoint works for impersonated session,PASS,backend API/DB or unit,Admin Impersonation,apps/backend/src/__tests__/admin-impersonation.test.ts:64,backend-configured.junit.xml
+AUTO-014,logout from impersonated session removes cookies,PASS,backend API/DB or unit,Admin Impersonation,apps/backend/src/__tests__/admin-impersonation.test.ts:77,backend-configured.junit.xml
+AUTO-015,preserves multi-tenant isolation when switching or impersonating multiple academies simultaneously,PASS,backend API/DB or unit,Admin Impersonation,apps/backend/src/__tests__/admin-impersonation.test.ts:91,backend-configured.junit.xml
+AUTO-016,REGRESSION: metrics exclude soft-deleted users/courses and split revenue sources,PASS,backend API/DB or unit,Admin metrics & reports accuracy,apps/backend/src/__tests__/admin-reports-accuracy.test.ts:17,backend-configured.junit.xml
+AUTO-017,"REGRESSION: reports use approval month, exact totals, correct student counts and cache bypass",PASS,backend API/DB or unit,Admin metrics & reports accuracy,apps/backend/src/__tests__/admin-reports-accuracy.test.ts:86,backend-configured.junit.xml
+AUTO-018,logs login success,PASS,backend API/DB or unit,Audit Logging,apps/backend/src/__tests__/audit-log.test.ts:31,backend-configured.junit.xml
+AUTO-019,logs login failure without password,PASS,backend API/DB or unit,Audit Logging,apps/backend/src/__tests__/audit-log.test.ts:45,backend-configured.junit.xml
+AUTO-020,logs logout,PASS,backend API/DB or unit,Audit Logging,apps/backend/src/__tests__/audit-log.test.ts:57,backend-configured.junit.xml
+AUTO-021,logs payment approval without sensitive data,PASS,backend API/DB or unit,Audit Logging,apps/backend/src/__tests__/audit-log.test.ts:67,backend-configured.junit.xml
+AUTO-022,logs admin impersonation,PASS,backend API/DB or unit,Audit Logging,apps/backend/src/__tests__/audit-log.test.ts:92,backend-configured.junit.xml
+AUTO-023,logs student status toggle,PASS,backend API/DB or unit,Audit Logging,apps/backend/src/__tests__/audit-log.test.ts:107,backend-configured.junit.xml
+AUTO-024,logs in with valid credentials,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:13,backend-configured.junit.xml
+AUTO-025,rejects invalid credentials,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:25,backend-configured.junit.xml
+AUTO-026,rejects non-existent user,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:35,backend-configured.junit.xml
+AUTO-027,rejects access with expired/missing token,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:45,backend-configured.junit.xml
+AUTO-028,refresh token flow issues new access token,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:53,backend-configured.junit.xml
+AUTO-029,refresh token rotation detects reuse and revokes the session family,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:64,backend-configured.junit.xml
+AUTO-030,invalid refresh token is rejected,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:96,backend-configured.junit.xml
+AUTO-031,logout revokes refresh tokens,PASS,backend API/DB or unit,Authentication,apps/backend/src/__tests__/auth.test.ts:104,backend-configured.junit.xml
+AUTO-032,STUDENT cannot create a course,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:19,backend-configured.junit.xml
+AUTO-033,STUDENT cannot update a course,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:28,backend-configured.junit.xml
+AUTO-034,STUDENT cannot delete a course,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:37,backend-configured.junit.xml
+AUTO-035,STUDENT cannot manage students,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:45,backend-configured.junit.xml
+AUTO-036,STUDENT cannot approve payments,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:53,backend-configured.junit.xml
+AUTO-037,"TENANT_ADMIN can create, update, and delete courses",PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:73,backend-configured.junit.xml
+AUTO-038,TENANT_ADMIN can manage students,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:94,backend-configured.junit.xml
+AUTO-039,TENANT_ADMIN can approve payments,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:103,backend-configured.junit.xml
+AUTO-040,INSTRUCTOR can create a course (current model allows INSTRUCTOR),PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:124,backend-configured.junit.xml
+AUTO-041,INSTRUCTOR cannot manage students,PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:133,backend-configured.junit.xml
+AUTO-042,INSTRUCTOR can approve payments (current model allows INSTRUCTOR),PASS,backend API/DB or unit,Authorization,apps/backend/src/__tests__/authorization.test.ts:141,backend-configured.junit.xml
+AUTO-043,test resets drain notification persistence before removing referenced users,PASS,backend API/DB or unit,,apps/backend/src/__tests__/background-isolation.test.ts:6,backend-configured.junit.xml
+AUTO-044,REGRESSION: deleting a lesson preserves student progress and hides the lesson,PASS,backend API/DB or unit,Content soft-delete & payment guards,apps/backend/src/__tests__/content-soft-delete.test.ts:7,backend-configured.junit.xml
+AUTO-045,REGRESSION: deleting a module soft-deletes its lessons and preserves progress,PASS,backend API/DB or unit,Content soft-delete & payment guards,apps/backend/src/__tests__/content-soft-delete.test.ts:49,backend-configured.junit.xml
+AUTO-046,REGRESSION: the same receipt image cannot be reused for another purchase,PASS,backend API/DB or unit,Content soft-delete & payment guards,apps/backend/src/__tests__/content-soft-delete.test.ts:91,backend-configured.junit.xml
+AUTO-047,REGRESSION: refunding one of two approved receipts keeps the enrollment active,PASS,backend API/DB or unit,Content soft-delete & payment guards,apps/backend/src/__tests__/content-soft-delete.test.ts:134,backend-configured.junit.xml
+AUTO-048,blocks FREE tenant from accessing course watch analytics,PASS,backend API/DB or unit,Course Watch Analytics Plan Gating (ULTRA Only),apps/backend/src/__tests__/course-analytics-plan-gate.test.ts:12,backend-configured.junit.xml
+AUTO-049,blocks BASIC tenant from accessing course watch analytics,PASS,backend API/DB or unit,Course Watch Analytics Plan Gating (ULTRA Only),apps/backend/src/__tests__/course-analytics-plan-gate.test.ts:34,backend-configured.junit.xml
+AUTO-050,blocks PRO tenant from accessing course watch analytics,PASS,backend API/DB or unit,Course Watch Analytics Plan Gating (ULTRA Only),apps/backend/src/__tests__/course-analytics-plan-gate.test.ts:56,backend-configured.junit.xml
+AUTO-051,allows ULTRA tenant to access course watch analytics,PASS,backend API/DB or unit,Course Watch Analytics Plan Gating (ULTRA Only),apps/backend/src/__tests__/course-analytics-plan-gate.test.ts:77,backend-configured.junit.xml
+AUTO-052,REGRESSION: the discontinued ENTERPRISE plan is rejected by the admin API,PASS,backend API/DB or unit,Course Watch Analytics Plan Gating (ULTRA Only),apps/backend/src/__tests__/course-analytics-plan-gate.test.ts:100,backend-configured.junit.xml
+AUTO-053,accepts the new ULTRA plan via the admin API,PASS,backend API/DB or unit,Course Watch Analytics Plan Gating (ULTRA Only),apps/backend/src/__tests__/course-analytics-plan-gate.test.ts:118,backend-configured.junit.xml
+AUTO-054,test mode never constructs providers even with copied credentials,PASS,backend API/DB or unit,,apps/backend/src/__tests__/email-isolation.test.ts:10,backend-configured.junit.xml
+AUTO-055,test enqueue stays pending until explicitly processed and survives reset without background delivery,PASS,backend API/DB or unit,,apps/backend/src/__tests__/email-isolation.test.ts:30,backend-configured.junit.xml
+AUTO-056,"explicit delivery mock exercises queue refusal, backoff and success",PASS,backend API/DB or unit,,apps/backend/src/__tests__/email-isolation.test.ts:39,backend-configured.junit.xml
+AUTO-057,"enforces PIN when email 2FA is disabled, without requiring email OTP",PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:54,backend-configured.junit.xml
+AUTO-058,emails a code after the password and only issues a session after it is verified,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:73,backend-configured.junit.xml
+AUTO-059,rejects wrong codes and invalidates the code after repeated failures,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:94,backend-configured.junit.xml
+AUTO-060,locks the account after ten failed verification attempts,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:113,backend-configured.junit.xml
+AUTO-061,rejects an expired code,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:130,backend-configured.junit.xml
+AUTO-062,does not allow the same code to be replayed,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:144,backend-configured.junit.xml
+AUTO-063,resends a fresh code after the cooldown and invalidates the previous one,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:157,backend-configured.junit.xml
+AUTO-064,accepts a backup code exactly once and keeps the remaining ones,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:184,backend-configured.junit.xml
+AUTO-065,lets an authenticated admin generate backup codes with the password before enabling protection,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:206,backend-configured.junit.xml
+AUTO-066,accepts a pre-generated backup code when the email factor is on,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:223,backend-configured.junit.xml
+AUTO-067,reports the protection status for the settings page,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:242,backend-configured.junit.xml
+AUTO-068,rejects tampered challenge tokens,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:256,backend-configured.junit.xml
+AUTO-069,also challenges SUPER_ADMIN on the regular login endpoint,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:269,backend-configured.junit.xml
+AUTO-070,does not affect regular tenant users,PASS,backend API/DB or unit,Email OTP second factor for the super admin,apps/backend/src/__tests__/email-otp-auth.test.ts:285,backend-configured.junit.xml
+AUTO-071,GET /auth/me returns avatarUrl and phone,PASS,backend API/DB or unit,Profile & Account,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:22,backend-configured.junit.xml
+AUTO-072,"PUT /auth/me updates firstName, lastName and phone",PASS,backend API/DB or unit,Profile & Account,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:31,backend-configured.junit.xml
+AUTO-073,PUT /auth/me rejects empty names,PASS,backend API/DB or unit,Profile & Account,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:46,backend-configured.junit.xml
+AUTO-074,POST /auth/me/password rejects wrong current password,PASS,backend API/DB or unit,Profile & Account,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:55,backend-configured.junit.xml
+AUTO-075,POST /auth/me/password changes password and old one stops working,PASS,backend API/DB or unit,Profile & Account,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:64,backend-configured.junit.xml
+AUTO-076,requires authentication for profile endpoints,PASS,backend API/DB or unit,Profile & Account,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:87,backend-configured.junit.xml
+AUTO-077,returns avgRating and ratingCount for courses,PASS,backend API/DB or unit,Public course search & filters,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:116,backend-configured.junit.xml
+AUTO-078,filters by free=1,PASS,backend API/DB or unit,Public course search & filters,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:125,backend-configured.junit.xml
+AUTO-079,searches by q (case-insensitive),PASS,backend API/DB or unit,Public course search & filters,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:131,backend-configured.junit.xml
+AUTO-080,sorts by price_asc and price_desc,PASS,backend API/DB or unit,Public course search & filters,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:138,backend-configured.junit.xml
+AUTO-081,sorts by rating with unrated courses last,PASS,backend API/DB or unit,Public course search & filters,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:148,backend-configured.junit.xml
+AUTO-082,"returns reviews, avgRating and totalReviews publicly",PASS,backend API/DB or unit,Public course reviews,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:172,backend-configured.junit.xml
+AUTO-083,returns 404 for reviews of a foreign tenant course,PASS,backend API/DB or unit,Public course reviews,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:185,backend-configured.junit.xml
+AUTO-084,auth GET reviews includes myReview for the requesting student once submitted,PASS,backend API/DB or unit,Public course reviews,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:192,backend-configured.junit.xml
+AUTO-085,unenrolled student can review a free course (price = 0),PASS,backend API/DB or unit,Public course reviews,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:220,backend-configured.junit.xml
+AUTO-086,unenrolled student is still blocked from reviewing a paid course,PASS,backend API/DB or unit,Public course reviews,apps/backend/src/__tests__/features-profile-search-reviews.test.ts:246,backend-configured.junit.xml
+AUTO-087,rejects invalid MIME type for receipt,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:34,backend-configured.junit.xml
+AUTO-088,rejects extension/type mismatch for receipt,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:43,backend-configured.junit.xml
+AUTO-089,rejects oversized receipt,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:52,backend-configured.junit.xml
+AUTO-090,rejects receipt upload without fileSize,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:61,backend-configured.junit.xml
+AUTO-091,rejects invalid MIME type for video,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:70,backend-configured.junit.xml
+AUTO-092,rejects video upload by INSTRUCTOR role,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:79,backend-configured.junit.xml
+AUTO-093,rejects video upload for course in another tenant,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:88,backend-configured.junit.xml
+AUTO-094,rejects cross-tenant receipt image key in payment submission,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:98,backend-configured.junit.xml
+AUTO-095,rejects cross-tenant video URL in lesson update,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:112,backend-configured.junit.xml
+AUTO-096,rejects javascript: URL as thumbnail,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:121,backend-configured.junit.xml
+AUTO-097,rejects data: URL as thumbnail,PASS,backend API/DB or unit,File Upload Security,apps/backend/src/__tests__/file-upload.test.ts:130,backend-configured.junit.xml
+AUTO-098,rejects uploads without a signature,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:159,backend-configured.junit.xml
+AUTO-099,rejects a forged signature,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:167,backend-configured.junit.xml
+AUTO-100,rejects an expired signed link,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:175,backend-configured.junit.xml
+AUTO-101,rejects a signed link declaring an oversized file,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:183,backend-configured.junit.xml
+AUTO-102,rejects directory traversal even with a valid signature,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:191,backend-configured.junit.xml
+AUTO-103,rejects keys outside the tenants/ prefix even with a valid signature,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:199,backend-configured.junit.xml
+AUTO-104,rejects a body larger than the signed size,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:207,backend-configured.junit.xml
+AUTO-105,accepts a valid signed upload and writes the file,PASS,backend API/DB or unit,Local Direct Upload Hardening,apps/backend/src/__tests__/file-upload.test.ts:216,backend-configured.junit.xml
+AUTO-106,accepts the exact frontend host,PASS,backend API/DB or unit,Google OAuth redirect flow / sanitizeRedirectTo,apps/backend/src/__tests__/google-oauth.test.ts:19,backend-configured.junit.xml
+AUTO-107,accepts subdomains of the frontend host,PASS,backend API/DB or unit,Google OAuth redirect flow / sanitizeRedirectTo,apps/backend/src/__tests__/google-oauth.test.ts:23,backend-configured.junit.xml
+AUTO-108,accepts localhost during development,PASS,backend API/DB or unit,Google OAuth redirect flow / sanitizeRedirectTo,apps/backend/src/__tests__/google-oauth.test.ts:30,backend-configured.junit.xml
+AUTO-109,rejects foreign hosts (open redirect),PASS,backend API/DB or unit,Google OAuth redirect flow / sanitizeRedirectTo,apps/backend/src/__tests__/google-oauth.test.ts:38,backend-configured.junit.xml
+AUTO-110,"fails closed (503) when Google is not configured, otherwise redirects to Google",PASS,backend API/DB or unit,Google OAuth redirect flow / GET /auth/google/start,apps/backend/src/__tests__/google-oauth.test.ts:50,backend-configured.junit.xml
+AUTO-111,redirects with google_denied when Google passes an error param,PASS,backend API/DB or unit,Google OAuth redirect flow / GET /auth/google/callback,apps/backend/src/__tests__/google-oauth.test.ts:66,backend-configured.junit.xml
+AUTO-112,redirects with invalid_google_state on tampered/missing state,PASS,backend API/DB or unit,Google OAuth redirect flow / GET /auth/google/callback,apps/backend/src/__tests__/google-oauth.test.ts:73,backend-configured.junit.xml
+AUTO-113,rejects a login attempt that redirects to a foreign host,PASS,backend API/DB or unit,Google OAuth redirect flow / GET /auth/google/callback,apps/backend/src/__tests__/google-oauth.test.ts:84,backend-configured.junit.xml
+AUTO-114,creates a student in the academy on first login,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:113,backend-configured.junit.xml
+AUTO-115,blocks a new Google student after subscription expiry but lets an existing student sign in,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:129,backend-configured.junit.xml
+AUTO-116,links googleId to an existing student account,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:149,backend-configured.junit.xml
+AUTO-117,returns an error for a suspended student,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:164,backend-configured.junit.xml
+AUTO-118,asks for academy info when a brand-new teacher has no subdomain,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:177,backend-configured.junit.xml
+AUTO-119,creates a tenant + TRIAL subscription + TENANT_ADMIN for a new teacher,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:189,backend-configured.junit.xml
+AUTO-120,rejects a duplicate academy subdomain,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:213,backend-configured.junit.xml
+AUTO-121,allows a student from another academy to register as a new teacher with their own academy,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:224,backend-configured.junit.xml
+AUTO-122,links googleId to an existing ACTIVE teacher,PASS,backend API/DB or unit,resolveGoogleUser,apps/backend/src/__tests__/google-oauth.test.ts:236,backend-configured.junit.xml
+AUTO-123,FREE plan tenant cannot create instructors (returns 403 FEATURE_LOCKED),PASS,backend API/DB or unit,Instructor Management & Plan Gating,apps/backend/src/__tests__/instructor-management.test.ts:17,backend-configured.junit.xml
+AUTO-124,"BASIC plan tenant can create, list, update, and delete instructors",PASS,backend API/DB or unit,Instructor Management & Plan Gating,apps/backend/src/__tests__/instructor-management.test.ts:46,backend-configured.junit.xml
+AUTO-125,Tenant B cannot see or manipulate Tenant A instructors,PASS,backend API/DB or unit,Instructor Management & Plan Gating,apps/backend/src/__tests__/instructor-management.test.ts:114,backend-configured.junit.xml
+AUTO-126,Instructor can log in and has INSTRUCTOR role,PASS,backend API/DB or unit,Instructor Management & Plan Gating,apps/backend/src/__tests__/instructor-management.test.ts:160,backend-configured.junit.xml
+AUTO-127,Granular permissions: Instructor with only manage_courses cannot manage coupons,PASS,backend API/DB or unit,Instructor Management & Plan Gating,apps/backend/src/__tests__/instructor-management.test.ts:194,backend-configured.junit.xml
+AUTO-128,Instructor cannot change or reset own password; only tenant admin can update it,PASS,backend API/DB or unit,Instructor Management & Plan Gating,apps/backend/src/__tests__/instructor-management.test.ts:258,backend-configured.junit.xml
+AUTO-129,REGRESSION: student quiz endpoint never exposes the essay answer key,PASS,backend API/DB or unit,Learning Domain Hardening,apps/backend/src/__tests__/learning-hardening.test.ts:9,backend-configured.junit.xml
+AUTO-130,REGRESSION: student cannot open a quiz for a course they are not enrolled in,PASS,backend API/DB or unit,Learning Domain Hardening,apps/backend/src/__tests__/learning-hardening.test.ts:55,backend-configured.junit.xml
+AUTO-131,REGRESSION: deleting a course soft-deletes it and preserves learning history,PASS,backend API/DB or unit,Learning Domain Hardening,apps/backend/src/__tests__/learning-hardening.test.ts:80,backend-configured.junit.xml
+AUTO-132,REGRESSION: analytics demand the view_students permission,PASS,backend API/DB or unit,Learning Domain Hardening,apps/backend/src/__tests__/learning-hardening.test.ts:137,backend-configured.junit.xml
+AUTO-133,REGRESSION: purchased YouTube lessons survive a plan downgrade,PASS,backend API/DB or unit,Learning Domain Hardening,apps/backend/src/__tests__/learning-hardening.test.ts:156,backend-configured.junit.xml
+AUTO-134,REGRESSION: watch endpoint automatically marks lesson completed when threshold >= 90% is reached,PASS,backend API/DB or unit,Learning Domain Hardening,apps/backend/src/__tests__/learning-hardening.test.ts:180,backend-configured.junit.xml
+AUTO-135,"SEQUENTIAL LOCK: student cannot stream next lesson until previous quiz is solved, while instructor bypasses",PASS,backend API/DB or unit,Learning Domain Hardening,apps/backend/src/__tests__/learning-hardening.test.ts:221,backend-configured.junit.xml
+AUTO-136,unenrolled student can like a lesson on a free course (price = 0),PASS,backend API/DB or unit,Lesson interactions on free courses,apps/backend/src/__tests__/likes-free-course.test.ts:46,backend-configured.junit.xml
+AUTO-137,unenrolled student can comment on a free course lesson,PASS,backend API/DB or unit,Lesson interactions on free courses,apps/backend/src/__tests__/likes-free-course.test.ts:70,backend-configured.junit.xml
+AUTO-138,unenrolled student is still blocked from liking a paid-course lesson,PASS,backend API/DB or unit,Lesson interactions on free courses,apps/backend/src/__tests__/likes-free-course.test.ts:81,backend-configured.junit.xml
+AUTO-139,generates a 6-digit code with leading zeros preserved,PASS,backend API/DB or unit,email login OTP,apps/backend/src/__tests__/login-otp.test.ts:18,backend-configured.junit.xml
+AUTO-140,does not return the same code on every call,PASS,backend API/DB or unit,email login OTP,apps/backend/src/__tests__/login-otp.test.ts:24,backend-configured.junit.xml
+AUTO-141,hashes codes deterministically per user without storing the plaintext,PASS,backend API/DB or unit,email login OTP,apps/backend/src/__tests__/login-otp.test.ts:29,backend-configured.junit.xml
+AUTO-142,verifies only the matching code for the matching user,PASS,backend API/DB or unit,email login OTP,apps/backend/src/__tests__/login-otp.test.ts:38,backend-configured.junit.xml
+AUTO-143,"keeps sane expiry, attempt and cooldown constants",PASS,backend API/DB or unit,email login OTP,apps/backend/src/__tests__/login-otp.test.ts:46,backend-configured.junit.xml
+AUTO-144,generates 8 unique unambiguous codes,PASS,backend API/DB or unit,email OTP backup codes,apps/backend/src/__tests__/login-otp.test.ts:54,backend-configured.junit.xml
+AUTO-145,consumes a matching code exactly once,PASS,backend API/DB or unit,email OTP backup codes,apps/backend/src/__tests__/login-otp.test.ts:63,backend-configured.junit.xml
+AUTO-146,accepts codes regardless of case and dashes,PASS,backend API/DB or unit,email OTP backup codes,apps/backend/src/__tests__/login-otp.test.ts:76,backend-configured.junit.xml
+AUTO-147,masks the local part but keeps the domain,PASS,backend API/DB or unit,email masking,apps/backend/src/__tests__/login-otp.test.ts:84,backend-configured.junit.xml
+AUTO-148,handles malformed input defensively,PASS,backend API/DB or unit,email masking,apps/backend/src/__tests__/login-otp.test.ts:90,backend-configured.junit.xml
+AUTO-149,returns empty notification list and 0 unread for a new student,PASS,backend API/DB or unit,Notifications API & Multi-Tenant Security,apps/backend/src/__tests__/notifications.test.ts:13,backend-configured.junit.xml
+AUTO-150,marks a notification as read individually and counts unread accurately,PASS,backend API/DB or unit,Notifications API & Multi-Tenant Security,apps/backend/src/__tests__/notifications.test.ts:29,backend-configured.junit.xml
+AUTO-151,marks all notifications as read at once,PASS,backend API/DB or unit,Notifications API & Multi-Tenant Security,apps/backend/src/__tests__/notifications.test.ts:70,backend-configured.junit.xml
+AUTO-152,enforces tenant and user isolation: Tenant B user cannot read Tenant A notification,PASS,backend API/DB or unit,Notifications API & Multi-Tenant Security,apps/backend/src/__tests__/notifications.test.ts:108,backend-configured.junit.xml
+AUTO-153,notifies all tenant staff when notifyTenantStaff is called,PASS,backend API/DB or unit,Notifications API & Multi-Tenant Security,apps/backend/src/__tests__/notifications.test.ts:131,backend-configured.junit.xml
+AUTO-154,payment notification producer is drained while its initial recipient lookup is pending,PASS,backend API/DB or unit,,apps/backend/src/__tests__/payment-background.test.ts:7,backend-configured.junit.xml
+AUTO-155,full flow: student submits receipt → admin approves → enrollment is created,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:25,backend-configured.junit.xml
+AUTO-156,rejects duplicate pending receipt for the same course,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:55,backend-configured.junit.xml
+AUTO-157,rejects receipt submission when already enrolled,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:81,backend-configured.junit.xml
+AUTO-158,rejects approval of receipt for unpublished course and rolls back the transaction,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:105,backend-configured.junit.xml
+AUTO-159,rejects approval of receipt by student,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:145,backend-configured.junit.xml
+AUTO-160,rejects double approval of the same receipt,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:165,backend-configured.junit.xml
+AUTO-161,rejection flow leaves receipt rejected and no enrollment,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:190,backend-configured.junit.xml
+AUTO-162,rejecting a pending receipt never resets an exhausted coupon counter,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:216,backend-configured.junit.xml
+AUTO-163,rejects a manual receipt that declares the PAYMOB gateway method,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:251,backend-configured.junit.xml
+AUTO-164,"refund approval marks the receipt REFUNDED, suspends enrollment, and restores the coupon",PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:266,backend-configured.junit.xml
+AUTO-165,allows a rejected refund request to be re-opened by the student,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:327,backend-configured.junit.xml
+AUTO-166,rejects cross-tenant payment access,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:364,backend-configured.junit.xml
+AUTO-167,handles concurrent approval requests safely,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:384,backend-configured.junit.xml
+AUTO-168,lesson-specific coupon: validates only for target lesson and applies correct discount,PASS,backend API/DB or unit,Payment Workflow,apps/backend/src/__tests__/payment-workflow.test.ts:433,backend-configured.junit.xml
+AUTO-169,verifies a valid HMAC signature calculated on Paymob payload,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / HMAC Verification Utility,apps/backend/src/__tests__/paymob-payment.test.ts:65,backend-configured.junit.xml
+AUTO-170,rejects tampered payloads with invalid HMAC,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / HMAC Verification Utility,apps/backend/src/__tests__/paymob-payment.test.ts:123,backend-configured.junit.xml
+AUTO-171,rejects missing secrets or missing hmac,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / HMAC Verification Utility,apps/backend/src/__tests__/paymob-payment.test.ts:136,backend-configured.junit.xml
+AUTO-172,allows student to initiate checkout and auto-approves 100% discount coupons,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:143,backend-configured.junit.xml
+AUTO-173,keeps Paymob hidden and unavailable while the gateway is globally disabled,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:183,backend-configured.junit.xml
+AUTO-174,"processes Paymob Webhook, verifies HMAC, and activates student enrollment",PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:212,backend-configured.junit.xml
+AUTO-175,rejects a captured webhook replayed with a swapped receiptId,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:332,backend-configured.junit.xml
+AUTO-176,rejects a webhook with a missing HMAC signature,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:386,backend-configured.junit.xml
+AUTO-177,fails closed when no HMAC secret is configured anywhere,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:416,backend-configured.junit.xml
+AUTO-178,processes a refund callback: marks receipt REFUNDED and suspends enrollment,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:443,backend-configured.junit.xml
+AUTO-179,does not let a late decline callback overwrite an approved receipt,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:495,backend-configured.junit.xml
+AUTO-180,verifies payment verification endpoint for student callback,PASS,backend API/DB or unit,Paymob Payment Gateway Integration / Paymob Checkout Flow and Webhooks,apps/backend/src/__tests__/paymob-payment.test.ts:530,backend-configured.junit.xml
+AUTO-181,authenticated visitors on one IP have independent public budgets,PASS,backend API/DB or unit,,apps/backend/src/__tests__/public-ssr.test.ts:22,backend-configured.junit.xml
+AUTO-182,signed public visitors have separate anonymous budgets and keep the 100 ceiling,PASS,backend API/DB or unit,,apps/backend/src/__tests__/public-ssr.test.ts:31,backend-configured.junit.xml
+AUTO-183,"verification binds route, method, single IP, secret, timestamp and full query",PASS,backend API/DB or unit,,apps/backend/src/__tests__/public-ssr.test.ts:39,backend-configured.junit.xml
+AUTO-184,unsigned and forged SSR headers retain the normal IP bucket; credential limiter ignores valid signatures,PASS,backend API/DB or unit,,apps/backend/src/__tests__/public-ssr.test.ts:55,backend-configured.junit.xml
+AUTO-185,general limiter accepts signed public IP but protected routes retain their IP budget,PASS,backend API/DB or unit,,apps/backend/src/__tests__/public-ssr.test.ts:64,backend-configured.junit.xml
+AUTO-186,GET /api/v1/public/top-teachers returns active teachers with stats,PASS,backend API/DB or unit,Public Top Rated Teachers Endpoint,apps/backend/src/__tests__/public-top-teachers.test.ts:14,backend-configured.junit.xml
+AUTO-187,blocks creating a quiz,PASS,backend API/DB or unit,Quiz feature plan gates / FREE plan (quizzes locked),apps/backend/src/__tests__/quiz-plan-gate.test.ts:112,backend-configured.junit.xml
+AUTO-188,blocks deleting a quiz,PASS,backend API/DB or unit,Quiz feature plan gates / FREE plan (quizzes locked),apps/backend/src/__tests__/quiz-plan-gate.test.ts:121,backend-configured.junit.xml
+AUTO-189,blocks the teacher from viewing a quiz (admin view),PASS,backend API/DB or unit,Quiz feature plan gates / FREE plan (quizzes locked),apps/backend/src/__tests__/quiz-plan-gate.test.ts:128,backend-configured.junit.xml
+AUTO-190,blocks the teacher from listing quiz submissions,PASS,backend API/DB or unit,Quiz feature plan gates / FREE plan (quizzes locked),apps/backend/src/__tests__/quiz-plan-gate.test.ts:136,backend-configured.junit.xml
+AUTO-191,blocks the teacher from grading a submission,PASS,backend API/DB or unit,Quiz feature plan gates / FREE plan (quizzes locked),apps/backend/src/__tests__/quiz-plan-gate.test.ts:144,backend-configured.junit.xml
+AUTO-192,allows students to view an existing quiz after downgrade,PASS,backend API/DB or unit,Quiz feature plan gates / FREE plan (quizzes locked),apps/backend/src/__tests__/quiz-plan-gate.test.ts:153,backend-configured.junit.xml
+AUTO-193,allows students to submit an existing quiz after downgrade,PASS,backend API/DB or unit,Quiz feature plan gates / FREE plan (quizzes locked),apps/backend/src/__tests__/quiz-plan-gate.test.ts:160,backend-configured.junit.xml
+AUTO-194,full quiz flow works end-to-end,PASS,backend API/DB or unit,Quiz feature plan gates / PRO plan (quizzes allowed),apps/backend/src/__tests__/quiz-plan-gate.test.ts:170,backend-configured.junit.xml
+AUTO-195,"handles question image attachment, validation, and retrieval",PASS,backend API/DB or unit,Quiz feature plan gates / PRO plan (quizzes allowed),apps/backend/src/__tests__/quiz-plan-gate.test.ts:241,backend-configured.junit.xml
+AUTO-196,Coupon race condition: prevents using coupon beyond maxUses concurrently,PASS,backend API/DB or unit,Race Conditions,apps/backend/src/__tests__/race-conditions.test.ts:15,backend-configured.junit.xml
+AUTO-197,Registration limits race condition: prevents exceeding maxStudents,PASS,backend API/DB or unit,Race Conditions,apps/backend/src/__tests__/race-conditions.test.ts:79,backend-configured.junit.xml
+AUTO-198,applies auth rate limiter to login,PASS,backend API/DB or unit,Rate Limiting,apps/backend/src/__tests__/rate-limit.test.ts:13,backend-configured.junit.xml
+AUTO-199,applies rate limiter to refresh endpoint,PASS,backend API/DB or unit,Rate Limiting,apps/backend/src/__tests__/rate-limit.test.ts:30,backend-configured.junit.xml
+AUTO-200,applies rate limiter to receipt submission,PASS,backend API/DB or unit,Rate Limiting,apps/backend/src/__tests__/rate-limit.test.ts:45,backend-configured.junit.xml
+AUTO-201,applies rate limiter to admin tenant creation,PASS,backend API/DB or unit,Rate Limiting,apps/backend/src/__tests__/rate-limit.test.ts:68,backend-configured.junit.xml
+AUTO-202,manual lesson refund revokes only that lesson entitlement,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:49,backend-configured.junit.xml
+AUTO-203,full-course refund preserves a separate lesson purchase without granting other lessons,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:61,backend-configured.junit.xml
+AUTO-204,refunding a lesson preserves independent full-course coverage,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:69,backend-configured.junit.xml
+AUTO-205,refund preserves a second approved course receipt,PASS,backend API/DB or unit,Refund entitlement and account boundaries,,backend-configured.junit.xml
+AUTO-206,refund preserves a second approved lesson receipt,PASS,backend API/DB or unit,Refund entitlement and account boundaries,,backend-configured.junit.xml
+AUTO-207,account suspend/reactivate preserves refunded and valid historic enrollments,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:90,backend-configured.junit.xml
+AUTO-208,account suspension leaves a valid full-course enrollment active and blocks access until reactivation,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:103,backend-configured.junit.xml
+AUTO-209,"lesson purchasers may comment and like only their purchased lesson, including after downgrade",PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:113,backend-configured.junit.xml
+AUTO-210,refund resolution survives expiry and downgrade and still requires receipt ownership,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:125,backend-configured.junit.xml
+AUTO-211,refund reason rejects invalid types and excessively long text,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:137,backend-configured.junit.xml
+AUTO-212,"refund list scopes tenant and student, checks staff permission, and projects only needed receipt data",PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:146,backend-configured.junit.xml
+AUTO-213,refund list rejects malformed filters and clamps large limits,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:183,backend-configured.junit.xml
+AUTO-214,simultaneous refund requests produce one request and a conflict response,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:192,backend-configured.junit.xml
+AUTO-215,concurrent reviews of one request approve once and decrement coupon use once,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:208,backend-configured.junit.xml
+AUTO-216,simultaneous refunds of distinct course receipts cannot leave access without approved coverage,PASS,backend API/DB or unit,Refund entitlement and account boundaries,apps/backend/src/__tests__/refund-entitlements.test.ts:219,backend-configured.junit.xml
+AUTO-217,signed Paymob reversal revokes course coverage and preserves independent purchases,PASS,backend API/DB or unit,Refund entitlement and account boundaries,,backend-configured.junit.xml
+AUTO-218,signed Paymob reversal revokes lesson coverage and preserves independent purchases,PASS,backend API/DB or unit,Refund entitlement and account boundaries,,backend-configured.junit.xml
+AUTO-219,health exposes safe release identity and rejects arbitrary environment text,PASS,backend API/DB or unit,,apps/backend/src/__tests__/release-health.test.ts:5,backend-configured.junit.xml
+AUTO-220,preserves claims and reuses a prepared secret key for real HMAC verification,PASS,backend API/DB or unit,request access JWT verification,apps/backend/src/__tests__/request-access-token.test.ts:19,backend-configured.junit.xml
+AUTO-221,shares one real verification between API limit max/key and authentication,PASS,backend API/DB or unit,request access JWT verification,apps/backend/src/__tests__/request-access-token.test.ts:32,backend-configured.junit.xml
+AUTO-222,"rechecks changed credentials, route-selected cookies, different requests and clock seconds",PASS,backend API/DB or unit,request access JWT verification,apps/backend/src/__tests__/request-access-token.test.ts:46,backend-configured.junit.xml
+AUTO-223,"rejects tampering, wrong keys, HS384, unsigned, expired and future nbf tokens",PASS,backend API/DB or unit,request access JWT verification,apps/backend/src/__tests__/request-access-token.test.ts:78,backend-configured.junit.xml
+AUTO-224,rechecks a cached future nbf token when it becomes valid,PASS,backend API/DB or unit,request access JWT verification,apps/backend/src/__tests__/request-access-token.test.ts:93,backend-configured.junit.xml
+AUTO-225,requires current super-admin session version and completed factor assurance,PASS,backend API/DB or unit,request access JWT verification,apps/backend/src/__tests__/request-access-token.test.ts:101,backend-configured.junit.xml
+AUTO-226,required authentication reads live role within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-227,required authentication reads live sessionVersion within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-228,required authentication reads live isSuspended within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-229,required authentication reads live permissions within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-230,optional authentication reads live role within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-231,optional authentication reads live sessionVersion within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-232,optional authentication reads live isSuspended within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-233,optional authentication reads live permissions within the same second,PASS,backend API/DB or unit,request access JWT verification,,backend-configured.junit.xml
+AUTO-234,REGRESSION: logout revokes refresh tokens server-side,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:39,backend-configured.junit.xml
+AUTO-235,REGRESSION: admin logout revokes the impersonated teacher session,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:67,backend-configured.junit.xml
+AUTO-236,REGRESSION: concurrent approve and reject cannot leave an ACTIVE enrollment with a REJECTED receipt,PASS,backend API/DB or unit,Adversarial Security Verification / Payment Security,apps/backend/src/__tests__/security-adversarial.test.ts:104,backend-configured.junit.xml
+AUTO-237,REGRESSION: concurrent payment submissions cannot create duplicate PENDING receipts,PASS,backend API/DB or unit,Adversarial Security Verification / Payment Security,apps/backend/src/__tests__/security-adversarial.test.ts:150,backend-configured.junit.xml
+AUTO-238,REGRESSION: instructors cannot update tenant payment settings,PASS,backend API/DB or unit,Adversarial Security Verification / Payment Security,apps/backend/src/__tests__/security-adversarial.test.ts:195,backend-configured.junit.xml
+AUTO-239,REGRESSION: stream endpoint rejects a video URL that belongs to another tenant,PASS,backend API/DB or unit,Adversarial Security Verification / S3 / File Upload Security,apps/backend/src/__tests__/security-adversarial.test.ts:219,backend-configured.junit.xml
+AUTO-240,REGRESSION: suspended instructors cannot log in or use an existing token,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:253,backend-configured.junit.xml
+AUTO-241,REGRESSION: refresh token rotation rejects concurrent reuse of the same token,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:276,backend-configured.junit.xml
+AUTO-242,REGRESSION: replaying a rotated refresh token revokes the whole session family,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:301,backend-configured.junit.xml
+AUTO-243,REGRESSION: x-admin-context cannot switch a regular session to the admin cookie,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:330,backend-configured.junit.xml
+AUTO-244,REGRESSION: a regular login clears lingering admin cookies on the same browser,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:346,backend-configured.junit.xml
+AUTO-245,REGRESSION: super admin cannot impersonate a suspended teacher,PASS,backend API/DB or unit,Adversarial Security Verification / Authentication & Session Security,apps/backend/src/__tests__/security-adversarial.test.ts:359,backend-configured.junit.xml
+AUTO-246,REGRESSION: course listing API does not leak internal tenantId,PASS,backend API/DB or unit,Adversarial Security Verification / Multi-Tenant Isolation,apps/backend/src/__tests__/security-adversarial.test.ts:378,backend-configured.junit.xml
+AUTO-247,REGRESSION: course reviews endpoint requires authentication,PASS,backend API/DB or unit,Adversarial Security Verification / Multi-Tenant Isolation,apps/backend/src/__tests__/security-adversarial.test.ts:395,backend-configured.junit.xml
+AUTO-248,REGRESSION: course detail API does not leak internal tenantId,PASS,backend API/DB or unit,Adversarial Security Verification / Multi-Tenant Isolation,apps/backend/src/__tests__/security-adversarial.test.ts:420,backend-configured.junit.xml
+AUTO-249,REGRESSION: student listing API does not leak internal tenantId,PASS,backend API/DB or unit,Adversarial Security Verification / Multi-Tenant Isolation,apps/backend/src/__tests__/security-adversarial.test.ts:438,backend-configured.junit.xml
+AUTO-250,REGRESSION: root-domain login allows tenant admins and super admins,PASS,backend API/DB or unit,Adversarial Security Verification / DeepSeek Audit Findings,apps/backend/src/__tests__/security-adversarial.test.ts:459,backend-configured.junit.xml
+AUTO-251,REGRESSION: super admin cannot change an APPROVED receipt to REJECTED,PASS,backend API/DB or unit,Adversarial Security Verification / DeepSeek Audit Findings,apps/backend/src/__tests__/security-adversarial.test.ts:484,backend-configured.junit.xml
+AUTO-252,REGRESSION: student registration respects the tenant plan limit,PASS,backend API/DB or unit,Adversarial Security Verification / DeepSeek Audit Findings,apps/backend/src/__tests__/security-adversarial.test.ts:521,backend-configured.junit.xml
+AUTO-253,REGRESSION: rejects duplicate student registration using Gmail dot and plus aliases,PASS,backend API/DB or unit,Adversarial Security Verification / DeepSeek Audit Findings,apps/backend/src/__tests__/security-adversarial.test.ts:557,backend-configured.junit.xml
+AUTO-254,REGRESSION: oversized input fields are rejected,PASS,backend API/DB or unit,Adversarial Security Verification / DeepSeek Audit Findings,apps/backend/src/__tests__/security-adversarial.test.ts:586,backend-configured.junit.xml
+AUTO-255,REGRESSION: payment receipt rejects invalid payment method,PASS,backend API/DB or unit,Adversarial Security Verification / DeepSeek Audit Findings,apps/backend/src/__tests__/security-adversarial.test.ts:602,backend-configured.junit.xml
+AUTO-256,REGRESSION: refresh-token session cap revokes the oldest session,PASS,backend API/DB or unit,Adversarial Security Verification / DeepSeek Audit Findings,apps/backend/src/__tests__/security-adversarial.test.ts:623,backend-configured.junit.xml
+AUTO-257,REGRESSION: super admin bootstrap can be disabled via ALLOW_SUPER_ADMIN_BOOTSTRAP,PASS,backend API/DB or unit,Adversarial Security Verification / Production Hardening,apps/backend/src/__tests__/security-adversarial.test.ts:659,backend-configured.junit.xml
+AUTO-258,REGRESSION: cleanupRefreshTokens removes expired and revoked tokens but preserves active ones,PASS,backend API/DB or unit,Adversarial Security Verification / Production Hardening,apps/backend/src/__tests__/security-adversarial.test.ts:676,backend-configured.junit.xml
+AUTO-259,REGRESSION: public tenant endpoints do not leak internal tenantId,PASS,backend API/DB or unit,Adversarial Security Verification / Production Hardening,apps/backend/src/__tests__/security-adversarial.test.ts:721,backend-configured.junit.xml
+AUTO-260,REGRESSION: refresh endpoint is not blocked by the login rate limiter,PASS,backend API/DB or unit,Adversarial Security Verification / Rate Limiting,apps/backend/src/__tests__/security-adversarial.test.ts:736,backend-configured.junit.xml
+AUTO-261,REGRESSION: instructor cannot change academy payment settings (payment redirection),PASS,backend API/DB or unit,Security Hardening Regression Tests,apps/backend/src/__tests__/security-hardening.test.ts:15,backend-configured.junit.xml
+AUTO-262,REGRESSION: password change without the current password is rejected,PASS,backend API/DB or unit,Security Hardening Regression Tests,apps/backend/src/__tests__/security-hardening.test.ts:38,backend-configured.junit.xml
+AUTO-263,REGRESSION: tenant A instructor cannot overwrite tenant B quiz questions,PASS,backend API/DB or unit,Security Hardening Regression Tests,apps/backend/src/__tests__/security-hardening.test.ts:61,backend-configured.junit.xml
+AUTO-264,REGRESSION: idempotency key is scoped to the tenant,PASS,backend API/DB or unit,Security Hardening Regression Tests,apps/backend/src/__tests__/security-hardening.test.ts:124,backend-configured.junit.xml
+AUTO-265,"REGRESSION: email OTPs are stored hashed, never in plaintext",PASS,backend API/DB or unit,Security Hardening Regression Tests,apps/backend/src/__tests__/security-hardening.test.ts:164,backend-configured.junit.xml
+AUTO-266,REGRESSION: resend-verification cannot clear the OTP lockout,PASS,backend API/DB or unit,Security Hardening Regression Tests,apps/backend/src/__tests__/security-hardening.test.ts:182,backend-configured.junit.xml
+AUTO-267,REGRESSION: verify-email does not reveal whether an email exists,PASS,backend API/DB or unit,Security Hardening Regression Tests,apps/backend/src/__tests__/security-hardening.test.ts:208,backend-configured.junit.xml
+AUTO-268,Sentry v11 configuration preserves private data controls and captures errors,PASS,backend API/DB or unit,,apps/backend/src/__tests__/sentry-upgrade.test.ts:9,backend-configured.junit.xml
+AUTO-269,returns metaTitle and metaDescription for public tenant and course,PASS,backend API/DB or unit,SEO Endpoints and Customization,apps/backend/src/__tests__/seo-endpoints.test.ts:20,backend-configured.junit.xml
+AUTO-270,filters sitemap-data by tenant subdomain,PASS,backend API/DB or unit,SEO Endpoints and Customization,apps/backend/src/__tests__/seo-endpoints.test.ts:67,backend-configured.junit.xml
+AUTO-271,allows teacher to update academy and course SEO settings with validation,PASS,backend API/DB or unit,SEO Endpoints and Customization,apps/backend/src/__tests__/seo-endpoints.test.ts:117,backend-configured.junit.xml
+AUTO-272,rejects pre-remediation privileged access tokens automatically,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:27,backend-configured.junit.xml
+AUTO-273,rejects pre-remediation privileged refresh credentials at /api/v1/auth/refresh,PASS,backend API/DB or unit,Privileged session rollout assurance,,backend-configured.junit.xml
+AUTO-274,retains factor assurance across repeated legitimate rotations at /api/v1/auth/refresh,PASS,backend API/DB or unit,Privileged session rollout assurance,,backend-configured.junit.xml
+AUTO-275,rejects pre-remediation privileged refresh credentials at /api/v1/admin/refresh,PASS,backend API/DB or unit,Privileged session rollout assurance,,backend-configured.junit.xml
+AUTO-276,retains factor assurance across repeated legitimate rotations at /api/v1/admin/refresh,PASS,backend API/DB or unit,Privileged session rollout assurance,,backend-configured.junit.xml
+AUTO-277,preserves unchanged legacy student and teacher access/refresh sessions,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:53,backend-configured.junit.xml
+AUTO-278,never promotes an ordinary legacy refresh credential into admin authority,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:64,backend-configured.junit.xml
+AUTO-279,invalidates assured credentials when the live role changes and changes back,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:70,backend-configured.junit.xml
+AUTO-280,session primitive refuses an admin without explicitly verified factor,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:84,backend-configured.junit.xml
+AUTO-281,session primitive refuses a stale ordinary role snapshot after promotion,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:89,backend-configured.junit.xml
+AUTO-282,optional authentication withholds legacy privileged identity and honors live context,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:95,backend-configured.junit.xml
+AUTO-283,context changes invalidate ordinary sessions even after role or tenant is restored,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:106,backend-configured.junit.xml
+AUTO-284,email-verified sessions retain assurance at both refresh endpoints,PASS,backend API/DB or unit,Privileged session rollout assurance,,backend-configured.junit.xml
+AUTO-285,backup-verified sessions retain assurance at both refresh endpoints,PASS,backend API/DB or unit,Privileged session rollout assurance,,backend-configured.junit.xml
+AUTO-286,accepts a configured longer PIN as one complete factor,PASS,backend API/DB or unit,Privileged session rollout assurance,apps/backend/src/__tests__/session-assurance.test.ts:141,backend-configured.junit.xml
+AUTO-287,generates a student code upon registration,PASS,backend API/DB or unit,Student Code Feature,apps/backend/src/__tests__/student-code.test.ts:12,backend-configured.junit.xml
+AUTO-288,returns studentCode in /auth/me for students,PASS,backend API/DB or unit,Student Code Feature,apps/backend/src/__tests__/student-code.test.ts:37,backend-configured.junit.xml
+AUTO-289,allows searching students by studentCode in getTenantStudents,PASS,backend API/DB or unit,Student Code Feature,apps/backend/src/__tests__/student-code.test.ts:49,backend-configured.junit.xml
+AUTO-290,allows teacher to delete a student and excludes deleted student from list and login,PASS,backend API/DB or unit,Student Code Feature,apps/backend/src/__tests__/student-code.test.ts:67,backend-configured.junit.xml
+AUTO-291,"REGRESSION: aggregates payments, progress and quiz accuracy for the student",PASS,backend API/DB or unit,Student 360 profile endpoint,apps/backend/src/__tests__/student-profile.test.ts:7,backend-configured.junit.xml
+AUTO-292,REGRESSION: profile is tenant-isolated,PASS,backend API/DB or unit,Student 360 profile endpoint,apps/backend/src/__tests__/student-profile.test.ts:98,backend-configured.junit.xml
+AUTO-293,REGRESSION: an instructor without view_students is rejected,PASS,backend API/DB or unit,Student 360 profile endpoint,apps/backend/src/__tests__/student-profile.test.ts:112,backend-configured.junit.xml
+AUTO-294,REGRESSION: payment amounts are hidden without manage_payments,PASS,backend API/DB or unit,Student 360 profile endpoint,apps/backend/src/__tests__/student-profile.test.ts:128,backend-configured.junit.xml
+AUTO-295,calculates EXPIRING_SOON when within 7 days of expiration,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:14,backend-configured.junit.xml
+AUTO-296,calculates GRACE_PERIOD when 1 day past expiration,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:29,backend-configured.junit.xml
+AUTO-297,calculates EXPIRED and isFrozen when 4 days past expiration,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:44,backend-configured.junit.xml
+AUTO-298,keeps an enrolled student's video available after the teacher's subscription is frozen,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:58,backend-configured.junit.xml
+AUTO-299,stops new student registration during grace while allowing existing students to log in,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:114,backend-configured.junit.xml
+AUTO-300,stops new paid checkout and free-course enrollment during grace,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:132,backend-configured.junit.xml
+AUTO-301,allows staff to approve a payment receipt submitted before the subscription expired,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:185,backend-configured.junit.xml
+AUTO-302,blocks teacher from creating new courses when academy is frozen,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:203,backend-configured.junit.xml
+AUTO-303,allows frozen academy to submit renewal payment and unfreezes upon super admin approval,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:261,backend-configured.junit.xml
+AUTO-304,freezes FREE trial plan when past 7-day trial and 3-day grace period,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:326,backend-configured.junit.xml
+AUTO-305,strictly freezes FREE plan when status is explicitly EXPIRED in database,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:340,backend-configured.junit.xml
+AUTO-306,returns lifecycle.isFrozen: true in GET /tenant/stats when academy is frozen,PASS,backend API/DB or unit,"Subscription Lifecycle, Warning, Grace Period, and Freeze",apps/backend/src/__tests__/subscription-lifecycle.test.ts:352,backend-configured.junit.xml
+AUTO-307,requires dedicated admin login instead of issuing a generic password-only session,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:66,backend-configured.junit.xml
+AUTO-308,fails closed when no strong factor is configured,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:74,backend-configured.junit.xml
+AUTO-309,rejects saving a short PIN and accepts login with a newly configured strong PIN,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:81,backend-configured.junit.xml
+AUTO-310,rejects an email challenge at the PIN endpoint even with the correct PIN,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:102,backend-configured.junit.xml
+AUTO-311,rejects unbound legacy challenges and expired pending PIN challenges,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:110,backend-configured.junit.xml
+AUTO-312,does not issue a PIN login session for suspended or deleted super-admin accounts,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:120,backend-configured.junit.xml
+AUTO-313,preserves email factor failure counts when password login changes channels,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:129,backend-configured.junit.xml
+AUTO-314,rejects a pending PIN challenge after email protection is enabled,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:154,backend-configured.junit.xml
+AUTO-315,rejects PIN challenges at the email verification and resend endpoints,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:162,backend-configured.junit.xml
+AUTO-316,accepts a PIN challenge once and rejects its replay,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:171,backend-configured.junit.xml
+AUTO-317,supersedes an earlier PIN challenge when password login starts again,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:183,backend-configured.junit.xml
+AUTO-318,allows only one concurrent completion of a PIN challenge,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:192,backend-configured.junit.xml
+AUTO-319,rejects an older email challenge with the latest emailed code,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:199,backend-configured.junit.xml
+AUTO-320,cannot reuse a completed email challenge with an unused backup code or resend,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:208,backend-configured.junit.xml
+AUTO-321,allows only one concurrent email factor completion,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:220,backend-configured.junit.xml
+AUTO-322,serializes concurrent pin failures at the account lockout threshold,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-323,serializes concurrent direct-pin failures at the account lockout threshold,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-324,serializes concurrent email failures at the account lockout threshold,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-325,preserves current counters when admin password failure follows factor lockout,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-326,preserves current counters when admin password failure follows factor successful reset,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-327,preserves current counters when auth password failure follows factor lockout,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-328,preserves current counters when auth password failure follows factor successful reset,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-329,rejects an old email fifth failure after new login replaces its pending hash,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-330,rejects an old email fifth failure after resend replaces its pending hash,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-331,does not restore stale pin failure counters after successful consumption,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-332,rechecks current lockout before consuming a valid pin factor,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-333,does not restore stale email failure counters after successful consumption,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-334,rechecks current lockout before consuming a valid email factor,PASS,backend API/DB or unit,Super-admin login factor boundaries,,backend-configured.junit.xml
+AUTO-335,cannot issue a super-admin session through academy email confirmation,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:381,backend-configured.junit.xml
+AUTO-336,rejects super-admin identity resolution through academy Google login,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:391,backend-configured.junit.xml
+AUTO-337,preserves ordinary student and teacher sessions while email protection is enabled,PASS,backend API/DB or unit,Super-admin login factor boundaries,apps/backend/src/__tests__/super-admin-login-factors.test.ts:400,backend-configured.junit.xml
+AUTO-338,allows student to create a ticket with valid subject & description,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:48,backend-configured.junit.xml
+AUTO-339,allows teacher to list tickets for their academy,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:66,backend-configured.junit.xml
+AUTO-340,allows teacher to reply to student ticket and marks it as staff reply,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:88,backend-configured.junit.xml
+AUTO-341,allows super admin to reply from admin panel and marks it as staff reply,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:115,backend-configured.junit.xml
+AUTO-342,separates student tickets and platform tickets when teacher queries with scope,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:141,backend-configured.junit.xml
+AUTO-343,"allows student, teacher, and super admin to generate presigned upload URLs for support screenshots",PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:187,backend-configured.junit.xml
+AUTO-344,REGRESSION: ticket author cannot change the workflow status,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:234,backend-configured.junit.xml
+AUTO-345,REGRESSION: ticket rating is allowed only once after resolution,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:256,backend-configured.junit.xml
+AUTO-346,REGRESSION: cross-tenant support attachment keys are rejected,PASS,backend API/DB or unit,Support & Ticketing System,apps/backend/src/__tests__/support-ticket.test.ts:296,backend-configured.junit.xml
+AUTO-347,Tenant A admin cannot read Tenant B courses,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:32,backend-configured.junit.xml
+AUTO-348,Tenant A admin cannot update Tenant B course,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:40,backend-configured.junit.xml
+AUTO-349,Tenant A admin cannot delete Tenant B course,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:49,backend-configured.junit.xml
+AUTO-350,Tenant A admin cannot update Tenant B students,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:57,backend-configured.junit.xml
+AUTO-351,Tenant A admin cannot toggle Tenant B student status,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:66,backend-configured.junit.xml
+AUTO-352,Tenant A admin cannot access lessons under another tenant header,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:74,backend-configured.junit.xml
+AUTO-353,Tenant A admin cannot stream Tenant B paid lesson even with Tenant B header,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:85,backend-configured.junit.xml
+AUTO-354,Tenant A admin cannot update Tenant B module,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:107,backend-configured.junit.xml
+AUTO-355,Tenant A admin cannot update Tenant B lesson,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:124,backend-configured.junit.xml
+AUTO-356,Tenant A student cannot access Tenant B course enrollment status,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:144,backend-configured.junit.xml
+AUTO-357,Tenant A student cannot submit receipt for Tenant B course,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:154,backend-configured.junit.xml
+AUTO-358,Tenant A admin cannot approve Tenant B payment receipt,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:169,backend-configured.junit.xml
+AUTO-359,Manipulating tenant subdomain header does not bypass isolation,PASS,backend API/DB or unit,Multi-Tenant Isolation,apps/backend/src/__tests__/tenant-isolation.test.ts:189,backend-configured.junit.xml
+AUTO-360,exposes every ULTRA capability and cap for a live FREE/TRIAL subscription,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,apps/backend/src/__tests__/trial-entitlements-hardening.test.ts:22,backend-configured.junit.xml
+AUTO-361,allows instructor/coupon/analytics features throughout the live trial,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,apps/backend/src/__tests__/trial-entitlements-hardening.test.ts:41,backend-configured.junit.xml
+AUTO-362,allows trial registration beyond the ordinary FREE student cap,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,apps/backend/src/__tests__/trial-entitlements-hardening.test.ts:49,backend-configured.junit.xml
+AUTO-363,"ends trial capabilities at the exact deadline, before grace ends",PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,apps/backend/src/__tests__/trial-entitlements-hardening.test.ts:56,backend-configured.junit.xml
+AUTO-364,FREE ACTIVE retains FREE limits instead of trial features,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,apps/backend/src/__tests__/trial-entitlements-hardening.test.ts:69,backend-configured.junit.xml
+AUTO-365,blocks every content mutation after grace while account/support uploads remain available,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,apps/backend/src/__tests__/trial-entitlements-hardening.test.ts:75,backend-configured.junit.xml
+AUTO-366,denies quiz creation for foreign ownership/deletion without rows,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,,backend-configured.junit.xml
+AUTO-367,denies quiz creation for lesson ownership/deletion without rows,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,,backend-configured.junit.xml
+AUTO-368,denies quiz creation for module ownership/deletion without rows,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,,backend-configured.junit.xml
+AUTO-369,denies quiz creation for course ownership/deletion without rows,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,,backend-configured.junit.xml
+AUTO-370,preserves enrolled quiz/video/comments after FREE downgrade with ACTIVE subscription,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,,backend-configured.junit.xml
+AUTO-371,preserves enrolled quiz/video/comments after FREE downgrade with EXPIRED subscription,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,,backend-configured.junit.xml
+AUTO-372,reports student receipts as revenue and excludes the teacher subscription expense,PASS,backend API/DB or unit,Trial entitlements and frozen tenant edits,apps/backend/src/__tests__/trial-entitlements-hardening.test.ts:142,backend-configured.junit.xml
+AUTO-373,blocks FREE/BASIC tenant from creating a lesson with a YouTube URL,PASS,backend API/DB or unit,YouTube Plan Gating (ULTRA Only),apps/backend/src/__tests__/youtube-plan-gate.test.ts:12,backend-configured.junit.xml
+AUTO-374,blocks FREE/BASIC tenant from updating an existing lesson with a YouTube URL,PASS,backend API/DB or unit,YouTube Plan Gating (ULTRA Only),apps/backend/src/__tests__/youtube-plan-gate.test.ts:37,backend-configured.junit.xml
+AUTO-375,blocks PRO tenant from updating an existing lesson with a YouTube URL,PASS,backend API/DB or unit,YouTube Plan Gating (ULTRA Only),apps/backend/src/__tests__/youtube-plan-gate.test.ts:61,backend-configured.junit.xml
+AUTO-376,allows ULTRA tenant to create and update lessons with YouTube URLs,PASS,backend API/DB or unit,YouTube Plan Gating (ULTRA Only),apps/backend/src/__tests__/youtube-plan-gate.test.ts:84,backend-configured.junit.xml
+AUTO-377,"generates refresh tokens with distinct jti, secret, and combined token",PASS,backend API/DB or unit,authTokens utilities,apps/backend/src/utils/__tests__/authTokens.test.ts:12,backend-configured.junit.xml
+AUTO-378,parses a valid refresh token,PASS,backend API/DB or unit,authTokens utilities,apps/backend/src/utils/__tests__/authTokens.test.ts:19,backend-configured.junit.xml
+AUTO-379,rejects malformed refresh tokens,PASS,backend API/DB or unit,authTokens utilities,apps/backend/src/utils/__tests__/authTokens.test.ts:27,backend-configured.junit.xml
+AUTO-380,hashes and compares refresh token secrets,PASS,backend API/DB or unit,authTokens utilities,apps/backend/src/utils/__tests__/authTokens.test.ts:34,backend-configured.junit.xml
+AUTO-381,produces unique refresh tokens on successive calls,PASS,backend API/DB or unit,authTokens utilities,apps/backend/src/utils/__tests__/authTokens.test.ts:41,backend-configured.junit.xml
+AUTO-382,redacts sensitive keys before logging,PASS,backend API/DB or unit,logger sanitization,apps/backend/src/utils/__tests__/logger.test.ts:9,backend-configured.junit.xml
+AUTO-383,normalizes valid emails,PASS,backend API/DB or unit,request utilities / normalizeEmail,apps/backend/src/utils/__tests__/request.test.ts:8,backend-configured.junit.xml
+AUTO-384,"normalizes Gmail addresses by removing dots, plus-aliases, and aliasing googlemail.com",PASS,backend API/DB or unit,request utilities / normalizeEmail,apps/backend/src/utils/__tests__/request.test.ts:13,backend-configured.junit.xml
+AUTO-385,rejects missing or invalid emails,PASS,backend API/DB or unit,request utilities / normalizeEmail,apps/backend/src/utils/__tests__/request.test.ts:21,backend-configured.junit.xml
+AUTO-386,accepts non-empty strings,PASS,backend API/DB or unit,request utilities / isNonEmptyString,apps/backend/src/utils/__tests__/request.test.ts:31,backend-configured.junit.xml
+AUTO-387,rejects empty or whitespace-only strings,PASS,backend API/DB or unit,request utilities / isNonEmptyString,apps/backend/src/utils/__tests__/request.test.ts:36,backend-configured.junit.xml
+AUTO-388,rejects non-string values,PASS,backend API/DB or unit,request utilities / isNonEmptyString,apps/backend/src/utils/__tests__/request.test.ts:41,backend-configured.junit.xml
+AUTO-389,returns the first value for array params,PASS,backend API/DB or unit,request utilities / getParam,apps/backend/src/utils/__tests__/request.test.ts:49,backend-configured.junit.xml
+AUTO-390,returns string params,PASS,backend API/DB or unit,request utilities / getParam,apps/backend/src/utils/__tests__/request.test.ts:54,backend-configured.junit.xml
+AUTO-391,accepts valid receipt file names and types,PASS,backend API/DB or unit,storage utilities / isValidReceiptUpload,apps/backend/src/utils/__tests__/storage.test.ts:17,backend-configured.junit.xml
+AUTO-392,rejects invalid mime types,PASS,backend API/DB or unit,storage utilities / isValidReceiptUpload,apps/backend/src/utils/__tests__/storage.test.ts:24,backend-configured.junit.xml
+AUTO-393,rejects extension/type mismatch,PASS,backend API/DB or unit,storage utilities / isValidReceiptUpload,apps/backend/src/utils/__tests__/storage.test.ts:29,backend-configured.junit.xml
+AUTO-394,rejects executable extensions,PASS,backend API/DB or unit,storage utilities / isValidReceiptUpload,apps/backend/src/utils/__tests__/storage.test.ts:34,backend-configured.junit.xml
+AUTO-395,accepts valid video file names and types,PASS,backend API/DB or unit,storage utilities / isValidVideoUpload,apps/backend/src/utils/__tests__/storage.test.ts:41,backend-configured.junit.xml
+AUTO-396,rejects html files masquerading as video,PASS,backend API/DB or unit,storage utilities / isValidVideoUpload,apps/backend/src/utils/__tests__/storage.test.ts:46,backend-configured.junit.xml
+AUTO-397,rejects mismatched extensions,PASS,backend API/DB or unit,storage utilities / isValidVideoUpload,apps/backend/src/utils/__tests__/storage.test.ts:51,backend-configured.junit.xml
+AUTO-398,accepts keys within the tenant prefix,PASS,backend API/DB or unit,storage utilities / isTenantObjectKey,apps/backend/src/utils/__tests__/storage.test.ts:60,backend-configured.junit.xml
+AUTO-399,rejects keys from other tenants,PASS,backend API/DB or unit,storage utilities / isTenantObjectKey,apps/backend/src/utils/__tests__/storage.test.ts:71,backend-configured.junit.xml
+AUTO-400,rejects traversal attempts,PASS,backend API/DB or unit,storage utilities / isTenantObjectKey,apps/backend/src/utils/__tests__/storage.test.ts:78,backend-configured.junit.xml
+AUTO-401,allows empty/null values,PASS,backend API/DB or unit,storage utilities / isTenantObjectKey,apps/backend/src/utils/__tests__/storage.test.ts:85,backend-configured.junit.xml
+AUTO-402,accepts tenant receipt keys,PASS,backend API/DB or unit,storage utilities / validateReceiptImageKey,apps/backend/src/utils/__tests__/storage.test.ts:93,backend-configured.junit.xml
+AUTO-403,rejects cross-tenant keys,PASS,backend API/DB or unit,storage utilities / validateReceiptImageKey,apps/backend/src/utils/__tests__/storage.test.ts:98; apps/backend/src/utils/__tests__/storage.test.ts:175,backend-configured.junit.xml
+AUTO-404,rejects missing keys,PASS,backend API/DB or unit,storage utilities / validateReceiptImageKey,apps/backend/src/utils/__tests__/storage.test.ts:103,backend-configured.junit.xml
+AUTO-405,accepts empty values,PASS,backend API/DB or unit,storage utilities / validateVideoUrl,apps/backend/src/utils/__tests__/storage.test.ts:110,backend-configured.junit.xml
+AUTO-406,accepts tenant video keys,PASS,backend API/DB or unit,storage utilities / validateVideoUrl,apps/backend/src/utils/__tests__/storage.test.ts:115,backend-configured.junit.xml
+AUTO-407,accepts valid YouTube links,PASS,backend API/DB or unit,storage utilities / validateVideoUrl,apps/backend/src/utils/__tests__/storage.test.ts:120,backend-configured.junit.xml
+AUTO-408,rejects cross-tenant video keys,PASS,backend API/DB or unit,storage utilities / validateVideoUrl,apps/backend/src/utils/__tests__/storage.test.ts:132,backend-configured.junit.xml
+AUTO-409,accepts sizes within limit,PASS,backend API/DB or unit,storage utilities / isValidFileSize,apps/backend/src/utils/__tests__/storage.test.ts:139,backend-configured.junit.xml
+AUTO-410,rejects sizes over limit,PASS,backend API/DB or unit,storage utilities / isValidFileSize,apps/backend/src/utils/__tests__/storage.test.ts:143,backend-configured.junit.xml
+AUTO-411,rejects missing or invalid sizes,PASS,backend API/DB or unit,storage utilities / isValidFileSize,apps/backend/src/utils/__tests__/storage.test.ts:147,backend-configured.junit.xml
+AUTO-412,accepts http and https URLs,PASS,backend API/DB or unit,storage utilities / isValidHttpUrl,apps/backend/src/utils/__tests__/storage.test.ts:155,backend-configured.junit.xml
+AUTO-413,rejects javascript URLs,PASS,backend API/DB or unit,storage utilities / isValidHttpUrl,apps/backend/src/utils/__tests__/storage.test.ts:160; apps/backend/src/utils/__tests__/storage.test.ts:180,backend-configured.junit.xml
+AUTO-414,rejects data URLs,PASS,backend API/DB or unit,storage utilities / isValidHttpUrl,apps/backend/src/utils/__tests__/storage.test.ts:164,backend-configured.junit.xml
+AUTO-415,accepts tenant keys and valid external URLs,PASS,backend API/DB or unit,storage utilities / isValidThumbnailUrl,apps/backend/src/utils/__tests__/storage.test.ts:170,backend-configured.junit.xml
+AUTO-416,rejects cross-tenant keys,PASS,backend API/DB or unit,storage utilities / isValidThumbnailUrl,apps/backend/src/utils/__tests__/storage.test.ts:98; apps/backend/src/utils/__tests__/storage.test.ts:175,backend-configured.junit.xml
+AUTO-417,rejects javascript URLs,PASS,backend API/DB or unit,storage utilities / isValidThumbnailUrl,apps/backend/src/utils/__tests__/storage.test.ts:160; apps/backend/src/utils/__tests__/storage.test.ts:180,backend-configured.junit.xml
+AUTO-418,removes dangerous characters while preserving dots and hyphens,PASS,backend API/DB or unit,storage utilities / sanitizeFileName,apps/backend/src/utils/__tests__/storage.test.ts:187,backend-configured.junit.xml
+AUTO-419,preserves extensions,PASS,backend API/DB or unit,storage utilities / sanitizeFileName,apps/backend/src/utils/__tests__/storage.test.ts:195,backend-configured.junit.xml
+AUTO-420,truncates long names,PASS,backend API/DB or unit,storage utilities / sanitizeFileName,apps/backend/src/utils/__tests__/storage.test.ts:199,backend-configured.junit.xml
+AUTO-421,admin PIN 6 characters submits only after manual confirmation,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-422,admin PIN 15 characters submits only after manual confirmation,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-423,admin email challenge accepts email code without an early session,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-424,admin email challenge accepts backup code without an early session,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-425,admin email resend uses replacement challenge; verification errors remain retryable and busy,PASS,component/render/source/API client,,apps/frontend/src/components/AdminLogin.test.tsx:73,frontend.junit.xml
+AUTO-426,new backup codes are shown for saving before leaving the verified email flow,PASS,component/render/source/API client,,apps/frontend/src/components/AdminLogin.test.tsx:94,frontend.junit.xml
+AUTO-427,auth LOGIN fields have associated labels and autocomplete,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-428,auth REGISTER fields have associated labels and autocomplete,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-429,PageHeader supports a block description without browser repairing invalid p nesting,PASS,component/render/source/API client,,apps/frontend/src/components/AuthAccessibility.test.tsx:17,frontend.junit.xml
+AUTO-430,auth error is announced and associated with the login fields,PASS,component/render/source/API client,,apps/frontend/src/components/AuthAccessibility.test.tsx:23,frontend.junit.xml
+AUTO-431,"auth shell contains one H1, brand home link, and no bg-grid or glass-panel",PASS,component/render/source/API client,,apps/frontend/src/components/AuthShell.test.tsx:6,frontend.junit.xml
+AUTO-432,CourseCurriculum renders accordion view of modules,PASS,component/render/source/API client,,apps/frontend/src/components/CourseCurriculum.test.tsx:52,frontend.junit.xml
+AUTO-433,CourseCurriculum renders expanded unit with lessons and quiz actions,PASS,component/render/source/API client,,apps/frontend/src/components/CourseCurriculum.test.tsx:79,frontend.junit.xml
+AUTO-434,CourseCurriculum renders empty state when no modules exist,PASS,component/render/source/API client,,apps/frontend/src/components/CourseCurriculum.test.tsx:108,frontend.junit.xml
+AUTO-435,PWA and desktop app assets exist in public folder,PASS,component/render/source/API client,,apps/frontend/src/components/InstallAppPrompt.test.tsx:9,frontend.junit.xml
+AUTO-436,public/manifest.json contains valid PWA icon definitions with any and maskable purposes,PASS,component/render/source/API client,,apps/frontend/src/components/InstallAppPrompt.test.tsx:27,frontend.junit.xml
+AUTO-437,InstallAppPrompt source code does not reference broken /logo.jpg,PASS,component/render/source/API client,,apps/frontend/src/components/InstallAppPrompt.test.tsx:41,frontend.junit.xml
+AUTO-438,frozen /dashboard withholds edits and dashboard home,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-439,frozen /dashboard/courses withholds edits and dashboard home,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-440,frozen /dashboard/receipts stays available,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-441,frozen /dashboard/refunds stays available,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-442,frozen /dashboard/support/ticket stays available,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-443,frozen /dashboard/settings stays available,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-444,frozen /dashboard/subscription stays available,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-445,"refunded enrollment does not suspend account filters, counts or account action",PASS,component/render/source/API client,,apps/frontend/src/components/PaymentResolution.test.tsx:26,frontend.junit.xml
+AUTO-446,"shared receipt review preserves student, purchase and approve feedback",PASS,component/render/source/API client,,apps/frontend/src/components/PaymentResolution.test.tsx:39,frontend.junit.xml
+AUTO-447,pending receipts paginate rather than hiding records after the first page,PASS,component/render/source/API client,,apps/frontend/src/components/PaymentResolution.test.tsx:52,frontend.junit.xml
+AUTO-448,reviewing the last receipt on page two returns to remaining receipts,PASS,component/render/source/API client,,apps/frontend/src/components/PaymentResolution.test.tsx:63,frontend.junit.xml
+AUTO-449,receipt preview announces approve failure inside the open dialog and supports retry,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-450,receipt preview announces reject failure inside the open dialog and supports retry,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-451,student requests refund only from approved owned receipts and refreshes pending status,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:45,frontend.junit.xml
+AUTO-452,pending refund disables duplicate and reviewed requests show status and date,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:62,frontend.junit.xml
+AUTO-453,"staff reviews amount, student and reason and records approval without automatic transfer promise",PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:74,frontend.junit.xml
+AUTO-454,staff rejection refreshes review status,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:87,frontend.junit.xml
+AUTO-455,failed request preserves dialog and announces API failure,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:90,frontend.junit.xml
+AUTO-456,refund pagination changes the current page,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:93,frontend.junit.xml
+AUTO-457,instructor without manage_payments cannot load or review refunds,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:96,frontend.junit.xml
+AUTO-458,busy request prevents duplicate submission and closing until it finishes,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:99,frontend.junit.xml
+AUTO-459,load failure is announced and refresh can recover,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:117,frontend.junit.xml
+AUTO-460,filtered refund list still disables a pending request outside that filter,PASS,component/render/source/API client,,apps/frontend/src/components/RefundRequests.test.tsx:128,frontend.junit.xml
+AUTO-461,uses the outlined wordmark asset instead of the legacy JPEG,PASS,component/render/source/API client,,apps/frontend/src/components/RiwaqLogo.test.tsx:9,frontend.junit.xml
+AUTO-462,renders the primary wordmark without a tagline by default,PASS,component/render/source/API client,,apps/frontend/src/components/RiwaqLogo.test.tsx:16,frontend.junit.xml
+AUTO-463,preserves the whole wordmark and explicit dimensions at every size,PASS,component/render/source/API client,,apps/frontend/src/components/RiwaqLogo.test.tsx:23,frontend.junit.xml
+AUTO-464,packages the native 48px favicon without upscaled bitmap copies,PASS,component/render/source/API client,,apps/frontend/src/components/RiwaqLogo.test.tsx:35,frontend.junit.xml
+AUTO-465,uses Cairo for the OG proposition without calligraphic wordmark lettering,PASS,component/render/source/API client,,apps/frontend/src/components/RiwaqLogo.test.tsx:43,frontend.junit.xml
+AUTO-466,renders dashboard brand band with primary-950 and semantic metric strip,PASS,component/render/source/API client,,apps/frontend/src/components/dashboard/DashboardBrandBand.test.tsx:6,frontend.junit.xml
+AUTO-467,homepage structured FAQ describes actual protection and payment workflow,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx:16,frontend.junit.xml
+AUTO-468,academy storefront exposes policies and truthful manual payment FAQ,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx:24,frontend.junit.xml
+AUTO-469,teacher gateway settings describe present unavailability without an invented commercial approval,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx:35,frontend.junit.xml
+AUTO-470,course builder and preview describe watermark access controls without encryption/download guarantees,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx:44,frontend.junit.xml
+AUTO-471,manual checkout surfaces provide policies and keep disabled cards unavailable,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx:58,frontend.junit.xml
+AUTO-472,renders public marketing header with semantic navigation and accessible controls,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/MarketingHeader.test.tsx:6,frontend.junit.xml
+AUTO-473,root /terms is a policy path rather than a fake academy redirect,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-474,tenant /terms rewrites to a renderable Arabic versioned policy,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-475,root /privacy is a policy path rather than a fake academy redirect,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-476,tenant /privacy rewrites to a renderable Arabic versioned policy,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-477,root /refund is a policy path rather than a fake academy redirect,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-478,tenant /refund rewrites to a renderable Arabic versioned policy,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-479,"renders pricing matrix with aria-pressed toggle, plan headings, and no hover-translate",PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PricingMatrix.test.tsx:6,frontend.junit.xml
+AUTO-480,"zero reviews never supplies a perfect teacher rating, including stale rating data",PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:27,frontend.junit.xml
+AUTO-481,reviewed teachers retain the public review aggregate,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:34,frontend.junit.xml
+AUTO-482,hero describes watermark/access controls without claiming universal capture prevention,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-483,features describes watermark/access controls without claiming universal capture prevention,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-484,FAQ describes watermark/access controls without claiming universal capture prevention,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-485,auth describes watermark/access controls without claiming universal capture prevention,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-486,default social proof omits invented counts and attributed testimonials,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:48,frontend.junit.xml
+AUTO-487,"marketing explains manual student transfer, receipt upload and teacher review",PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:53,frontend.junit.xml
+AUTO-488,public footer has actual policy links without an unsupported availability guarantee,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:62,frontend.junit.xml
+AUTO-489,signup provides policy navigation without pretending to persist consent,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:68,frontend.junit.xml
+AUTO-490,player window blur and screenshot shortcut messages report actual browser events,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:76,frontend.junit.xml
+AUTO-491,quiz marketing distinguishes automatic choice grading from manual essay review,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/PublicClaims.test.tsx:88,frontend.junit.xml
+AUTO-492,homepage trial catalogue advertises ULTRA resources and exact feature deadline,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-493,pricing trial catalogue advertises ULTRA resources and exact feature deadline,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-494,authentication shell gives support navigation without a 24/7 promise,PASS,component/render/source/API client,,apps/frontend/src/components/marketing/TrialCopy.test.tsx:23,frontend.junit.xml
+AUTO-495,subscription overview uses actual trial entitlements: true,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-496,subscription overview uses actual trial entitlements: false,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-497,dashboard overview and analytics pages use cardless metrics without glass decoration,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DashboardMigration.test.tsx:5,frontend.junit.xml
+AUTO-498,tenant operational index pages use PageHeader and DataTableShell without glass decoration,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DashboardMigration.test.tsx:15,frontend.junit.xml
+AUTO-499,"tenant detail, settings, subscription, and support workflows use shared headers without glass decoration",PASS,component/render/source/API client,,apps/frontend/src/components/ui/DashboardMigration.test.tsx:33,frontend.junit.xml
+AUTO-500,admin shell and overview pages use RiwaqLogo and MetricStrip without glass decoration,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DashboardMigration.test.tsx:49,frontend.junit.xml
+AUTO-501,admin operational pages use PageHeader and DataTableShell without glass decoration,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DashboardMigration.test.tsx:63,frontend.junit.xml
+AUTO-502,"renders an accessible, horizontally scrollable table region",PASS,component/render/source/API client,,apps/frontend/src/components/ui/DataTableShell.test.tsx:6,frontend.junit.xml
+AUTO-503,compiles dark utilities against the app's dark class instead of the OS preference,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DesignTokens.test.tsx:12,frontend.junit.xml
+AUTO-504,defines the semantic token contract without decorative glass hover effects,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DesignTokens.test.tsx:21,frontend.junit.xml
+AUTO-505,uses the dark surface token in dark mode,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DesignTokens.test.tsx:29,frontend.junit.xml
+AUTO-506,keeps FAQ answers collapsed until their open state is applied,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DesignTokens.test.tsx:36,frontend.junit.xml
+AUTO-507,keeps reveal transitions restrained and disables them for reduced motion,PASS,component/render/source/API client,,apps/frontend/src/components/ui/DesignTokens.test.tsx:48,frontend.junit.xml
+AUTO-508,inverse metric metadata uses AA-safe primary-50 on Royal Blue,PASS,component/render/source/API client,,apps/frontend/src/components/ui/MetricStrip.test.tsx:6,frontend.junit.xml
+AUTO-509,renders cardless metrics with semantic list markup,PASS,component/render/source/API client,,apps/frontend/src/components/ui/MetricStrip.test.tsx:13,frontend.junit.xml
+AUTO-510,modal wraps both Tab directions past hidden input and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-511,modal wraps both Tab directions past hidden control and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-512,modal wraps both Tab directions past hidden ancestor and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-513,modal wraps both Tab directions past negative tabindex input and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-514,modal wraps both Tab directions past negative tabindex button and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-515,modal wraps both Tab directions past disabled button and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-516,modal wraps both Tab directions past disabled fieldset and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-517,modal wraps both Tab directions past aria-hidden control and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-518,modal wraps both Tab directions past aria-hidden ancestor and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-519,modal wraps both Tab directions past inert ancestor and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-520,modal wraps both Tab directions past display none and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-521,modal wraps both Tab directions past invisible control and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-522,modal wraps both Tab directions past transparent ancestor and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-523,modal wraps both Tab directions past no layout rectangle and restores focus,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-524,modal recovers focus from a non-tabbable dialog target and cleans up on unmount,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Modal.test.tsx:81,frontend.junit.xml
+AUTO-525,"pagination preserves onPageChange for previous, numbered, and next controls",PASS,component/render/source/API client,,apps/frontend/src/components/ui/Modal.test.tsx:102,frontend.junit.xml
+AUTO-526,retains the accent progress API with an approved visible primary fill,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:17,frontend.junit.xml
+AUTO-527,retains the accent badge API with primary colors in both themes,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:24,frontend.junit.xml
+AUTO-528,input uses 16px form text while keeping labels compact,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-529,input renders AA-safe dark error text,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-530,textarea uses 16px form text while keeping labels compact,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-531,textarea renders AA-safe dark error text,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-532,select uses 16px form text while keeping labels compact,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-533,select renders AA-safe dark error text,PASS,component/render/source/API client,,,frontend.junit.xml
+AUTO-534,pagination wraps long page windows without shrinking any 44px control,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:49,frontend.junit.xml
+AUTO-535,pagination keeps empty and single-page lists hidden and boundary buttons disabled,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:63,frontend.junit.xml
+AUTO-536,keeps button feedback stable and color based,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:75,frontend.junit.xml
+AUTO-537,connects an input error to its invalid field,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:82,frontend.junit.xml
+AUTO-538,keeps the base card a neutral container,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:89,frontend.junit.xml
+AUTO-539,gives icon buttons a 44px minimum target,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:96,frontend.junit.xml
+AUTO-540,connects textarea hints to their field,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:107,frontend.junit.xml
+AUTO-541,connects select errors to their invalid field,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:114,frontend.junit.xml
+AUTO-542,exposes a clamped progress value,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:127,frontend.junit.xml
+AUTO-543,keeps empty and loading states centered without card chrome,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:136,frontend.junit.xml
+AUTO-544,gives star ratings a readable Arabic label,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:145,frontend.junit.xml
+AUTO-545,caps page headings and separates the header with a rule,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:152,frontend.junit.xml
+AUTO-546,marks the current page and uses 44px pagination targets,PASS,component/render/source/API client,,apps/frontend/src/components/ui/Primitives.test.tsx:161,frontend.junit.xml
+AUTO-547,landing page uses marketing sections without decorative glass or floating classes,PASS,component/render/source/API client,,apps/frontend/src/components/ui/PublicMigration.test.tsx:7,frontend.junit.xml
+AUTO-548,global error and not-found pages use RiwaqLogo without glass decoration,PASS,component/render/source/API client,,apps/frontend/src/components/ui/PublicMigration.test.tsx:16,frontend.junit.xml
+AUTO-549,icon controls have accessible Arabic labels,PASS,component/render/source/API client,,apps/frontend/src/components/ui/PublicMigration.test.tsx:30,frontend.junit.xml
+AUTO-550,storefront files avoid glass decoration and floating motion,PASS,component/render/source/API client,,apps/frontend/src/components/ui/TenantMigration.test.tsx:5,frontend.junit.xml
+AUTO-551,tenant header exposes aria-expanded on mobile menu and course catalogue has named search input,PASS,component/render/source/API client,,apps/frontend/src/components/ui/TenantMigration.test.tsx:19,frontend.junit.xml
+AUTO-552,course commerce surfaces avoid glass panels and decorative mesh backgrounds,PASS,component/render/source/API client,,apps/frontend/src/components/ui/TenantMigration.test.tsx:27,frontend.junit.xml
+AUTO-553,learning and lesson surfaces avoid glass decoration and provide semantic layout,PASS,component/render/source/API client,,apps/frontend/src/components/ui/TenantMigration.test.tsx:41,frontend.junit.xml
+AUTO-554,"account, support, and tenant auth surfaces avoid legacy glass/mesh tokens",PASS,component/render/source/API client,,apps/frontend/src/components/ui/TenantMigration.test.tsx:61,frontend.junit.xml
+AUTO-555,browser mutations have bounded singleflight CSRF and safe recovery,PASS,component/render/source/API client,,apps/frontend/src/lib/__tests__/api.test.ts:12,frontend.junit.xml
+AUTO-556,session clear after recovery issuance prevents redispatch with the old bearer,PASS,component/render/source/API client,,apps/frontend/src/lib/__tests__/api.test.ts:95,frontend.junit.xml
+AUTO-557,401 refresh still retries the mutation with the refreshed bearer,PASS,component/render/source/API client,,apps/frontend/src/lib/__tests__/api.test.ts:158,frontend.junit.xml
+AUTO-558,"HTTP failure is temporary, 404 alone is missing, with one HTTP request",PASS,real HTTP SSR transport,,apps/frontend/src/lib/__tests__/serverApi.test.ts:7,server-api.junit.xml
+AUTO-559,network failure and deadline are typed temporary errors without extra dispatch,PASS,real HTTP SSR transport,,apps/frontend/src/lib/__tests__/serverApi.test.ts:23,server-api.junit.xml
+CASE-560,health endpoint reports database up,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-561,state-changing request without CSRF token is rejected,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-562,CSRF nonce cookie is HttpOnly and host-only,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-563,teacher registered with academy,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-564,course created,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-565,course published,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-566,module created,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-567,lesson created with a tenant-scoped video key,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-568,student registered on the academy,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-569,student submitted a payment receipt,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-570,student cannot approve their own receipt,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-571,teacher approval creates an active enrollment,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-572,student sees an active enrollment,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-573,enrolled student receives a signed stream URL,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-574,teacher saved a quiz,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-575,quiz answer key is never exposed to the student,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-576,quiz submission is graded,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-577,student requested a refund,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-578,refund approval marks the receipt REFUNDED,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-579,refund suspends the enrollment,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-580,student created a support ticket,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-581,teacher replied to the ticket,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-582,ticket author cannot change workflow status,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-583,teacher resolved the ticket,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-584,ticket can be rated exactly once after resolution,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-585,super admin login demands security PIN challenge,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-586,super admin logged in with PIN,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-587,super admin can read platform metrics,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-588,login now requires the emailed code,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-589,a 6-digit login code email was queued,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-590,emailed code accepted,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-591,backup codes issued once,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-592,admin session restored with email factor,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-593,backup code accepted once,PASS,backend HTTPS journey,,,e2e-checks.json
+CASE-594,login teacher qa-active,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-595,presign real video,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-596,real storage endpoint is isolated MinIO,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-597,presigned video bytes uploaded,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-598,uploaded object verified and attached,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-599,teacher gets signed real stream URL,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-600,actual MinIO range bytes match file,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-601,unsigned private object denied,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-602,multipart initiate,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-603,multipart URLs,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-604,multipart part 1,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-605,multipart part 2,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-606,multipart completed,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-607,login student qa-active,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-608,enrolled student stream,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-609,student signed video range,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-610,student progress update,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-611,progress persisted in PostgreSQL,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-612,student correct quiz graded,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-613,login student qa-expired,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-614,expired academy existing student still streams,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-615,login teacher qa-expired,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-616,expired teacher mutations denied,PASS,real PostgreSQL/MinIO integration,,,real-storage-results.json
+CASE-627,live homepage,PASS,read-only live public,,,live-results.json
+CASE-628,live login,PASS,read-only live public,,,live-results.json
+CASE-629,live health,PASS,read-only live public,,,live-results.json
+CASE-630,live protected me,PASS,read-only live public,,,live-results.json
+CASE-631,live true404,PASS,read-only live public,,,live-results.json
+CASE-632,live sitemap,PASS,read-only live public,,,live-results.json
+A11Y01,ربط حقول إنشاء الدورة بتسميات برمجية,FAIL,browser AX + source,Blank accessible field labels and missing htmlFor/id,apps/frontend/src/app/[tenant]/dashboard/courses/page.tsx:596,audit-report
+EXT01,وصول البريد الحقيقي إلى صندوق بريد المالك,NOT_TESTED,external provider,Waiting for explicit owned destination/permission; simulation is tested,,audit-report
+EXT02,تسجيل الدخول الحقيقي عبر Google,NOT_TESTED,external provider,OAuth backend test coverage does not verify live Google login,,audit-report
+EXT03,معاملة Paymob فعلية أو Sandbox متصل,NOT_TESTED,external provider,Gateway disabled; HMAC/replay/disabled-state tests pass,,audit-report
+EXT04,تحويل بنكي فعلي عبر InstaPay/محفظة,NOT_TESTED,outside platform,Platform reviews receipts; does not itself transfer funds,,audit-report
+DEVICE01,تشغيل الفيديو وفك ترميزه داخل متصفح الطالب,PASS,actual browser,Short5.055sec MP4 actually decoded and replayed; not long-video or cross-browser proof,,browser-observations.json B12/B25
+DEVICE02,iPhone/Safari فعلي,NOT_TESTED,physical device,Device/browser unavailable,,audit-report
+DEVICE03,Android ومتصفحاته الفعلية,NOT_TESTED,physical device,Device/browser unavailable,,audit-report
+BROWSER01,رحلة الطالب كاملة عبر الواجهة,NOT_TESTED,actual browser,Student login/video/quiz/comment verified; full billing/refund/account UI journey not completed,,audit-report
+BROWSER02,رحلة المشرف العام والمساعد كاملة عبر الواجهة,NOT_TESTED,actual browser,Admin login/tenants/finance/reports verified; full assistant and billing UI flow not completed,,audit-report
+BROWSER03,فحص كامل للعرض المتجاوب والشاشات الضيقة,NOT_TESTED,actual browser,390/1280 viewport checks passed on selected pages; all52 pages not reviewed,,audit-report
+LOAD01,ضغط المنصة الحية بكامل مواردها عند100–400 مستخدم,NOT_TESTED,production capacity,Not performed on real students; prior isolated high-load runs failed,,audit-report
+LOAD02,الضغط المرتفع السابق على نسخة1.5CPU المنعزلة,FAIL,historical isolated load,Previous same-backend-code evidence retained; not a fresh run today,docs/audits/2026-10-09-load-remediation.md,audit-report
+LOAD03,ثبات50VU لمدةدقيقتين في الاختبار السابق,PASS,historical isolated load,"4146 requests, same source; not physical concurrent video students",docs/audits/2026-10-09-load-remediation.md,audit-report
+RESILIENCE01,انقطاع PostgreSQL/Redis/التخزين الحقيقي أثناء التصفح,NOT_TESTED,service disruption,Some failure contracts are simulated; services were not disrupted in production,,audit-report
+UPLOAD01,رفع ملف2GB فعلي من المتصفح,NOT_TESTED,large browser upload,"Size boundaries tested; real multipart11MiB tested, not2GB",,audit-report
+OPS-649,backup resolves the Compose backend and aborts if pause fails,PASS,operational integration/guard,backup-compose-smoke-test,scripts/__tests__/backup-compose-smoke-test.sh,backup-compose-smoke-test.txt
+OPS-650,"DR refuses occupied port before launching server, client configuration or database changes",PASS,operational integration/guard,dr-isolation-test,scripts/__tests__/dr-isolation-test.sh,dr-isolation-test.txt
+OPS-651,restore.sh refused (exit 1) falling back to latest 'storage' symlink for timestamped dump.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-652,restore.sh detected snapshot timestamp mismatch and safely aborted (exit 1).,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-653,restore.sh aborted on MinIO preflight failure before touching DB.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-654,Database was protected and remained unmodified when MinIO was unreachable.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-655,Database cleanly restored to T1. T2 records were purged.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-656,MinIO storage cleanly restored to T1. All newer files were purged via --remove.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-657,Database restored successfully with DATABASE_ONLY=true.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-658,backup.sh aborted immediately (exit 1) when docker pause failed.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-659,backup.sh refused (exit 1) without write freeze when ALLOW_UNFROZEN_WRITES was false.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-660,backup.sh explicitly logged warnings about lack of point-in-time consistency.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-661,restore.sh failed at Step [2/4] write canary test.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-662,PostgreSQL database was completely untouched and preserved.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-663,restore.sh detected mid-transfer mirror failure and aborted with status 1.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-664,.restore_state marked with STATUS=FAILED_PARTIAL_RESTORE.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-665,preflight.sh blocked deployment upon detecting dirty restore state.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-666,.restore_state dirty marker was successfully cleared after STORAGE_ONLY recovery.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-667,preflight.sh detected expired certificate and reported failure.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-668,preflight.sh rejected self-signed certificate for production domain.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-669,preflight.sh verified trust chain but rejected trusted *.riwaq.com.evil certificate for ROOT_DOMAIN=riwaq.com.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-670,preflight.sh accepted trusted *.riwaq.com certificate with OpenSSL hostname verification.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-671,MinIO storage was partially modified before transfer failed.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-672,Pre-restore safety snapshot exists at: /tmp/riwaq-dr-test-35156/backups/safety_snapshots/safety_pre_restore_20261009_133321_36774_rNfq7FBo.dump,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-673,Input safety dump integrity preserved (not overwritten during rollback).,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-674,Database was rolled back to pre-restore state.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-675,.restore_state was NOT cleared after DATABASE_ONLY; correctly marked STORAGE_DIRTY=true.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-676,preflight.sh blocked deployment because storage remains dirty after DATABASE_ONLY rollback.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-677,STORAGE_ONLY was rejected with exit code 1 when DB was rolled back.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-678,No success message printed when restore was rejected.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-679,Neither database nor MinIO storage was modified upon rejection (12a).,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-680,STORAGE_ONLY was rejected with exit code 1 when stage is DATABASE_RESTORE.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-681,Neither database nor MinIO storage was modified upon rejection (12b).,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-682,STORAGE_ONLY was rejected with exit code 1 on dump mismatch.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-683,Neither database nor MinIO storage was modified upon rejection (12c).,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-684,STORAGE_ONLY was rejected with exit code 1 on storage folder mismatch.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-685,Neither database nor MinIO storage was modified upon rejection (12d).,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-686,STORAGE_ONLY was rejected with exit code 1 when no state marker exists.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-687,preflight.sh continues to block deployment because dirty marker remains.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-688,.restore_state was cleanly cleared after restoring matching DB + Storage pair.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-689,preflight.sh passed with zero disaster recovery warnings.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-690,Database state verified after recovery: marker is 'T1_POINT_IN_TIME'.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-691,"Storage state verified after recovery: exact matching objects present, partial objects purged.",PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-692,restore.sh aborted (exit 1) when safety snapshot creation failed.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-693,Database was protected and remained unmodified when safety snapshot failed.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-694,.restore_state was written to canonical location: /tmp/riwaq-dr-test-35156/canonical_platform_backups/.restore_state,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-695,.restore_state was NOT created in external dump directory.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-696,preflight.sh successfully detected dirty state in canonical location from external dump.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-697,Canonical .restore_state cleanly cleared after STORAGE_ONLY recovery.,PASS,operational integration/guard,dr-restore-test,scripts/__tests__/dr-restore-test.sh,dr-restore-test-configured.txt
+OPS-698,absent destination reports unconfigured without upload,PASS,operational integration/guard,offsite-local-test,scripts/__tests__/offsite-local-test.sh,offsite-local-test-configured.txt
+OPS-699,encrypted local snapshot decrypts to byte-identical DB/archive and storage,PASS,operational integration/guard,offsite-local-test,scripts/__tests__/offsite-local-test.sh,offsite-local-test-configured.txt
+OPS-700,decrypted archive restores the synthetic PostgreSQL snapshot over newer state,PASS,operational integration/guard,offsite-local-test,scripts/__tests__/offsite-local-test.sh,offsite-local-test-configured.txt
+OPS-701,tampered encrypted archive refused,PASS,operational integration/guard,offsite-local-test,scripts/__tests__/offsite-local-test.sh,offsite-local-test-configured.txt
+OPS-702,healthy scoped container ignores incompatible host CLI,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-703,never invoke npx,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-704,pending migrations fail with named diagnostic,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-705,pending migrations nonzero,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-706,original diagnostic retained in full,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-707,missing exact local Prisma blocks deployment,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-708,missing exact Prisma has actionable diagnostic,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-709,multiple backend containers refused,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-710,resume failure returns nonzero,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-711,resume failure visible,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-712,mirror failure returns nonzero,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-713,failed storage mirror retains diagnostic file,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-714,diff failure returns nonzero,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-715,changing storage produces explicit consistency refusal,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-716,failed snapshots lack completion record,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-717,concurrent backup refuses locked snapshot directory,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-718,concurrent backup has actionable diagnostic,PASS,operational integration/guard,operations-security-test,scripts/__tests__/operations-security-test.sh,operations-security-test.txt
+OPS-719,exact real Prisma CLI refuses a pending migration and leaves disposable DB migration state untouched,PASS,operational integration/guard,prisma-pending-test,scripts/__tests__/prisma-pending-test.sh,prisma-pending-test.txt
+OPS-720,deployment guards dirty source before setup,PASS,operational integration/guard,release-source-test,scripts/__tests__/release-source-test.sh,release-source-test.txt
+OPS-721,untracked source refused,PASS,operational integration/guard,release-source-test,scripts/__tests__/release-source-test.sh,release-source-test.txt
+OPS-722,staged source refused,PASS,operational integration/guard,release-source-test,scripts/__tests__/release-source-test.sh,release-source-test.txt
+OPS-723,committed snapshot excludes ignored secrets/diagnostics and survives checkout changes,PASS,operational integration/guard,release-source-test,scripts/__tests__/release-source-test.sh,release-source-test.txt
+OPS-724,"expected commit, image labels, current image and runtime metadata match",PASS,operational integration/guard,release-verification-test,scripts/__tests__/release-verification-test.sh,release-verification-test.txt
+OPS-725,image-mismatch refused,PASS,operational integration/guard,release-verification-test,scripts/__tests__/release-verification-test.sh,release-verification-test.txt
+OPS-726,runtime-mismatch refused,PASS,operational integration/guard,release-verification-test,scripts/__tests__/release-verification-test.sh,release-verification-test.txt
+OPS-727,old-image refused,PASS,operational integration/guard,release-verification-test,scripts/__tests__/release-verification-test.sh,release-verification-test.txt
+OPS-728,degraded refused,PASS,operational integration/guard,release-verification-test,scripts/__tests__/release-verification-test.sh,release-verification-test.txt
+OPS-729,HTTP health URL refused before any lookup,PASS,operational integration/guard,release-verification-test,scripts/__tests__/release-verification-test.sh,release-verification-test.txt
+UI-B01,رفض دخول المدرس بكلمة مرور خاطئة,PASS,actual local browser,synthetic fixtures,,browser-observations.json: Browser rendered Arabic incorrect email/password message; local API401
+UI-B02,دخول المدرس الصحيح وتحويله لأكاديميته,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: root login→qa-active.localhost dashboard; QA Teacher, course1/student1 displayed"
+UI-B03,قائمة الدورات وبياناتها,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: one published QA Test Course priced100, module1 lesson1"
+UI-B04,منع إنشاء دورة بدون عنوان,PASS,actual local browser,synthetic fixtures,,browser-observations.json: Create button disabled before title entry
+UI-B05,إنشاء دورة من المتصفح,PASS,actual local browser,synthetic fixtures,,browser-observations.json: saved synthetic title/description/price25; sidebar course count2; detail render pending
+UI-B06,حفظ SEO وبقاء القيم بعد تحميل تبويب جديد,PASS,actual local browser,synthetic fixtures,,browser-observations.json: Saved toast; new tab retained20char title/52char description
+UI-B07,إنشاء وحدة ودرس داخل الدورة,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: module1,lesson1 shown; default module title persisted; renaming needs Save"
+UI-B08,رفع الفيديو عبر مسار التطوير المحلي,FAIL,actual local browser,synthetic fixtures,,browser-observations.json: Browser alert CSRF token missing or invalid; API local-direct PUT missing header confirmed; actualMinIO path tested separately
+UI-B09,رفع الملف عبر المتصفح إلى MinIO,NOT_TESTED,actual local browser,synthetic fixtures,,browser-observations.json: filechooser/browser control timeout; HTTP real storage23PASS does not prove browser upload
+UI-B10,تسجيل الخروج عبر المتصفح,PASS,actual local browser,synthetic fixtures,,browser-observations.json: Visible mobile hamburger opened; logout redirected to tenant login; earlier no-change was offscreen control
+UI-B11,دخول الطالب ورؤية الكورس المشترك فيه,PASS,actual local browser,synthetic fixtures,,browser-observations.json: student login→QA academy; course says أنت مشترك بالفعل and offers lesson link
+UI-B12,تشغيل فيديو فعلي داخل متصفح الطالب,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: 5.055sec MP4 played/replayed from0 to5.055; readyState4, errornull, decoded dimensions960x540"
+UI-B13,عرض نتيجة اختبار محفوظة,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: UI modal shows100%,1/1,successful,recorded attempt"
+UI-B14,عرض390px بدون امتداد أفقي في الصفحة والدرس,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: Browser viewport390x844; DOMscrollWidth380; simulated viewport, not physical phone"
+UI-B15,حل اختبار جديد وتسليمه من المتصفح,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: Selectedanswer4; explicit single-attempt confirmation; UI100%,1/1,success"
+UI-B16,إرسال سؤال في مناقشة الدرس,PASS,actual local browser,synthetic fixtures,,browser-observations.json: Synthetic question displayed underQA Student; count0→1
+UI-B17,عرض الكمبيوتر1280px بدون امتداد أفقي,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: DOM width1280,scrollWidth1280; viewport emulation, not alternatebrowser"
+UI-B18,رفض PIN خاطئ للمشرف,PASS,actual local browser,synthetic fixtures,,browser-observations.json: verify-pin401; no admin access granted
+UI-B19,بقاء خطوة PIN ورسالة الخطأ بعد رمز خاطئ,FAIL,actual local browser,synthetic fixtures,,browser-observations.json: verify-pin401→automaticadminrefresh401→page reload→email/password stage empty
+UI-B20,دخول المشرف برمز صحيح,PASS,actual local browser,synthetic fixtures,,browser-observations.json: admin portal two academies/users displayed after synthetic correctPIN
+UI-B21,إيقاف وإعادة تفعيل أكاديمية من الواجهة,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: card ACTIVE→SUSPENDED→ACTIVE; counters eventually1active/1suspended, thenreactivated; protectedAPI403 while suspended"
+UI-B22,صفحة المالية للمشرف وتمييز مصدر الإيرادات,PASS,actual local browser,synthetic fixtures,,browser-observations.json: platform subscriptions0 vs academy sales0 shown separately; pending0; no-record filters; CSV disabled for emptydata
+UI-B23,تصفية تقارير المشرف إلى ثلاثة أشهر وعرضها كجدول,PASS,actual local browser,synthetic fixtures,,browser-observations.json: Browser table August/September/October; October synthetic totals2students/2teachers/2academies
+UI-B24,تجميد لوحة المدرس المنتهي اشتراكه,PASS,actual local browser,synthetic fixtures,,browser-observations.json: Redirect subscription; locked editing links; renewal/legacy receipts allowed; expired-teacher.png
+UI-B25,استمرار دخول الطالب ومشاهدة الدرس بعد انتهاء اشتراك المدرس,PASS,actual local browser,synthetic fixtures,,"browser-observations.json: Existing enrollment CTA; actual MP4 replay0→5.055sec, endedtrue/errornull/readyState4; expired-student-video.png"

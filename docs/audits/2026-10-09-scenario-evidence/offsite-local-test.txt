@@ -1,0 +1,4 @@
+PASS: absent destination reports unconfigured without upload
+NOTICE:  table "offsite_roundtrip_probe" does not exist, skipping
+pg_dump: error: server version: 15.19 (Ubuntu 15.19-1.pgdg22.04+2); pg_dump version: 14.24 (Ubuntu 14.24-0ubuntu0.22.04.1)
+pg_dump: error: aborting because of server version mismatch

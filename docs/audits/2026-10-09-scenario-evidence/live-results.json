@@ -1,0 +1,49 @@
+[
+  {
+    "name": "live homepage",
+    "status": "PASS",
+    "http": 200,
+    "expected": 200,
+    "milliseconds": 1034
+  },
+  {
+    "name": "live login",
+    "status": "PASS",
+    "http": 200,
+    "expected": 200,
+    "milliseconds": 410
+  },
+  {
+    "name": "live health",
+    "status": "PASS",
+    "http": 200,
+    "expected": 200,
+    "milliseconds": 379,
+    "release": "67f0ce0d219333127f8bb4790e02a438076e929e",
+    "services": {
+      "database": "up",
+      "redis": "up"
+    }
+  },
+  {
+    "name": "live protected me",
+    "status": "PASS",
+    "http": 401,
+    "expected": 401,
+    "milliseconds": 374
+  },
+  {
+    "name": "live true404",
+    "status": "PASS",
+    "http": 404,
+    "expected": 404,
+    "milliseconds": 386
+  },
+  {
+    "name": "live sitemap",
+    "status": "PASS",
+    "http": 200,
+    "expected": 200,
+    "milliseconds": 386
+  }
+]

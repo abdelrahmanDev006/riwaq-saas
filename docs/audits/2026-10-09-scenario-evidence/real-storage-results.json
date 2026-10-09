@@ -1,0 +1,112 @@
+[
+  {
+    "name": "login teacher qa-active",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "presign real video",
+    "status": "PASS"
+  },
+  {
+    "name": "real storage endpoint is isolated MinIO",
+    "status": "PASS"
+  },
+  {
+    "name": "presigned video bytes uploaded",
+    "status": "PASS",
+    "http": 200,
+    "bytes": 1128375
+  },
+  {
+    "name": "uploaded object verified and attached",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "teacher gets signed real stream URL",
+    "status": "PASS"
+  },
+  {
+    "name": "actual MinIO range bytes match file",
+    "status": "PASS",
+    "http": 206,
+    "bytes": 1024
+  },
+  {
+    "name": "unsigned private object denied",
+    "status": "PASS",
+    "http": 403
+  },
+  {
+    "name": "multipart initiate",
+    "status": "PASS"
+  },
+  {
+    "name": "multipart URLs",
+    "status": "PASS"
+  },
+  {
+    "name": "multipart part 1",
+    "status": "PASS",
+    "http": 200,
+    "etagExposed": true
+  },
+  {
+    "name": "multipart part 2",
+    "status": "PASS",
+    "http": 200,
+    "etagExposed": true
+  },
+  {
+    "name": "multipart completed",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "login student qa-active",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "enrolled student stream",
+    "status": "PASS"
+  },
+  {
+    "name": "student signed video range",
+    "status": "PASS",
+    "http": 206
+  },
+  {
+    "name": "student progress update",
+    "status": "PASS"
+  },
+  {
+    "name": "progress persisted in PostgreSQL",
+    "status": "PASS"
+  },
+  {
+    "name": "student correct quiz graded",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "login student qa-expired",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "expired academy existing student still streams",
+    "status": "PASS"
+  },
+  {
+    "name": "login teacher qa-expired",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "expired teacher mutations denied",
+    "status": "PASS",
+    "http": 403
+  }
+]

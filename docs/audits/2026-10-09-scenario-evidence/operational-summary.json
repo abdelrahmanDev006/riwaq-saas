@@ -1,0 +1,42 @@
+[
+  {
+    "script": "backup-compose-smoke-test",
+    "exit": 0,
+    "namedAssertions": 1
+  },
+  {
+    "script": "dr-isolation-test",
+    "exit": 0,
+    "namedAssertions": 1
+  },
+  {
+    "script": "dr-restore-test",
+    "exit": 0,
+    "namedAssertions": 47
+  },
+  {
+    "script": "offsite-local-test",
+    "exit": 0,
+    "namedAssertions": 4
+  },
+  {
+    "script": "operations-security-test",
+    "exit": 0,
+    "namedAssertions": 17
+  },
+  {
+    "script": "prisma-pending-test",
+    "exit": 0,
+    "namedAssertions": 1
+  },
+  {
+    "script": "release-source-test",
+    "exit": 0,
+    "namedAssertions": 4
+  },
+  {
+    "script": "release-verification-test",
+    "exit": 0,
+    "namedAssertions": 6
+  }
+]

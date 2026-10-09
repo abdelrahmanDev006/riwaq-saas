@@ -1,0 +1,1 @@
+PASS: DR refuses occupied port before launching server, client configuration or database changes

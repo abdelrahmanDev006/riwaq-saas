@@ -1,0 +1,581 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+	<testsuite name="Admin HttpOnly Cookie Authentication &amp; Refresh" time="6.531569" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="null">
+		<testcase name="sets httpOnly cookies on superadmin login and authenticates purely via cookies without Authorization header" time="1.208511" classname="test" />
+		<testcase name="rotates refresh token and issues new access token using httpOnly cookie alone" time="1.498681" classname="test" />
+		<testcase name="clears admin auth cookies on logout" time="1.085466" classname="test" />
+		<testcase name="safely rejects login when wrong PIN is provided and when PIN is unconfigured" time="0.904011" classname="test" />
+		<testcase name="enforces two-step PIN challenge when PIN is omitted from initial login and completes via verify-pin" time="1.100287" classname="test" />
+		<testcase name="rejects super admin bootstrap when 2FA is disabled and PIN is unconfigured" time="0.733261" classname="test" />
+	</testsuite>
+	<testsuite name="Admin finance summary &amp; filtered ledgers" time="6.039083" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+		<testcase name="REGRESSION: finance summary separates platform vs academy revenue streams" time="2.061658" classname="test" />
+		<testcase name="REGRESSION: the payments ledger supports status, search and export" time="1.992479" classname="test" />
+		<testcase name="REGRESSION: reports respect the months parameter and expose subscription revenue" time="1.983911" classname="test" />
+	</testsuite>
+	<testsuite name="Admin Impersonation" time="9.882020" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="null">
+		<testcase name="allows super admin to impersonate a tenant admin" time="1.522060" classname="test" />
+		<testcase name="rejects impersonation by tenant admin" time="1.192626" classname="test" />
+		<testcase name="impersonated session stays within the tenant" time="1.440638" classname="test" />
+		<testcase name="refresh endpoint works for impersonated session" time="1.804150" classname="test" />
+		<testcase name="logout from impersonated session removes cookies" time="1.401112" classname="test" />
+		<testcase name="preserves multi-tenant isolation when switching or impersonating multiple academies simultaneously" time="2.519965" classname="test" />
+	</testsuite>
+	<testsuite name="Admin metrics &amp; reports accuracy" time="4.031409" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+		<testcase name="REGRESSION: metrics exclude soft-deleted users/courses and split revenue sources" time="2.059579" classname="test" />
+		<testcase name="REGRESSION: reports use approval month, exact totals, correct student counts and cache bypass" time="1.970481" classname="test" />
+	</testsuite>
+	<testsuite name="Audit Logging" time="12.490737" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="null">
+		<testcase name="logs login success" time="1.943332" classname="test" />
+		<testcase name="logs login failure without password" time="1.628053" classname="test" />
+		<testcase name="logs logout" time="1.876000" classname="test" />
+		<testcase name="logs payment approval without sensitive data" time="1.930128" classname="test" />
+		<testcase name="logs admin impersonation" time="2.745896" classname="test" />
+		<testcase name="logs student status toggle" time="2.365248" classname="test" />
+	</testsuite>
+	<testsuite name="Authentication" time="14.777885" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="null">
+		<testcase name="logs in with valid credentials" time="1.923242" classname="test" />
+		<testcase name="rejects invalid credentials" time="1.634254" classname="test" />
+		<testcase name="rejects non-existent user" time="1.588048" classname="test" />
+		<testcase name="rejects access with expired/missing token" time="1.576516" classname="test" />
+		<testcase name="refresh token flow issues new access token" time="2.265938" classname="test" />
+		<testcase name="refresh token rotation detects reuse and revokes the session family" time="2.296533" classname="test" />
+		<testcase name="invalid refresh token is rejected" time="1.573742" classname="test" />
+		<testcase name="logout revokes refresh tokens" time="1.917767" classname="test" />
+	</testsuite>
+	<testsuite name="Authorization" time="20.755000" disabled="0" errors="0" tests="11" failures="0" skipped="0" hostname="null">
+		<testcase name="STUDENT cannot create a course" time="2.063405" classname="test" />
+		<testcase name="STUDENT cannot update a course" time="1.913757" classname="test" />
+		<testcase name="STUDENT cannot delete a course" time="1.887487" classname="test" />
+		<testcase name="STUDENT cannot manage students" time="1.839187" classname="test" />
+		<testcase name="STUDENT cannot approve payments" time="1.851563" classname="test" />
+		<testcase name="TENANT_ADMIN can create, update, and delete courses" time="1.897343" classname="test" />
+		<testcase name="TENANT_ADMIN can manage students" time="1.839794" classname="test" />
+		<testcase name="TENANT_ADMIN can approve payments" time="1.865347" classname="test" />
+		<testcase name="INSTRUCTOR can create a course (current model allows INSTRUCTOR)" time="1.893619" classname="test" />
+		<testcase name="INSTRUCTOR cannot manage students" time="1.831533" classname="test" />
+		<testcase name="INSTRUCTOR can approve payments (current model allows INSTRUCTOR)" time="1.869981" classname="test" />
+	</testsuite>
+	<testcase name="test resets drain notification persistence before removing referenced users" time="1.651454" classname="test" />
+	<testsuite name="Content soft-delete &amp; payment guards" time="8.772243" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+		<testcase name="REGRESSION: deleting a lesson preserves student progress and hides the lesson" time="2.071910" classname="test" />
+		<testcase name="REGRESSION: deleting a module soft-deletes its lessons and preserves progress" time="1.945467" classname="test" />
+		<testcase name="REGRESSION: the same receipt image cannot be reused for another purchase" time="2.050085" classname="test" />
+		<testcase name="REGRESSION: refunding one of two approved receipts keeps the enrollment active" time="2.703490" classname="test" />
+	</testsuite>
+	<testsuite name="Course Watch Analytics Plan Gating (ULTRA Only)" time="11.502058" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="null">
+		<testcase name="blocks FREE tenant from accessing course watch analytics" time="2.050822" classname="test" />
+		<testcase name="blocks BASIC tenant from accessing course watch analytics" time="1.886404" classname="test" />
+		<testcase name="blocks PRO tenant from accessing course watch analytics" time="1.871517" classname="test" />
+		<testcase name="allows ULTRA tenant to access course watch analytics" time="1.865097" classname="test" />
+		<testcase name="REGRESSION: the discontinued ENTERPRISE plan is rejected by the admin API" time="1.911806" classname="test" />
+		<testcase name="accepts the new ULTRA plan via the admin API" time="1.914926" classname="test" />
+	</testsuite>
+	<testcase name="test mode never constructs providers even with copied credentials" time="0.831529" classname="test" />
+	<testcase name="test enqueue stays pending until explicitly processed and survives reset without background delivery" time="1.544334" classname="test" />
+	<testcase name="explicit delivery mock exercises queue refusal, backoff and success" time="0.765134" classname="test" />
+	<testsuite name="Email OTP second factor for the super admin" time="16.935378" disabled="0" errors="0" tests="14" failures="0" skipped="0" hostname="null">
+		<testcase name="enforces PIN when email 2FA is disabled, without requiring email OTP" time="1.326600" classname="test" />
+		<testcase name="emails a code after the password and only issues a session after it is verified" time="1.190155" classname="test" />
+		<testcase name="rejects wrong codes and invalidates the code after repeated failures" time="0.989952" classname="test" />
+		<testcase name="locks the account after ten failed verification attempts" time="1.072719" classname="test" />
+		<testcase name="rejects an expired code" time="0.952296" classname="test" />
+		<testcase name="does not allow the same code to be replayed" time="1.200383" classname="test" />
+		<testcase name="resends a fresh code after the cooldown and invalidates the previous one" time="1.186637" classname="test" />
+		<testcase name="accepts a backup code exactly once and keeps the remaining ones" time="1.470699" classname="test" />
+		<testcase name="lets an authenticated admin generate backup codes with the password before enabling protection" time="1.241695" classname="test" />
+		<testcase name="accepts a pre-generated backup code when the email factor is on" time="1.427884" classname="test" />
+		<testcase name="reports the protection status for the settings page" time="1.108972" classname="test" />
+		<testcase name="rejects tampered challenge tokens" time="0.790094" classname="test" />
+		<testcase name="also challenges SUPER_ADMIN on the regular login endpoint" time="1.070122" classname="test" />
+		<testcase name="does not affect regular tenant users" time="1.905055" classname="test" />
+	</testsuite>
+	<testsuite name="Profile &amp; Account" time="12.055669" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="null">
+		<testcase name="GET /auth/me returns avatarUrl and phone" time="2.042533" classname="test" />
+		<testcase name="PUT /auth/me updates firstName, lastName and phone" time="1.899640" classname="test" />
+		<testcase name="PUT /auth/me rejects empty names" time="1.893699" classname="test" />
+		<testcase name="POST /auth/me/password rejects wrong current password" time="1.896899" classname="test" />
+		<testcase name="POST /auth/me/password changes password and old one stops working" time="2.755206" classname="test" />
+		<testcase name="requires authentication for profile endpoints" time="1.566057" classname="test" />
+	</testsuite>
+	<testsuite name="Public course search &amp; filters" time="7.952977" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="null">
+		<testcase name="returns avgRating and ratingCount for courses" time="1.568711" classname="test" />
+		<testcase name="filters by free=1" time="1.607311" classname="test" />
+		<testcase name="searches by q (case-insensitive)" time="1.591187" classname="test" />
+		<testcase name="sorts by price_asc and price_desc" time="1.600498" classname="test" />
+		<testcase name="sorts by rating with unrated courses last" time="1.584599" classname="test" />
+	</testsuite>
+	<testsuite name="Public course reviews" time="8.817411" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="null">
+		<testcase name="returns reviews, avgRating and totalReviews publicly" time="1.589245" classname="test" />
+		<testcase name="returns 404 for reviews of a foreign tenant course" time="1.584827" classname="test" />
+		<testcase name="auth GET reviews includes myReview for the requesting student once submitted" time="1.920526" classname="test" />
+		<testcase name="unenrolled student can review a free course (price = 0)" time="1.875227" classname="test" />
+		<testcase name="unenrolled student is still blocked from reviewing a paid course" time="1.847216" classname="test" />
+	</testsuite>
+	<testsuite name="File Upload Security" time="20.675674" disabled="0" errors="0" tests="11" failures="0" skipped="0" hostname="null">
+		<testcase name="rejects invalid MIME type for receipt" time="2.075666" classname="test" />
+		<testcase name="rejects extension/type mismatch for receipt" time="1.907012" classname="test" />
+		<testcase name="rejects oversized receipt" time="1.884387" classname="test" />
+		<testcase name="rejects receipt upload without fileSize" time="1.856221" classname="test" />
+		<testcase name="rejects invalid MIME type for video" time="1.865920" classname="test" />
+		<testcase name="rejects video upload by INSTRUCTOR role" time="1.853394" classname="test" />
+		<testcase name="rejects video upload for course in another tenant" time="1.848546" classname="test" />
+		<testcase name="rejects cross-tenant receipt image key in payment submission" time="1.840116" classname="test" />
+		<testcase name="rejects cross-tenant video URL in lesson update" time="1.859269" classname="test" />
+		<testcase name="rejects javascript: URL as thumbnail" time="1.849336" classname="test" />
+		<testcase name="rejects data: URL as thumbnail" time="1.834181" classname="test" />
+	</testsuite>
+	<testsuite name="Local Direct Upload Hardening" time="12.842801" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="null">
+		<testcase name="rejects uploads without a signature" time="1.571384" classname="test" />
+		<testcase name="rejects a forged signature" time="1.567530" classname="test" />
+		<testcase name="rejects an expired signed link" time="1.571003" classname="test" />
+		<testcase name="rejects a signed link declaring an oversized file" time="1.576297" classname="test" />
+		<testcase name="rejects directory traversal even with a valid signature" time="1.550834" classname="test" />
+		<testcase name="rejects keys outside the tenants/ prefix even with a valid signature" time="1.567739" classname="test" />
+		<testcase name="rejects a body larger than the signed size" time="1.573084" classname="test" />
+		<testcase name="accepts a valid signed upload and writes the file" time="1.864439" classname="test" />
+	</testsuite>
+	<testsuite name="Google OAuth redirect flow" time="12.633934" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+		<testsuite name="sanitizeRedirectTo" time="6.373483" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts the exact frontend host" time="1.670818" classname="test" />
+			<testcase name="accepts subdomains of the frontend host" time="1.567712" classname="test" />
+			<testcase name="accepts localhost during development" time="1.591195" classname="test" />
+			<testcase name="rejects foreign hosts (open redirect)" time="1.542625" classname="test" />
+		</testsuite>
+		<testsuite name="GET /auth/google/start" time="1.549456" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="null">
+			<testcase name="fails closed (503) when Google is not configured, otherwise redirects to Google" time="1.549127" classname="test" />
+		</testsuite>
+		<testsuite name="GET /auth/google/callback" time="4.710381" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="redirects with google_denied when Google passes an error param" time="1.562263" classname="test" />
+			<testcase name="redirects with invalid_google_state on tampered/missing state" time="1.573279" classname="test" />
+			<testcase name="rejects a login attempt that redirects to a foreign host" time="1.574342" classname="test" />
+		</testsuite>
+	</testsuite>
+	<testsuite name="resolveGoogleUser" time="14.216789" disabled="0" errors="0" tests="9" failures="0" skipped="0" hostname="null">
+		<testcase name="creates a student in the academy on first login" time="1.598372" classname="test" />
+		<testcase name="blocks a new Google student after subscription expiry but lets an existing student sign in" time="1.607062" classname="test" />
+		<testcase name="links googleId to an existing student account" time="1.568267" classname="test" />
+		<testcase name="returns an error for a suspended student" time="1.591367" classname="test" />
+		<testcase name="asks for academy info when a brand-new teacher has no subdomain" time="1.555642" classname="test" />
+		<testcase name="creates a tenant + TRIAL subscription + TENANT_ADMIN for a new teacher" time="1.579350" classname="test" />
+		<testcase name="rejects a duplicate academy subdomain" time="1.568003" classname="test" />
+		<testcase name="allows a student from another academy to register as a new teacher with their own academy" time="1.561585" classname="test" />
+		<testcase name="links googleId to an existing ACTIVE teacher" time="1.586210" classname="test" />
+	</testsuite>
+	<testsuite name="Instructor Management &amp; Plan Gating" time="14.748407" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="null">
+		<testcase name="FREE plan tenant cannot create instructors (returns 403 FEATURE_LOCKED)" time="2.064477" classname="test" />
+		<testcase name="BASIC plan tenant can create, list, update, and delete instructors" time="2.159778" classname="test" />
+		<testcase name="Tenant B cannot see or manipulate Tenant A instructors" time="2.356050" classname="test" />
+		<testcase name="Instructor can log in and has INSTRUCTOR role" time="2.505390" classname="test" />
+		<testcase name="Granular permissions: Instructor with only manage_courses cannot manage coupons" time="2.533760" classname="test" />
+		<testcase name="Instructor cannot change or reset own password; only tenant admin can update it" time="3.126131" classname="test" />
+	</testsuite>
+	<testsuite name="Learning Domain Hardening" time="13.782003" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="null">
+		<testcase name="REGRESSION: student quiz endpoint never exposes the essay answer key" time="2.018332" classname="test" />
+		<testcase name="REGRESSION: student cannot open a quiz for a course they are not enrolled in" time="1.866274" classname="test" />
+		<testcase name="REGRESSION: deleting a course soft-deletes it and preserves learning history" time="2.178825" classname="test" />
+		<testcase name="REGRESSION: analytics demand the view_students permission" time="1.846614" classname="test" />
+		<testcase name="REGRESSION: purchased YouTube lessons survive a plan downgrade" time="1.842338" classname="test" />
+		<testcase name="REGRESSION: watch endpoint automatically marks lesson completed when threshold &gt;= 90% is reached" time="1.860779" classname="test" />
+		<testcase name="SEQUENTIAL LOCK: student cannot stream next lesson until previous quiz is solved, while instructor bypasses" time="2.167524" classname="test" />
+	</testsuite>
+	<testsuite name="Lesson interactions on free courses" time="5.814837" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+		<testcase name="unenrolled student can like a lesson on a free course (price = 0)" time="2.103561" classname="test" />
+		<testcase name="unenrolled student can comment on a free course lesson" time="1.857882" classname="test" />
+		<testcase name="unenrolled student is still blocked from liking a paid-course lesson" time="1.852024" classname="test" />
+	</testsuite>
+	<testsuite name="email login OTP" time="0.003575" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="null">
+		<testcase name="generates a 6-digit code with leading zeros preserved" time="0.001308" classname="test" />
+		<testcase name="does not return the same code on every call" time="0.000217" classname="test" />
+		<testcase name="hashes codes deterministically per user without storing the plaintext" time="0.000555" classname="test" />
+		<testcase name="verifies only the matching code for the matching user" time="0.000336" classname="test" />
+		<testcase name="keeps sane expiry, attempt and cooldown constants" time="0.000131" classname="test" />
+	</testsuite>
+	<testsuite name="email OTP backup codes" time="0.001940" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+		<testcase name="generates 8 unique unambiguous codes" time="0.000464" classname="test" />
+		<testcase name="consumes a matching code exactly once" time="0.000711" classname="test" />
+		<testcase name="accepts codes regardless of case and dashes" time="0.000450" classname="test" />
+	</testsuite>
+	<testsuite name="email masking" time="0.000595" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+		<testcase name="masks the local part but keeps the domain" time="0.000259" classname="test" />
+		<testcase name="handles malformed input defensively" time="0.000212" classname="test" />
+	</testsuite>
+	<testsuite name="Notifications API &amp; Multi-Tenant Security" time="5.653747" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="null">
+		<testcase name="returns empty notification list and 0 unread for a new student" time="1.227445" classname="test" />
+		<testcase name="marks a notification as read individually and counts unread accurately" time="1.130414" classname="test" />
+		<testcase name="marks all notifications as read at once" time="1.102378" classname="test" />
+		<testcase name="enforces tenant and user isolation: Tenant B user cannot read Tenant A notification" time="1.101866" classname="test" />
+		<testcase name="notifies all tenant staff when notifyTenantStaff is called" time="1.090373" classname="test" />
+	</testsuite>
+	<testcase name="payment notification producer is drained while its initial recipient lookup is pending" time="1.296175" classname="test" />
+	<testsuite name="Payment Workflow" time="27.536971" disabled="0" errors="0" tests="14" failures="0" skipped="0" hostname="null">
+		<testcase name="full flow: student submits receipt → admin approves → enrollment is created" time="2.337548" classname="test" />
+		<testcase name="rejects duplicate pending receipt for the same course" time="1.921605" classname="test" />
+		<testcase name="rejects receipt submission when already enrolled" time="1.924463" classname="test" />
+		<testcase name="rejects approval of receipt for unpublished course and rolls back the transaction" time="1.850472" classname="test" />
+		<testcase name="rejects approval of receipt by student" time="1.853261" classname="test" />
+		<testcase name="rejects double approval of the same receipt" time="1.851137" classname="test" />
+		<testcase name="rejection flow leaves receipt rejected and no enrollment" time="1.853526" classname="test" />
+		<testcase name="rejecting a pending receipt never resets an exhausted coupon counter" time="1.885566" classname="test" />
+		<testcase name="rejects a manual receipt that declares the PAYMOB gateway method" time="1.845683" classname="test" />
+		<testcase name="refund approval marks the receipt REFUNDED, suspends enrollment, and restores the coupon" time="2.179801" classname="test" />
+		<testcase name="allows a rejected refund request to be re-opened by the student" time="2.132388" classname="test" />
+		<testcase name="rejects cross-tenant payment access" time="1.845827" classname="test" />
+		<testcase name="handles concurrent approval requests safely" time="1.892353" classname="test" />
+		<testcase name="lesson-specific coupon: validates only for target lesson and applies correct discount" time="2.160688" classname="test" />
+	</testsuite>
+	<testsuite name="Paymob Payment Gateway Integration" time="17.969354" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+		<testsuite name="HMAC Verification Utility" time="2.514708" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="verifies a valid HMAC signature calculated on Paymob payload" time="0.907197" classname="test" />
+			<testcase name="rejects tampered payloads with invalid HMAC" time="0.814423" classname="test" />
+			<testcase name="rejects missing secrets or missing hmac" time="0.792014" classname="test" />
+		</testsuite>
+		<testsuite name="Paymob Checkout Flow and Webhooks" time="15.454007" disabled="0" errors="0" tests="9" failures="0" skipped="0" hostname="null">
+			<testcase name="allows student to initiate checkout and auto-approves 100% discount coupons" time="2.006194" classname="test" />
+			<testcase name="keeps Paymob hidden and unavailable while the gateway is globally disabled" time="2.152745" classname="test" />
+			<testcase name="processes Paymob Webhook, verifies HMAC, and activates student enrollment" time="1.560954" classname="test" />
+			<testcase name="rejects a captured webhook replayed with a swapped receiptId" time="1.580621" classname="test" />
+			<testcase name="rejects a webhook with a missing HMAC signature" time="1.586444" classname="test" />
+			<testcase name="fails closed when no HMAC secret is configured anywhere" time="1.577391" classname="test" />
+			<testcase name="processes a refund callback: marks receipt REFUNDED and suspends enrollment" time="1.551415" classname="test" />
+			<testcase name="does not let a late decline callback overwrite an approved receipt" time="1.592203" classname="test" />
+			<testcase name="verifies payment verification endpoint for student callback" time="1.844828" classname="test" />
+		</testsuite>
+	</testsuite>
+	<testcase name="authenticated visitors on one IP have independent public budgets" time="0.311889" classname="test" />
+	<testcase name="signed public visitors have separate anonymous budgets and keep the 100 ceiling" time="0.231318" classname="test" />
+	<testcase name="verification binds route, method, single IP, secret, timestamp and full query" time="0.003470" classname="test" />
+	<testcase name="unsigned and forged SSR headers retain the normal IP bucket; credential limiter ignores valid signatures" time="0.117449" classname="test" />
+	<testcase name="general limiter accepts signed public IP but protected routes retain their IP budget" time="0.406076" classname="test" />
+	<testsuite name="Public Top Rated Teachers Endpoint" time="0.905034" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="null">
+		<testcase name="GET /api/v1/public/top-teachers returns active teachers with stats" time="0.904033" classname="test" />
+	</testsuite>
+	<testsuite name="Quiz feature plan gates" time="19.937593" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+		<testsuite name="FREE plan (quizzes locked)" time="15.611493" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="null">
+			<testcase name="blocks creating a quiz" time="2.362551" classname="test" />
+			<testcase name="blocks deleting a quiz" time="2.353710" classname="test" />
+			<testcase name="blocks the teacher from viewing a quiz (admin view)" time="2.178244" classname="test" />
+			<testcase name="blocks the teacher from listing quiz submissions" time="2.184916" classname="test" />
+			<testcase name="blocks the teacher from grading a submission" time="2.166314" classname="test" />
+			<testcase name="allows students to view an existing quiz after downgrade" time="2.187351" classname="test" />
+			<testcase name="allows students to submit an existing quiz after downgrade" time="2.177134" classname="test" />
+		</testsuite>
+		<testsuite name="PRO plan (quizzes allowed)" time="4.325456" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+			<testcase name="full quiz flow works end-to-end" time="2.185333" classname="test" />
+			<testcase name="handles question image attachment, validation, and retrieval" time="2.139786" classname="test" />
+		</testsuite>
+	</testsuite>
+	<testsuite name="Race Conditions" time="5.312352" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+		<testcase name="Coupon race condition: prevents using coupon beyond maxUses concurrently" time="2.700554" classname="test" />
+		<testcase name="Registration limits race condition: prevents exceeding maxStudents" time="2.610506" classname="test" />
+	</testsuite>
+	<testsuite name="Rate Limiting" time="27.811846" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+		<testcase name="applies auth rate limiter to login" time="2.731336" classname="test" />
+		<testcase name="applies rate limiter to refresh endpoint" time="14.616353" classname="test" />
+		<testcase name="applies rate limiter to receipt submission" time="1.975142" classname="test" />
+		<testcase name="applies rate limiter to admin tenant creation" time="8.487812" classname="test" />
+	</testsuite>
+	<testsuite name="Refund entitlement and account boundaries" time="38.014474" disabled="0" errors="0" tests="17" failures="0" skipped="0" hostname="null">
+		<testcase name="manual lesson refund revokes only that lesson entitlement" time="2.303060" classname="test" />
+		<testcase name="full-course refund preserves a separate lesson purchase without granting other lessons" time="2.149831" classname="test" />
+		<testcase name="refunding a lesson preserves independent full-course coverage" time="2.135679" classname="test" />
+		<testcase name="refund preserves a second approved course receipt" time="2.193048" classname="test" />
+		<testcase name="refund preserves a second approved lesson receipt" time="2.176912" classname="test" />
+		<testcase name="account suspend/reactivate preserves refunded and valid historic enrollments" time="2.161627" classname="test" />
+		<testcase name="account suspension leaves a valid full-course enrollment active and blocks access until reactivation" time="2.105708" classname="test" />
+		<testcase name="lesson purchasers may comment and like only their purchased lesson, including after downgrade" time="2.176836" classname="test" />
+		<testcase name="refund resolution survives expiry and downgrade and still requires receipt ownership" time="2.160424" classname="test" />
+		<testcase name="refund reason rejects invalid types and excessively long text" time="2.114755" classname="test" />
+		<testcase name="refund list scopes tenant and student, checks staff permission, and projects only needed receipt data" time="2.718405" classname="test" />
+		<testcase name="refund list rejects malformed filters and clamps large limits" time="2.119875" classname="test" />
+		<testcase name="simultaneous refund requests produce one request and a conflict response" time="2.348417" classname="test" />
+		<testcase name="concurrent reviews of one request approve once and decrement coupon use once" time="2.132877" classname="test" />
+		<testcase name="simultaneous refunds of distinct course receipts cannot leave access without approved coverage" time="2.761248" classname="test" />
+		<testcase name="signed Paymob reversal revokes course coverage and preserves independent purchases" time="2.123189" classname="test" />
+		<testcase name="signed Paymob reversal revokes lesson coverage and preserves independent purchases" time="2.130312" classname="test" />
+	</testsuite>
+	<testcase name="health exposes safe release identity and rejects arbitrary environment text" time="0.111269" classname="test" />
+	<testsuite name="request access JWT verification" time="0.211982" disabled="0" errors="0" tests="14" failures="0" skipped="0" hostname="null">
+		<testcase name="preserves claims and reuses a prepared secret key for real HMAC verification" time="0.004984" classname="test" />
+		<testcase name="shares one real verification between API limit max/key and authentication" time="0.094597" classname="test" />
+		<testcase name="rechecks changed credentials, route-selected cookies, different requests and clock seconds" time="0.002082" classname="test" />
+		<testcase name="rejects tampering, wrong keys, HS384, unsigned, expired and future nbf tokens" time="0.001753" classname="test" />
+		<testcase name="rechecks a cached future nbf token when it becomes valid" time="0.000509" classname="test" />
+		<testcase name="requires current super-admin session version and completed factor assurance" time="0.013181" classname="test" />
+		<testcase name="required authentication reads live role within the same second" time="0.013131" classname="test" />
+		<testcase name="required authentication reads live sessionVersion within the same second" time="0.011734" classname="test" />
+		<testcase name="required authentication reads live isSuspended within the same second" time="0.011309" classname="test" />
+		<testcase name="required authentication reads live permissions within the same second" time="0.012289" classname="test" />
+		<testcase name="optional authentication reads live role within the same second" time="0.012869" classname="test" />
+		<testcase name="optional authentication reads live sessionVersion within the same second" time="0.010514" classname="test" />
+		<testcase name="optional authentication reads live isSuspended within the same second" time="0.010881" classname="test" />
+		<testcase name="optional authentication reads live permissions within the same second" time="0.010069" classname="test" />
+	</testsuite>
+	<testsuite name="Adversarial Security Verification" time="54.058634" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="null">
+		<testsuite name="Authentication &amp; Session Security" time="4.043156" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: logout revokes refresh tokens server-side" time="1.952298" classname="test" />
+			<testcase name="REGRESSION: admin logout revokes the impersonated teacher session" time="2.089875" classname="test" />
+		</testsuite>
+		<testsuite name="Payment Security" time="6.097563" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: concurrent approve and reject cannot leave an ACTIVE enrollment with a REJECTED receipt" time="2.130840" classname="test" />
+			<testcase name="REGRESSION: concurrent payment submissions cannot create duplicate PENDING receipts" time="2.121359" classname="test" />
+			<testcase name="REGRESSION: instructors cannot update tenant payment settings" time="1.844911" classname="test" />
+		</testsuite>
+		<testsuite name="S3 / File Upload Security" time="1.830078" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: stream endpoint rejects a video URL that belongs to another tenant" time="1.829484" classname="test" />
+		</testsuite>
+		<testsuite name="Authentication &amp; Session Security" time="12.645408" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: suspended instructors cannot log in or use an existing token" time="1.810676" classname="test" />
+			<testcase name="REGRESSION: refresh token rotation rejects concurrent reuse of the same token" time="2.235159" classname="test" />
+			<testcase name="REGRESSION: replaying a rotated refresh token revokes the whole session family" time="2.327209" classname="test" />
+			<testcase name="REGRESSION: x-admin-context cannot switch a regular session to the admin cookie" time="2.221381" classname="test" />
+			<testcase name="REGRESSION: a regular login clears lingering admin cookies on the same browser" time="2.183274" classname="test" />
+			<testcase name="REGRESSION: super admin cannot impersonate a suspended teacher" time="1.867181" classname="test" />
+		</testsuite>
+		<testsuite name="Multi-Tenant Isolation" time="7.022329" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: course listing API does not leak internal tenantId" time="1.819507" classname="test" />
+			<testcase name="REGRESSION: course reviews endpoint requires authentication" time="1.556058" classname="test" />
+			<testcase name="REGRESSION: course detail API does not leak internal tenantId" time="1.823964" classname="test" />
+			<testcase name="REGRESSION: student listing API does not leak internal tenantId" time="1.822536" classname="test" />
+		</testsuite>
+		<testsuite name="DeepSeek Audit Findings" time="16.259916" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: root-domain login allows tenant admins and super admins" time="2.129577" classname="test" />
+			<testcase name="REGRESSION: super admin cannot change an APPROVED receipt to REJECTED" time="1.875610" classname="test" />
+			<testcase name="REGRESSION: student registration respects the tenant plan limit" time="1.136829" classname="test" />
+			<testcase name="REGRESSION: rejects duplicate student registration using Gmail dot and plus aliases" time="2.191152" classname="test" />
+			<testcase name="REGRESSION: oversized input fields are rejected" time="1.817846" classname="test" />
+			<testcase name="REGRESSION: payment receipt rejects invalid payment method" time="1.821385" classname="test" />
+			<testcase name="REGRESSION: refresh-token session cap revokes the oldest session" time="5.287037" classname="test" />
+		</testsuite>
+		<testsuite name="Production Hardening" time="3.884329" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: super admin bootstrap can be disabled via ALLOW_SUPER_ADMIN_BOOTSTRAP" time="0.747650" classname="test" />
+			<testcase name="REGRESSION: cleanupRefreshTokens removes expired and revoked tokens but preserves active ones" time="1.572602" classname="test" />
+			<testcase name="REGRESSION: public tenant endpoints do not leak internal tenantId" time="1.563814" classname="test" />
+		</testsuite>
+		<testsuite name="Rate Limiting" time="2.274567" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="null">
+			<testcase name="REGRESSION: refresh endpoint is not blocked by the login rate limiter" time="2.274410" classname="test" />
+		</testsuite>
+	</testsuite>
+	<testsuite name="Security Hardening Regression Tests" time="11.646409" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="null">
+		<testcase name="REGRESSION: instructor cannot change academy payment settings (payment redirection)" time="1.980597" classname="test" />
+		<testcase name="REGRESSION: password change without the current password is rejected" time="1.942234" classname="test" />
+		<testcase name="REGRESSION: tenant A instructor cannot overwrite tenant B quiz questions" time="1.895482" classname="test" />
+		<testcase name="REGRESSION: idempotency key is scoped to the tenant" time="1.898385" classname="test" />
+		<testcase name="REGRESSION: email OTPs are stored hashed, never in plaintext" time="1.616636" classname="test" />
+		<testcase name="REGRESSION: resend-verification cannot clear the OTP lockout" time="1.572748" classname="test" />
+		<testcase name="REGRESSION: verify-email does not reveal whether an email exists" time="0.738820" classname="test" />
+	</testsuite>
+	<testcase name="Sentry v11 configuration preserves private data controls and captures errors" time="0.001786" classname="test" />
+	<testsuite name="SEO Endpoints and Customization" time="3.491800" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+		<testcase name="returns metaTitle and metaDescription for public tenant and course" time="0.855028" classname="test" />
+		<testcase name="filters sitemap-data by tenant subdomain" time="0.758179" classname="test" />
+		<testcase name="allows teacher to update academy and course SEO settings with validation" time="1.875573" classname="test" />
+	</testsuite>
+	<testsuite name="Privileged session rollout assurance" time="23.252127" disabled="0" errors="0" tests="15" failures="0" skipped="0" hostname="null">
+		<testcase name="rejects pre-remediation privileged access tokens automatically" time="1.184288" classname="test" />
+		<testcase name="rejects pre-remediation privileged refresh credentials at /api/v1/auth/refresh" time="1.210599" classname="test" />
+		<testcase name="retains factor assurance across repeated legitimate rotations at /api/v1/auth/refresh" time="1.890960" classname="test" />
+		<testcase name="rejects pre-remediation privileged refresh credentials at /api/v1/admin/refresh" time="1.208853" classname="test" />
+		<testcase name="retains factor assurance across repeated legitimate rotations at /api/v1/admin/refresh" time="1.852719" classname="test" />
+		<testcase name="preserves unchanged legacy student and teacher access/refresh sessions" time="2.749501" classname="test" />
+		<testcase name="never promotes an ordinary legacy refresh credential into admin authority" time="1.348538" classname="test" />
+		<testcase name="invalidates assured credentials when the live role changes and changes back" time="1.729257" classname="test" />
+		<testcase name="session primitive refuses an admin without explicitly verified factor" time="0.796576" classname="test" />
+		<testcase name="session primitive refuses a stale ordinary role snapshot after promotion" time="0.752344" classname="test" />
+		<testcase name="optional authentication withholds legacy privileged identity and honors live context" time="1.258771" classname="test" />
+		<testcase name="context changes invalidate ordinary sessions even after role or tenant is restored" time="2.362795" classname="test" />
+		<testcase name="email-verified sessions retain assurance at both refresh endpoints" time="1.888813" classname="test" />
+		<testcase name="backup-verified sessions retain assurance at both refresh endpoints" time="1.853148" classname="test" />
+		<testcase name="accepts a configured longer PIN as one complete factor" time="1.162994" classname="test" />
+	</testsuite>
+	<testsuite name="Student Code Feature" time="7.612174" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+		<testcase name="generates a student code upon registration" time="2.236122" classname="test" />
+		<testcase name="returns studentCode in /auth/me for students" time="1.732566" classname="test" />
+		<testcase name="allows searching students by studentCode in getTenantStudents" time="1.806412" classname="test" />
+		<testcase name="allows teacher to delete a student and excludes deleted student from list and login" time="1.835750" classname="test" />
+	</testsuite>
+	<testsuite name="Student 360 profile endpoint" time="7.484774" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+		<testcase name="REGRESSION: aggregates payments, progress and quiz accuracy for the student" time="1.971523" classname="test" />
+		<testcase name="REGRESSION: profile is tenant-isolated" time="1.833158" classname="test" />
+		<testcase name="REGRESSION: an instructor without view_students is rejected" time="1.827785" classname="test" />
+		<testcase name="REGRESSION: payment amounts are hidden without manage_payments" time="1.851182" classname="test" />
+	</testsuite>
+	<testsuite name="Subscription Lifecycle, Warning, Grace Period, and Freeze" time="17.537378" disabled="0" errors="0" tests="12" failures="0" skipped="0" hostname="null">
+		<testcase name="calculates EXPIRING_SOON when within 7 days of expiration" time="0.861464" classname="test" />
+		<testcase name="calculates GRACE_PERIOD when 1 day past expiration" time="0.796794" classname="test" />
+		<testcase name="calculates EXPIRED and isFrozen when 4 days past expiration" time="0.783481" classname="test" />
+		<testcase name="keeps an enrolled student's video available after the teacher's subscription is frozen" time="1.947501" classname="test" />
+		<testcase name="stops new student registration during grace while allowing existing students to log in" time="2.087809" classname="test" />
+		<testcase name="stops new paid checkout and free-course enrollment during grace" time="1.978491" classname="test" />
+		<testcase name="allows staff to approve a payment receipt submitted before the subscription expired" time="1.866579" classname="test" />
+		<testcase name="blocks teacher from creating new courses when academy is frozen" time="1.843700" classname="test" />
+		<testcase name="allows frozen academy to submit renewal payment and unfreezes upon super admin approval" time="2.195218" classname="test" />
+		<testcase name="freezes FREE trial plan when past 7-day trial and 3-day grace period" time="0.682434" classname="test" />
+		<testcase name="strictly freezes FREE plan when status is explicitly EXPIRED in database" time="0.695880" classname="test" />
+		<testcase name="returns lifecycle.isFrozen: true in GET /tenant/stats when academy is frozen" time="1.795950" classname="test" />
+	</testsuite>
+	<testsuite name="Super-admin login factor boundaries" time="34.694388" disabled="0" errors="0" tests="31" failures="0" skipped="0" hostname="null">
+		<testcase name="requires dedicated admin login instead of issuing a generic password-only session" time="0.931938" classname="test" />
+		<testcase name="fails closed when no strong factor is configured" time="0.857211" classname="test" />
+		<testcase name="rejects saving a short PIN and accepts login with a newly configured strong PIN" time="1.990727" classname="test" />
+		<testcase name="rejects an email challenge at the PIN endpoint even with the correct PIN" time="0.874741" classname="test" />
+		<testcase name="rejects unbound legacy challenges and expired pending PIN challenges" time="0.871351" classname="test" />
+		<testcase name="does not issue a PIN login session for suspended or deleted super-admin accounts" time="0.799765" classname="test" />
+		<testcase name="preserves email factor failure counts when password login changes channels" time="1.018623" classname="test" />
+		<testcase name="rejects a pending PIN challenge after email protection is enabled" time="0.835393" classname="test" />
+		<testcase name="rejects PIN challenges at the email verification and resend endpoints" time="0.846699" classname="test" />
+		<testcase name="accepts a PIN challenge once and rejects its replay" time="1.057517" classname="test" />
+		<testcase name="supersedes an earlier PIN challenge when password login starts again" time="1.114072" classname="test" />
+		<testcase name="allows only one concurrent completion of a PIN challenge" time="1.050447" classname="test" />
+		<testcase name="rejects an older email challenge with the latest emailed code" time="1.114120" classname="test" />
+		<testcase name="cannot reuse a completed email challenge with an unused backup code or resend" time="1.062292" classname="test" />
+		<testcase name="allows only one concurrent email factor completion" time="1.049004" classname="test" />
+		<testcase name="serializes concurrent pin failures at the account lockout threshold" time="0.883193" classname="test" />
+		<testcase name="serializes concurrent direct-pin failures at the account lockout threshold" time="0.854570" classname="test" />
+		<testcase name="serializes concurrent email failures at the account lockout threshold" time="0.880334" classname="test" />
+		<testcase name="preserves current counters when admin password failure follows factor lockout" time="0.942568" classname="test" />
+		<testcase name="preserves current counters when admin password failure follows factor successful reset" time="1.108437" classname="test" />
+		<testcase name="preserves current counters when auth password failure follows factor lockout" time="0.927370" classname="test" />
+		<testcase name="preserves current counters when auth password failure follows factor successful reset" time="1.118825" classname="test" />
+		<testcase name="rejects an old email fifth failure after new login replaces its pending hash" time="1.132479" classname="test" />
+		<testcase name="rejects an old email fifth failure after resend replaces its pending hash" time="1.087663" classname="test" />
+		<testcase name="does not restore stale pin failure counters after successful consumption" time="1.057946" classname="test" />
+		<testcase name="rechecks current lockout before consuming a valid pin factor" time="0.856943" classname="test" />
+		<testcase name="does not restore stale email failure counters after successful consumption" time="1.069273" classname="test" />
+		<testcase name="rechecks current lockout before consuming a valid email factor" time="0.862283" classname="test" />
+		<testcase name="cannot issue a super-admin session through academy email confirmation" time="1.676167" classname="test" />
+		<testcase name="rejects super-admin identity resolution through academy Google login" time="1.971851" classname="test" />
+		<testcase name="preserves ordinary student and teacher sessions while email protection is enabled" time="2.787604" classname="test" />
+	</testsuite>
+	<testsuite name="Support &amp; Ticketing System" time="18.955472" disabled="0" errors="0" tests="9" failures="0" skipped="0" hostname="null">
+		<testcase name="allows student to create a ticket with valid subject &amp; description" time="2.134869" classname="test" />
+		<testcase name="allows teacher to list tickets for their academy" time="2.146609" classname="test" />
+		<testcase name="allows teacher to reply to student ticket and marks it as staff reply" time="2.143842" classname="test" />
+		<testcase name="allows super admin to reply from admin panel and marks it as staff reply" time="2.138464" classname="test" />
+		<testcase name="separates student tickets and platform tickets when teacher queries with scope" time="2.152325" classname="test" />
+		<testcase name="allows student, teacher, and super admin to generate presigned upload URLs for support screenshots" time="2.379923" classname="test" />
+		<testcase name="REGRESSION: ticket author cannot change the workflow status" time="1.855799" classname="test" />
+		<testcase name="REGRESSION: ticket rating is allowed only once after resolution" time="2.136471" classname="test" />
+		<testcase name="REGRESSION: cross-tenant support attachment keys are rejected" time="1.865444" classname="test" />
+	</testsuite>
+	<testsuite name="Multi-Tenant Isolation" time="23.902018" disabled="0" errors="0" tests="13" failures="0" skipped="0" hostname="null">
+		<testcase name="Tenant A admin cannot read Tenant B courses" time="1.993709" classname="test" />
+		<testcase name="Tenant A admin cannot update Tenant B course" time="1.829236" classname="test" />
+		<testcase name="Tenant A admin cannot delete Tenant B course" time="1.844152" classname="test" />
+		<testcase name="Tenant A admin cannot update Tenant B students" time="1.819739" classname="test" />
+		<testcase name="Tenant A admin cannot toggle Tenant B student status" time="1.818301" classname="test" />
+		<testcase name="Tenant A admin cannot access lessons under another tenant header" time="1.825228" classname="test" />
+		<testcase name="Tenant A admin cannot stream Tenant B paid lesson even with Tenant B header" time="1.834414" classname="test" />
+		<testcase name="Tenant A admin cannot update Tenant B module" time="1.805321" classname="test" />
+		<testcase name="Tenant A admin cannot update Tenant B lesson" time="1.828480" classname="test" />
+		<testcase name="Tenant A student cannot access Tenant B course enrollment status" time="1.820233" classname="test" />
+		<testcase name="Tenant A student cannot submit receipt for Tenant B course" time="1.848581" classname="test" />
+		<testcase name="Tenant A admin cannot approve Tenant B payment receipt" time="1.814652" classname="test" />
+		<testcase name="Manipulating tenant subdomain header does not bypass isolation" time="1.818158" classname="test" />
+	</testsuite>
+	<testsuite name="Trial entitlements and frozen tenant edits" time="15.864716" disabled="0" errors="0" tests="13" failures="0" skipped="0" hostname="null">
+		<testcase name="exposes every ULTRA capability and cap for a live FREE/TRIAL subscription" time="1.358801" classname="test" />
+		<testcase name="allows instructor/coupon/analytics features throughout the live trial" time="1.367229" classname="test" />
+		<testcase name="allows trial registration beyond the ordinary FREE student cap" time="1.534797" classname="test" />
+		<testcase name="ends trial capabilities at the exact deadline, before grace ends" time="1.102267" classname="test" />
+		<testcase name="FREE ACTIVE retains FREE limits instead of trial features" time="1.094823" classname="test" />
+		<testcase name="blocks every content mutation after grace while account/support uploads remain available" time="1.147566" classname="test" />
+		<testcase name="denies quiz creation for foreign ownership/deletion without rows" time="1.102142" classname="test" />
+		<testcase name="denies quiz creation for lesson ownership/deletion without rows" time="1.099641" classname="test" />
+		<testcase name="denies quiz creation for module ownership/deletion without rows" time="1.091700" classname="test" />
+		<testcase name="denies quiz creation for course ownership/deletion without rows" time="1.101051" classname="test" />
+		<testcase name="preserves enrolled quiz/video/comments after FREE downgrade with ACTIVE subscription" time="1.395105" classname="test" />
+		<testcase name="preserves enrolled quiz/video/comments after FREE downgrade with EXPIRED subscription" time="1.394902" classname="test" />
+		<testcase name="reports student receipts as revenue and excludes the teacher subscription expense" time="1.072365" classname="test" />
+	</testsuite>
+	<testsuite name="YouTube Plan Gating (ULTRA Only)" time="7.376448" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+		<testcase name="blocks FREE/BASIC tenant from creating a lesson with a YouTube URL" time="1.927951" classname="test" />
+		<testcase name="blocks FREE/BASIC tenant from updating an existing lesson with a YouTube URL" time="1.841074" classname="test" />
+		<testcase name="blocks PRO tenant from updating an existing lesson with a YouTube URL" time="1.817152" classname="test" />
+		<testcase name="allows ULTRA tenant to create and update lessons with YouTube URLs" time="1.789015" classname="test" />
+	</testsuite>
+	<testsuite name="authTokens utilities" time="0.610745" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="null">
+		<testcase name="generates refresh tokens with distinct jti, secret, and combined token" time="0.001079" classname="test" />
+		<testcase name="parses a valid refresh token" time="0.000216" classname="test" />
+		<testcase name="rejects malformed refresh tokens" time="0.000164" classname="test" />
+		<testcase name="hashes and compares refresh token secrets" time="0.607795" classname="test" />
+		<testcase name="produces unique refresh tokens on successive calls" time="0.000366" classname="test" />
+	</testsuite>
+	<testsuite name="logger sanitization" time="0.001922" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="null">
+		<testcase name="redacts sensitive keys before logging" time="0.001157" classname="test" />
+	</testsuite>
+	<testsuite name="request utilities" time="0.004075" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+		<testsuite name="normalizeEmail" time="0.001983" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="normalizes valid emails" time="0.000897" classname="test" />
+			<testcase name="normalizes Gmail addresses by removing dots, plus-aliases, and aliasing googlemail.com" time="0.000198" classname="test" />
+			<testcase name="rejects missing or invalid emails" time="0.000199" classname="test" />
+		</testsuite>
+		<testsuite name="isNonEmptyString" time="0.000879" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts non-empty strings" time="0.000273" classname="test" />
+			<testcase name="rejects empty or whitespace-only strings" time="0.000146" classname="test" />
+			<testcase name="rejects non-string values" time="0.000204" classname="test" />
+		</testsuite>
+		<testsuite name="getParam" time="0.000600" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="null">
+			<testcase name="returns the first value for array params" time="0.000249" classname="test" />
+			<testcase name="returns string params" time="0.000130" classname="test" />
+		</testsuite>
+	</testsuite>
+	<testsuite name="storage utilities" time="0.010382" disabled="0" errors="0" tests="9" failures="0" skipped="0" hostname="null">
+		<testsuite name="isValidReceiptUpload" time="0.001838" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts valid receipt file names and types" time="0.000737" classname="test" />
+			<testcase name="rejects invalid mime types" time="0.000120" classname="test" />
+			<testcase name="rejects extension/type mismatch" time="0.000112" classname="test" />
+			<testcase name="rejects executable extensions" time="0.000114" classname="test" />
+		</testsuite>
+		<testsuite name="isValidVideoUpload" time="0.000869" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts valid video file names and types" time="0.000211" classname="test" />
+			<testcase name="rejects html files masquerading as video" time="0.000238" classname="test" />
+			<testcase name="rejects mismatched extensions" time="0.000121" classname="test" />
+		</testsuite>
+		<testsuite name="isTenantObjectKey" time="0.001074" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts keys within the tenant prefix" time="0.000235" classname="test" />
+			<testcase name="rejects keys from other tenants" time="0.000218" classname="test" />
+			<testcase name="rejects traversal attempts" time="0.000235" classname="test" />
+			<testcase name="allows empty/null values" time="0.000110" classname="test" />
+		</testsuite>
+		<testsuite name="validateReceiptImageKey" time="0.000574" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts tenant receipt keys" time="0.000214" classname="test" />
+			<testcase name="rejects cross-tenant keys" time="0.000091" classname="test" />
+			<testcase name="rejects missing keys" time="0.000113" classname="test" />
+		</testsuite>
+		<testsuite name="validateVideoUrl" time="0.001429" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts empty values" time="0.000147" classname="test" />
+			<testcase name="accepts tenant video keys" time="0.000666" classname="test" />
+			<testcase name="accepts valid YouTube links" time="0.000380" classname="test" />
+			<testcase name="rejects cross-tenant video keys" time="0.000098" classname="test" />
+		</testsuite>
+		<testsuite name="isValidFileSize" time="0.000404" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts sizes within limit" time="0.000142" classname="test" />
+			<testcase name="rejects sizes over limit" time="0.000078" classname="test" />
+			<testcase name="rejects missing or invalid sizes" time="0.000086" classname="test" />
+		</testsuite>
+		<testsuite name="isValidHttpUrl" time="0.001982" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts http and https URLs" time="0.000160" classname="test" />
+			<testcase name="rejects javascript URLs" time="0.000080" classname="test" />
+			<testcase name="rejects data URLs" time="0.001626" classname="test" />
+		</testsuite>
+		<testsuite name="isValidThumbnailUrl" time="0.000581" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="accepts tenant keys and valid external URLs" time="0.000235" classname="test" />
+			<testcase name="rejects cross-tenant keys" time="0.000130" classname="test" />
+			<testcase name="rejects javascript URLs" time="0.000103" classname="test" />
+		</testsuite>
+		<testsuite name="sanitizeFileName" time="0.000609" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="null">
+			<testcase name="removes dangerous characters while preserving dots and hyphens" time="0.000344" classname="test" />
+			<testcase name="preserves extensions" time="0.000081" classname="test" />
+			<testcase name="truncates long names" time="0.000083" classname="test" />
+		</testsuite>
+	</testsuite>
+	
+	
+	
+	
+	
+	
+	
+	
+</testsuites>

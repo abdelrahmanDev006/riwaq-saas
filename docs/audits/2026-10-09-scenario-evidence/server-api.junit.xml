@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+	<testcase name="HTTP failure is temporary, 404 alone is missing, with one HTTP request" time="0.065719" classname="test" />
+	<testcase name="network failure and deadline are typed temporary errors without extra dispatch" time="8.006630" classname="test" />
+	
+	
+	
+	
+	
+	
+	
+	
+</testsuites>
