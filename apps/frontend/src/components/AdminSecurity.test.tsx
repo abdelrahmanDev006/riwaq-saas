@@ -97,6 +97,7 @@ test("invitation token is read from fragment and invalid invitations cannot regi
       () => <AdminInvitation />,
       async (w) => {
         assert.equal(requested, "/admin/invitations/private-token");
+        assert.equal(w.location.hash, "");
         assert.equal(ceremonies, 0);
         assert.match(
           w.document.querySelector('[role="alert"]')!.textContent!,
@@ -298,4 +299,23 @@ test("initial enrollment keeps recovery codes visible after server invalidates s
     api.post = post;
     browserCeremonies.register = register;
   }
+});
+test('removing a compromised passkey clears the revoked session and offers a fresh login',async()=>{
+ const get=api.get,remove=api.delete;let reads=0;
+ api.get=(async(path:string)=>{reads++;return {data:path.endsWith('/sessions')?{sessions:[]}:{enabled:true,passkeys:[{id:'first',name:'First',createdAt:'2026-10-09'},{id:'second',name:'Second',createdAt:'2026-10-09'}],recoveryCodesRemaining:10}};}) as typeof api.get;
+ api.delete=(async()=>({data:{requiresLogin:true}})) as typeof api.delete;
+ try{await withRenderedDom(()=> <AdminSecurityPanel/>,async w=>{
+ w.localStorage.setItem('riwaq_admin_token','old');await act(async()=>Array.from(w.document.querySelectorAll('button')).find(b=>b.textContent?.includes('حذف المفتاح'))!.click());
+ assert.equal(reads,2);assert.equal(w.localStorage.getItem('riwaq_admin_token'),null);assert.ok(w.document.querySelector('a[href="/admin"]'));
+ });}finally{api.get=get;api.delete=remove;}
+});
+test('password change submits both passwords and exits the invalidated session',async()=>{
+ const get=api.get,post=api.post;let reads=0;
+ api.get=(async(path:string)=>{reads++;return {data:path.endsWith('/sessions')?{sessions:[]}:{enabled:true,passkeys:[],recoveryCodesRemaining:10}};}) as typeof api.get;
+ api.post=(async(path:string,body:unknown)=>{assert.equal(path,'/admin/security/password');assert.deepEqual(body,{currentPassword:'currentPassword123!',newPassword:'replacementPassword123!'});return {data:{requiresLogin:true}};}) as typeof api.post;
+ try{await withRenderedDom(()=> <AdminSecurityPanel/>,async w=>{
+ await fill(w,'currentPassword','currentPassword123!');await fill(w,'newPassword','replacementPassword123!');await fill(w,'confirmPassword','replacementPassword123!');
+ await act(async()=>w.document.querySelector('input[name="currentPassword"]')!.closest('form')!.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})));
+ assert.equal(reads,2);assert.ok(w.document.querySelector('a[href="/admin"]'));
+ });}finally{api.get=get;api.post=post;}
 });

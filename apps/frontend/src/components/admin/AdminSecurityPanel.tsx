@@ -29,6 +29,18 @@ export default function AdminSecurityPanel() {
     [codes, setCodes] = useState<string[]>([]),
     [requiresLogin, setRequiresLogin] = useState(false),
     [done, setDone] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  function changePassword(event: React.FormEvent) {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) { setError("كلمتا المرور غير متطابقتين."); return; }
+    void action(async () => {
+      const { data } = await api.post("/admin/security/password", { currentPassword, newPassword });
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+      if (data.requiresLogin) { clearLocalSession(true); setDone(true); }
+    });
+  }
   async function load() {
     const [security, active] = await Promise.all([
       api.get("/admin/security"),
@@ -124,10 +136,13 @@ export default function AdminSecurityPanel() {
                     disabled={busy || status.passkeys.length <= 1}
                     onClick={() =>
                       void action(async () => {
-                        await api.delete(
+                        const { data } = await api.delete(
                           `/admin/security/passkeys/${encodeURIComponent(key.id)}`,
                         );
-                        await load();
+                        if (data.requiresLogin) {
+                          clearLocalSession(true);
+                          setDone(true);
+                        } else await load();
                       })
                     }
                   >
@@ -194,8 +209,19 @@ export default function AdminSecurityPanel() {
               </button>
             </section>
           )}
+          <section className="space-y-4 rounded-2xl border border-border-ui bg-surface p-6">
+            <h2 className="text-xl font-bold">كلمة مرور الاسترداد</h2>
+            <p>تغيير كلمة المرور يُلغي الجلسات الحالية.</p>
+            <form onSubmit={changePassword} className="space-y-4">
+              <label className="block">كلمة المرور الحالية<input name="currentPassword" type="password" autoComplete="current-password" required value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-border-ui bg-surface p-3"/></label>
+              <label className="block">كلمة المرور الجديدة<input name="newPassword" type="password" autoComplete="new-password" minLength={12} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-border-ui bg-surface p-3"/></label>
+              <label className="block">تأكيد كلمة المرور الجديدة<input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-border-ui bg-surface p-3"/></label>
+              <button type="submit" disabled={busy} className="rounded-xl bg-primary-600 px-5 py-3 text-white disabled:opacity-50">تغيير كلمة المرور</button>
+            </form>
+          </section>
           <section className="space-y-4 rounded-2xl border border-border-ui p-6">
             <h2 className="text-xl font-bold">الجلسات النشطة</h2>
+            <p>إلغاء جلسة يوقف تجديدها؛ قد يظل الوصول الحالي صالحًا حتى انتهاء مدته. إلغاء جميع الجلسات يوقف الوصول فورًا.</p>
             <ul className="space-y-3">
               {sessions.map((session) => (
                 <li key={session.id} className="flex justify-between gap-4">
@@ -214,7 +240,7 @@ export default function AdminSecurityPanel() {
                       })
                     }
                   >
-                    إلغاء الجلسة
+                    إيقاف تجديد الجلسة
                   </button>
                 </li>
               ))}

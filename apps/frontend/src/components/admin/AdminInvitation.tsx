@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "../../lib/api";
 import {
   adminSecurityError,
@@ -15,12 +15,15 @@ export default function AdminInvitation() {
     [error, setError] = useState(""),
     [codes, setCodes] = useState<string[]>([]),
     [done, setDone] = useState(false);
+  const capturedToken = useRef<string | null>(null);
   useEffect(() => {
     let active = true;
     const fragment = window.location.hash.slice(1);
-    const value = fragment.startsWith("token=")
+    const value = capturedToken.current ?? (fragment.startsWith("token=")
       ? new URLSearchParams(fragment).get("token") || ""
-      : fragment;
+      : fragment);
+    capturedToken.current = value;
+    if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     setToken(value);
     if (!value) {
       setError("رابط الدعوة غير صالح.");

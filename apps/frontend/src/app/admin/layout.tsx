@@ -30,13 +30,15 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import api from "@/lib/api";
+import { AdminRoleContext, adminLanding, type AdminRole } from "@/lib/adminIdentity";
+import { passkeyLogin } from "@/lib/adminPasskeys";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
 
 type AdminLoginSession = {
   token: string;
   refreshToken: string;
-  user: { id: string; role: string; name?: string };
+  user: { id: string; role: string; name?: string; platformAdminRole?: string | null };
   backupCodes?: string[];
 };
 
@@ -86,7 +88,7 @@ export default function SuperAdminLayout({
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || (user.platformAdminRole && user.platformAdminRole !== "OWNER")) return;
     const interval = setInterval(async () => {
       try {
         const res = await api.get("/admin/metrics");
@@ -109,6 +111,7 @@ export default function SuperAdminLayout({
         if (meRes.data?.user && meRes.data.user.role === "SUPER_ADMIN") {
           setUser(meRes.data.user);
           try {
+            if (meRes.data.user.platformAdminRole && meRes.data.user.platformAdminRole !== "OWNER") return;
             const res = await api.get("/admin/metrics");
             if (res.data?.metrics) {
               setPendingSubscriptions(res.data.metrics.pendingSubscriptionsCount || 0);
@@ -123,24 +126,8 @@ export default function SuperAdminLayout({
         // Fallback to local state check
       }
 
-      const storedUser = localStorage.getItem("riwaq_user");
-      if (storedUser) {
-        const parsed = JSON.parse(storedUser);
-        setUser(parsed);
-        try {
-          const res = await api.get("/admin/metrics");
-          if (res.data?.metrics) {
-            setPendingSubscriptions(res.data.metrics.pendingSubscriptionsCount || 0);
-            setOpenTickets(res.data.metrics.openSupportTicketsCount || 0);
-          }
-        } catch (e: any) {
-          if (e?.response?.status === 401 || e?.response?.status === 403) {
-            localStorage.removeItem("riwaq_user");
-            localStorage.removeItem("riwaq_admin_token");
-            setUser(null);
-          }
-        }
-      }
+      setUser(null);
+
     } catch (e) {
       console.error("Auth check failed", e);
     } finally {
@@ -156,7 +143,10 @@ export default function SuperAdminLayout({
     localStorage.setItem("riwaq_admin_refresh_token", data.refreshToken);
     localStorage.setItem("riwaq_user", JSON.stringify(data.user));
     setUser(data.user);
-    window.location.reload();
+    if (data.user.platformAdminRole === "SUPPORT" || data.user.platformAdminRole === "FINANCE") {
+      // A fresh document validates the new session and opens its permitted section.
+      window.location.href = adminLanding(data.user.platformAdminRole);
+    } else window.location.reload();
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -189,6 +179,15 @@ export default function SuperAdminLayout({
     } catch (err: any) {
       setLoginError(err.response?.data?.error || err.message || "فشل تسجيل الدخول. تأكد من صحة البيانات.");
     } finally { setLoggingIn(false); }
+  };
+
+  const handlePasskeyLogin = async () => {
+    if (loggingIn) return;
+    if (!email.trim()) { setLoginError("أدخل بريد حساب الإدارة أولًا."); return; }
+    setLoggingIn(true); setLoginError("");
+    try { finishLogin(await passkeyLogin(email.trim())); }
+    catch (error: any) { setLoginError(error.response?.data?.error || "تعذر التحقق بمفتاح المرور. حاول مرة أخرى أو استخدم الاسترداد."); }
+    finally { setLoggingIn(false); }
   };
 
   const handleVerifyPin = async (e: React.FormEvent) => {
@@ -498,6 +497,12 @@ export default function SuperAdminLayout({
                 </form>
               )}
 
+              {loginStep === "credentials" && <div className="mt-4 space-y-3">
+                <button type="button" disabled={loggingIn} onClick={handlePasskeyLogin} className="w-full rounded-xl border border-primary-500 p-3 font-bold disabled:opacity-50">الدخول بمفتاح المرور (Passkey)</button>
+                <p className="text-sm text-muted text-center">بعد تفعيل مفتاح المرور، استخدمه للدخول من جهازك أو مفتاح الأمان.</p>
+                <Link href="/admin-recover" className="block text-center text-sm text-primary-600">فقدت مفتاح المرور؟ استرداد حساب الإدارة</Link>
+              </div>}
+
               {loginStep === "email" && (
                 <form onSubmit={handleVerifyEmail} className="space-y-4">
                   <p className="text-sm text-muted text-center">أرسلنا كود التحقق إلى <span dir="ltr" className="block font-mono">{maskedEmail}</span></p>
@@ -621,6 +626,15 @@ export default function SuperAdminLayout({
     );
   }
 
+  const adminRole = user?.platformAdminRole || "OWNER";
+  const allowedPath = (path: string) => {
+    if (path.startsWith("/admin/security")) return true;
+    if (adminRole === "OWNER") return true;
+    if (path === "/admin" || path.startsWith("/admin/tenants")) return adminRole === "ACADEMY";
+    if (path.startsWith("/admin/finance") || path.startsWith("/admin/subscriptions") || path.startsWith("/admin/reports")) return adminRole === "FINANCE";
+    if (path.startsWith("/admin/support")) return adminRole === "SUPPORT";
+    return false;
+  };
   const navItems = [
     { href: "/admin", label: "الأكاديميات", icon: Building2 },
     { href: "/admin/finance", label: "المالية والمبيعات", icon: Wallet },
@@ -640,7 +654,9 @@ export default function SuperAdminLayout({
       badgeTone: "danger" as const,
     },
     { href: "/admin/settings", label: "إعدادات النظام", icon: Settings },
-  ];
+    { href: "/admin/team", label: "فريق الإدارة", icon: ShieldCheck },
+    { href: "/admin/security", label: "أمان حسابي والجلسات", icon: KeyRound },
+  ].filter(item => allowedPath(item.href));
 
   const sidebarNav = (
     <div className="flex flex-col h-full bg-surface">
@@ -774,7 +790,7 @@ export default function SuperAdminLayout({
       {/* Main Content Area */}
       <main className="flex-1 relative overflow-y-auto overflow-x-hidden pt-16 lg:pt-0 bg-background/50">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-hidden">
-          {children}
+          {allowedPath(pathname) ? <AdminRoleContext.Provider value={adminRole as AdminRole}>{children}</AdminRoleContext.Provider> : <div className="rounded-2xl border p-6"><p>حسابك لا يملك صلاحية هذا القسم.</p><Link href={adminRole === "SUPPORT" ? "/admin/support" : adminRole === "FINANCE" ? "/admin/finance" : "/admin/security"} className="text-primary-600 block mt-3">فتح القسم المتاح لحسابك</Link></div>}
         </div>
       </main>
     </div>
