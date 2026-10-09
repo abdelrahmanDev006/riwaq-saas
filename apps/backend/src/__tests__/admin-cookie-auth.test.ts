@@ -172,8 +172,14 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
     const origBootstrap = env.ALLOW_SUPER_ADMIN_BOOTSTRAP;
     const orig2FA = env.REQUIRE_2FA_FOR_SUPER_ADMIN;
     const origPin = env.ADMIN_SECURITY_PIN;
+    const origEmail = env.SUPER_ADMIN_EMAIL;
+    const origPassword = env.SUPER_ADMIN_PASSWORD;
 
     try {
+      // The bootstrap guard is only reached when credentials are configured.
+      // Declare synthetic credentials rather than relying on a developer .env.
+      env.SUPER_ADMIN_EMAIL = "bootstrap-cookie@riwaq.test";
+      env.SUPER_ADMIN_PASSWORD = "SyntheticBootstrap123!";
       env.ALLOW_SUPER_ADMIN_BOOTSTRAP = true;
       env.REQUIRE_2FA_FOR_SUPER_ADMIN = false;
       (env as any).ADMIN_SECURITY_PIN = undefined;
@@ -182,13 +188,16 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
       const bootstrapRes = await agent
         .post("/api/v1/admin/login")
         .send({
-          email: env.SUPER_ADMIN_EMAIL || "superadmin@riwaq.local",
-          password: env.SUPER_ADMIN_PASSWORD || "TestAdmin123!",
+          email: env.SUPER_ADMIN_EMAIL,
+          password: env.SUPER_ADMIN_PASSWORD,
         });
 
       assert.equal(bootstrapRes.status, 403, "Must reject bootstrap when unhardened (no 2FA and no PIN)");
       assert.match(bootstrapRes.body.error, /لا يمكن تهيئة حساب المشرف العام/);
+      assert.equal(await prisma.user.count({ where: { role: "SUPER_ADMIN" } }), 0);
     } finally {
+      env.SUPER_ADMIN_EMAIL = origEmail;
+      env.SUPER_ADMIN_PASSWORD = origPassword;
       env.ALLOW_SUPER_ADMIN_BOOTSTRAP = origBootstrap;
       env.REQUIRE_2FA_FOR_SUPER_ADMIN = orig2FA;
       (env as any).ADMIN_SECURITY_PIN = origPin;

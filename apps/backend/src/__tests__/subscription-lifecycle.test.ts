@@ -61,10 +61,10 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
 
     await login(agent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
 
-    // Set a valid video URL for lessonA
+    // Use tenant-owned storage, independent of the optional external URL feature.
     await prisma.lesson.update({
       where: { id: seed.lessonA.id },
-      data: { videoUrl: "https://example.com/video.mp4" },
+      data: { videoUrl: `tenants/${seed.tenantA.id}/courses/${seed.courseA.id}/video.mp4` },
     });
     await prisma.enrollment.create({
       data: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id, status: "ACTIVE" },
@@ -162,7 +162,7 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
     assert.equal(freeEnrollment.body.enrollmentClosed, true);
     assert.equal(await prisma.enrollment.count({ where: { studentId: seed.studentA.id, courseId: seed.courseA.id } }), 0);
 
-    await prisma.lesson.update({ where: { id: seed.lessonA.id }, data: { videoUrl: "https://example.com/video.mp4" } });
+    await prisma.lesson.update({ where: { id: seed.lessonA.id }, data: { videoUrl: `tenants/${seed.tenantA.id}/courses/${seed.courseA.id}/video.mp4` } });
     const freeStream = await studentAgent.get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
     assert.equal(freeStream.status, 403);
