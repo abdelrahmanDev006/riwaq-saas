@@ -593,8 +593,9 @@ export default function CoursesListPage() {
 
             <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">عنوان المحاضرة أو الكورس *</label>
+                <label htmlFor="new-course-title" className="block text-xs font-bold text-foreground mb-1.5">عنوان المحاضرة أو الكورس *</label>
                 <input
+                  id="new-course-title"
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
@@ -604,8 +605,9 @@ export default function CoursesListPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">وصف المحاضرة (اختياري)</label>
+                <label htmlFor="new-course-description" className="block text-xs font-bold text-foreground mb-1.5">وصف المحاضرة (اختياري)</label>
                 <textarea
+                  id="new-course-description"
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   placeholder="اكتب نبذة ومحاور المحتوى العلمي..."
@@ -615,8 +617,9 @@ export default function CoursesListPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">سعر المحاضرة (بالجنيه المصري)</label>
+                <label htmlFor="new-course-price" className="block text-xs font-bold text-foreground mb-1.5">سعر المحاضرة (بالجنيه المصري)</label>
                 <input
+                  id="new-course-price"
                   type="number"
                   value={newPrice}
                   onChange={(e) => setNewPrice(e.target.value)}

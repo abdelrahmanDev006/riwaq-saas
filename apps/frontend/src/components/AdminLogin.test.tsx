@@ -98,3 +98,38 @@ test("new backup codes are shown for saving before leaving the verified email fl
     await act(async () => button(window, "لقد حفظتها").click()); assert.equal(reloads(), 1);
   });
 });
+
+test('invalid PIN remains retryable through the real API interceptor', async () => {
+  const { AxiosError } = await import('axios');
+  const { clearLocalSession, setCsrfToken } = await import('../lib/api');
+  const adapter=api.defaults.adapter, base=api.defaults.baseURL;
+  api.defaults.baseURL='http://127.0.0.1:4999/api/v1';
+  const requests: string[]=[];
+  let pinAttempts=0;
+  api.defaults.adapter=async config=>{
+    requests.push(config.url!);
+    if(config.url==='/admin/login') return {data:{requiresPin:true,challengeToken:'pin-challenge'},status:200,statusText:'OK',headers:{},config};
+    if(config.url==='/admin/verify-pin') {
+      pinAttempts++;
+      if(pinAttempts>1) return {data:session,status:200,statusText:'OK',headers:{},config};
+    }
+    throw new AxiosError('Unauthorized',undefined,config,undefined,{data:{error:'رمز غير صحيح'},status:401,statusText:'Unauthorized',headers:{},config});
+  };
+  const realPost=api.post.bind(api);
+  try {
+    await flow(async (path,body)=>{
+      setCsrfToken('pin-csrf',api.defaults.baseURL);
+      return realPost(path,body);
+    },async (window,reloads)=>{
+      await fill(window,'input[type="password"]','000000');await submit(window);
+      assert.match(window.document.querySelector('[role="alert"]')!.textContent!,/رمز غير صحيح/);
+      assert.ok(window.document.querySelector('input[type="password"]'),'PIN field remains visible');
+      assert.equal(reloads(),0);
+      await fill(window,'input[type="password"]','739251');await submit(window);
+      assert.equal(window.localStorage.getItem('riwaq_admin_token'),session.token);
+      assert.equal(reloads(),1);
+      assert.deepEqual(requests,['/admin/login','/admin/verify-pin','/admin/verify-pin']);
+      clearLocalSession(true);
+    });
+  } finally {api.defaults.adapter=adapter;api.defaults.baseURL=base;}
+});

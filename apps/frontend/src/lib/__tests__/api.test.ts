@@ -191,3 +191,61 @@ test('401 refresh still retries the mutation with the refreshed bearer', async (
     clearLocalSession(true);
   }
 });
+
+for (const path of ['/admin/verify-pin', '/auth/2fa/verify', '/auth/2fa/resend']) {
+  test(`401 from ${path} preserves challenge error without refresh`, async () => {
+    const adapter=api.defaults.adapter, base=api.defaults.baseURL;
+    clearLocalSession(true); api.defaults.baseURL='http://127.0.0.1:4999/api/v1';
+    setCsrfToken('factor-csrf',api.defaults.baseURL);
+    const requests: string[]=[];
+    api.defaults.adapter=async config=>{
+      requests.push(config.url!);
+      throw new AxiosError('Unauthorized',undefined,config,undefined,{data:{error:'Invalid challenge code'},status:401,statusText:'Unauthorized',headers:{},config});
+    };
+    try {
+      await assert.rejects(api.post(path,{challengeToken:'challenge',code:'wrong'}),(error: AxiosError<{error:string}>)=>error.response?.data.error==='Invalid challenge code');
+      assert.deepEqual(requests,[path],'do not refresh or replay factor submission');
+    } finally {api.defaults.adapter=adapter;api.defaults.baseURL=base;clearLocalSession(true);}
+  });
+}
+
+test('direct upload sends CSRF only to the trusted API upload route', async()=>{
+  const {uploadVideoMultipart}=await import('../multipartUpload');
+  const base=api.defaults.baseURL,adapter=api.defaults.adapter,rawAdapter=axios.defaults.adapter;
+  dom.reconfigure({url:'http://qa.localhost:3000'});
+  api.defaults.baseURL='http://localhost:4000/api/v1';
+  const transport=axios.getAdapter('http');
+  const credentials: unknown[]=[];
+  const recordingTransport: typeof transport=async config=>{
+    if(config.method==='put') credentials.push(config.withCredentials);
+    return transport(config);
+  };
+  api.defaults.adapter=recordingTransport; axios.defaults.adapter=recordingTransport;
+  let target='http://localhost:4000/api/v1/uploads/local-direct-upload?signed=test';
+  const uploads: Array<{csrf:unknown;tenant:unknown;authorization:unknown}>=[];
+  const server=createServer((req,res)=>{
+    res.setHeader('Content-Type','application/json');
+    if(req.url==='/api/v1/auth/csrf'){res.end(JSON.stringify({csrfToken:'upload-csrf'}));return;}
+    if(req.url==='/api/v1/uploads/presigned-video-url'){req.resume();res.end(JSON.stringify({uploadUrl:target,key:'test-video'}));return;}
+    uploads.push({csrf:req.headers['x-csrf-token'],tenant:req.headers['x-tenant-subdomain'],authorization:req.headers.authorization});
+    if(req.url?.startsWith('/api/v1/uploads/local-direct-upload')&&req.headers.host?.startsWith('localhost:')&&req.headers['x-csrf-token']!=='upload-csrf'){res.statusCode=403;res.end(JSON.stringify({error:'CSRF token missing or invalid.'}));return;}
+    req.resume();res.end('{}');
+  });
+  server.listen(4000);await once(server,'listening');
+  try {
+    clearLocalSession(true);
+    localStorage.setItem('riwaq_token','upload-session');
+    const file=new File(['test-video'],'video.mp4',{type:'video/mp4'});
+    await uploadVideoMultipart({courseId:'course',file,fileType:'video/mp4'});
+    assert.equal(uploads[0].csrf,'upload-csrf');assert.equal(uploads[0].tenant,'qa');
+    assert.equal(uploads[0].authorization,'Bearer upload-session');
+    assert.equal(credentials[0],true,'trusted upload uses cookie authentication');
+    for(const url of ['http://localhost:4000/storage/video?signature=test','http://127.0.0.1:4000/api/v1/uploads/local-direct-upload?signed=test']){
+      target=url;await uploadVideoMultipart({courseId:'course',file,fileType:'video/mp4'});
+      assert.equal(uploads.at(-1)?.csrf,undefined,'do not leak CSRF to storage or another origin');
+      assert.equal(uploads.at(-1)?.tenant,undefined,'do not leak tenant context');
+      assert.equal(uploads.at(-1)?.authorization,undefined,'do not leak API bearer tokens');
+      assert.equal(credentials.at(-1),false,'storage uploads must not carry API cookies');
+    }
+  } finally {server.closeAllConnections();server.close();api.defaults.baseURL=base;api.defaults.adapter=adapter;axios.defaults.adapter=rawAdapter;clearLocalSession(true);}
+});

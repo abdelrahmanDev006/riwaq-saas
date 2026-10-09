@@ -341,8 +341,12 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const url = originalRequest.url ?? '';
 
-    // Only attempt refresh once per request on 401 and avoid refreshing the refresh, login, or logout endpoints
-    if (status === 401 && !originalRequest._retry && !url.includes('/refresh') && !url.includes('/login') && !url.includes('/logout')) {
+    // PIN/OTP challenge rejection must remain in the form, without refreshing
+    // or replaying a one-time authentication operation.
+    const isLoginChallenge = /\/(?:admin\/verify-pin|auth\/2fa\/(?:verify|resend))(?:[?#]|$)/.test(url);
+
+    // Only refresh authenticated requests, never login/challenge/logout requests.
+    if (status === 401 && !originalRequest._retry && !isLoginChallenge && !url.includes('/refresh') && !url.includes('/login') && !url.includes('/logout')) {
       originalRequest._retry = true;
 
       if (isRefreshing) {
