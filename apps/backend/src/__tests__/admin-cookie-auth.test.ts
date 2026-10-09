@@ -24,7 +24,7 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
     // Verify Set-Cookie headers contain riwaq_admin_token and riwaq_admin_refresh with HttpOnly
     const cookies = loginRes.headers["set-cookie"] as string[] | string | undefined;
     const cookieArray = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
-    
+
     const adminTokenCookie = cookieArray.find((c) => c.startsWith("riwaq_admin_token="));
     const adminRefreshCookie = cookieArray.find((c) => c.startsWith("riwaq_admin_refresh="));
 
@@ -95,7 +95,7 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
 
     const cookies = logoutRes.headers["set-cookie"] as string[] | string | undefined;
     const cookieArray = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
-    
+
     // Check that cookies are cleared (max-age=0 or expires in past)
     const clearedToken = cookieArray.find((c) => c.startsWith("riwaq_admin_token="));
     const clearedRefresh = cookieArray.find((c) => c.startsWith("riwaq_admin_refresh="));

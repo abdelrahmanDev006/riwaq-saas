@@ -137,12 +137,12 @@
 	<testcase name="browser mutations have bounded singleflight CSRF and safe recovery" time="8.490999" classname="test" />
 	<testcase name="session clear after recovery issuance prevents redispatch with the old bearer" time="0.007991" classname="test" />
 	<testcase name="401 refresh still retries the mutation with the refreshed bearer" time="0.003537" classname="test" />
-	
-	
-	
-	
-	
-	
-	
-	
+
+
+
+
+
+
+
+
 </testsuites>
