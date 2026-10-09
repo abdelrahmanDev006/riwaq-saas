@@ -4,7 +4,8 @@ import RedisStore from "rate-limit-redis";
 import Redis from "ioredis";
 import { prisma } from "@riwaq/database";
 import { getRefreshToken, getRequestToken } from "../utils/authCookies";
-import { parseRefreshToken, verifyAccessToken } from "../utils/authTokens";
+import { verifiedSSRVisitorIP } from "../utils/ssrProxy";
+import { parseRefreshToken, verifyRequestAccessToken } from "../utils/authTokens";
 
 const isTest = process.env.NODE_ENV === "test";
 const isDev = process.env.NODE_ENV === 'development';
@@ -70,7 +71,7 @@ const getUserIdFromRequest = async (req: Request): Promise<string | null> => {
   try {
     const token = getRequestToken(req);
     if (token) {
-      const payload = verifyAccessToken(token);
+      const payload = verifyRequestAccessToken(req);
       if (payload) return payload.id;
     }
 
@@ -104,6 +105,7 @@ type CreateRateLimiterOptions = {
    * bucket.
    */
   keyBy?: "identity" | "ip";
+  allowPublicSSR?: boolean;
 };
 
 const createRateLimiter = (
@@ -114,7 +116,7 @@ const createRateLimiter = (
   options: CreateRateLimiterOptions = {},
 ) => {
   const storeName = requestPropertyName || 'default';
-  const { authenticatedMax, failClosed, keyBy = "identity" } = options;
+  const { authenticatedMax, failClosed, keyBy = "identity", allowPublicSSR = false } = options;
 
   return rateLimit({
     requestPropertyName: storeName,
@@ -147,6 +149,8 @@ const createRateLimiter = (
       const userId = await getUserIdFromRequest(req);
       if (userId) return `u:${userId}`;
 
+      const visitorIP = allowPublicSSR ? verifiedSSRVisitorIP(req) : null;
+      if (visitorIP) return ipKeyGenerator(visitorIP);
       const testClientId = testKey();
       return testClientId ? `${ipKey}:${testClientId}` : ipKey;
     },
@@ -223,7 +227,7 @@ export const apiRateLimiter = createRateLimiter(
   200,
   "Too many requests. Please slow down.",
   "apiRateLimit",
-  { authenticatedMax: 1000 },
+  { authenticatedMax: 1000, allowPublicSSR: true },
 );
 
 // Strict limit for high-impact administrative operations.
@@ -280,7 +284,7 @@ export const publicRateLimiter = createRateLimiter(
   100,
   "Too many public requests. Please try again later.",
   "publicRateLimit",
-  { keyBy: "ip" },
+  { authenticatedMax: 1000, allowPublicSSR: true },
 );
 
 // Public coupon validation: prevents brute-force guessing of coupon codes.

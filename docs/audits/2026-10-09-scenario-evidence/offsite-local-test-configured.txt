@@ -1,0 +1,11 @@
+PASS: absent destination reports unconfigured without upload
+NOTICE:  table "offsite_roundtrip_probe" does not exist, skipping
+Encrypted snapshot prepared: /tmp/tmp.dmQHr9NgTk/encrypted/riwaq_20261008_010101.tar.gpg
+LOCAL ONLY: No upload performed; this does not provide offsite redundancy.
+gpg: encrypted with 2048-bit RSA key, ID 8A9C2D9CF3329A75, created 2026-10-09
+      "Disposable DR <dr@example.test>"
+OK: Every decrypted snapshot file matches its SHA-256 manifest
+OK: decrypted PostgreSQL archive is readable at /tmp/tmp.dmQHr9NgTk/recovered. Run the isolated DB/MinIO restore drill to verify recovery.
+PASS: encrypted local snapshot decrypts to byte-identical DB/archive and storage
+PASS: decrypted archive restores the synthetic PostgreSQL snapshot over newer state
+PASS: tampered encrypted archive refused

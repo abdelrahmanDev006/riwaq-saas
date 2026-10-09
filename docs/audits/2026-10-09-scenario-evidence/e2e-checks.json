@@ -1,0 +1,172 @@
+[
+  {
+    "name": "health endpoint reports database up",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "state-changing request without CSRF token is rejected",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "CSRF nonce cookie is HttpOnly and host-only",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "teacher registered with academy",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "course created",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "course published",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "module created",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "lesson created with a tenant-scoped video key",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "student registered on the academy",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "student submitted a payment receipt",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "student cannot approve their own receipt",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "teacher approval creates an active enrollment",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "student sees an active enrollment",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "enrolled student receives a signed stream URL",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "teacher saved a quiz",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "quiz answer key is never exposed to the student",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "quiz submission is graded",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "student requested a refund",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "refund approval marks the receipt REFUNDED",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "refund suspends the enrollment",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "student created a support ticket",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "teacher replied to the ticket",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "ticket author cannot change workflow status",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "teacher resolved the ticket",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "ticket can be rated exactly once after resolution",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "super admin login demands security PIN challenge",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "super admin logged in with PIN",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "super admin can read platform metrics",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "login now requires the emailed code",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "a 6-digit login code email was queued",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "emailed code accepted",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "backup codes issued once",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "admin session restored with email factor",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  },
+  {
+    "name": "backup code accepted once",
+    "status": "PASS",
+    "layer": "real backend HTTPS/Secure cookies/Redis"
+  }
+]

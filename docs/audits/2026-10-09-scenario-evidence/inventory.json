@@ -1,0 +1,4311 @@
+{
+  "tests": [
+    {
+      "file": "apps/backend/src/__tests__/admin-cookie-auth.test.ts",
+      "line": 13,
+      "title": "sets httpOnly cookies on superadmin login and authenticates purely via cookies without Authorization header",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-cookie-auth.test.ts",
+      "line": 48,
+      "title": "rotates refresh token and issues new access token using httpOnly cookie alone",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-cookie-auth.test.ts",
+      "line": 84,
+      "title": "clears admin auth cookies on logout",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-cookie-auth.test.ts",
+      "line": 106,
+      "title": "safely rejects login when wrong PIN is provided and when PIN is unconfigured",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-cookie-auth.test.ts",
+      "line": 134,
+      "title": "enforces two-step PIN challenge when PIN is omitted from initial login and completes via verify-pin",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-cookie-auth.test.ts",
+      "line": 169,
+      "title": "rejects super admin bootstrap when 2FA is disabled and PIN is unconfigured",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-finance-reporting.test.ts",
+      "line": 17,
+      "title": "REGRESSION: finance summary separates platform vs academy revenue streams",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-finance-reporting.test.ts",
+      "line": 106,
+      "title": "REGRESSION: the payments ledger supports status, search and export",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-finance-reporting.test.ts",
+      "line": 156,
+      "title": "REGRESSION: reports respect the months parameter and expose subscription revenue",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-impersonation.test.ts",
+      "line": 21,
+      "title": "allows super admin to impersonate a tenant admin",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-impersonation.test.ts",
+      "line": 31,
+      "title": "rejects impersonation by tenant admin",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-impersonation.test.ts",
+      "line": 44,
+      "title": "impersonated session stays within the tenant",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-impersonation.test.ts",
+      "line": 64,
+      "title": "refresh endpoint works for impersonated session",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-impersonation.test.ts",
+      "line": 77,
+      "title": "logout from impersonated session removes cookies",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-impersonation.test.ts",
+      "line": 91,
+      "title": "preserves multi-tenant isolation when switching or impersonating multiple academies simultaneously",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-reports-accuracy.test.ts",
+      "line": 17,
+      "title": "REGRESSION: metrics exclude soft-deleted users/courses and split revenue sources",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/admin-reports-accuracy.test.ts",
+      "line": 86,
+      "title": "REGRESSION: reports use approval month, exact totals, correct student counts and cache bypass",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/audit-log.test.ts",
+      "line": 31,
+      "title": "logs login success",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/audit-log.test.ts",
+      "line": 45,
+      "title": "logs login failure without password",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/audit-log.test.ts",
+      "line": 57,
+      "title": "logs logout",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/audit-log.test.ts",
+      "line": 67,
+      "title": "logs payment approval without sensitive data",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/audit-log.test.ts",
+      "line": 92,
+      "title": "logs admin impersonation",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/audit-log.test.ts",
+      "line": 107,
+      "title": "logs student status toggle",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 13,
+      "title": "logs in with valid credentials",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 25,
+      "title": "rejects invalid credentials",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 35,
+      "title": "rejects non-existent user",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 45,
+      "title": "rejects access with expired/missing token",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 53,
+      "title": "refresh token flow issues new access token",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 64,
+      "title": "refresh token rotation detects reuse and revokes the session family",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 96,
+      "title": "invalid refresh token is rejected",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/auth.test.ts",
+      "line": 104,
+      "title": "logout revokes refresh tokens",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 19,
+      "title": "STUDENT cannot create a course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 28,
+      "title": "STUDENT cannot update a course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 37,
+      "title": "STUDENT cannot delete a course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 45,
+      "title": "STUDENT cannot manage students",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 53,
+      "title": "STUDENT cannot approve payments",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 73,
+      "title": "TENANT_ADMIN can create, update, and delete courses",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 94,
+      "title": "TENANT_ADMIN can manage students",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 103,
+      "title": "TENANT_ADMIN can approve payments",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 124,
+      "title": "INSTRUCTOR can create a course (current model allows INSTRUCTOR)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 133,
+      "title": "INSTRUCTOR cannot manage students",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/authorization.test.ts",
+      "line": 141,
+      "title": "INSTRUCTOR can approve payments (current model allows INSTRUCTOR)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/background-isolation.test.ts",
+      "line": 6,
+      "title": "test resets drain notification persistence before removing referenced users",
+      "layer": "unit/runtime",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/content-soft-delete.test.ts",
+      "line": 7,
+      "title": "REGRESSION: deleting a lesson preserves student progress and hides the lesson",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/content-soft-delete.test.ts",
+      "line": 49,
+      "title": "REGRESSION: deleting a module soft-deletes its lessons and preserves progress",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/content-soft-delete.test.ts",
+      "line": 91,
+      "title": "REGRESSION: the same receipt image cannot be reused for another purchase",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/content-soft-delete.test.ts",
+      "line": 134,
+      "title": "REGRESSION: refunding one of two approved receipts keeps the enrollment active",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/course-analytics-plan-gate.test.ts",
+      "line": 12,
+      "title": "blocks FREE tenant from accessing course watch analytics",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/course-analytics-plan-gate.test.ts",
+      "line": 34,
+      "title": "blocks BASIC tenant from accessing course watch analytics",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/course-analytics-plan-gate.test.ts",
+      "line": 56,
+      "title": "blocks PRO tenant from accessing course watch analytics",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/course-analytics-plan-gate.test.ts",
+      "line": 77,
+      "title": "allows ULTRA tenant to access course watch analytics",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/course-analytics-plan-gate.test.ts",
+      "line": 100,
+      "title": "REGRESSION: the discontinued ENTERPRISE plan is rejected by the admin API",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/course-analytics-plan-gate.test.ts",
+      "line": 118,
+      "title": "accepts the new ULTRA plan via the admin API",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-isolation.test.ts",
+      "line": 10,
+      "title": "test mode never constructs providers even with copied credentials",
+      "layer": "unit/runtime",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-isolation.test.ts",
+      "line": 30,
+      "title": "test enqueue stays pending until explicitly processed and survives reset without background delivery",
+      "layer": "unit/runtime",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-isolation.test.ts",
+      "line": 39,
+      "title": "explicit delivery mock exercises queue refusal, backoff and success",
+      "layer": "unit/runtime",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 54,
+      "title": "enforces PIN when email 2FA is disabled, without requiring email OTP",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 73,
+      "title": "emails a code after the password and only issues a session after it is verified",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 94,
+      "title": "rejects wrong codes and invalidates the code after repeated failures",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 113,
+      "title": "locks the account after ten failed verification attempts",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 130,
+      "title": "rejects an expired code",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 144,
+      "title": "does not allow the same code to be replayed",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 157,
+      "title": "resends a fresh code after the cooldown and invalidates the previous one",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 184,
+      "title": "accepts a backup code exactly once and keeps the remaining ones",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 206,
+      "title": "lets an authenticated admin generate backup codes with the password before enabling protection",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 223,
+      "title": "accepts a pre-generated backup code when the email factor is on",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 242,
+      "title": "reports the protection status for the settings page",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 256,
+      "title": "rejects tampered challenge tokens",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 269,
+      "title": "also challenges SUPER_ADMIN on the regular login endpoint",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/email-otp-auth.test.ts",
+      "line": 285,
+      "title": "does not affect regular tenant users",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 22,
+      "title": "GET /auth/me returns avatarUrl and phone",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 31,
+      "title": "PUT /auth/me updates firstName, lastName and phone",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 46,
+      "title": "PUT /auth/me rejects empty names",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 55,
+      "title": "POST /auth/me/password rejects wrong current password",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 64,
+      "title": "POST /auth/me/password changes password and old one stops working",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 87,
+      "title": "requires authentication for profile endpoints",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 116,
+      "title": "returns avgRating and ratingCount for courses",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 125,
+      "title": "filters by free=1",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 131,
+      "title": "searches by q (case-insensitive)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 138,
+      "title": "sorts by price_asc and price_desc",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 148,
+      "title": "sorts by rating with unrated courses last",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 172,
+      "title": "returns reviews, avgRating and totalReviews publicly",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 185,
+      "title": "returns 404 for reviews of a foreign tenant course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 192,
+      "title": "auth GET reviews includes myReview for the requesting student once submitted",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 220,
+      "title": "unenrolled student can review a free course (price = 0)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/features-profile-search-reviews.test.ts",
+      "line": 246,
+      "title": "unenrolled student is still blocked from reviewing a paid course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 34,
+      "title": "rejects invalid MIME type for receipt",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 43,
+      "title": "rejects extension/type mismatch for receipt",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 52,
+      "title": "rejects oversized receipt",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 61,
+      "title": "rejects receipt upload without fileSize",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 70,
+      "title": "rejects invalid MIME type for video",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 79,
+      "title": "rejects video upload by INSTRUCTOR role",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 88,
+      "title": "rejects video upload for course in another tenant",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 98,
+      "title": "rejects cross-tenant receipt image key in payment submission",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 112,
+      "title": "rejects cross-tenant video URL in lesson update",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 121,
+      "title": "rejects javascript: URL as thumbnail",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 130,
+      "title": "rejects data: URL as thumbnail",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 159,
+      "title": "rejects uploads without a signature",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 167,
+      "title": "rejects a forged signature",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 175,
+      "title": "rejects an expired signed link",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 183,
+      "title": "rejects a signed link declaring an oversized file",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 191,
+      "title": "rejects directory traversal even with a valid signature",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 199,
+      "title": "rejects keys outside the tenants/ prefix even with a valid signature",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 207,
+      "title": "rejects a body larger than the signed size",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/file-upload.test.ts",
+      "line": 216,
+      "title": "accepts a valid signed upload and writes the file",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 19,
+      "title": "accepts the exact frontend host",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 23,
+      "title": "accepts subdomains of the frontend host",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 30,
+      "title": "accepts localhost during development",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 38,
+      "title": "rejects foreign hosts (open redirect)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 50,
+      "title": "fails closed (503) when Google is not configured, otherwise redirects to Google",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 66,
+      "title": "redirects with google_denied when Google passes an error param",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 73,
+      "title": "redirects with invalid_google_state on tampered/missing state",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 84,
+      "title": "rejects a login attempt that redirects to a foreign host",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 113,
+      "title": "creates a student in the academy on first login",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 129,
+      "title": "blocks a new Google student after subscription expiry but lets an existing student sign in",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 149,
+      "title": "links googleId to an existing student account",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 164,
+      "title": "returns an error for a suspended student",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 177,
+      "title": "asks for academy info when a brand-new teacher has no subdomain",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 189,
+      "title": "creates a tenant + TRIAL subscription + TENANT_ADMIN for a new teacher",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 213,
+      "title": "rejects a duplicate academy subdomain",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 224,
+      "title": "allows a student from another academy to register as a new teacher with their own academy",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/google-oauth.test.ts",
+      "line": 236,
+      "title": "links googleId to an existing ACTIVE teacher",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/instructor-management.test.ts",
+      "line": 17,
+      "title": "FREE plan tenant cannot create instructors (returns 403 FEATURE_LOCKED)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/instructor-management.test.ts",
+      "line": 46,
+      "title": "BASIC plan tenant can create, list, update, and delete instructors",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/instructor-management.test.ts",
+      "line": 114,
+      "title": "Tenant B cannot see or manipulate Tenant A instructors",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/instructor-management.test.ts",
+      "line": 160,
+      "title": "Instructor can log in and has INSTRUCTOR role",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/instructor-management.test.ts",
+      "line": 194,
+      "title": "Granular permissions: Instructor with only manage_courses cannot manage coupons",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/instructor-management.test.ts",
+      "line": 258,
+      "title": "Instructor cannot change or reset own password; only tenant admin can update it",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/learning-hardening.test.ts",
+      "line": 9,
+      "title": "REGRESSION: student quiz endpoint never exposes the essay answer key",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/learning-hardening.test.ts",
+      "line": 55,
+      "title": "REGRESSION: student cannot open a quiz for a course they are not enrolled in",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/learning-hardening.test.ts",
+      "line": 80,
+      "title": "REGRESSION: deleting a course soft-deletes it and preserves learning history",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/learning-hardening.test.ts",
+      "line": 137,
+      "title": "REGRESSION: analytics demand the view_students permission",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/learning-hardening.test.ts",
+      "line": 156,
+      "title": "REGRESSION: purchased YouTube lessons survive a plan downgrade",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/learning-hardening.test.ts",
+      "line": 180,
+      "title": "REGRESSION: watch endpoint automatically marks lesson completed when threshold >= 90% is reached",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/learning-hardening.test.ts",
+      "line": 221,
+      "title": "SEQUENTIAL LOCK: student cannot stream next lesson until previous quiz is solved, while instructor bypasses",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/likes-free-course.test.ts",
+      "line": 46,
+      "title": "unenrolled student can like a lesson on a free course (price = 0)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/likes-free-course.test.ts",
+      "line": 70,
+      "title": "unenrolled student can comment on a free course lesson",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/likes-free-course.test.ts",
+      "line": 81,
+      "title": "unenrolled student is still blocked from liking a paid-course lesson",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 18,
+      "title": "generates a 6-digit code with leading zeros preserved",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 24,
+      "title": "does not return the same code on every call",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 29,
+      "title": "hashes codes deterministically per user without storing the plaintext",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 38,
+      "title": "verifies only the matching code for the matching user",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 46,
+      "title": "keeps sane expiry, attempt and cooldown constants",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 54,
+      "title": "generates 8 unique unambiguous codes",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 63,
+      "title": "consumes a matching code exactly once",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 76,
+      "title": "accepts codes regardless of case and dashes",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 84,
+      "title": "masks the local part but keeps the domain",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/login-otp.test.ts",
+      "line": 90,
+      "title": "handles malformed input defensively",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/notifications.test.ts",
+      "line": 13,
+      "title": "returns empty notification list and 0 unread for a new student",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/notifications.test.ts",
+      "line": 29,
+      "title": "marks a notification as read individually and counts unread accurately",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/notifications.test.ts",
+      "line": 70,
+      "title": "marks all notifications as read at once",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/notifications.test.ts",
+      "line": 108,
+      "title": "enforces tenant and user isolation: Tenant B user cannot read Tenant A notification",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/notifications.test.ts",
+      "line": 131,
+      "title": "notifies all tenant staff when notifyTenantStaff is called",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-background.test.ts",
+      "line": 7,
+      "title": "payment notification producer is drained while its initial recipient lookup is pending",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 25,
+      "title": "full flow: student submits receipt → admin approves → enrollment is created",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 55,
+      "title": "rejects duplicate pending receipt for the same course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 81,
+      "title": "rejects receipt submission when already enrolled",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 105,
+      "title": "rejects approval of receipt for unpublished course and rolls back the transaction",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 145,
+      "title": "rejects approval of receipt by student",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 165,
+      "title": "rejects double approval of the same receipt",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 190,
+      "title": "rejection flow leaves receipt rejected and no enrollment",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 216,
+      "title": "rejecting a pending receipt never resets an exhausted coupon counter",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 251,
+      "title": "rejects a manual receipt that declares the PAYMOB gateway method",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 266,
+      "title": "refund approval marks the receipt REFUNDED, suspends enrollment, and restores the coupon",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 327,
+      "title": "allows a rejected refund request to be re-opened by the student",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 364,
+      "title": "rejects cross-tenant payment access",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 384,
+      "title": "handles concurrent approval requests safely",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/payment-workflow.test.ts",
+      "line": 433,
+      "title": "lesson-specific coupon: validates only for target lesson and applies correct discount",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 65,
+      "title": "verifies a valid HMAC signature calculated on Paymob payload",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 123,
+      "title": "rejects tampered payloads with invalid HMAC",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 136,
+      "title": "rejects missing secrets or missing hmac",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 143,
+      "title": "allows student to initiate checkout and auto-approves 100% discount coupons",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 183,
+      "title": "keeps Paymob hidden and unavailable while the gateway is globally disabled",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 212,
+      "title": "processes Paymob Webhook, verifies HMAC, and activates student enrollment",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 332,
+      "title": "rejects a captured webhook replayed with a swapped receiptId",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 386,
+      "title": "rejects a webhook with a missing HMAC signature",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 416,
+      "title": "fails closed when no HMAC secret is configured anywhere",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 443,
+      "title": "processes a refund callback: marks receipt REFUNDED and suspends enrollment",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 495,
+      "title": "does not let a late decline callback overwrite an approved receipt",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/paymob-payment.test.ts",
+      "line": 530,
+      "title": "verifies payment verification endpoint for student callback",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/public-ssr.test.ts",
+      "line": 22,
+      "title": "authenticated visitors on one IP have independent public budgets",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/public-ssr.test.ts",
+      "line": 31,
+      "title": "signed public visitors have separate anonymous budgets and keep the 100 ceiling",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/public-ssr.test.ts",
+      "line": 39,
+      "title": "verification binds route, method, single IP, secret, timestamp and full query",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/public-ssr.test.ts",
+      "line": 55,
+      "title": "unsigned and forged SSR headers retain the normal IP bucket; credential limiter ignores valid signatures",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/public-ssr.test.ts",
+      "line": 64,
+      "title": "general limiter accepts signed public IP but protected routes retain their IP budget",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/public-top-teachers.test.ts",
+      "line": 14,
+      "title": "GET /api/v1/public/top-teachers returns active teachers with stats",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 112,
+      "title": "blocks creating a quiz",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 121,
+      "title": "blocks deleting a quiz",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 128,
+      "title": "blocks the teacher from viewing a quiz (admin view)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 136,
+      "title": "blocks the teacher from listing quiz submissions",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 144,
+      "title": "blocks the teacher from grading a submission",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 153,
+      "title": "allows students to view an existing quiz after downgrade",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 160,
+      "title": "allows students to submit an existing quiz after downgrade",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 170,
+      "title": "full quiz flow works end-to-end",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/quiz-plan-gate.test.ts",
+      "line": 241,
+      "title": "handles question image attachment, validation, and retrieval",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/race-conditions.test.ts",
+      "line": 15,
+      "title": "Coupon race condition: prevents using coupon beyond maxUses concurrently",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/race-conditions.test.ts",
+      "line": 79,
+      "title": "Registration limits race condition: prevents exceeding maxStudents",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/rate-limit.test.ts",
+      "line": 13,
+      "title": "applies auth rate limiter to login",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/rate-limit.test.ts",
+      "line": 30,
+      "title": "applies rate limiter to refresh endpoint",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/rate-limit.test.ts",
+      "line": 45,
+      "title": "applies rate limiter to receipt submission",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/rate-limit.test.ts",
+      "line": 68,
+      "title": "applies rate limiter to admin tenant creation",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 49,
+      "title": "manual lesson refund revokes only that lesson entitlement",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 61,
+      "title": "full-course refund preserves a separate lesson purchase without granting other lessons",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 69,
+      "title": "refunding a lesson preserves independent full-course coverage",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 79,
+      "title": "`refund preserves a second approved ${lessonOnly ? \"lesson\" : \"course\"} receipt`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 90,
+      "title": "account suspend/reactivate preserves refunded and valid historic enrollments",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 103,
+      "title": "account suspension leaves a valid full-course enrollment active and blocks access until reactivation",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 113,
+      "title": "lesson purchasers may comment and like only their purchased lesson, including after downgrade",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 125,
+      "title": "refund resolution survives expiry and downgrade and still requires receipt ownership",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 137,
+      "title": "refund reason rejects invalid types and excessively long text",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 146,
+      "title": "refund list scopes tenant and student, checks staff permission, and projects only needed receipt data",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 183,
+      "title": "refund list rejects malformed filters and clamps large limits",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 192,
+      "title": "simultaneous refund requests produce one request and a conflict response",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 208,
+      "title": "concurrent reviews of one request approve once and decrement coupon use once",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 219,
+      "title": "simultaneous refunds of distinct course receipts cannot leave access without approved coverage",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/refund-entitlements.test.ts",
+      "line": 240,
+      "title": "`signed Paymob reversal revokes ${lessonOnly ? \"lesson\" : \"course\"} coverage and preserves independent purchases`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/release-health.test.ts",
+      "line": 5,
+      "title": "health exposes safe release identity and rejects arbitrary environment text",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/request-access-token.test.ts",
+      "line": 19,
+      "title": "preserves claims and reuses a prepared secret key for real HMAC verification",
+      "layer": "API/real test DB",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/request-access-token.test.ts",
+      "line": 32,
+      "title": "shares one real verification between API limit max/key and authentication",
+      "layer": "API/real test DB",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/request-access-token.test.ts",
+      "line": 46,
+      "title": "rechecks changed credentials, route-selected cookies, different requests and clock seconds",
+      "layer": "API/real test DB",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/request-access-token.test.ts",
+      "line": 78,
+      "title": "rejects tampering, wrong keys, HS384, unsigned, expired and future nbf tokens",
+      "layer": "API/real test DB",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/request-access-token.test.ts",
+      "line": 93,
+      "title": "rechecks a cached future nbf token when it becomes valid",
+      "layer": "API/real test DB",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/request-access-token.test.ts",
+      "line": 101,
+      "title": "requires current super-admin session version and completed factor assurance",
+      "layer": "API/real test DB",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/request-access-token.test.ts",
+      "line": 120,
+      "title": "`${optional ? \"optional\" : \"required\"} authentication reads live ${mutation} within the same second`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 39,
+      "title": "REGRESSION: logout revokes refresh tokens server-side",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 67,
+      "title": "REGRESSION: admin logout revokes the impersonated teacher session",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 104,
+      "title": "REGRESSION: concurrent approve and reject cannot leave an ACTIVE enrollment with a REJECTED receipt",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 150,
+      "title": "REGRESSION: concurrent payment submissions cannot create duplicate PENDING receipts",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 195,
+      "title": "REGRESSION: instructors cannot update tenant payment settings",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 219,
+      "title": "REGRESSION: stream endpoint rejects a video URL that belongs to another tenant",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 253,
+      "title": "REGRESSION: suspended instructors cannot log in or use an existing token",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 276,
+      "title": "REGRESSION: refresh token rotation rejects concurrent reuse of the same token",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 301,
+      "title": "REGRESSION: replaying a rotated refresh token revokes the whole session family",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 330,
+      "title": "REGRESSION: x-admin-context cannot switch a regular session to the admin cookie",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 346,
+      "title": "REGRESSION: a regular login clears lingering admin cookies on the same browser",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 359,
+      "title": "REGRESSION: super admin cannot impersonate a suspended teacher",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 378,
+      "title": "REGRESSION: course listing API does not leak internal tenantId",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 395,
+      "title": "REGRESSION: course reviews endpoint requires authentication",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 420,
+      "title": "REGRESSION: course detail API does not leak internal tenantId",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 438,
+      "title": "REGRESSION: student listing API does not leak internal tenantId",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 459,
+      "title": "REGRESSION: root-domain login allows tenant admins and super admins",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 484,
+      "title": "REGRESSION: super admin cannot change an APPROVED receipt to REJECTED",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 521,
+      "title": "REGRESSION: student registration respects the tenant plan limit",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 557,
+      "title": "REGRESSION: rejects duplicate student registration using Gmail dot and plus aliases",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 586,
+      "title": "REGRESSION: oversized input fields are rejected",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 602,
+      "title": "REGRESSION: payment receipt rejects invalid payment method",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 623,
+      "title": "REGRESSION: refresh-token session cap revokes the oldest session",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 659,
+      "title": "REGRESSION: super admin bootstrap can be disabled via ALLOW_SUPER_ADMIN_BOOTSTRAP",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 676,
+      "title": "REGRESSION: cleanupRefreshTokens removes expired and revoked tokens but preserves active ones",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 721,
+      "title": "REGRESSION: public tenant endpoints do not leak internal tenantId",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-adversarial.test.ts",
+      "line": 736,
+      "title": "REGRESSION: refresh endpoint is not blocked by the login rate limiter",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-hardening.test.ts",
+      "line": 15,
+      "title": "REGRESSION: instructor cannot change academy payment settings (payment redirection)",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-hardening.test.ts",
+      "line": 38,
+      "title": "REGRESSION: password change without the current password is rejected",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-hardening.test.ts",
+      "line": 61,
+      "title": "REGRESSION: tenant A instructor cannot overwrite tenant B quiz questions",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-hardening.test.ts",
+      "line": 124,
+      "title": "REGRESSION: idempotency key is scoped to the tenant",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-hardening.test.ts",
+      "line": 164,
+      "title": "REGRESSION: email OTPs are stored hashed, never in plaintext",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-hardening.test.ts",
+      "line": 182,
+      "title": "REGRESSION: resend-verification cannot clear the OTP lockout",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/security-hardening.test.ts",
+      "line": 208,
+      "title": "REGRESSION: verify-email does not reveal whether an email exists",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/sentry-upgrade.test.ts",
+      "line": 9,
+      "title": "Sentry v11 configuration preserves private data controls and captures errors",
+      "layer": "unit/runtime",
+      "fileContainsMocks": true
+    },
+    {
+      "file": "apps/backend/src/__tests__/seo-endpoints.test.ts",
+      "line": 20,
+      "title": "returns metaTitle and metaDescription for public tenant and course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/seo-endpoints.test.ts",
+      "line": 67,
+      "title": "filters sitemap-data by tenant subdomain",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/seo-endpoints.test.ts",
+      "line": 117,
+      "title": "allows teacher to update academy and course SEO settings with validation",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 27,
+      "title": "rejects pre-remediation privileged access tokens automatically",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 33,
+      "title": "`rejects pre-remediation privileged refresh credentials at ${path}`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 42,
+      "title": "`retains factor assurance across repeated legitimate rotations at ${path}`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 53,
+      "title": "preserves unchanged legacy student and teacher access/refresh sessions",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 64,
+      "title": "never promotes an ordinary legacy refresh credential into admin authority",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 70,
+      "title": "invalidates assured credentials when the live role changes and changes back",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 84,
+      "title": "session primitive refuses an admin without explicitly verified factor",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 89,
+      "title": "session primitive refuses a stale ordinary role snapshot after promotion",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 95,
+      "title": "optional authentication withholds legacy privileged identity and honors live context",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 106,
+      "title": "context changes invalidate ordinary sessions even after role or tenant is restored",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 118,
+      "title": "`${method}-verified sessions retain assurance at both refresh endpoints`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/session-assurance.test.ts",
+      "line": 141,
+      "title": "accepts a configured longer PIN as one complete factor",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-code.test.ts",
+      "line": 12,
+      "title": "generates a student code upon registration",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-code.test.ts",
+      "line": 37,
+      "title": "returns studentCode in /auth/me for students",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-code.test.ts",
+      "line": 49,
+      "title": "allows searching students by studentCode in getTenantStudents",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-code.test.ts",
+      "line": 67,
+      "title": "allows teacher to delete a student and excludes deleted student from list and login",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-profile.test.ts",
+      "line": 7,
+      "title": "REGRESSION: aggregates payments, progress and quiz accuracy for the student",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-profile.test.ts",
+      "line": 98,
+      "title": "REGRESSION: profile is tenant-isolated",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-profile.test.ts",
+      "line": 112,
+      "title": "REGRESSION: an instructor without view_students is rejected",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/student-profile.test.ts",
+      "line": 128,
+      "title": "REGRESSION: payment amounts are hidden without manage_payments",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 14,
+      "title": "calculates EXPIRING_SOON when within 7 days of expiration",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 29,
+      "title": "calculates GRACE_PERIOD when 1 day past expiration",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 44,
+      "title": "calculates EXPIRED and isFrozen when 4 days past expiration",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 58,
+      "title": "keeps an enrolled student's video available after the teacher's subscription is frozen",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 114,
+      "title": "stops new student registration during grace while allowing existing students to log in",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 132,
+      "title": "stops new paid checkout and free-course enrollment during grace",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 185,
+      "title": "allows staff to approve a payment receipt submitted before the subscription expired",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 203,
+      "title": "blocks teacher from creating new courses when academy is frozen",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 261,
+      "title": "allows frozen academy to submit renewal payment and unfreezes upon super admin approval",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 326,
+      "title": "freezes FREE trial plan when past 7-day trial and 3-day grace period",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 340,
+      "title": "strictly freezes FREE plan when status is explicitly EXPIRED in database",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/subscription-lifecycle.test.ts",
+      "line": 352,
+      "title": "returns lifecycle.isFrozen: true in GET /tenant/stats when academy is frozen",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 66,
+      "title": "requires dedicated admin login instead of issuing a generic password-only session",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 74,
+      "title": "fails closed when no strong factor is configured",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 81,
+      "title": "rejects saving a short PIN and accepts login with a newly configured strong PIN",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 102,
+      "title": "rejects an email challenge at the PIN endpoint even with the correct PIN",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 110,
+      "title": "rejects unbound legacy challenges and expired pending PIN challenges",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 120,
+      "title": "does not issue a PIN login session for suspended or deleted super-admin accounts",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 129,
+      "title": "preserves email factor failure counts when password login changes channels",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 154,
+      "title": "rejects a pending PIN challenge after email protection is enabled",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 162,
+      "title": "rejects PIN challenges at the email verification and resend endpoints",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 171,
+      "title": "accepts a PIN challenge once and rejects its replay",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 183,
+      "title": "supersedes an earlier PIN challenge when password login starts again",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 192,
+      "title": "allows only one concurrent completion of a PIN challenge",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 199,
+      "title": "rejects an older email challenge with the latest emailed code",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 208,
+      "title": "cannot reuse a completed email challenge with an unused backup code or resend",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 220,
+      "title": "allows only one concurrent email factor completion",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 230,
+      "title": "`serializes concurrent ${factor} failures at the account lockout threshold`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 263,
+      "title": "`preserves current counters when ${route} password failure follows factor ${outcome}`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 295,
+      "title": "`rejects an old email fifth failure after ${replacement} replaces its pending hash`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 328,
+      "title": "`does not restore stale ${factor} failure counters after successful consumption`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 355,
+      "title": "`rechecks current lockout before consuming a valid ${factor} factor`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 381,
+      "title": "cannot issue a super-admin session through academy email confirmation",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 391,
+      "title": "rejects super-admin identity resolution through academy Google login",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/super-admin-login-factors.test.ts",
+      "line": 400,
+      "title": "preserves ordinary student and teacher sessions while email protection is enabled",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 48,
+      "title": "allows student to create a ticket with valid subject & description",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 66,
+      "title": "allows teacher to list tickets for their academy",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 88,
+      "title": "allows teacher to reply to student ticket and marks it as staff reply",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 115,
+      "title": "allows super admin to reply from admin panel and marks it as staff reply",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 141,
+      "title": "separates student tickets and platform tickets when teacher queries with scope",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 187,
+      "title": "allows student, teacher, and super admin to generate presigned upload URLs for support screenshots",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 234,
+      "title": "REGRESSION: ticket author cannot change the workflow status",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 256,
+      "title": "REGRESSION: ticket rating is allowed only once after resolution",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/support-ticket.test.ts",
+      "line": 296,
+      "title": "REGRESSION: cross-tenant support attachment keys are rejected",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 32,
+      "title": "Tenant A admin cannot read Tenant B courses",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 40,
+      "title": "Tenant A admin cannot update Tenant B course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 49,
+      "title": "Tenant A admin cannot delete Tenant B course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 57,
+      "title": "Tenant A admin cannot update Tenant B students",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 66,
+      "title": "Tenant A admin cannot toggle Tenant B student status",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 74,
+      "title": "Tenant A admin cannot access lessons under another tenant header",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 85,
+      "title": "Tenant A admin cannot stream Tenant B paid lesson even with Tenant B header",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 107,
+      "title": "Tenant A admin cannot update Tenant B module",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 124,
+      "title": "Tenant A admin cannot update Tenant B lesson",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 144,
+      "title": "Tenant A student cannot access Tenant B course enrollment status",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 154,
+      "title": "Tenant A student cannot submit receipt for Tenant B course",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 169,
+      "title": "Tenant A admin cannot approve Tenant B payment receipt",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/tenant-isolation.test.ts",
+      "line": 189,
+      "title": "Manipulating tenant subdomain header does not bypass isolation",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 22,
+      "title": "exposes every ULTRA capability and cap for a live FREE/TRIAL subscription",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 41,
+      "title": "allows instructor/coupon/analytics features throughout the live trial",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 49,
+      "title": "allows trial registration beyond the ordinary FREE student cap",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 56,
+      "title": "ends trial capabilities at the exact deadline, before grace ends",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 69,
+      "title": "FREE ACTIVE retains FREE limits instead of trial features",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 75,
+      "title": "blocks every content mutation after grace while account/support uploads remain available",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 102,
+      "title": "`denies quiz creation for ${target} ownership/deletion without rows`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 119,
+      "title": "`preserves enrolled quiz/video/comments after FREE downgrade with ${status} subscription`",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/trial-entitlements-hardening.test.ts",
+      "line": 142,
+      "title": "reports student receipts as revenue and excludes the teacher subscription expense",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/youtube-plan-gate.test.ts",
+      "line": 12,
+      "title": "blocks FREE/BASIC tenant from creating a lesson with a YouTube URL",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/youtube-plan-gate.test.ts",
+      "line": 37,
+      "title": "blocks FREE/BASIC tenant from updating an existing lesson with a YouTube URL",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/youtube-plan-gate.test.ts",
+      "line": 61,
+      "title": "blocks PRO tenant from updating an existing lesson with a YouTube URL",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/__tests__/youtube-plan-gate.test.ts",
+      "line": 84,
+      "title": "allows ULTRA tenant to create and update lessons with YouTube URLs",
+      "layer": "API/real test DB",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/authTokens.test.ts",
+      "line": 12,
+      "title": "generates refresh tokens with distinct jti, secret, and combined token",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/authTokens.test.ts",
+      "line": 19,
+      "title": "parses a valid refresh token",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/authTokens.test.ts",
+      "line": 27,
+      "title": "rejects malformed refresh tokens",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/authTokens.test.ts",
+      "line": 34,
+      "title": "hashes and compares refresh token secrets",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/authTokens.test.ts",
+      "line": 41,
+      "title": "produces unique refresh tokens on successive calls",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/logger.test.ts",
+      "line": 9,
+      "title": "redacts sensitive keys before logging",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 8,
+      "title": "normalizes valid emails",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 13,
+      "title": "normalizes Gmail addresses by removing dots, plus-aliases, and aliasing googlemail.com",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 21,
+      "title": "rejects missing or invalid emails",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 31,
+      "title": "accepts non-empty strings",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 36,
+      "title": "rejects empty or whitespace-only strings",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 41,
+      "title": "rejects non-string values",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 49,
+      "title": "returns the first value for array params",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/request.test.ts",
+      "line": 54,
+      "title": "returns string params",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 17,
+      "title": "accepts valid receipt file names and types",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 24,
+      "title": "rejects invalid mime types",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 29,
+      "title": "rejects extension/type mismatch",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 34,
+      "title": "rejects executable extensions",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 41,
+      "title": "accepts valid video file names and types",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 46,
+      "title": "rejects html files masquerading as video",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 51,
+      "title": "rejects mismatched extensions",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 60,
+      "title": "accepts keys within the tenant prefix",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 71,
+      "title": "rejects keys from other tenants",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 78,
+      "title": "rejects traversal attempts",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 85,
+      "title": "allows empty/null values",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 93,
+      "title": "accepts tenant receipt keys",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 98,
+      "title": "rejects cross-tenant keys",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 103,
+      "title": "rejects missing keys",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 110,
+      "title": "accepts empty values",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 115,
+      "title": "accepts tenant video keys",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 120,
+      "title": "accepts valid YouTube links",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 132,
+      "title": "rejects cross-tenant video keys",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 139,
+      "title": "accepts sizes within limit",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 143,
+      "title": "rejects sizes over limit",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 147,
+      "title": "rejects missing or invalid sizes",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 155,
+      "title": "accepts http and https URLs",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 160,
+      "title": "rejects javascript URLs",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 164,
+      "title": "rejects data URLs",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 170,
+      "title": "accepts tenant keys and valid external URLs",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 175,
+      "title": "rejects cross-tenant keys",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 180,
+      "title": "rejects javascript URLs",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 187,
+      "title": "removes dangerous characters while preserving dots and hyphens",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 195,
+      "title": "preserves extensions",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/backend/src/utils/__tests__/storage.test.ts",
+      "line": 199,
+      "title": "truncates long names",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AdminLogin.test.tsx",
+      "line": 42,
+      "title": "`admin PIN ${pin.length} characters submits only after manual confirmation`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AdminLogin.test.tsx",
+      "line": 59,
+      "title": "`admin email challenge accepts ${code.includes(\"-\") ? \"backup\" : \"email\"} code without an early session`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AdminLogin.test.tsx",
+      "line": 73,
+      "title": "admin email resend uses replacement challenge; verification errors remain retryable and busy",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AdminLogin.test.tsx",
+      "line": 94,
+      "title": "new backup codes are shown for saving before leaving the verified email flow",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AuthAccessibility.test.tsx",
+      "line": 8,
+      "title": "`auth ${mode} fields have associated labels and autocomplete`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AuthAccessibility.test.tsx",
+      "line": 17,
+      "title": "PageHeader supports a block description without browser repairing invalid p nesting",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AuthAccessibility.test.tsx",
+      "line": 23,
+      "title": "auth error is announced and associated with the login fields",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/AuthShell.test.tsx",
+      "line": 6,
+      "title": "auth shell contains one H1, brand home link, and no bg-grid or glass-panel",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/CourseCurriculum.test.tsx",
+      "line": 52,
+      "title": "CourseCurriculum renders accordion view of modules",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/CourseCurriculum.test.tsx",
+      "line": 79,
+      "title": "CourseCurriculum renders expanded unit with lessons and quiz actions",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/CourseCurriculum.test.tsx",
+      "line": 108,
+      "title": "CourseCurriculum renders empty state when no modules exist",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/InstallAppPrompt.test.tsx",
+      "line": 9,
+      "title": "PWA and desktop app assets exist in public folder",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/InstallAppPrompt.test.tsx",
+      "line": 27,
+      "title": "public/manifest.json contains valid PWA icon definitions with any and maskable purposes",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/InstallAppPrompt.test.tsx",
+      "line": 41,
+      "title": "InstallAppPrompt source code does not reference broken /logo.jpg",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/PaymentResolution.test.tsx",
+      "line": 16,
+      "title": "`frozen ${path} withholds edits and dashboard home`",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/PaymentResolution.test.tsx",
+      "line": 21,
+      "title": "`frozen ${path} stays available`",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/PaymentResolution.test.tsx",
+      "line": 26,
+      "title": "refunded enrollment does not suspend account filters, counts or account action",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/PaymentResolution.test.tsx",
+      "line": 39,
+      "title": "shared receipt review preserves student, purchase and approve feedback",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/PaymentResolution.test.tsx",
+      "line": 52,
+      "title": "pending receipts paginate rather than hiding records after the first page",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/PaymentResolution.test.tsx",
+      "line": 63,
+      "title": "reviewing the last receipt on page two returns to remaining receipts",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/PaymentResolution.test.tsx",
+      "line": 80,
+      "title": "`receipt preview announces ${kind} failure inside the open dialog and supports retry`",
+      "layer": "unit/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 45,
+      "title": "student requests refund only from approved owned receipts and refreshes pending status",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 62,
+      "title": "pending refund disables duplicate and reviewed requests show status and date",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 74,
+      "title": "staff reviews amount, student and reason and records approval without automatic transfer promise",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 87,
+      "title": "staff rejection refreshes review status",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 90,
+      "title": "failed request preserves dialog and announces API failure",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 93,
+      "title": "refund pagination changes the current page",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 96,
+      "title": "instructor without manage_payments cannot load or review refunds",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 99,
+      "title": "busy request prevents duplicate submission and closing until it finishes",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 117,
+      "title": "load failure is announced and refresh can recover",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RefundRequests.test.tsx",
+      "line": 128,
+      "title": "filtered refund list still disables a pending request outside that filter",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RiwaqLogo.test.tsx",
+      "line": 9,
+      "title": "uses the outlined wordmark asset instead of the legacy JPEG",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RiwaqLogo.test.tsx",
+      "line": 16,
+      "title": "renders the primary wordmark without a tagline by default",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RiwaqLogo.test.tsx",
+      "line": 23,
+      "title": "preserves the whole wordmark and explicit dimensions at every size",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RiwaqLogo.test.tsx",
+      "line": 35,
+      "title": "packages the native 48px favicon without upscaled bitmap copies",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/RiwaqLogo.test.tsx",
+      "line": 43,
+      "title": "uses Cairo for the OG proposition without calligraphic wordmark lettering",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/dashboard/DashboardBrandBand.test.tsx",
+      "line": 6,
+      "title": "renders dashboard brand band with primary-950 and semantic metric strip",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx",
+      "line": 16,
+      "title": "homepage structured FAQ describes actual protection and payment workflow",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx",
+      "line": 24,
+      "title": "academy storefront exposes policies and truthful manual payment FAQ",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx",
+      "line": 35,
+      "title": "teacher gateway settings describe present unavailability without an invented commercial approval",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx",
+      "line": 44,
+      "title": "course builder and preview describe watermark access controls without encryption/download guarantees",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/EditorialSurfaces.test.tsx",
+      "line": 58,
+      "title": "manual checkout surfaces provide policies and keep disabled cards unavailable",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/MarketingHeader.test.tsx",
+      "line": 6,
+      "title": "renders public marketing header with semantic navigation and accessible controls",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PolicyRoutes.test.tsx",
+      "line": 9,
+      "title": "`root /${path} is a policy path rather than a fake academy redirect`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PolicyRoutes.test.tsx",
+      "line": 17,
+      "title": "`tenant /${path} rewrites to a renderable Arabic versioned policy`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PricingMatrix.test.tsx",
+      "line": 6,
+      "title": "renders pricing matrix with aria-pressed toggle, plan headings, and no hover-translate",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 27,
+      "title": "zero reviews never supplies a perfect teacher rating, including stale rating data",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 34,
+      "title": "reviewed teachers retain the public review aggregate",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 43,
+      "title": "`${name} describes watermark/access controls without claiming universal capture prevention`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 48,
+      "title": "default social proof omits invented counts and attributed testimonials",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 53,
+      "title": "marketing explains manual student transfer, receipt upload and teacher review",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 62,
+      "title": "public footer has actual policy links without an unsupported availability guarantee",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 68,
+      "title": "signup provides policy navigation without pretending to persist consent",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 76,
+      "title": "player window blur and screenshot shortcut messages report actual browser events",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/PublicClaims.test.tsx",
+      "line": 88,
+      "title": "quiz marketing distinguishes automatic choice grading from manual essay review",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/TrialCopy.test.tsx",
+      "line": 12,
+      "title": "`${name} trial catalogue advertises ULTRA resources and exact feature deadline`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/TrialCopy.test.tsx",
+      "line": 23,
+      "title": "authentication shell gives support navigation without a 24/7 promise",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/marketing/TrialCopy.test.tsx",
+      "line": 28,
+      "title": "`subscription overview uses actual trial entitlements: ${isTrialActive}`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DashboardMigration.test.tsx",
+      "line": 5,
+      "title": "dashboard overview and analytics pages use cardless metrics without glass decoration",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DashboardMigration.test.tsx",
+      "line": 15,
+      "title": "tenant operational index pages use PageHeader and DataTableShell without glass decoration",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DashboardMigration.test.tsx",
+      "line": 33,
+      "title": "tenant detail, settings, subscription, and support workflows use shared headers without glass decoration",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DashboardMigration.test.tsx",
+      "line": 49,
+      "title": "admin shell and overview pages use RiwaqLogo and MetricStrip without glass decoration",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DashboardMigration.test.tsx",
+      "line": 63,
+      "title": "admin operational pages use PageHeader and DataTableShell without glass decoration",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DataTableShell.test.tsx",
+      "line": 6,
+      "title": "renders an accessible, horizontally scrollable table region",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DesignTokens.test.tsx",
+      "line": 12,
+      "title": "compiles dark utilities against the app's dark class instead of the OS preference",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DesignTokens.test.tsx",
+      "line": 21,
+      "title": "defines the semantic token contract without decorative glass hover effects",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DesignTokens.test.tsx",
+      "line": 29,
+      "title": "uses the dark surface token in dark mode",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DesignTokens.test.tsx",
+      "line": 36,
+      "title": "keeps FAQ answers collapsed until their open state is applied",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/DesignTokens.test.tsx",
+      "line": 48,
+      "title": "keeps reveal transitions restrained and disables them for reduced motion",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/MetricStrip.test.tsx",
+      "line": 6,
+      "title": "inverse metric metadata uses AA-safe primary-50 on Royal Blue",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/MetricStrip.test.tsx",
+      "line": 13,
+      "title": "renders cardless metrics with semantic list markup",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Modal.test.tsx",
+      "line": 51,
+      "title": "`modal wraps both Tab directions past ${name} and restores focus`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Modal.test.tsx",
+      "line": 81,
+      "title": "modal recovers focus from a non-tabbable dialog target and cleans up on unmount",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Modal.test.tsx",
+      "line": 102,
+      "title": "pagination preserves onPageChange for previous, numbered, and next controls",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 17,
+      "title": "retains the accent progress API with an approved visible primary fill",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 24,
+      "title": "retains the accent badge API with primary colors in both themes",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 37,
+      "title": "`${name} uses 16px form text while keeping labels compact`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 43,
+      "title": "`${name} renders AA-safe dark error text`",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 49,
+      "title": "pagination wraps long page windows without shrinking any 44px control",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 63,
+      "title": "pagination keeps empty and single-page lists hidden and boundary buttons disabled",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 75,
+      "title": "keeps button feedback stable and color based",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 82,
+      "title": "connects an input error to its invalid field",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 89,
+      "title": "keeps the base card a neutral container",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 96,
+      "title": "gives icon buttons a 44px minimum target",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 107,
+      "title": "connects textarea hints to their field",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 114,
+      "title": "connects select errors to their invalid field",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 127,
+      "title": "exposes a clamped progress value",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 136,
+      "title": "keeps empty and loading states centered without card chrome",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 145,
+      "title": "gives star ratings a readable Arabic label",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 152,
+      "title": "caps page headings and separates the header with a rule",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/Primitives.test.tsx",
+      "line": 161,
+      "title": "marks the current page and uses 44px pagination targets",
+      "layer": "component/render",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/PublicMigration.test.tsx",
+      "line": 7,
+      "title": "landing page uses marketing sections without decorative glass or floating classes",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/PublicMigration.test.tsx",
+      "line": 16,
+      "title": "global error and not-found pages use RiwaqLogo without glass decoration",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/PublicMigration.test.tsx",
+      "line": 30,
+      "title": "icon controls have accessible Arabic labels",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/TenantMigration.test.tsx",
+      "line": 5,
+      "title": "storefront files avoid glass decoration and floating motion",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/TenantMigration.test.tsx",
+      "line": 19,
+      "title": "tenant header exposes aria-expanded on mobile menu and course catalogue has named search input",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/TenantMigration.test.tsx",
+      "line": 27,
+      "title": "course commerce surfaces avoid glass panels and decorative mesh backgrounds",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/TenantMigration.test.tsx",
+      "line": 41,
+      "title": "learning and lesson surfaces avoid glass decoration and provide semantic layout",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/components/ui/TenantMigration.test.tsx",
+      "line": 61,
+      "title": "account, support, and tenant auth surfaces avoid legacy glass/mesh tokens",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/api.test.ts",
+      "line": 12,
+      "title": "browser mutations have bounded singleflight CSRF and safe recovery",
+      "layer": "HTTP client/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/api.test.ts",
+      "line": 95,
+      "title": "session clear after recovery issuance prevents redispatch with the old bearer",
+      "layer": "HTTP client/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/api.test.ts",
+      "line": 158,
+      "title": "401 refresh still retries the mutation with the refreshed bearer",
+      "layer": "HTTP client/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/publicSSR.integration.test.ts",
+      "line": 10,
+      "title": "public SSR forwards signed real IP/cookies, deduplicates metadata/page, isolates requests and renders outages",
+      "layer": "HTTP client/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/serverApi.test.ts",
+      "line": 7,
+      "title": "HTTP failure is temporary, 404 alone is missing, with one HTTP request",
+      "layer": "HTTP client/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/serverApi.test.ts",
+      "line": 23,
+      "title": "network failure and deadline are typed temporary errors without extra dispatch",
+      "layer": "HTTP client/runtime",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/standaloneRuntime.test.ts",
+      "line": 33,
+      "title": "Docker standalone startup rejects weak runtime key before listening",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    },
+    {
+      "file": "apps/frontend/src/lib/__tests__/standaloneRuntime.test.ts",
+      "line": 45,
+      "title": "Docker startup process harness validates keys, preserves host/port and receives SIGTERM directly",
+      "layer": "source-contract",
+      "fileContainsMocks": false
+    }
+  ],
+  "routes": [
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/login"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/verify-pin"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/refresh"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/logout"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/pin/status"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "PUT",
+      "path": "/pin"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/2fa/status"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/2fa/backup-codes"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/metrics"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/reports"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/finance/summary"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/tenants"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/payments"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/subscriptions"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/settings"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "PUT",
+      "path": "/settings"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "GET",
+      "path": "/profile"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "PUT",
+      "path": "/profile"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "PUT",
+      "path": "/password"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/tenants"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/tenants/:id/toggle-status"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/tenants/:id/plan"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/tenants/:id/impersonate"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "DELETE",
+      "path": "/tenants/:id"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/payments/:id/status"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/subscriptions/:id/approve"
+    },
+    {
+      "file": "apps/backend/src/routes/admin.routes.ts",
+      "method": "POST",
+      "path": "/subscriptions/:id/reject"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/register"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/login"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/verify-email"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/resend-verification"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/google"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/2fa/verify"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/2fa/resend"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "GET",
+      "path": "/google/start"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "GET",
+      "path": "/google/callback"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/logout"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/refresh"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "GET",
+      "path": "/me"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "PUT",
+      "path": "/me"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/me/password"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/forgot-password"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/reset-password"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "GET",
+      "path": "/csrf"
+    },
+    {
+      "file": "apps/backend/src/routes/auth.routes.ts",
+      "method": "POST",
+      "path": "/handoff"
+    },
+    {
+      "file": "apps/backend/src/routes/coupon.routes.ts",
+      "method": "POST",
+      "path": "/validate"
+    },
+    {
+      "file": "apps/backend/src/routes/coupon.routes.ts",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/coupon.routes.ts",
+      "method": "GET",
+      "path": "/:couponId/usages"
+    },
+    {
+      "file": "apps/backend/src/routes/coupon.routes.ts",
+      "method": "POST",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/coupon.routes.ts",
+      "method": "PATCH",
+      "path": "/:couponId/toggle"
+    },
+    {
+      "file": "apps/backend/src/routes/coupon.routes.ts",
+      "method": "DELETE",
+      "path": "/:couponId"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "GET",
+      "path": "/reviews"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "GET",
+      "path": "/:courseId/reviews"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "GET",
+      "path": "/:courseId/enrollment-status"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "POST",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "POST",
+      "path": "/:courseId/reviews"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "GET",
+      "path": "/:courseId"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "PUT",
+      "path": "/:courseId"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "DELETE",
+      "path": "/:courseId"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "POST",
+      "path": "/:courseId/modules"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "PUT",
+      "path": "/modules/:moduleId"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "DELETE",
+      "path": "/modules/:moduleId"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "POST",
+      "path": "/modules/:moduleId/lessons"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "PUT",
+      "path": "/modules/lessons/:lessonId"
+    },
+    {
+      "file": "apps/backend/src/routes/course.routes.ts",
+      "method": "DELETE",
+      "path": "/modules/lessons/:lessonId"
+    },
+    {
+      "file": "apps/backend/src/routes/instructor.routes.ts",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/instructor.routes.ts",
+      "method": "POST",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/instructor.routes.ts",
+      "method": "PUT",
+      "path": "/:id"
+    },
+    {
+      "file": "apps/backend/src/routes/instructor.routes.ts",
+      "method": "DELETE",
+      "path": "/:id"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "GET",
+      "path": "/:lessonId/stream-url"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "GET",
+      "path": "/:lessonId/interactions"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "POST",
+      "path": "/:lessonId/comments"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "DELETE",
+      "path": "/comments/:commentId"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "POST",
+      "path": "/:lessonId/like"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "POST",
+      "path": "/:lessonId/attachments"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "DELETE",
+      "path": "/attachments/:attachmentId"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "GET",
+      "path": "/quizzes/submissions"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "PATCH",
+      "path": "/quizzes/submissions/:submissionId/grade"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "GET",
+      "path": "/:lessonId/quiz"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "GET",
+      "path": "/:lessonId/quiz/admin"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "POST",
+      "path": "/:lessonId/quiz"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "DELETE",
+      "path": "/:lessonId/quiz"
+    },
+    {
+      "file": "apps/backend/src/routes/lesson.routes.ts",
+      "method": "POST",
+      "path": "/:lessonId/quiz/submit"
+    },
+    {
+      "file": "apps/backend/src/routes/notification.routes.ts",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/notification.routes.ts",
+      "method": "PATCH",
+      "path": "/read-all"
+    },
+    {
+      "file": "apps/backend/src/routes/notification.routes.ts",
+      "method": "PATCH",
+      "path": "/:id/read"
+    },
+    {
+      "file": "apps/backend/src/routes/notification.routes.ts",
+      "method": "DELETE",
+      "path": "/:id"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/paymob/webhook"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "GET",
+      "path": "/settings"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "PUT",
+      "path": "/settings"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "GET",
+      "path": "/pending"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/receipts"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/paymob/initiate"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "GET",
+      "path": "/paymob/verify/:receiptId"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/:id/approve"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/:id/reject"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "GET",
+      "path": "/refunds"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/:id/refund"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/refunds/:id/approve"
+    },
+    {
+      "file": "apps/backend/src/routes/payment.routes.ts",
+      "method": "POST",
+      "path": "/refunds/:id/reject"
+    },
+    {
+      "file": "apps/backend/src/routes/progress.routes.ts",
+      "method": "POST",
+      "path": "/lessons/:lessonId/complete"
+    },
+    {
+      "file": "apps/backend/src/routes/progress.routes.ts",
+      "method": "POST",
+      "path": "/lessons/:lessonId/watch"
+    },
+    {
+      "file": "apps/backend/src/routes/progress.routes.ts",
+      "method": "GET",
+      "path": "/courses/:courseId"
+    },
+    {
+      "file": "apps/backend/src/routes/progress.routes.ts",
+      "method": "GET",
+      "path": "/dashboard"
+    },
+    {
+      "file": "apps/backend/src/routes/public.routes.ts",
+      "method": "GET",
+      "path": "/top-teachers"
+    },
+    {
+      "file": "apps/backend/src/routes/public.routes.ts",
+      "method": "GET",
+      "path": "/sitemap-data"
+    },
+    {
+      "file": "apps/backend/src/routes/public.routes.ts",
+      "method": "GET",
+      "path": "/tenants/:subdomain"
+    },
+    {
+      "file": "apps/backend/src/routes/public.routes.ts",
+      "method": "GET",
+      "path": "/tenants/:subdomain/courses/:courseId"
+    },
+    {
+      "file": "apps/backend/src/routes/public.routes.ts",
+      "method": "GET",
+      "path": "/tenants/:subdomain/courses/:courseId/reviews"
+    },
+    {
+      "file": "apps/backend/src/routes/student.routes.ts",
+      "method": "GET",
+      "path": "/my-requests"
+    },
+    {
+      "file": "apps/backend/src/routes/student.routes.ts",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/student.routes.ts",
+      "method": "GET",
+      "path": "/:studentId/profile"
+    },
+    {
+      "file": "apps/backend/src/routes/student.routes.ts",
+      "method": "POST",
+      "path": "/:studentId/toggle-status"
+    },
+    {
+      "file": "apps/backend/src/routes/student.routes.ts",
+      "method": "PUT",
+      "path": "/:studentId"
+    },
+    {
+      "file": "apps/backend/src/routes/student.routes.ts",
+      "method": "DELETE",
+      "path": "/:studentId"
+    },
+    {
+      "file": "apps/backend/src/routes/subscription.routes.ts",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "apps/backend/src/routes/subscription.routes.ts",
+      "method": "GET",
+      "path": "/platform-settings"
+    },
+    {
+      "file": "apps/backend/src/routes/subscription.routes.ts",
+      "method": "POST",
+      "path": "/payment"
+    },
+    {
+      "file": "apps/backend/src/routes/subscription.routes.ts",
+      "method": "GET",
+      "path": "/payments"
+    },
+    {
+      "file": "apps/backend/src/routes/support.routes.ts",
+      "method": "POST",
+      "path": "/tickets"
+    },
+    {
+      "file": "apps/backend/src/routes/support.routes.ts",
+      "method": "GET",
+      "path": "/tickets"
+    },
+    {
+      "file": "apps/backend/src/routes/support.routes.ts",
+      "method": "GET",
+      "path": "/tickets/:id"
+    },
+    {
+      "file": "apps/backend/src/routes/support.routes.ts",
+      "method": "POST",
+      "path": "/tickets/:id/messages"
+    },
+    {
+      "file": "apps/backend/src/routes/support.routes.ts",
+      "method": "PATCH",
+      "path": "/tickets/:id/status"
+    },
+    {
+      "file": "apps/backend/src/routes/support.routes.ts",
+      "method": "PUT",
+      "path": "/tickets/:id/status"
+    },
+    {
+      "file": "apps/backend/src/routes/support.routes.ts",
+      "method": "POST",
+      "path": "/tickets/:id/rate"
+    },
+    {
+      "file": "apps/backend/src/routes/tenant.routes.ts",
+      "method": "GET",
+      "path": "/stats"
+    },
+    {
+      "file": "apps/backend/src/routes/tenant.routes.ts",
+      "method": "GET",
+      "path": "/analytics"
+    },
+    {
+      "file": "apps/backend/src/routes/tenant.routes.ts",
+      "method": "GET",
+      "path": "/courses/:courseId/analytics"
+    },
+    {
+      "file": "apps/backend/src/routes/tenant.routes.ts",
+      "method": "GET",
+      "path": "/settings"
+    },
+    {
+      "file": "apps/backend/src/routes/tenant.routes.ts",
+      "method": "PUT",
+      "path": "/settings"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "PUT",
+      "path": "/local-direct-upload"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/local-direct-upload"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/presigned-url"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/receipt"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/presigned-video-url"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/presigned-attachment-url"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/presigned-avatar-url"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/avatar"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/presigned-thumbnail-url"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/presigned-quiz-image-url"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/multipart/initiate"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/multipart/presign-parts"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/multipart/complete"
+    },
+    {
+      "file": "apps/backend/src/routes/upload.routes.ts",
+      "method": "POST",
+      "path": "/multipart/abort"
+    }
+  ],
+  "pages": [
+    "apps/frontend/src/app/[tenant]/account/page.tsx",
+    "apps/frontend/src/app/[tenant]/courses/[courseId]/lessons/[lessonId]/page.tsx",
+    "apps/frontend/src/app/[tenant]/courses/[courseId]/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/analytics/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/coupons/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/courses/[courseId]/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/courses/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/instructors/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/quizzes/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/receipts/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/refunds/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/settings/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/students/[studentId]/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/students/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/subscription/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/support/[ticketId]/page.tsx",
+    "apps/frontend/src/app/[tenant]/dashboard/support/page.tsx",
+    "apps/frontend/src/app/[tenant]/forgot-password/page.tsx",
+    "apps/frontend/src/app/[tenant]/login/page.tsx",
+    "apps/frontend/src/app/[tenant]/my-courses/page.tsx",
+    "apps/frontend/src/app/[tenant]/page.tsx",
+    "apps/frontend/src/app/[tenant]/payment-result/page.tsx",
+    "apps/frontend/src/app/[tenant]/privacy/page.tsx",
+    "apps/frontend/src/app/[tenant]/refund/page.tsx",
+    "apps/frontend/src/app/[tenant]/register/page.tsx",
+    "apps/frontend/src/app/[tenant]/requests/page.tsx",
+    "apps/frontend/src/app/[tenant]/reset-password/page.tsx",
+    "apps/frontend/src/app/[tenant]/support/[ticketId]/page.tsx",
+    "apps/frontend/src/app/[tenant]/support/page.tsx",
+    "apps/frontend/src/app/[tenant]/terms/page.tsx",
+    "apps/frontend/src/app/admin/finance/page.tsx",
+    "apps/frontend/src/app/admin/login/page.tsx",
+    "apps/frontend/src/app/admin/page.tsx",
+    "apps/frontend/src/app/admin/reports/page.tsx",
+    "apps/frontend/src/app/admin/settings/page.tsx",
+    "apps/frontend/src/app/admin/subscriptions/page.tsx",
+    "apps/frontend/src/app/admin/support/[ticketId]/page.tsx",
+    "apps/frontend/src/app/admin/support/page.tsx",
+    "apps/frontend/src/app/admin/tenants/page.tsx",
+    "apps/frontend/src/app/dashboard/page.tsx",
+    "apps/frontend/src/app/design-system/page.tsx",
+    "apps/frontend/src/app/forgot-password/page.tsx",
+    "apps/frontend/src/app/login/page.tsx",
+    "apps/frontend/src/app/page.tsx",
+    "apps/frontend/src/app/payment-result/page.tsx",
+    "apps/frontend/src/app/pricing/page.tsx",
+    "apps/frontend/src/app/privacy/page.tsx",
+    "apps/frontend/src/app/refund/page.tsx",
+    "apps/frontend/src/app/register/page.tsx",
+    "apps/frontend/src/app/reset-password/page.tsx",
+    "apps/frontend/src/app/terms/page.tsx"
+  ]
+}

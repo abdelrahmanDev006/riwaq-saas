@@ -23,12 +23,16 @@ services:
 
   riwaq-backend:
     build:
-      context: .
+      context: ${RIWAQ_BUILD_CONTEXT:-.}
       dockerfile: apps/backend/Dockerfile
+      args:
+        RIWAQ_BUILD_COMMIT: ${RIWAQ_BUILD_COMMIT:-unknown}
+        RIWAQ_BUILD_ID: ${RIWAQ_BUILD_ID:-unknown}
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - DATABASE_URL=${DATABASE_URL:?DATABASE_URL environment variable is required}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET environment variable is required}
+      - SSR_PROXY_SECRET=${SSR_PROXY_SECRET:-}
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       - REFRESH_TOKEN_COOKIE_MAX_AGE_MS=${REFRESH_TOKEN_COOKIE_MAX_AGE_MS:-604800000}
@@ -64,6 +68,8 @@ services:
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
       - REQUIRE_EMAIL_VERIFICATION=${REQUIRE_EMAIL_VERIFICATION:-false}
+      - REQUIRE_2FA_FOR_SUPER_ADMIN=${REQUIRE_2FA_FOR_SUPER_ADMIN:-false}
+      - ADMIN_SECURITY_PIN=${ADMIN_SECURITY_PIN:-}
       - SENTRY_DSN=${SENTRY_DSN:-}
       - PRISMA_CONNECTION_LIMIT=${PRISMA_CONNECTION_LIMIT:-20}
       - PORT=4000
@@ -91,15 +97,18 @@ services:
 
   riwaq-frontend:
     build:
-      context: .
+      context: ${RIWAQ_BUILD_CONTEXT:-.}
       dockerfile: apps/frontend/Dockerfile
       args:
+        - RIWAQ_BUILD_COMMIT=${RIWAQ_BUILD_COMMIT:-unknown}
+        - RIWAQ_BUILD_ID=${RIWAQ_BUILD_ID:-unknown}
         - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.riwaq-academy.org/api/v1}
         - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-riwaq-academy.org}
         - NEXT_PUBLIC_STORAGE_BASE_URL=${NEXT_PUBLIC_STORAGE_BASE_URL:-https://api.riwaq-academy.org}
         - NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     environment:
       - INTERNAL_API_URL=http://riwaq-backend:4000/api/v1
+      - SSR_PROXY_SECRET=${SSR_PROXY_SECRET:-}
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.riwaq-academy.org/api/v1}
       - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-riwaq-academy.org}
       - NEXT_PUBLIC_STORAGE_BASE_URL=${NEXT_PUBLIC_STORAGE_BASE_URL:-https://api.riwaq-academy.org}

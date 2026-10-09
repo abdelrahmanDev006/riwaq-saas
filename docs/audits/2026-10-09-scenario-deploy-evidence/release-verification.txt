@@ -1,0 +1,11 @@
+
+[8/8] Application health
+  [OK]   Health endpoint reports healthy
+
+==============================================
+ PASS: 32   WARN: 0   FAIL: 0
+==============================================
+ READY — no blocking issues found.
+OK: riwaq-backend image matches 1dd5f5113a2c6612dabf7369f2c495de876805e0
+OK: riwaq-frontend image matches 1dd5f5113a2c6612dabf7369f2c495de876805e0
+OK: healthy backend runtime matches release image metadata

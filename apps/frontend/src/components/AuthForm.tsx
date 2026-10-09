@@ -437,7 +437,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         subtitle="أرسلنا كود تحقق مكوّن من 6 أرقام إلى بريدك الإلكتروني، أو استخدم أحد الأكواد الاحتياطية."
       >
         {error && (
-          <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+          <div id="auth-error" role="alert" className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
             {error}
           </div>
         )}
@@ -449,8 +449,9 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كود التحقق *</label>
-            <input
+            <label htmlFor="auth-twoFactorCode" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كود التحقق *</label>
+            <input id="auth-twoFactorCode" name="twoFactorCode" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -511,7 +512,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         subtitle={`أدخل الكود المكوّن من 6 أرقام الذي أرسلناه إلى ${verifyEmail}`}
       >
         {error && (
-          <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+          <div id="auth-error" role="alert" className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
             {error}
           </div>
         )}
@@ -524,8 +525,9 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         <form onSubmit={handleVerifySubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كود التأكيد *</label>
-            <input
+            <label htmlFor="auth-verifyCode" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كود التأكيد *</label>
+            <input id="auth-verifyCode" name="verifyCode" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -589,15 +591,17 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         </div>
 
         {error && (
-          <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+          <div id="auth-error" role="alert" className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
             {error}
           </div>
         )}
 
         <form onSubmit={handleGoogleAcademySubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">اسم الأكاديمية *</label>
+            <label htmlFor="auth-academyName" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">اسم الأكاديمية *</label>
             <input
+              id="auth-academyName" name="academyName" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+              autoComplete="organization"
               type="text"
               required
               value={formData.academyName}
@@ -615,9 +619,11 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رابط الأكاديمية (Subdomain) *</label>
+            <label htmlFor="auth-subdomain" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رابط الأكاديمية (Subdomain) *</label>
             <div className="field-input flex items-center gap-1" dir="ltr">
               <input
+                id="auth-subdomain" name="subdomain" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                autoComplete="off"
                 type="text"
                 required
                 value={formData.subdomain}
@@ -660,7 +666,7 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       }
     >
 {error && (
-          <div className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
+          <div id="auth-error" role="alert" className="mb-5 p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center animate-in fade-in">
             {error}
           </div>
         )}
@@ -690,8 +696,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
           <>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">الاسم الأول *</label>
+                <label htmlFor="auth-firstName" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">الاسم الأول *</label>
                 <input
+                  id="auth-firstName" name="firstName" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                  autoComplete="given-name"
                   type="text"
                   required
                   value={formData.firstName}
@@ -700,8 +708,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">الاسم الأخير *</label>
+                <label htmlFor="auth-lastName" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">الاسم الأخير *</label>
                 <input
+                  id="auth-lastName" name="lastName" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                  autoComplete="family-name"
                   type="text"
                   required
                   value={formData.lastName}
@@ -713,8 +723,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رقم الهاتف / الواتساب *</label>
+                <label htmlFor="auth-phone" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رقم الهاتف / الواتساب *</label>
                 <input
+                  id="auth-phone" name="phone" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                  autoComplete="tel"
                   type="tel"
                   required
                   value={formData.phone}
@@ -724,8 +736,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">البريد الإلكتروني *</label>
+                <label htmlFor="auth-email" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">البريد الإلكتروني *</label>
                 <input
+                  id="auth-email" name="email" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                  autoComplete="email"
                   type="email"
                   required
                   value={formData.email}
@@ -741,8 +755,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         {mode === "REGISTER" && !isTenantDomain && (
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
+              <label htmlFor="auth-password" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
               <input
+                id="auth-password" name="password" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                autoComplete="new-password"
                 type="password"
                 required
                 value={formData.password}
@@ -752,8 +768,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
               />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">اسم الأكاديمية *</label>
+              <label htmlFor="auth-academyName" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">اسم الأكاديمية *</label>
               <input
+                id="auth-academyName" name="academyName" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                autoComplete="organization"
                 type="text"
                 required
                 value={formData.academyName}
@@ -774,8 +792,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         {mode === "REGISTER" && isTenantDomain && (
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
+            <label htmlFor="auth-password" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
             <input
+              id="auth-password" name="password" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+              autoComplete="new-password"
               type="password"
               required
               value={formData.password}
@@ -788,9 +808,11 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
 
         {!isTenantDomain && mode === "REGISTER" && (
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رابط الأكاديمية (Subdomain) *</label>
+            <label htmlFor="auth-subdomain" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">رابط الأكاديمية (Subdomain) *</label>
             <div className="field-input flex items-center gap-1" dir="ltr">
               <input
+                id="auth-subdomain" name="subdomain" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                autoComplete="off"
                 type="text"
                 required
                 value={formData.subdomain}
@@ -805,8 +827,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         {mode === "LOGIN" && (
           <>
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">البريد الإلكتروني *</label>
+              <label htmlFor="auth-email" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">البريد الإلكتروني *</label>
               <input
+                id="auth-email" name="email" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                autoComplete="email"
                 type="email"
                 required
                 value={formData.email}
@@ -817,8 +841,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
+              <label htmlFor="auth-password" className="block text-xs font-bold text-muted dark:text-zinc-300 ms-1">كلمة المرور *</label>
               <input
+                id="auth-password" name="password" aria-describedby={error ? "auth-error" : undefined} aria-invalid={error ? true : undefined}
+                autoComplete="current-password"
                 type="password"
                 required
                 value={formData.password}

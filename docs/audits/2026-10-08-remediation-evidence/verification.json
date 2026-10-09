@@ -1,0 +1,114 @@
+{
+  "date": "2026-10-08",
+  "sourceCommit": "6ae22fffb797a5016db27a4088f012da6f38e244",
+  "productionDeployment": false,
+  "counts": {
+    "backend": 401,
+    "ui": 134,
+    "httpsE2E": 34,
+    "shellLocal": 34,
+    "disasterRecovery": 14
+  },
+  "checks": {
+    "backend-build": {
+      "exit": 0,
+      "logSha256": "bd459338c234765447e40834f697d37380fa2206f62669da409ef9a98fb12219"
+    },
+    "backend-types": {
+      "exit": 0,
+      "logSha256": "7b422e01eb9d55bd596120e48beb3548f2d391c95f80235b64976ff45139aafa"
+    },
+    "backend": {
+      "exit": 0,
+      "logSha256": "cf058a4dbbca3a844c026024c242e4222cbaf6c8745db0d316d70df8c0aca73b"
+    },
+    "backup-compose-smoke-test": {
+      "exit": 0,
+      "logSha256": "230fb5482fb67b84490a12523d3a97312182ab6be1c48bcf1d64986f00e10e1a"
+    },
+    "dr-isolation-test": {
+      "exit": 0,
+      "logSha256": "fbf382a7c5d1873dc0147c19bea31939e6267345f0044d6a4c9bcfda4d2f7dbf"
+    },
+    "dr-restore-test": {
+      "exit": 0,
+      "logSha256": "de00c789832228167fb0fb0395a6f95a809f721d5d680ddee74f0af0cc51c5fc"
+    },
+    "e2e": {
+      "exit": 0,
+      "logSha256": "97f080c0d0c97df30e3d7416cbc5a5514b511aaaa01ed0bd170cbbc13a167329"
+    },
+    "frontend-build": {
+      "exit": 0,
+      "logSha256": "469995c79ebcc2f44489090e7205ab1e73e2f4651fc5e75598d4492a3bdcdd69"
+    },
+    "lint": {
+      "exit": 0,
+      "logSha256": "87e8d14f9879ce8d200f098b582ecdb364d796b12c76cf8367639bbad1879ae8"
+    },
+    "offsite-local-test": {
+      "exit": 0,
+      "logSha256": "9196eda2de060dcf245e97eb070573abd92843fcba4d3e5c3e95f53df6327005"
+    },
+    "operations-security-test": {
+      "exit": 0,
+      "logSha256": "d81b09fa1993ff71020891535f82dba84962833afc1d6ab6b5ff2fd124aa53bc"
+    },
+    "prisma-pending-test": {
+      "exit": 0,
+      "logSha256": "0375a38f1620f2d6fc947a518e5a5256170d90c9ac7ae86ab0dc2810714e33b4"
+    },
+    "release-source-test": {
+      "exit": 0,
+      "logSha256": "3ecb6e6ad0f425fbd51eaf6c3c4488d2a1939f7c67164c3fbaa73c004db21d71"
+    },
+    "release-verification-test": {
+      "exit": 0,
+      "logSha256": "5d50a951c6465d36d2c262fd90fe424b91c18cdcf543cff6223e0fd446016db3"
+    },
+    "runtime-audit": {
+      "exit": 0,
+      "logSha256": "6d8c5c8f3d7684adb070417bd608d01ae90aa3dc26a65af03ffda4955f38d9a3"
+    },
+    "ui": {
+      "exit": 0,
+      "logSha256": "a96db1b92ccc2d754cecc6c96dc310c661ed493dbee10924bf4de49d31604ef3"
+    },
+    "whitespace": {
+      "exit": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "native-backend-build": {
+      "exit": 0,
+      "logSha256": "a7a35c1fb5b9eea0bc18f035d7185edf94de4a1962e5c6856de3a15b8b2e375c"
+    },
+    "native-frontend-build": {
+      "exit": 0,
+      "logSha256": "48e1df9838f2b0fa04616f197f0e316afb7194338e8e512922eb06f2b773f874"
+    },
+    "native-native-smoke": {
+      "exit": 0,
+      "logSha256": "715aa88c47574a9e60e442ae202d0dd4ed58ea34dafadcb468de17883cb68a3b"
+    },
+    "native-release-verify": {
+      "exit": 0,
+      "logSha256": "7f3c2cd436e1e5280fc4fd7c4d34e28378f833b4154c1e427beaffabe380a36b"
+    }
+  },
+  "nativeSmoke": {
+    "nativeSmoke": "PASS",
+    "passwordOnlySession": false,
+    "longPinVerified": true,
+    "secureHttpOnlyAdminCookie": true,
+    "assuredProfileHttp": 200,
+    "legacyProfileHttp": 401,
+    "isolatedMigrations": 26
+  },
+  "originalPreservation": {
+    "baseline": "03cc56a",
+    "checked": 389,
+    "missing": [],
+    "changed": [],
+    "originalPreserved": true
+  }
+}

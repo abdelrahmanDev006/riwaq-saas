@@ -1,0 +1,27 @@
+[
+  {
+    "check": "homepage",
+    "status": 200,
+    "milliseconds": 865
+  },
+  {
+    "check": "health",
+    "status": 200,
+    "milliseconds": 419
+  },
+  {
+    "check": "unauthenticated-me",
+    "status": 401,
+    "milliseconds": 349
+  },
+  {
+    "check": "true-404",
+    "status": 404,
+    "milliseconds": 424
+  },
+  {
+    "check": "sitemap",
+    "status": 200,
+    "milliseconds": 468
+  }
+]

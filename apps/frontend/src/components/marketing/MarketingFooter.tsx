@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PolicyLinks from "@/components/policies/PolicyLinks";
 import RiwaqLogo from "@/components/RiwaqLogo";
 import { Clock, Rocket, ShieldCheck, Wallet } from "lucide-react";
 
@@ -13,7 +14,7 @@ export function MarketingFooter() {
           </p>
           <p className="flex items-center gap-2 text-xs font-bold text-success-400">
             <span className="w-2 h-2 rounded-full bg-success-400 animate-pulse"></span>
-            كافة أنظمة المنصة تعمل بكفاءة 99.9%
+            إدارة المحتوى وصلاحيات وصول الطلاب
           </p>
         </div>
 
@@ -40,7 +41,7 @@ export function MarketingFooter() {
         <div>
           <h4 className="font-bold text-sm mb-4 text-white">الدعم والأمان</h4>
           <ul className="space-y-2.5 text-xs font-medium text-white/70">
-            <li className="flex items-center gap-2"><Clock className="w-4 h-4 text-primary-400" /> دعم فني ومساعدات 24/7</li>
+            <li className="flex items-center gap-2"><Clock className="w-4 h-4 text-primary-400" /> تذاكر دعم من داخل الحساب</li>
             <li className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-primary-400" /> حماية مشددة بالعلامة المائية</li>
             <li className="flex items-center gap-2"><Wallet className="w-4 h-4 text-primary-400" /> دفع مباشر بلا عمولات</li>
           </ul>
@@ -49,6 +50,7 @@ export function MarketingFooter() {
 
       <div className="border-t border-white/10">
         <div className="max-w-7xl mx-auto px-5 py-5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-medium text-white/60">
+          <PolicyLinks />
           <p>© {new Date().getFullYear()} أكاديمية رِواق التعليمية (Riwaq Academy). جميع الحقوق محفوظة.</p>
           <p className="flex items-center gap-1.5">
             صنع بأعلى معايير الجودة <Rocket className="w-3.5 h-3.5 text-primary-400" />

@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent, resetDatabase, seedTestData, login, SeedResult } from "./setup";
+import { activateTenantPlan, createAgent, resetDatabase, seedTestData, login, SeedResult } from "./setup";
 import { prisma } from "@riwaq/database";
 import bcrypt from "bcrypt";
 
@@ -82,6 +82,7 @@ describe("Race Conditions", () => {
       data: { plan: "FREE" }
     });
 
+    await activateTenantPlan(data.tenantA.id);
     const currentStudents = await prisma.user.count({ where: { tenantId: data.tenantA.id, role: "STUDENT" } });
     const limit = 50;
     const toCreate = limit - currentStudents - 1;

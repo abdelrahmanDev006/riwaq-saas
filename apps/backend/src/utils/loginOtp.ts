@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
-import { TwoFactorAudience, signLoginChallenge } from "./authTokens";
+import { LoginChallengePayload, TwoFactorAudience, signLoginChallenge } from "./authTokens";
 import { sendLoginOtpEmail } from "./email";
 
 export const LOGIN_OTP_TTL_MS = 10 * 60 * 1000;
@@ -24,11 +24,60 @@ export const hashLoginOtp = (userId: string, code: string): string =>
     .update(`${userId}:${(code || "").trim()}`)
     .digest("hex");
 
+// The existing pending-factor fields hold a random login nonce and an OTP hash.
+// Resends retain the nonce; a new password login replaces it. Consuming the
+// stored value atomically makes both PIN and email challenges single use.
+export const createLoginChallengeNonce = (): string => crypto.randomBytes(32).toString("hex");
+export const bindLoginOtpHash = (nonce: string, userId: string, code: string): string =>
+  `${nonce}:${hashLoginOtp(userId, code)}`;
+export const matchesPendingLoginChallenge = (
+  payload: LoginChallengePayload,
+  user: { loginOtpCodeHash: string | null; loginOtpExpiresAt: Date | null },
+): boolean => Boolean(
+  user.loginOtpCodeHash?.startsWith(`${payload.nonce}:`) &&
+  user.loginOtpExpiresAt && user.loginOtpExpiresAt > new Date(),
+);
+
+/**
+ * Read and mutate privileged login counters while holding the user row lock. Issuance,
+ * resend and conditional consumption also acquire that lock through UPDATE,
+ * so an obsolete hash cannot change a replacement or consumed challenge.
+ */
+export const recordSuperAdminLoginFailure = async (
+  userId: string,
+  pending?: { hash: string; email: boolean },
+) => prisma.$transaction(async tx => {
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  const user = await tx.user.findUnique({ where: { id: userId } });
+  if (!user || user.role !== "SUPER_ADMIN" || user.deletedAt || user.isSuspended ||
+      (pending && (user.loginOtpCodeHash !== pending.hash || !user.loginOtpExpiresAt || user.loginOtpExpiresAt <= new Date()))) {
+    return { status: "expired" as const };
+  }
+  if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
+    return { status: "locked" as const };
+  }
+
+  const attempts = user.loginFailedAttempts + 1;
+  const otpAttempts = user.loginOtpAttempts + 1;
+  const invalidateCode = Boolean(pending?.email && otpAttempts >= LOGIN_OTP_MAX_ATTEMPTS);
+  await tx.user.update({
+    where: { id: userId },
+    data: {
+      loginFailedAttempts: attempts,
+      lastLoginAttempt: new Date(),
+      ...(attempts >= 10 ? { loginLockedUntil: new Date(Date.now() + 30 * 60 * 1000) } : {}),
+      ...(pending?.email ? { loginOtpAttempts: invalidateCode ? 0 : otpAttempts } : {}),
+      ...(invalidateCode ? { loginOtpCodeHash: null, loginOtpExpiresAt: null } : {}),
+    },
+  });
+  return { status: "recorded" as const, attempts, invalidateCode };
+});
+
 export const verifyLoginOtpHash = (userId: string, storedHash: string | null, code: string): boolean => {
   if (!storedHash || !/^\d{6}$/.test((code || "").trim())) return false;
 
   const candidate = Buffer.from(hashLoginOtp(userId, code), "hex");
-  const stored = Buffer.from(storedHash, "hex");
+  const stored = Buffer.from(storedHash.split(":").at(-1)!, "hex");
 
   return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored);
 };
@@ -114,11 +163,12 @@ export const issueSuperAdminLoginChallenge = async (
   if (!env.REQUIRE_2FA_FOR_SUPER_ADMIN) return null;
 
   const code = generateLoginOtp();
+  const nonce = createLoginChallengeNonce();
 
   await prisma.user.update({
     where: { id: user.id },
     data: {
-      loginOtpCodeHash: hashLoginOtp(user.id, code),
+      loginOtpCodeHash: bindLoginOtpHash(nonce, user.id, code),
       loginOtpExpiresAt: new Date(Date.now() + LOGIN_OTP_TTL_MS),
       loginOtpAttempts: 0,
       loginOtpLastSentAt: new Date(),
@@ -130,7 +180,7 @@ export const issueSuperAdminLoginChallenge = async (
   return {
     requires2FA: true,
     method: "email",
-    challengeToken: signLoginChallenge(user.id, audience),
+    challengeToken: signLoginChallenge(user.id, audience, "email", nonce),
     emailMasked: maskEmail(user.email),
     cooldownSeconds: Math.ceil(LOGIN_OTP_RESEND_COOLDOWN_MS / 1000),
   };

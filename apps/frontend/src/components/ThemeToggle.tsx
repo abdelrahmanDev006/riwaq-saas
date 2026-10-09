@@ -14,7 +14,14 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <div className="w-9 h-9 rounded-xl border border-border-ui bg-surface/50 opacity-50 shrink-0" />
+      <button
+        type="button"
+        className="w-9 h-9 rounded-xl border border-border-ui bg-surface/50 opacity-50 shrink-0 flex items-center justify-center cursor-pointer"
+        aria-label="تبديل الوضع الداكن"
+        disabled
+      >
+        <span className="w-4 h-4" />
+      </button>
     );
   }
 

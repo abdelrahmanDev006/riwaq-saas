@@ -135,6 +135,11 @@ app.get("/health", async (_req, res) => {
   res.status(httpStatus).json({
     status,
     timestamp,
+    // Only safe build metadata is public; arbitrary environment values are rejected.
+    release: {
+      commit: /^[a-f0-9]{40}$/.test(process.env.RIWAQ_BUILD_COMMIT || "") ? process.env.RIWAQ_BUILD_COMMIT : "unknown",
+      build: /^[A-Za-z0-9._-]{1,64}$/.test(process.env.RIWAQ_BUILD_ID || "") ? process.env.RIWAQ_BUILD_ID : "unknown",
+    },
     services: {
       database: dbHealthy ? "up" : "down",
       redis: redisHealthy ? "up" : "down",

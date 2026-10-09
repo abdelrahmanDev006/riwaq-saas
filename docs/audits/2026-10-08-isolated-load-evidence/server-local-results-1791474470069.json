@@ -1,0 +1,53 @@
+{
+  "outcome": "incomplete",
+  "requiredPhases": [
+    "smoke",
+    "step_25",
+    "step_50",
+    "step_100",
+    "step_200",
+    "step_400",
+    "soak_50",
+    "spike_400",
+    "recovery_25",
+    "storage_50",
+    "login_security"
+  ],
+  "incompletePhases": [
+    "smoke",
+    "step_25",
+    "step_50",
+    "step_100",
+    "step_200",
+    "step_400",
+    "soak_50",
+    "spike_400",
+    "recovery_25",
+    "storage_50",
+    "login_security"
+  ],
+  "createdAt": "2026-10-08T15:47:50.068Z",
+  "mode": "all",
+  "authentication": "400 private JWT session fixtures; real password logins measured separately",
+  "quizWriteSkippedInResume": false,
+  "realPasswordLoginAttempts": 0,
+  "limitations": [
+    "2 MiB synthetic bytes are not playable video",
+    "VU is not concurrent students watching video",
+    "Resource limited isolated clone; no production capacity promise",
+    "One-second think time after every request, including CSRF setup and persistence verification"
+  ],
+  "stopped": true,
+  "stages": [
+    {
+      "name": "smoke",
+      "elapsedSeconds": 0.0024639779999999973,
+      "completed": false,
+      "outcome": "incomplete"
+    }
+  ],
+  "assertions": [],
+  "assertionFailures": [],
+  "routes": {},
+  "requests": []
+}

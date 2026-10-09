@@ -1,6 +1,9 @@
+import PublicUnavailable from "@/components/PublicUnavailable";
+import { ServerApiTemporaryError } from "@/lib/serverApi";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
+import PolicyLinks from "@/components/policies/PolicyLinks";
 import {
   BookOpen,
   Sparkles,
@@ -55,7 +58,13 @@ export async function generateMetadata({
   params: Promise<{ tenant: string }>;
 }): Promise<Metadata> {
   const { tenant: subdomain } = await params;
-  const data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  let data: PublicTenantResponse | null;
+  try {
+    data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return { title: "منصة رِواق التعليمية" };
+  }
 
   if (!data) return { title: "الأكاديمية غير موجودة" };
 
@@ -147,7 +156,13 @@ export default async function TenantLandingPage({
     notFound();
   }
 
-  const data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  let data: PublicTenantResponse | null;
+  try {
+    data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return <PublicUnavailable />;
+  }
 
   if (!data) {
     notFound();
@@ -471,7 +486,7 @@ export default async function TenantLandingPage({
               </div>
               <h3 className="text-base font-bold text-foreground">سرعة وسلاسة المشاهدة</h3>
               <p className="text-xs sm:text-sm text-muted leading-relaxed font-medium">
-                سيرفرات فائقة السرعة تتكيف مع سرعة اتصالك لتشاهد محاضراتك بدون توقف حتى مع شبكات الهاتف الضعيفة.
+                يمكنك اختيار جودة المشاهدة المناسبة لاتصالك؛ تعتمد سلاسة التشغيل على سرعة الشبكة وتوفر الفيديو.
               </p>
             </div>
 
@@ -479,9 +494,9 @@ export default async function TenantLandingPage({
               <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
                 <Award className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-foreground">امتحانات وتصحيح فوري</h3>
+              <h3 className="text-base font-bold text-foreground">اختبارات اختيار ومقالية</h3>
               <p className="text-xs sm:text-sm text-muted leading-relaxed font-medium">
-                اختبارات تفاعلية بعد كل محاضرة تقيس استيعابك بنظام البابل شيت مع إظهار الإجابات والحلول النموذجية فوراً.
+                اختبارات تفاعلية تقيس استيعابك: أسئلة اختيار بتصحيح آلي وأسئلة مقالية يراجعها المعلم يدوياً.
               </p>
             </div>
 
@@ -501,7 +516,7 @@ export default async function TenantLandingPage({
               </div>
               <h3 className="text-base font-bold text-foreground">دعم ومتابعة مستمرة</h3>
               <p className="text-xs sm:text-sm text-muted leading-relaxed font-medium">
-                فريق دعم فني وأكاديمي متواجد لمساعدتك في أي استفسار حول المحتوى أو تفعيل الاشتراكات دون تأخير.
+                يمكنك إرسال استفسارك عن المحتوى أو تفعيل الاشتراك عبر قنوات دعم الأكاديمية، ويتابعه الفريق عند مراجعته.
               </p>
             </div>
           </div>
@@ -530,7 +545,7 @@ export default async function TenantLandingPage({
                 <ChevronDown className="w-5 h-5 text-muted transition-transform group-open:rotate-180 shrink-0" />
               </summary>
               <div className="pt-3 text-muted text-xs sm:text-sm leading-relaxed border-t border-border-ui mt-3 font-medium">
-                اختر المحاضرة التي تريدها من قسم المحاضرات، ثم اضغط على زر "اشتراك / شراء". يمكنك إتمام الاشتراك عبر بوابات الدفع الإلكترونية المعتمدة أو باستخدام كود شحن مخصص، ويتم فتح المحتوى فوراً في حسابك.
+                اختر المحاضرة التي تريدها من قسم المحاضرات، ثم اضغط على زر "اشتراك / شراء". حوّل إلى بيانات الدفع التي يحددها المعلم وارفع إيصال التحويل؛ يفتح المحتوى بعد مراجعة الإيصال واعتماده. يمكن تفعيل المحتوى مجاناً باستخدام كود خصم 100% صالح عند توفره.
               </div>
             </details>
 
@@ -628,6 +643,7 @@ export default async function TenantLandingPage({
           </div>
         </div>
 
+        <PolicyLinks className="max-w-5xl mx-auto pt-6 justify-center" />
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 max-w-5xl mx-auto text-muted">
           <p>
             جميع الحقوق محفوظة © {currentYear} {tenant.name}

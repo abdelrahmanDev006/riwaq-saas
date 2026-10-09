@@ -1,0 +1,191 @@
+ Image riwaq-verify-frontend:6ae22ff Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 949B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.07kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 1.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 466B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [ 1/12] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.5s done
+#6 DONE 0.5s
+
+#5 [internal] load build context
+#5 transferring context: 2.12MB 0.1s done
+#5 DONE 0.2s
+
+#7 [ 2/12] WORKDIR /app
+#7 CACHED
+
+#8 [ 3/12] COPY package*.json ./
+#8 CACHED
+
+#9 [ 4/12] COPY packages/database/package*.json ./packages/database/
+#9 CACHED
+
+#10 [ 5/12] COPY apps/frontend/package*.json ./apps/frontend/
+#10 DONE 0.1s
+
+#11 [ 6/12] RUN npm ci --workspace=apps/frontend
+#11 10.51 npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+#11 69.67
+#11 69.67 added 286 packages, and audited 288 packages in 1m
+#11 69.67
+#11 69.67 69 packages are looking for funding
+#11 69.67   run `npm fund` for details
+#11 69.73
+#11 69.73 4 high severity vulnerabilities
+#11 69.73
+#11 69.73 To address all issues (including breaking changes), run:
+#11 69.73   npm audit fix --force
+#11 69.73
+#11 69.73 Run `npm audit` for details.
+#11 69.74 npm notice
+#11 69.74 npm notice New major version of npm available! 10.9.9 -> 12.2.0
+#11 69.74 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+#11 69.74 npm notice To update run: npm install -g npm@12.2.0
+#11 69.74 npm notice
+#11 DONE 71.4s
+
+#12 [ 7/12] COPY apps/frontend ./apps/frontend
+#12 DONE 0.7s
+
+#13 [ 8/12] WORKDIR /app/apps/frontend
+#13 DONE 0.1s
+
+#14 [ 9/12] RUN rm -f .env.local .env
+#14 DONE 0.5s
+
+#15 [10/12] RUN npm run build
+#15 0.974
+#15 0.974 > frontend@0.1.0 build
+#15 0.974 > next build
+#15 0.974
+#15 2.225 ▲ Next.js 16.3.8 (Turbopack)
+#15 2.318 ✓ Running next.config.ts took 92ms
+#15 2.380 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#15 2.380 This information is used to shape Next.js' roadmap and prioritize features.
+#15 2.380 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#15 2.380 https://nextjs.org/telemetry
+#15 2.380
+#15 2.439
+#15 2.550 ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+#15 2.550
+#15 2.550   To migrate automatically, run:
+#15 2.550   npx @next/codemod@canary middleware-to-proxy .
+#15 2.550
+#15 2.550   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+#15 2.711   Creating an optimized production build ...
+#15 34.49 ✓ Compiled successfully in 30.4s
+#15 34.52   Running TypeScript ...
+#15 77.18   Finished TypeScript in 43s ...
+#15 77.20   Collecting page data using 3 workers ...
+#15 79.54   Generating static pages using 3 workers (0/28) ...
+#15 81.42   Generating static pages using 3 workers (7/28)
+#15 81.42   Generating static pages using 3 workers (14/28)
+#15 81.69   Generating static pages using 3 workers (21/28)
+#15 81.94 ✓ Generating static pages using 3 workers (28/28) in 2.4s
+#15 81.97   Finalizing page optimization ...
+#15 83.78
+#15 83.78 Route (app)
+#15 83.78 ┌ ○ /
+#15 83.78 ├ ○ /_not-found
+#15 83.78 ├ ƒ /[tenant]
+#15 83.78 ├ ƒ /[tenant]/account
+#15 83.78 ├ ƒ /[tenant]/courses/[courseId]
+#15 83.78 ├ ƒ /[tenant]/courses/[courseId]/lessons/[lessonId]
+#15 83.78 ├ ƒ /[tenant]/dashboard
+#15 83.78 ├ ƒ /[tenant]/dashboard/analytics
+#15 83.78 ├ ƒ /[tenant]/dashboard/coupons
+#15 83.78 ├ ƒ /[tenant]/dashboard/courses
+#15 83.78 ├ ƒ /[tenant]/dashboard/courses/[courseId]
+#15 83.78 ├ ƒ /[tenant]/dashboard/instructors
+#15 83.78 ├ ƒ /[tenant]/dashboard/quizzes
+#15 83.78 ├ ƒ /[tenant]/dashboard/receipts
+#15 83.78 ├ ƒ /[tenant]/dashboard/refunds
+#15 83.78 ├ ƒ /[tenant]/dashboard/settings
+#15 83.78 ├ ƒ /[tenant]/dashboard/students
+#15 83.78 ├ ƒ /[tenant]/dashboard/students/[studentId]
+#15 83.78 ├ ƒ /[tenant]/dashboard/subscription
+#15 83.78 ├ ƒ /[tenant]/dashboard/support
+#15 83.78 ├ ƒ /[tenant]/dashboard/support/[ticketId]
+#15 83.78 ├ ƒ /[tenant]/forgot-password
+#15 83.78 ├ ƒ /[tenant]/login
+#15 83.78 ├ ƒ /[tenant]/my-courses
+#15 83.78 ├ ƒ /[tenant]/payment-result
+#15 83.78 ├ ƒ /[tenant]/privacy
+#15 83.78 ├ ƒ /[tenant]/refund
+#15 83.78 ├ ƒ /[tenant]/register
+#15 83.78 ├ ƒ /[tenant]/requests
+#15 83.78 ├ ƒ /[tenant]/reset-password
+#15 83.78 ├ ƒ /[tenant]/support
+#15 83.78 ├ ƒ /[tenant]/support/[ticketId]
+#15 83.78 ├ ƒ /[tenant]/terms
+#15 83.78 ├ ○ /admin
+#15 83.78 ├ ○ /admin/finance
+#15 83.78 ├ ○ /admin/login
+#15 83.78 ├ ○ /admin/reports
+#15 83.78 ├ ○ /admin/settings
+#15 83.78 ├ ○ /admin/subscriptions
+#15 83.78 ├ ○ /admin/support
+#15 83.78 ├ ƒ /admin/support/[ticketId]
+#15 83.78 ├ ○ /admin/tenants
+#15 83.78 ├ ○ /apple-icon.png
+#15 83.78 ├ ○ /dashboard
+#15 83.78 ├ ○ /design-system
+#15 83.78 ├ ○ /forgot-password
+#15 83.78 ├ ○ /icon.png
+#15 83.78 ├ ○ /login
+#15 83.78 ├ ○ /manifest.webmanifest
+#15 83.78 ├ ○ /payment-result
+#15 83.78 ├ ○ /pricing
+#15 83.78 ├ ○ /privacy
+#15 83.78 ├ ○ /refund
+#15 83.78 ├ ○ /register
+#15 83.78 ├ ○ /reset-password
+#15 83.78 ├ ƒ /robots.txt
+#15 83.78 ├ ƒ /sitemap.xml
+#15 83.78 └ ○ /terms
+#15 83.78
+#15 83.78
+#15 83.78 ƒ Proxy (Middleware)
+#15 83.78
+#15 83.78 ○  (Static)   prerendered as static content
+#15 83.78 ƒ  (Dynamic)  server-rendered on demand
+#15 83.78
+#15 DONE 84.4s
+
+#16 [11/12] RUN cp -R .next/static .next/standalone/apps/frontend/.next/static
+#16 DONE 0.8s
+
+#17 [12/12] RUN cp -R public .next/standalone/apps/frontend/public
+#17 DONE 0.5s
+
+#18 exporting to image
+#18 exporting layers
+#18 exporting layers 73.0s done
+#18 exporting manifest sha256:bea30f6c3103f1d1ecbafbc53c0051b4631b7334d385f3f8e5f5cce7c7188c9b 0.0s done
+#18 exporting config sha256:d9c48f631431f8c486478206425b79a625dface0356e5f5a922a04dcb41d6ed0 0.0s done
+#18 exporting attestation manifest sha256:7047e1bba60750d10b0c20fec8107c90196b824e10e017b31cafd8cdf2154e10 0.1s done
+#18 exporting manifest list sha256:fa026347ffa06ce0f03a663a9dec8d5bc40720f2747e03645372c7f6d2fb05f4
+#18 exporting manifest list sha256:fa026347ffa06ce0f03a663a9dec8d5bc40720f2747e03645372c7f6d2fb05f4 0.0s done
+#18 naming to docker.io/library/riwaq-verify-frontend:6ae22ff done
+#18 unpacking to docker.io/library/riwaq-verify-frontend:6ae22ff
+#18 unpacking to docker.io/library/riwaq-verify-frontend:6ae22ff 32.4s done
+#18 DONE 105.7s
+
+#19 resolving provenance for metadata file
+#19 DONE 0.0s
+ Image riwaq-verify-frontend:6ae22ff Built

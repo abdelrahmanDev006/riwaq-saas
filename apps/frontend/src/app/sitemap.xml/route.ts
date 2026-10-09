@@ -69,12 +69,7 @@ export async function GET(req: NextRequest) {
         return new NextResponse("Tenant not found", { status: 404 });
       }
     } catch {
-      urls.push({
-        loc: `${protocol}://${host}`,
-        lastmod: new Date().toISOString(),
-        changefreq: "daily",
-        priority: "1.0",
-      });
+      return new NextResponse("Service temporarily unavailable", { status: 503, headers: { "Retry-After": "30", "Cache-Control": "no-store" } });
     }
   } else {
     // 2. Root Platform Sitemap

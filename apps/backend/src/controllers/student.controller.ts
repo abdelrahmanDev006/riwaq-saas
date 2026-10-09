@@ -401,10 +401,6 @@ export const toggleStudentStatus = async (req: Request, res: Response, next: Nex
         where: { id: student.id },
         data: { isSuspended: newIsSuspended },
       });
-      await tx.enrollment.updateMany({
-        where: { studentId, tenantId },
-        data: { status: newIsSuspended ? "SUSPENDED" : "ACTIVE" },
-      });
 
       return { newIsSuspended };
     });

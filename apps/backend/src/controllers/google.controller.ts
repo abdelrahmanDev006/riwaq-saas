@@ -1,3 +1,4 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { OAuth2Client } from "google-auth-library";
 import { prisma } from "@riwaq/database";
@@ -6,11 +7,12 @@ import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { isNonEmptyString } from "../utils/request";
 import { setAuthCookie, setRefreshCookie } from "../utils/authCookies";
 import { createSession } from "../utils/authTokens";
-import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
+import { TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
 import { createHandoffCode } from "../utils/handoff";
 import { notifyTeacherNewStudent } from "../utils/email";
 import { generateStudentCode } from "../utils/studentCode";
+import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -102,6 +104,9 @@ export const resolveGoogleUser = async (
     });
 
     if (user) {
+      if (user.role === "SUPER_ADMIN") {
+        return { ok: false, status: 403, error: "يرجى تسجيل الدخول من صفحة الإدارة." };
+      }
       if (!user.googleId) {
         user = await prisma.user.update({
           where: { id: user.id },
@@ -113,10 +118,14 @@ export const resolveGoogleUser = async (
         return { ok: false, status: 403, error: "حسابك موقوف مؤقتاً في هذه الأكاديمية." };
       }
     } else {
-      const limits = getPlanLimits(tenant.plan);
+      const limits = (await getTenantEntitlements(tenant.id)).limits;
       try {
         user = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
+          const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: tenant.id } });
+          if (!acceptsNewEnrollments(calculateSubscriptionLifecycle(subscription, tenant.createdAt))) {
+            throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
+          }
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT" },
           });
@@ -140,6 +149,9 @@ export const resolveGoogleUser = async (
           });
         }, { isolationLevel: "Serializable" });
       } catch (error: any) {
+        if (error?.message === "ACADEMY_SUBSCRIPTION_EXPIRED") {
+          return { ok: false, status: 403, error: "انتهى اشتراك الأكاديمية وتوقف تسجيل الطلاب الجدد مؤقتاً." };
+        }
         if (error?.message === "PLAN_LIMIT_REACHED" || error?.code === "P2034") {
           return {
             ok: false,

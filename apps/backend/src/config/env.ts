@@ -69,6 +69,10 @@ if (cookieSameSite === "none" && !cookieSecure) {
 }
 // ALLOW_SUPER_ADMIN_BOOTSTRAP is permitted temporarily in production to allow initial deploy.sh bootstrap
 
+if (process.env.SSR_PROXY_SECRET && (Buffer.byteLength(process.env.SSR_PROXY_SECRET) < 32 || process.env.SSR_PROXY_SECRET === process.env.JWT_SECRET)) {
+  throw new Error("SSR_PROXY_SECRET must be a dedicated secret of at least 32 bytes");
+}
+
 const jwtSecret = getRequiredEnv("JWT_SECRET", "dev_only_change_this_secret");
 if (!isExplicitDevOrTest && jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must be at least 32 characters outside an explicit development/test environment");
@@ -121,8 +125,8 @@ export const env = {
   ALLOW_SUPER_ADMIN_BOOTSTRAP: allowSuperAdminBootstrap,
   // When true, SUPER_ADMIN logins require a 6-digit code sent to the account email.
   REQUIRE_2FA_FOR_SUPER_ADMIN: parseBooleanEnv(process.env.REQUIRE_2FA_FOR_SUPER_ADMIN),
-  // Fixed Security PIN for Super Admin login (defaults to 123456 if not set in DB or env)
-  ADMIN_SECURITY_PIN: process.env.ADMIN_SECURITY_PIN || "123456",
+  // Security PIN for Super Admin login (optional fallback if not set in DB; empty if unset)
+  ADMIN_SECURITY_PIN: process.env.ADMIN_SECURITY_PIN || "",
   SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase(),
   SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD,
   SUPER_ADMIN_FIRST_NAME: process.env.SUPER_ADMIN_FIRST_NAME || "Platform",

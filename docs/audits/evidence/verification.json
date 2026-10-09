@@ -1,0 +1,145 @@
+{
+  "date": "2026-10-07",
+  "scope": "read-only product audit; disposable local test data; production read only",
+  "git_head": "fc212654efcc06ff8513a89541eaee344cc64124",
+  "runtime_limitations": {
+    "local_postgresql": "14.24",
+    "required_postgresql": "15+",
+    "local_node_major": 24,
+    "production_postgresql_major": 15,
+    "production_node": "22.23.3"
+  },
+  "checks": [
+    {
+      "command": "npm run test:backend",
+      "exit_code": 0,
+      "tests": 318,
+      "suites": 70,
+      "failed": 0
+    },
+    {
+      "command": "npm run test:ui -w frontend",
+      "exit_code": 0,
+      "tests": 73,
+      "failed": 0
+    },
+    {
+      "command": "npm run test:e2e",
+      "exit_code": 0,
+      "checks": 34,
+      "kind": "HTTP API journey over HTTPS in production mode; no live payments"
+    },
+    {
+      "command": "npm run typecheck:backend",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run build:frontend",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run build:backend",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "errors": 0,
+      "warnings": 136
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    },
+    {
+      "command": "bash -n backup.sh deploy.sh scripts/preflight.sh scripts/restore.sh scripts/baseline-legacy-db.sh",
+      "exit_code": 0
+    },
+    {
+      "command": "bash scripts/__tests__/backup-compose-smoke-test.sh",
+      "exit_code": 0
+    },
+    {
+      "command": "bash scripts/__tests__/dr-restore-test.sh",
+      "exit_code": 1,
+      "stopped_at": "Test 8 concurrent writes",
+      "failure_details": "original temporary diagnostics removed by cleanup; exact cause not established"
+    },
+    {
+      "command": "temporary diagnostic copy of dr-restore-test.sh",
+      "exit_code": 0,
+      "groups_passed": 14,
+      "behavior_change": false
+    },
+    {
+      "command": "five isolated PostgreSQL business reproductions",
+      "exit_code": 0,
+      "scenarios": 5,
+      "meaning": "five defects reproduced, not five fixes passing"
+    },
+    {
+      "command": "auth route reproduction with mocked data",
+      "exit_code": 0,
+      "scenarios": 2,
+      "meaning": "two factor enforcement defects reproduced"
+    }
+  ],
+  "production": {
+    "health": "healthy",
+    "database": "up",
+    "redis": "up",
+    "containers_healthy": 5,
+    "preflight": {
+      "pass": 28,
+      "warn": 0,
+      "fail": 1,
+      "diagnosis": "host Prisma 7.10.0 incompatible schema P1012; not evidence of pending migrations"
+    },
+    "container_migrations": {
+      "count": 25,
+      "status": "up to date"
+    },
+    "secure_cookies": true,
+    "superadmin_email_2fa": false,
+    "superadmin_bootstrap": false,
+    "latest_backup_age_hours_at_check": 14,
+    "disk_free_gb_approx": 114,
+    "certificate_valid_until": "2026-11-15",
+    "source_differs_from_workspace": true
+  },
+  "browser": {
+    "production_read": [
+      "landing",
+      "register",
+      "login"
+    ],
+    "local_synthetic_accounts": [
+      "teacher login",
+      "dashboard",
+      "course builder",
+      "logout",
+      "student login",
+      "my courses",
+      "course details",
+      "requests"
+    ],
+    "confirmed_issues": [
+      "login/register inputs without programmatic labels",
+      "PageHeader p contains div in course builder; React console hydration errors"
+    ],
+    "not_tested": [
+      "live financial transaction",
+      "real email inbox delivery",
+      "full real media playback",
+      "load capacity"
+    ]
+  },
+  "dependency_audit": {
+    "info": 0,
+    "low": 0,
+    "moderate": 23,
+    "high": 3,
+    "critical": 1,
+    "total": 27
+  }
+}

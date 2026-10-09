@@ -8,6 +8,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isDevMockStorage } from "../utils/storage";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const getLessonInteractions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -36,7 +37,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
       
       const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-      if (!lesson.isFreePreview && !isCourseFree) {
+      if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
         const [enrollment, lessonEnrollment] = await Promise.all([
           prisma.enrollment.findFirst({
             where: { studentId: userId!, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" }
@@ -125,7 +126,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
 /**
  * Enrollment gate for interactive actions (comments, likes). Free-preview
  * lessons are open to any student of the tenant; everything else requires an
- * ACTIVE enrollment in the lesson's course.
+ * ACTIVE enrollment in the lesson's course or the individual lesson.
  */
 const canStudentInteract = async (
   lessonId: string,
@@ -145,13 +146,20 @@ const canStudentInteract = async (
   if (lesson.isFreePreview) return { allowed: true };
   // Free courses (price = 0) are open to any non-suspended student of the
   // tenant — mirror the stream/interactions gates, not just free previews.
-  if (Number(lesson.module?.course?.price) === 0) return { allowed: true };
+  if (Number(lesson.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId))) return { allowed: true };
 
-  const enrollment = await prisma.enrollment.findFirst({
-    where: { studentId: userId, courseId: lesson.module?.courseId ?? "", tenantId },
-  });
-  if (!enrollment || enrollment.status !== "ACTIVE") {
-    return { allowed: false, status: 403, error: "عذراً، يجب أن تكون مشتركاً في الكورس للتفاعل مع الدرس." };
+  const [enrollment, lessonEnrollment] = await Promise.all([
+    prisma.enrollment.findFirst({
+      where: { studentId: userId, courseId: lesson.module?.courseId ?? "", tenantId, status: "ACTIVE" },
+      select: { id: true },
+    }),
+    prisma.lessonEnrollment.findFirst({
+      where: { studentId: userId, lessonId, tenantId, status: "ACTIVE" },
+      select: { id: true },
+    }),
+  ]);
+  if (!enrollment && !lessonEnrollment) {
+    return { allowed: false, status: 403, error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس للتفاعل معه." };
   }
   return { allowed: true };
 };

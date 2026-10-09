@@ -1,0 +1,9 @@
+{
+  "owned_project": "riwaq-pressure-20261009",
+  "remaining_owned_resources": {
+    "container": [],
+    "volume": [],
+    "network": []
+  },
+  "test_units_removed": true
+}

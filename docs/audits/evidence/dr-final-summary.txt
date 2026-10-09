@@ -1,0 +1,64 @@
+=== Test 1: Restore MUST REFUSE falling back to latest 'storage' symlink when matching storage is missing ===
+✔ PASS: restore.sh refused (exit 1) falling back to latest 'storage' symlink for timestamped dump.
+=== Test 2: Restore MUST REFUSE mixing two backups with different timestamps ===
+✔ PASS: restore.sh detected snapshot timestamp mismatch and safely aborted (exit 1).
+=== Test 3: MinIO preflight failure MUST abort BEFORE modifying the database ===
+✔ PASS: restore.sh aborted on MinIO preflight failure before touching DB.
+✔ PASS: Database was protected and remained unmodified when MinIO was unreachable.
+=== Test 4: Successful combined restore of DB + MinIO together ===
+✔ PASS: Database cleanly restored to T1. T2 records were purged.
+✔ PASS: MinIO storage cleanly restored to T1. All newer files were purged via --remove.
+=== Test 5: Database-only restore succeeds when DATABASE_ONLY=true ===
+✔ PASS: Database restored successfully with DATABASE_ONLY=true.
+=== Test 6: backup.sh MUST fail immediately if docker pause fails ===
+✔ PASS: backup.sh aborted immediately (exit 1) when docker pause failed.
+=== Test 7: backup.sh MUST refuse to run without write freeze unless ALLOW_UNFROZEN_WRITES=true ===
+✔ PASS: backup.sh refused (exit 1) without write freeze when ALLOW_UNFROZEN_WRITES was false.
+=== Test 8: Concurrent writes scenario with unfrozen backup (demonstrating consistency limits) ===
+✔ PASS: backup.sh explicitly logged warnings about lack of point-in-time consistency.
+=== Test 9: MinIO write failure after mc ls passes (Read-Only bucket canary check) ===
+✔ PASS: restore.sh failed at Step [2/4] write canary test.
+✔ PASS: PostgreSQL database was completely untouched and preserved.
+=== Test 10: Mid-transfer failure during Step [4/4] and automated recovery ===
+✔ PASS: restore.sh detected mid-transfer mirror failure and aborted with status 1.
+✔ PASS: .restore_state marked with STATUS=FAILED_PARTIAL_RESTORE.
+✔ PASS: preflight.sh blocked deployment upon detecting dirty restore state.
+✔ PASS: .restore_state dirty marker was successfully cleared after STORAGE_ONLY recovery.
+=== Test 11: TLS Preflight Certificate Expiration and Trust Chain Verification ===
+✔ PASS: preflight.sh detected expired certificate and reported failure.
+✔ PASS: preflight.sh rejected self-signed certificate for production domain.
+✔ PASS: preflight.sh verified trust chain but rejected trusted *.riwaq.com.evil certificate for ROOT_DOMAIN=riwaq.com.
+✔ PASS: preflight.sh accepted trusted *.riwaq.com certificate with OpenSSL hostname verification.
+=== Test 12: DATABASE_ONLY rollback MUST NOT clear .restore_state if storage was partially modified ===
+✔ PASS: MinIO storage was partially modified before transfer failed.
+✔ PASS: Pre-restore safety snapshot exists at: /tmp/riwaq-dr-test-18281/backups/safety_snapshots/safety_pre_restore_20261007_190410_19821_cJAM9aGY.dump
+✔ PASS: Input safety dump integrity preserved (not overwritten during rollback).
+✔ PASS: Database was rolled back to pre-restore state.
+✔ PASS: .restore_state was NOT cleared after DATABASE_ONLY; correctly marked STORAGE_DIRTY=true.
+✔ PASS: preflight.sh blocked deployment because storage remains dirty after DATABASE_ONLY rollback.
+✔ PASS: STORAGE_ONLY was rejected with exit code 1 when DB was rolled back.
+✔ PASS: No success message printed when restore was rejected.
+✔ PASS: Neither database nor MinIO storage was modified upon rejection (12a).
+✔ PASS: STORAGE_ONLY was rejected with exit code 1 when stage is DATABASE_RESTORE.
+✔ PASS: Neither database nor MinIO storage was modified upon rejection (12b).
+✔ PASS: STORAGE_ONLY was rejected with exit code 1 on dump mismatch.
+✔ PASS: Neither database nor MinIO storage was modified upon rejection (12c).
+✔ PASS: STORAGE_ONLY was rejected with exit code 1 on storage folder mismatch.
+✔ PASS: Neither database nor MinIO storage was modified upon rejection (12d).
+✔ PASS: STORAGE_ONLY was rejected with exit code 1 when no state marker exists.
+✔ PASS: preflight.sh continues to block deployment because dirty marker remains.
+✔ PASS: .restore_state was cleanly cleared after restoring matching DB + Storage pair.
+✔ PASS: preflight.sh passed with zero disaster recovery warnings.
+✔ PASS: Database state verified after recovery: marker is 'T1_POINT_IN_TIME'.
+✔ PASS: Storage state verified after recovery: exact matching objects present, partial objects purged.
+=== Test 13: Failure of safety snapshot creation MUST abort before pg_restore ===
+✔ PASS: restore.sh aborted (exit 1) when safety snapshot creation failed.
+✔ PASS: Database was protected and remained unmodified when safety snapshot failed.
+=== Test 14: Restoring from dump outside default backup dir uses unified state file ===
+✔ PASS: .restore_state was written to canonical location: /tmp/riwaq-dr-test-18281/canonical_platform_backups/.restore_state
+✔ PASS: .restore_state was NOT created in external dump directory.
+✔ PASS: preflight.sh successfully detected dirty state in canonical location from external dump.
+✔ PASS: Canonical .restore_state cleanly cleared after STORAGE_ONLY recovery.
+✅ ALL DISASTER RECOVERY & BACKUP TESTS PASSED (14/14)
+exit_code=0
+Only instrumentation change: preserve backup_t8.log during cleanup in a temporary copy. Product and test behavior unchanged.

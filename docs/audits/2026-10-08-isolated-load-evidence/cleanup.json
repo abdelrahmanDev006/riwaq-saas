@@ -1,0 +1,58 @@
+{
+  "cleanup_owned_only": true,
+  "test_containers_remaining": "",
+  "production": [
+    {
+      "name": "/riwaq-riwaq-backend-1",
+      "id": "7ecad8edef28a26aaddcae52df39d1c639b2cad4f68c45dde5dbd2e7dba14145",
+      "created": "2026-10-08T14:34:02.359421079Z",
+      "started": "2026-10-08T14:34:03.086200855Z",
+      "healthy": "healthy",
+      "restart_count": 0
+    },
+    {
+      "name": "/riwaq-riwaq-frontend-1",
+      "id": "adaa6fca22b9c552068e114bb1b810447ed5ea69ae1317f58064a310b637f6d7",
+      "created": "2026-10-08T14:34:02.59129925Z",
+      "started": "2026-10-08T14:34:03.728714292Z",
+      "healthy": "healthy",
+      "restart_count": 0
+    },
+    {
+      "name": "/riwaq-postgres",
+      "id": "7867152e7b7553e7b26be24e9a2f83058d2d80e05471a646af924c8530c5d7e4",
+      "created": "2026-08-29T09:37:23.981689418Z",
+      "started": "2026-09-28T19:49:18.515598235Z",
+      "healthy": "healthy",
+      "restart_count": 0
+    },
+    {
+      "name": "/riwaq-redis",
+      "id": "169be49498877736c36e22fd0b5756a7a94431017e699c0cfa05b8e013cf95aa",
+      "created": "2026-08-29T09:37:23.970670408Z",
+      "started": "2026-09-28T19:49:18.444181934Z",
+      "healthy": "healthy",
+      "restart_count": 0
+    },
+    {
+      "name": "/riwaq-minio",
+      "id": "862af29efe0a93811c05d094e1cf7314014bae2ea8504a705c4bc2ca1136cd6f",
+      "created": "2026-08-29T09:37:23.919314614Z",
+      "started": "2026-09-28T19:49:18.428314238Z",
+      "healthy": "healthy",
+      "restart_count": 0
+    }
+  ],
+  "health": {
+    "status": "healthy",
+    "timestamp": "2026-10-08T16:01:44.987Z",
+    "release": {
+      "commit": "b3b4a9288308c8e34694c3ff8d4782d958f39a34",
+      "build": "prod-20261008-b3b4a92"
+    },
+    "services": {
+      "database": "up",
+      "redis": "up"
+    }
+  }
+}

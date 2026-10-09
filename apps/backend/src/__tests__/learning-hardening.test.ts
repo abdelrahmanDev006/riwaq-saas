@@ -153,16 +153,17 @@ describeLearning("Learning Domain Hardening", () => {
     assert.equal(res.status, 403, "instructor without view_students must not read analytics");
   });
 
-  it("REGRESSION: after a plan downgrade YouTube lessons stop streaming", async () => {
+  it("REGRESSION: purchased YouTube lessons survive a plan downgrade", async () => {
     await resetDatabase();
     const seed = await seedTestData();
 
     await prisma.tenant.update({ where: { id: seed.tenantA.id }, data: { plan: "PRO" } });
     await prisma.lesson.update({
       where: { id: seed.lessonA.id },
-      data: { videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", isFreePreview: true },
+      data: { videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", isFreePreview: false },
     });
 
+    await prisma.enrollment.create({ data: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id, status: "ACTIVE" } });
     // Downgrade the academy.
     await prisma.tenant.update({ where: { id: seed.tenantA.id }, data: { plan: "BASIC" } });
 
@@ -173,7 +174,7 @@ describeLearning("Learning Domain Hardening", () => {
       .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
 
-    assert.equal(res.status, 403);
+    assert.equal(res.status, 200);
   });
 
   it("REGRESSION: watch endpoint automatically marks lesson completed when threshold >= 90% is reached", async () => {

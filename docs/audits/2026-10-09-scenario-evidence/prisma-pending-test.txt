@@ -1,0 +1,1 @@
+PASS: exact real Prisma CLI refuses a pending migration and leaves disposable DB migration state untouched

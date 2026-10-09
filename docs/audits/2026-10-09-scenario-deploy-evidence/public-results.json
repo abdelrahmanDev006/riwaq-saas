@@ -1,0 +1,63 @@
+{
+  "time": "2026-10-09T17:17:33.773144+00:00",
+  "checks": [
+    {
+      "check": "homepage",
+      "status": "200",
+      "expected": 200,
+      "pass": true
+    },
+    {
+      "check": "login",
+      "status": "200",
+      "expected": 200,
+      "pass": true
+    },
+    {
+      "check": "admin entry",
+      "status": "200",
+      "expected": 200,
+      "pass": true
+    },
+    {
+      "check": "sitemap",
+      "status": "200",
+      "expected": 200,
+      "pass": true
+    },
+    {
+      "check": "protected me without session",
+      "status": "401",
+      "expected": 401,
+      "pass": true
+    },
+    {
+      "check": "tenant path canonical redirect",
+      "status": "301",
+      "expected": 301,
+      "pass": true,
+      "final_status": 404,
+      "note": "Unreserved root path intentionally redirects to tenant subdomain; follow-up reached404. Initial expectation404 was corrected after inspecting middleware."
+    },
+    {
+      "check": "health",
+      "status": "200",
+      "expected": 200,
+      "pass": true,
+      "release": {
+        "commit": "1dd5f5113a2c6612dabf7369f2c495de876805e0",
+        "build": "prod-20261009-1dd5f51"
+      },
+      "services": {
+        "database": "up",
+        "redis": "up"
+      }
+    },
+    {
+      "check": "reserved admin path missing route",
+      "status": "404",
+      "expected": 404,
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+	<testcase name="admin PIN 6 characters submits only after manual confirmation" time="0.777291" classname="test" />
+	<testcase name="admin PIN 15 characters submits only after manual confirmation" time="0.235497" classname="test" />
+	<testcase name="admin email challenge accepts email code without an early session" time="0.194168" classname="test" />
+	<testcase name="admin email challenge accepts backup code without an early session" time="0.176120" classname="test" />
+	<testcase name="admin email resend uses replacement challenge; verification errors remain retryable and busy" time="0.235080" classname="test" />
+	<testcase name="new backup codes are shown for saving before leaving the verified email flow" time="0.161357" classname="test" />
+	<testcase name="auth LOGIN fields have associated labels and autocomplete" time="0.237241" classname="test" />
+	<testcase name="auth REGISTER fields have associated labels and autocomplete" time="0.074537" classname="test" />
+	<testcase name="PageHeader supports a block description without browser repairing invalid p nesting" time="0.022425" classname="test" />
+	<testcase name="auth error is announced and associated with the login fields" time="0.398754" classname="test" />
+	<testcase name="auth shell contains one H1, brand home link, and no bg-grid or glass-panel" time="0.030134" classname="test" />
+	<testcase name="CourseCurriculum renders accordion view of modules" time="0.031550" classname="test" />
+	<testcase name="CourseCurriculum renders expanded unit with lessons and quiz actions" time="0.006798" classname="test" />
+	<testcase name="CourseCurriculum renders empty state when no modules exist" time="0.001862" classname="test" />
+	<testcase name="PWA and desktop app assets exist in public folder" time="0.001734" classname="test" />
+	<testcase name="public/manifest.json contains valid PWA icon definitions with any and maskable purposes" time="0.001214" classname="test" />
+	<testcase name="InstallAppPrompt source code does not reference broken /logo.jpg" time="0.000745" classname="test" />
+	<testcase name="frozen /dashboard withholds edits and dashboard home" time="0.434635" classname="test" />
+	<testcase name="frozen /dashboard/courses withholds edits and dashboard home" time="0.060777" classname="test" />
+	<testcase name="frozen /dashboard/receipts stays available" time="0.027983" classname="test" />
+	<testcase name="frozen /dashboard/refunds stays available" time="0.023064" classname="test" />
+	<testcase name="frozen /dashboard/support/ticket stays available" time="0.026649" classname="test" />
+	<testcase name="frozen /dashboard/settings stays available" time="0.033639" classname="test" />
+	<testcase name="frozen /dashboard/subscription stays available" time="0.023903" classname="test" />
+	<testcase name="refunded enrollment does not suspend account filters, counts or account action" time="0.214617" classname="test" />
+	<testcase name="shared receipt review preserves student, purchase and approve feedback" time="0.151279" classname="test" />
+	<testcase name="pending receipts paginate rather than hiding records after the first page" time="0.032917" classname="test" />
+	<testcase name="reviewing the last receipt on page two returns to remaining receipts" time="0.073371" classname="test" />
+	<testcase name="receipt preview announces approve failure inside the open dialog and supports retry" time="0.100792" classname="test" />
+	<testcase name="receipt preview announces reject failure inside the open dialog and supports retry" time="0.103622" classname="test" />
+	<testcase name="student requests refund only from approved owned receipts and refreshes pending status" time="0.841921" classname="test" />
+	<testcase name="pending refund disables duplicate and reviewed requests show status and date" time="0.106610" classname="test" />
+	<testcase name="staff reviews amount, student and reason and records approval without automatic transfer promise" time="0.098963" classname="test" />
+	<testcase name="staff rejection refreshes review status" time="0.074663" classname="test" />
+	<testcase name="failed request preserves dialog and announces API failure" time="0.066609" classname="test" />
+	<testcase name="refund pagination changes the current page" time="0.063930" classname="test" />
+	<testcase name="instructor without manage_payments cannot load or review refunds" time="0.023865" classname="test" />
+	<testcase name="busy request prevents duplicate submission and closing until it finishes" time="0.060020" classname="test" />
+	<testcase name="load failure is announced and refresh can recover" time="0.035446" classname="test" />
+	<testcase name="filtered refund list still disables a pending request outside that filter" time="0.060554" classname="test" />
+	<testcase name="uses the outlined wordmark asset instead of the legacy JPEG" time="0.023346" classname="test" />
+	<testcase name="renders the primary wordmark without a tagline by default" time="0.002262" classname="test" />
+	<testcase name="preserves the whole wordmark and explicit dimensions at every size" time="0.004450" classname="test" />
+	<testcase name="packages the native 48px favicon without upscaled bitmap copies" time="0.000589" classname="test" />
+	<testcase name="uses Cairo for the OG proposition without calligraphic wordmark lettering" time="0.024785" classname="test" />
+	<testcase name="renders dashboard brand band with primary-950 and semantic metric strip" time="0.031937" classname="test" />
+	<testcase name="homepage structured FAQ describes actual protection and payment workflow" time="0.379204" classname="test" />
+	<testcase name="academy storefront exposes policies and truthful manual payment FAQ" time="0.101185" classname="test" />
+	<testcase name="teacher gateway settings describe present unavailability without an invented commercial approval" time="0.446802" classname="test" />
+	<testcase name="course builder and preview describe watermark access controls without encryption/download guarantees" time="0.277621" classname="test" />
+	<testcase name="manual checkout surfaces provide policies and keep disabled cards unavailable" time="0.108102" classname="test" />
+	<testcase name="renders public marketing header with semantic navigation and accessible controls" time="0.032935" classname="test" />
+	<testcase name="root /terms is a policy path rather than a fake academy redirect" time="0.012044" classname="test" />
+	<testcase name="tenant /terms rewrites to a renderable Arabic versioned policy" time="0.406568" classname="test" />
+	<testcase name="root /privacy is a policy path rather than a fake academy redirect" time="0.002717" classname="test" />
+	<testcase name="tenant /privacy rewrites to a renderable Arabic versioned policy" time="0.109339" classname="test" />
+	<testcase name="root /refund is a policy path rather than a fake academy redirect" time="0.001074" classname="test" />
+	<testcase name="tenant /refund rewrites to a renderable Arabic versioned policy" time="0.076322" classname="test" />
+	<testcase name="renders pricing matrix with aria-pressed toggle, plan headings, and no hover-translate" time="0.032937" classname="test" />
+	<testcase name="zero reviews never supplies a perfect teacher rating, including stale rating data" time="0.180119" classname="test" />
+	<testcase name="reviewed teachers retain the public review aggregate" time="0.023288" classname="test" />
+	<testcase name="hero describes watermark/access controls without claiming universal capture prevention" time="0.068633" classname="test" />
+	<testcase name="features describes watermark/access controls without claiming universal capture prevention" time="0.047240" classname="test" />
+	<testcase name="FAQ describes watermark/access controls without claiming universal capture prevention" time="0.026236" classname="test" />
+	<testcase name="auth describes watermark/access controls without claiming universal capture prevention" time="0.057827" classname="test" />
+	<testcase name="default social proof omits invented counts and attributed testimonials" time="0.284554" classname="test" />
+	<testcase name="marketing explains manual student transfer, receipt upload and teacher review" time="0.171446" classname="test" />
+	<testcase name="public footer has actual policy links without an unsupported availability guarantee" time="0.032371" classname="test" />
+	<testcase name="signup provides policy navigation without pretending to persist consent" time="0.065498" classname="test" />
+	<testcase name="player window blur and screenshot shortcut messages report actual browser events" time="0.397704" classname="test" />
+	<testcase name="quiz marketing distinguishes automatic choice grading from manual essay review" time="0.042546" classname="test" />
+	<testcase name="homepage trial catalogue advertises ULTRA resources and exact feature deadline" time="0.433766" classname="test" />
+	<testcase name="pricing trial catalogue advertises ULTRA resources and exact feature deadline" time="0.114328" classname="test" />
+	<testcase name="authentication shell gives support navigation without a 24/7 promise" time="0.008407" classname="test" />
+	<testcase name="subscription overview uses actual trial entitlements: true" time="0.392952" classname="test" />
+	<testcase name="subscription overview uses actual trial entitlements: false" time="0.087734" classname="test" />
+	<testcase name="dashboard overview and analytics pages use cardless metrics without glass decoration" time="0.004036" classname="test" />
+	<testcase name="tenant operational index pages use PageHeader and DataTableShell without glass decoration" time="0.005174" classname="test" />
+	<testcase name="tenant detail, settings, subscription, and support workflows use shared headers without glass decoration" time="0.009425" classname="test" />
+	<testcase name="admin shell and overview pages use RiwaqLogo and MetricStrip without glass decoration" time="0.002134" classname="test" />
+	<testcase name="admin operational pages use PageHeader and DataTableShell without glass decoration" time="0.005515" classname="test" />
+	<testcase name="renders an accessible, horizontally scrollable table region" time="0.025815" classname="test" />
+	<testcase name="compiles dark utilities against the app's dark class instead of the OS preference" time="0.051680" classname="test" />
+	<testcase name="defines the semantic token contract without decorative glass hover effects" time="0.000421" classname="test" />
+	<testcase name="uses the dark surface token in dark mode" time="0.000324" classname="test" />
+	<testcase name="keeps FAQ answers collapsed until their open state is applied" time="0.000409" classname="test" />
+	<testcase name="keeps reveal transitions restrained and disables them for reduced motion" time="0.000679" classname="test" />
+	<testcase name="inverse metric metadata uses AA-safe primary-50 on Royal Blue" time="0.026791" classname="test" />
+	<testcase name="renders cardless metrics with semantic list markup" time="0.003531" classname="test" />
+	<testcase name="modal wraps both Tab directions past hidden input and restores focus" time="0.570703" classname="test" />
+	<testcase name="modal wraps both Tab directions past hidden control and restores focus" time="0.046430" classname="test" />
+	<testcase name="modal wraps both Tab directions past hidden ancestor and restores focus" time="0.053233" classname="test" />
+	<testcase name="modal wraps both Tab directions past negative tabindex input and restores focus" time="0.058091" classname="test" />
+	<testcase name="modal wraps both Tab directions past negative tabindex button and restores focus" time="0.038027" classname="test" />
+	<testcase name="modal wraps both Tab directions past disabled button and restores focus" time="0.035926" classname="test" />
+	<testcase name="modal wraps both Tab directions past disabled fieldset and restores focus" time="0.036637" classname="test" />
+	<testcase name="modal wraps both Tab directions past aria-hidden control and restores focus" time="0.036070" classname="test" />
+	<testcase name="modal wraps both Tab directions past aria-hidden ancestor and restores focus" time="0.044625" classname="test" />
+	<testcase name="modal wraps both Tab directions past inert ancestor and restores focus" time="0.034128" classname="test" />
+	<testcase name="modal wraps both Tab directions past display none and restores focus" time="0.037469" classname="test" />
+	<testcase name="modal wraps both Tab directions past invisible control and restores focus" time="0.037021" classname="test" />
+	<testcase name="modal wraps both Tab directions past transparent ancestor and restores focus" time="0.030651" classname="test" />
+	<testcase name="modal wraps both Tab directions past no layout rectangle and restores focus" time="0.028839" classname="test" />
+	<testcase name="modal recovers focus from a non-tabbable dialog target and cleans up on unmount" time="0.016017" classname="test" />
+	<testcase name="pagination preserves onPageChange for previous, numbered, and next controls" time="0.032571" classname="test" />
+	<testcase name="retains the accent progress API with an approved visible primary fill" time="0.024300" classname="test" />
+	<testcase name="retains the accent badge API with primary colors in both themes" time="0.002789" classname="test" />
+	<testcase name="input uses 16px form text while keeping labels compact" time="0.003817" classname="test" />
+	<testcase name="input renders AA-safe dark error text" time="0.001827" classname="test" />
+	<testcase name="textarea uses 16px form text while keeping labels compact" time="0.001652" classname="test" />
+	<testcase name="textarea renders AA-safe dark error text" time="0.001081" classname="test" />
+	<testcase name="select uses 16px form text while keeping labels compact" time="0.001533" classname="test" />
+	<testcase name="select renders AA-safe dark error text" time="0.000803" classname="test" />
+	<testcase name="pagination wraps long page windows without shrinking any 44px control" time="0.004278" classname="test" />
+	<testcase name="pagination keeps empty and single-page lists hidden and boundary buttons disabled" time="0.003120" classname="test" />
+	<testcase name="keeps button feedback stable and color based" time="0.001058" classname="test" />
+	<testcase name="connects an input error to its invalid field" time="0.000581" classname="test" />
+	<testcase name="keeps the base card a neutral container" time="0.000498" classname="test" />
+	<testcase name="gives icon buttons a 44px minimum target" time="0.000635" classname="test" />
+	<testcase name="connects textarea hints to their field" time="0.000985" classname="test" />
+	<testcase name="connects select errors to their invalid field" time="0.000808" classname="test" />
+	<testcase name="exposes a clamped progress value" time="0.000783" classname="test" />
+	<testcase name="keeps empty and loading states centered without card chrome" time="0.001475" classname="test" />
+	<testcase name="gives star ratings a readable Arabic label" time="0.008777" classname="test" />
+	<testcase name="caps page headings and separates the header with a rule" time="0.000849" classname="test" />
+	<testcase name="marks the current page and uses 44px pagination targets" time="0.000873" classname="test" />
+	<testcase name="landing page uses marketing sections without decorative glass or floating classes" time="0.003405" classname="test" />
+	<testcase name="global error and not-found pages use RiwaqLogo without glass decoration" time="0.001765" classname="test" />
+	<testcase name="icon controls have accessible Arabic labels" time="0.011981" classname="test" />
+	<testcase name="storefront files avoid glass decoration and floating motion" time="0.002449" classname="test" />
+	<testcase name="tenant header exposes aria-expanded on mobile menu and course catalogue has named search input" time="0.000843" classname="test" />
+	<testcase name="course commerce surfaces avoid glass panels and decorative mesh backgrounds" time="0.002225" classname="test" />
+	<testcase name="learning and lesson surfaces avoid glass decoration and provide semantic layout" time="0.004326" classname="test" />
+	<testcase name="account, support, and tenant auth surfaces avoid legacy glass/mesh tokens" time="0.005465" classname="test" />
+	<testcase name="browser mutations have bounded singleflight CSRF and safe recovery" time="8.490999" classname="test" />
+	<testcase name="session clear after recovery issuance prevents redispatch with the old bearer" time="0.007991" classname="test" />
+	<testcase name="401 refresh still retries the mutation with the refreshed bearer" time="0.003537" classname="test" />
+
+
+
+
+
+
+
+
+</testsuites>

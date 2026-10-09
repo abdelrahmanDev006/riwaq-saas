@@ -4,13 +4,12 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength } from "../utils/request";
 import { env } from "../config/env";
-import { getPlanLimits } from "../config/plans";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
 import { verifyUploadedObject } from "../utils/uploadVerification";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
-import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -25,15 +24,6 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     }
 
     const health = await getTenantSubscriptionHealth(tenantId);
-    if (health.isFrozen) {
-      res.status(403).json({
-        error: "خدمة مشاهدة الفيديو متوقفة مؤقتاً للتحديث. يرجى مراجعة إدارة الأكاديمية.",
-        code: "ACADEMY_SUBSCRIPTION_EXPIRED",
-        isExpired: true,
-      });
-      return;
-    }
-
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId, deletedAt: null },
       select: {
@@ -90,8 +80,9 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
 
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-    // Free preview lessons or free courses (price = 0) are accessible to all non-suspended users
-    if (!lesson.isFreePreview && !isCourseFree) {
+    // Existing free-course enrollments remain valid after expiry, but new viewers
+    // cannot start a free course once new enrollments have closed.
+    if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(health))) {
       if (!effectiveUserId || !effectiveRole) {
         res.status(403).json({
           error: "Access Denied. You do not have an active enrollment for this course or lesson.",
@@ -233,20 +224,8 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       }
     }
 
-    // YouTube URLs: return streamUrl directly for the secure player wrapper.
-    // The plan gate is enforced here as well, otherwise a tenant that
-    // downgraded keeps streaming YouTube lessons configured on a higher plan.
+    // Purchased lessons remain available after expiry or a plan downgrade.
     if (isYouTubeUrl(lesson.videoUrl)) {
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { plan: true },
-      });
-      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
-        res.status(403).json({
-          error: "فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية (متاحة في باقة ULTRA فقط). يرجى التواصل مع إدارة الأكاديمية.",
-        });
-        return;
-      }
       res.json({ streamUrl: lesson.videoUrl, isYouTube: true });
       return;
     }

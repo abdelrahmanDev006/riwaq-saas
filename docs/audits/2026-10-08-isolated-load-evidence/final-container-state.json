@@ -1,0 +1,72 @@
+[
+  {
+    "name": "/riwaq-load-20261008-verify-proxy-1",
+    "status": "exited",
+    "exit_code": 0,
+    "oom_killed": false,
+    "restart_count": 0,
+    "image_id": "sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2",
+    "memory_limit": 67108864,
+    "cgroup_parent": "riwaq-load.slice"
+  },
+  {
+    "name": "/riwaq-load-20261008-riwaq-backend-1",
+    "status": "exited",
+    "exit_code": 0,
+    "oom_killed": false,
+    "restart_count": 0,
+    "image_id": "sha256:7554fe8b29fd1b643432a5dc58a4361a9c273961412f6d6e491bdfc55d5e2ef2",
+    "memory_limit": 805306368,
+    "cgroup_parent": "riwaq-load.slice"
+  },
+  {
+    "name": "/riwaq-load-20261008-riwaq-frontend-1",
+    "status": "exited",
+    "exit_code": 143,
+    "oom_killed": false,
+    "restart_count": 0,
+    "image_id": "sha256:3ac678d7248ccab8a71d8c38e2fced8b03e33b10f6c77faea293d176f81d308f",
+    "memory_limit": 805306368,
+    "cgroup_parent": "riwaq-load.slice"
+  },
+  {
+    "name": "/riwaq-load-20261008-riwaq-postgres-1",
+    "status": "exited",
+    "exit_code": 0,
+    "oom_killed": false,
+    "restart_count": 0,
+    "image_id": "sha256:3d0f7584ed7d04e27fa050d6683a74746608faf21f202be78460d679cc56461f",
+    "memory_limit": 536870912,
+    "cgroup_parent": "riwaq-load.slice"
+  },
+  {
+    "name": "/riwaq-load-20261008-riwaq-redis-1",
+    "status": "exited",
+    "exit_code": 0,
+    "oom_killed": false,
+    "restart_count": 0,
+    "image_id": "sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2",
+    "memory_limit": 134217728,
+    "cgroup_parent": "riwaq-load.slice"
+  },
+  {
+    "name": "/riwaq-load-20261008-minio-1",
+    "status": "exited",
+    "exit_code": 0,
+    "oom_killed": false,
+    "restart_count": 0,
+    "image_id": "sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e",
+    "memory_limit": 268435456,
+    "cgroup_parent": "riwaq-load.slice"
+  },
+  {
+    "name": "/riwaq-load-20261008-generator",
+    "status": "exited",
+    "exit_code": 1,
+    "oom_killed": false,
+    "restart_count": 0,
+    "image_id": "sha256:7554fe8b29fd1b643432a5dc58a4361a9c273961412f6d6e491bdfc55d5e2ef2",
+    "memory_limit": 536870912,
+    "cgroup_parent": "riwaq-load.slice"
+  }
+]

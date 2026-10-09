@@ -1,0 +1,239 @@
+## backend-build.log (exit 0)
+
+
+> riwaq@1.0.0 build:backend
+> npm run build -w @riwaq/backend
+
+
+> @riwaq/backend@1.0.0 build
+> tsc -p tsconfig.json
+
+
+## backend-types.log (exit 0)
+
+
+> riwaq@1.0.0 generate:database
+> npm run generate -w @riwaq/database
+
+
+> @riwaq/database@1.0.0 generate
+> prisma generate --schema prisma/schema.prisma
+
+Prisma schema loaded from prisma/schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to ./../../node_modules/@prisma/client in 366ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+
+> riwaq@1.0.0 typecheck:backend
+> tsc --noEmit -p apps/backend/tsconfig.json
+
+
+## backend.log (exit 0)
+
+    ok 9 - sanitizeFileName
+      ---
+      duration_ms: 0.566476
+      type: 'suite'
+      ...
+    1..9
+ok 54 - storage utilities
+  ---
+  duration_ms: 11.859554
+  type: 'suite'
+  ...
+1..54
+# tests 401
+# suites 74
+# pass 401
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 698677.966811
+
+## backup-compose-smoke-test.log (exit 0)
+
+PASS: backup resolves the Compose backend and aborts if pause fails
+
+## dr-isolation-test.log (exit 0)
+
+PASS: DR refuses occupied port before launching server, client configuration or database changes
+
+## dr-restore-test.log (exit 0)
+
+ Storage Backup: /tmp/riwaq-dr-test-67451/backups/storage_20260101_100000 (will be restored to MinIO)
+==============================================
+[1/4] Verifying the database dump archive...
+Database dump archive verified.
+[2/4] Verifying MinIO connectivity and storage bucket write availability...
+MinIO storage and bucket write capability verified successfully.
+[3/4] Restoring database...
+✔ PASS: restore.sh aborted (exit 1) when safety snapshot creation failed.
+✔ PASS: Database was protected and remained unmodified when safety snapshot failed.
+
+=== Test 14: Restoring from dump outside default backup dir uses unified state file ===
+✔ PASS: .restore_state was written to canonical location: /tmp/riwaq-dr-test-67451/canonical_platform_backups/.restore_state
+✔ PASS: .restore_state was NOT created in external dump directory.
+✔ PASS: preflight.sh successfully detected dirty state in canonical location from external dump.
+✔ PASS: Canonical .restore_state cleanly cleared after STORAGE_ONLY recovery.
+
+==========================================================
+✅ ALL DISASTER RECOVERY & BACKUP TESTS PASSED (14/14)
+==========================================================
+Cleaned up test environment.
+
+## e2e.log (exit 0)
+
+{"timestamp":"2026-10-08T13:15:14.612Z","level":"INFO","message":"AUDIT","action":"AUTH_2FA_SUCCESS","actorId":"80936f97-27bb-4d69-9785-604ad8b5233e","actorRole":"SUPER_ADMIN","tenantId":null,"ip":"127.0.0.1","userAgent":"unknown","method":"email"}
+127.0.0.1 - - [08/Oct/2026:13:15:14 +0000] "POST /api/v1/auth/2fa/verify HTTP/1.1" 200 809 "-" "-"
+  ✔ emailed code accepted
+  ✔ backup codes issued once
+127.0.0.1 - - [08/Oct/2026:13:15:14 +0000] "GET /api/v1/admin/metrics HTTP/1.1" 200 928 "-" "-"
+  ✔ admin session restored with email factor
+127.0.0.1 - - [08/Oct/2026:13:15:14 +0000] "GET /api/v1/auth/csrf HTTP/1.1" 200 145 "-" "-"
+{"timestamp":"2026-10-08T13:15:14.880Z","level":"INFO","message":"AUDIT","action":"AUTH_LOGOUT","actorId":"80936f97-27bb-4d69-9785-604ad8b5233e","actorRole":"SUPER_ADMIN","tenantId":null,"ip":"127.0.0.1","userAgent":"unknown"}
+127.0.0.1 - - [08/Oct/2026:13:15:14 +0000] "POST /api/v1/admin/logout HTTP/1.1" 200 71 "-" "-"
+127.0.0.1 - - [08/Oct/2026:13:15:14 +0000] "GET /api/v1/auth/csrf HTTP/1.1" 200 145 "-" "-"
+{"timestamp":"2026-10-08T13:15:14.901Z","level":"INFO","message":"AUDIT","action":"AUTH_2FA_CODE_SENT","actorId":"80936f97-27bb-4d69-9785-604ad8b5233e","actorRole":"SUPER_ADMIN","tenantId":null,"ip":"127.0.0.1","userAgent":"unknown","method":"email"}
+127.0.0.1 - - [08/Oct/2026:13:15:14 +0000] "POST /api/v1/admin/login HTTP/1.1" 200 445 "-" "-"
+{"timestamp":"2026-10-08T13:15:14.904Z","level":"ERROR","message":"[EMAIL] No email provider configured; delivery failed","to":"admin-1791465312399@e2e.test","subject":"🔐 كود الدخول للوحة إدارة رِواق"}
+127.0.0.1 - - [08/Oct/2026:13:15:14 +0000] "GET /api/v1/auth/csrf HTTP/1.1" 200 145 "-" "-"
+{"timestamp":"2026-10-08T13:15:14.919Z","level":"INFO","message":"AUDIT","action":"AUTH_2FA_SUCCESS","actorId":"80936f97-27bb-4d69-9785-604ad8b5233e","actorRole":"SUPER_ADMIN","tenantId":null,"ip":"127.0.0.1","userAgent":"unknown","method":"backup_code"}
+127.0.0.1 - - [08/Oct/2026:13:15:15 +0000] "POST /api/v1/auth/2fa/verify HTTP/1.1" 200 697 "-" "-"
+  ✔ backup code accepted once
+
+✅ E2E JOURNEY PASSED — 34 checks
+
+
+## frontend-build.log (exit 0)
+
+├ ○ /forgot-password
+├ ○ /icon.png
+├ ○ /login
+├ ○ /manifest.webmanifest
+├ ○ /payment-result
+├ ○ /pricing
+├ ○ /privacy
+├ ○ /refund
+├ ○ /register
+├ ○ /reset-password
+├ ƒ /robots.txt
+├ ƒ /sitemap.xml
+└ ○ /terms
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+## lint.log (exit 0)
+
+  62:11  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  67:11  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+/home/abdelarhman/.codex/worktrees/production-hardening/RIWAQ/apps/frontend/src/components/Sidebar.tsx
+  68:5  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+/home/abdelarhman/.codex/worktrees/production-hardening/RIWAQ/apps/frontend/src/components/TenantHeader.tsx
+  117:5  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+/home/abdelarhman/.codex/worktrees/production-hardening/RIWAQ/apps/frontend/src/lib/api.ts
+  113:15  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  115:15  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  117:15  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  120:13  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  413:13  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  418:15  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+✖ 135 problems (0 errors, 135 warnings)
+  0 errors and 5 warnings potentially fixable with the `--fix` option.
+
+
+## offsite-local-test.log (exit 0)
+
+PASS: absent destination reports unconfigured without upload
+NOTICE:  table "offsite_roundtrip_probe" does not exist, skipping
+Encrypted snapshot prepared: /tmp/tmp.8LnqUDyVPT/encrypted/riwaq_20261008_010101.tar.gpg
+LOCAL ONLY: No upload performed; this does not provide offsite redundancy.
+gpg: encrypted with 2048-bit RSA key, ID 3D702D2DD2E15EDD, created 2026-10-08
+      "Disposable DR <dr@example.test>"
+OK: Every decrypted snapshot file matches its SHA-256 manifest
+OK: decrypted PostgreSQL archive is readable at /tmp/tmp.8LnqUDyVPT/recovered. Run the isolated DB/MinIO restore drill to verify recovery.
+PASS: encrypted local snapshot decrypts to byte-identical DB/archive and storage
+PASS: decrypted archive restores the synthetic PostgreSQL snapshot over newer state
+PASS: tampered encrypted archive refused
+
+## operations-security-test.log (exit 0)
+
+PASS: healthy scoped container ignores incompatible host CLI
+PASS: never invoke npx
+PASS: pending migrations fail with named diagnostic
+PASS: pending migrations nonzero
+PASS: original diagnostic retained in full
+PASS: missing exact local Prisma blocks deployment
+PASS: missing exact Prisma has actionable diagnostic
+PASS: multiple backend containers refused
+PASS: resume failure returns nonzero
+PASS: resume failure visible
+PASS: mirror failure returns nonzero
+PASS: failed storage mirror retains diagnostic file
+PASS: diff failure returns nonzero
+PASS: changing storage produces explicit consistency refusal
+PASS: failed snapshots lack completion record
+PASS: concurrent backup refuses locked snapshot directory
+PASS: concurrent backup has actionable diagnostic
+
+## prisma-pending-test.log (exit 0)
+
+PASS: exact real Prisma CLI refuses a pending migration and leaves disposable DB migration state untouched
+
+## release-source-test.log (exit 0)
+
+PASS: deployment guards dirty source before setup
+PASS: untracked source refused
+PASS: staged source refused
+PASS: committed snapshot excludes ignored secrets/diagnostics and survives checkout changes
+
+## release-verification-test.log (exit 0)
+
+PASS: expected commit, image labels, current image and runtime metadata match
+PASS: image-mismatch refused
+PASS: runtime-mismatch refused
+PASS: old-image refused
+PASS: degraded refused
+PASS: HTTP health URL refused before any lookup
+
+## runtime-audit.log (exit 0)
+
+found 0 vulnerabilities
+
+## ui.log (exit 0)
+
+ok 133 - learning and lesson surfaces avoid glass decoration and provide semantic layout
+  ---
+  duration_ms: 5.1259
+  type: 'test'
+  ...
+# Subtest: account, support, and tenant auth surfaces avoid legacy glass/mesh tokens
+ok 134 - account, support, and tenant auth surfaces avoid legacy glass/mesh tokens
+  ---
+  duration_ms: 7.283238
+  type: 'test'
+  ...
+1..134
+# tests 134
+# suites 0
+# pass 134
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9627.777172
+
+## whitespace.log (exit 0)

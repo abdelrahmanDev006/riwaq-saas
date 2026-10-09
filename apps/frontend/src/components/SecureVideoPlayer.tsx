@@ -225,7 +225,7 @@ export default function SecureVideoPlayer({
         (e.metaKey && e.shiftKey && (e.key === "4" || e.key === "3"))
       ) {
         e.preventDefault();
-        triggerSecurityShield("تم اكتشاف لقطة شاشة! أوقف تصوير الشاشة لمواصلة المشاهدة.");
+        triggerSecurityShield("تم إيقاف العرض عند استخدام اختصار التقاط الشاشة في المتصفح.");
       }
     };
 
@@ -236,7 +236,7 @@ export default function SecureVideoPlayer({
     };
 
     const handleWindowBlur = () => {
-      triggerSecurityShield("تم حجب الفيديو عند فتح برامج خارجية أو تسجيل الشاشة.");
+      triggerSecurityShield("تم إيقاف العرض عند فقدان تركيز نافذة المشاهدة.");
     };
 
     const handleWindowFocus = () => {

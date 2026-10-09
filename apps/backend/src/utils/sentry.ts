@@ -13,7 +13,19 @@ export const initSentry = (): void => {
     dsn,
     environment: env.NODE_ENV,
     tracesSampleRate: env.NODE_ENV === "production" ? 0.1 : 1.0,
-    profilesSampleRate: env.NODE_ENV === "production" ? 0.1 : 1.0,
+    // v11 defaults collect more data. Keep request/account/payment data out of telemetry.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+    },
   });
   initialized = true;
 };

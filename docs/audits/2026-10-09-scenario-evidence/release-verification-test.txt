@@ -1,0 +1,6 @@
+PASS: expected commit, image labels, current image and runtime metadata match
+PASS: image-mismatch refused
+PASS: runtime-mismatch refused
+PASS: old-image refused
+PASS: degraded refused
+PASS: HTTP health URL refused before any lookup

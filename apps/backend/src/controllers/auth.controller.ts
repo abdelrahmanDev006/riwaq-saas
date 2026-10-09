@@ -1,3 +1,4 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
@@ -14,17 +15,19 @@ import {
   BCRYPT_ROUNDS,
   compareRefreshToken,
   createSession,
+  hasSessionAssurance,
   generateRefreshToken,
   getRefreshTokenExpiryDate,
   hashRefreshToken,
   parseRefreshToken,
   signAccessToken,
 } from "../utils/authTokens";
-import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
+import { TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
-import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
+import { issueSuperAdminLoginChallenge, recordSuperAdminLoginFailure } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
+import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO", "ULTRA"]);
 const MIN_PASSWORD_LENGTH = 12;
@@ -125,7 +128,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
-      const limits = getPlanLimits(tenant.plan);
+      const limits = (await getTenantEntitlements(tenant.id)).limits;
       try {
         user = await prisma.$transaction(async (tx) => {
           const existingUserInTx = await tx.user.findFirst({
@@ -137,6 +140,11 @@ export const register = async (req: Request, res: Response, next: NextFunction):
 
           // Lock the tenant row to prevent concurrent limit race conditions
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
+
+          const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: tenant.id } });
+          if (!acceptsNewEnrollments(calculateSubscriptionLifecycle(subscription, tenant.createdAt))) {
+            throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
+          }
 
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT", deletedAt: null },
@@ -161,6 +169,10 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           });
         }, { isolationLevel: "Serializable" });
       } catch (error: any) {
+        if (error?.message === "ACADEMY_SUBSCRIPTION_EXPIRED") {
+          res.status(403).json({ error: "انتهى اشتراك الأكاديمية وتوقف تسجيل الطلاب الجدد مؤقتاً.", code: "ACADEMY_SUBSCRIPTION_EXPIRED" });
+          return;
+        }
         if (error?.message === "STUDENT_EXISTS" || error?.code === "P2002") {
           res.status(400).json({ error: "هذا البريد الإلكتروني مسجل بالفعل في هذه الأكاديمية. يرجى تسجيل الدخول بدلاً من ذلك." });
           return;
@@ -402,6 +414,19 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
+      if (user.role === "SUPER_ADMIN") {
+        const failure = await recordSuperAdminLoginFailure(user.id);
+        if (failure.status !== "recorded") {
+          res.status(failure.status === "locked" ? 429 : 401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة أو تم تعليق تسجيل الدخول مؤقتاً." });
+          return;
+        }
+        audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+          reason: failure.attempts >= MAX_LOGIN_ATTEMPTS ? "account_locked_threshold" : "invalid_password",
+          attempts: failure.attempts,
+        });
+        res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
+        return;
+      }
       // SEC-05: Increment failed attempts counter and lock if threshold reached.
       const newAttempts = (user.loginFailedAttempts || 0) + 1;
       const updateData: Record<string, unknown> = {
@@ -426,7 +451,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     // SEC-05: Reset lockout counter on successful login.
-    if (user.loginFailedAttempts > 0 || user.loginLockedUntil) {
+    if (user.role !== "SUPER_ADMIN" && (user.loginFailedAttempts > 0 || user.loginLockedUntil)) {
       await prisma.user.update({
         where: { id: user.id },
         data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
@@ -443,6 +468,8 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
         res.json(gate);
         return;
       }
+      res.status(403).json({ code: "ADMIN_LOGIN_REQUIRED", error: "يرجى تسجيل الدخول من صفحة الإدارة لاستكمال رمز الأمان." });
+      return;
     }
 
     const { accessToken, refreshToken } = await createSession(user);
@@ -498,6 +525,11 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
     if (!user) {
       // Generic error: avoids revealing whether the address exists.
       res.status(400).json({ error: "الكود غير صحيح أو منتهي الصلاحية. اطلب كوداً جديداً." });
+      return;
+    }
+
+    if (user.role === "SUPER_ADMIN") {
+      res.status(403).json({ code: "ADMIN_LOGIN_REQUIRED", error: "يرجى تسجيل الدخول من صفحة الإدارة." });
       return;
     }
 
@@ -725,6 +757,11 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     // Rotate the refresh token: only the first concurrent request wins. The
     // conditional update guarantees the token is not already revoked/replayed.
     const rotationResult = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+      const live = await tx.user.findUnique({ where: { id: user.id } });
+      if (!live || live.deletedAt || live.isSuspended || live.role !== user.role || live.tenantId !== user.tenantId ||
+          !hasSessionAssurance(live, tokenRecord)) return { invalidContext: true };
+      const assurance = { sessionVersion: live.sessionVersion, adminFactorVersion: tokenRecord.adminFactorVersion ?? undefined };
       const { jti: newJti, secret: newSecret, token: newRefreshToken } = generateRefreshToken();
       const { count } = await tx.refreshToken.updateMany({
         where: { id: tokenRecord.id, revokedAt: null },
@@ -742,6 +779,7 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
           tokenHash: newRefreshTokenHash,
           userId: user.id,
           expiresAt: getRefreshTokenExpiryDate(),
+          ...assurance,
         },
       });
 
@@ -749,10 +787,17 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
         id: user.id,
         role: user.role,
         tenantId: user.tenantId,
+        ...assurance,
       });
 
       return { accessToken, refreshToken: newRefreshToken };
     });
+
+    if ("invalidContext" in rotationResult) {
+      audit("AUTH_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, { reason: "session_context_or_factor_invalid" });
+      res.status(401).json({ error: "Unauthorized: Session context or required factor is no longer valid" });
+      return;
+    }
 
     if ("replayed" in rotationResult) {
       // Refresh-token reuse means the token was stolen: revoke the entire

@@ -1,3 +1,5 @@
+import PublicUnavailable from "@/components/PublicUnavailable";
+import { ServerApiTemporaryError } from "@/lib/serverApi";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import EnrollmentCheckout from "../../../../components/EnrollmentCheckout";
@@ -59,7 +61,13 @@ export async function generateMetadata({
   params: Promise<{ tenant: string; courseId: string }>;
 }): Promise<Metadata> {
   const { tenant: subdomain, courseId } = await params;
-  const data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  let data: PublicCourseResponse | null;
+  try {
+    data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return { title: "منصة رِواق التعليمية" };
+  }
 
   if (!data) {
     return { title: "الدورة غير موجودة" };
@@ -150,7 +158,13 @@ export default async function CourseDetailsPage({
   params: Promise<{ tenant: string; courseId: string }>;
 }) {
   const { tenant: subdomain, courseId } = await params;
-  const data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  let data: PublicCourseResponse | null;
+  try {
+    data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return <PublicUnavailable />;
+  }
 
   if (!data) {
     notFound();

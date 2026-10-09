@@ -1,0 +1,157 @@
+[
+  {
+    "stage": "smoke",
+    "completed": true,
+    "outcome": "passed",
+    "requests": 44,
+    "duration_s": 51.45,
+    "rps": 0.86,
+    "statuses": {
+      "200": 39,
+      "403": 5
+    },
+    "p95_ms": 630.5,
+    "non_public_failure_count": 5
+  },
+  {
+    "stage": "step_25",
+    "completed": true,
+    "outcome": "passed",
+    "requests": 641,
+    "duration_s": 31.02,
+    "rps": 20.67,
+    "statuses": {
+      "200": 641
+    },
+    "p95_ms": 777.0,
+    "non_public_failure_count": 0
+  },
+  {
+    "stage": "step_50",
+    "completed": true,
+    "outcome": "failed",
+    "requests": 938,
+    "duration_s": 31.33,
+    "rps": 29.94,
+    "statuses": {
+      "200": 846,
+      "429": 92
+    },
+    "p95_ms": 1771.1,
+    "non_public_failure_count": 0
+  },
+  {
+    "stage": "step_100",
+    "completed": true,
+    "outcome": "failed",
+    "requests": 1207,
+    "duration_s": 33.3,
+    "rps": 36.24,
+    "statuses": {
+      "200": 1107,
+      "429": 100
+    },
+    "p95_ms": 3293.4,
+    "non_public_failure_count": 0
+  },
+  {
+    "stage": "step_200",
+    "completed": true,
+    "outcome": "failed",
+    "requests": 1345,
+    "duration_s": 36.0,
+    "rps": 37.36,
+    "statuses": {
+      "200": 644,
+      "0": 701
+    },
+    "p95_ms": 5065.4,
+    "non_public_failure_count": 701
+  },
+  {
+    "stage": "step_400",
+    "completed": true,
+    "outcome": "failed",
+    "requests": 2335,
+    "duration_s": 35.88,
+    "rps": 65.08,
+    "statuses": {
+      "0": 1501,
+      "403": 600,
+      "200": 234
+    },
+    "p95_ms": 5302.3,
+    "non_public_failure_count": 2101
+  },
+  {
+    "stage": "soak_50",
+    "completed": true,
+    "outcome": "failed",
+    "requests": 3855,
+    "duration_s": 121.22,
+    "rps": 31.8,
+    "statuses": {
+      "0": 150,
+      "200": 3102,
+      "429": 603
+    },
+    "p95_ms": 4105.2,
+    "non_public_failure_count": 150
+  },
+  {
+    "stage": "spike_400",
+    "completed": true,
+    "outcome": "failed",
+    "requests": 982,
+    "duration_s": 16.09,
+    "rps": 61.02,
+    "statuses": {
+      "200": 582,
+      "0": 400
+    },
+    "p95_ms": 5009.4,
+    "non_public_failure_count": 400
+  },
+  {
+    "stage": "recovery_25",
+    "completed": true,
+    "outcome": "failed",
+    "requests": 627,
+    "duration_s": 30.87,
+    "rps": 20.31,
+    "statuses": {
+      "200": 546,
+      "429": 81
+    },
+    "p95_ms": 741.4,
+    "non_public_failure_count": 0
+  },
+  {
+    "stage": "storage_50",
+    "completed": true,
+    "outcome": "passed",
+    "requests": 276,
+    "duration_s": 11.71,
+    "rps": 23.56,
+    "statuses": {
+      "200": 150,
+      "206": 126
+    },
+    "p95_ms": 1883.7,
+    "non_public_failure_count": 0
+  },
+  {
+    "stage": "login_security",
+    "completed": true,
+    "outcome": "passed",
+    "requests": 40,
+    "duration_s": 40.53,
+    "rps": 0.99,
+    "statuses": {
+      "200": 20,
+      "429": 20
+    },
+    "p95_ms": 27.3,
+    "non_public_failure_count": 20
+  }
+]

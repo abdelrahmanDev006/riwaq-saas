@@ -154,3 +154,11 @@ export const requireStaffWithPermission = (permission: string) => {
     res.status(403).json({ error: "Insufficient permissions" });
   };
 };
+/** Student learning and own-account actions remain available when staff edits freeze. */
+export const enforceActiveStaffSubscription = (req: Request, res: Response, next: NextFunction): void => {
+  if (req.user?.role === "STUDENT") {
+    next();
+    return;
+  }
+  void enforceActiveSubscription(req, res, next);
+};

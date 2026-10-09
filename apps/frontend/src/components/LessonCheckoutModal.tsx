@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import axios, { AxiosProgressEvent } from "axios";
 import api, { isAuthenticated } from "@/lib/api";
 import Link from "next/link";
+import PolicyLinks from "@/components/policies/PolicyLinks";
 import {
   X,
   Wallet,
@@ -375,6 +376,7 @@ export default function LessonCheckoutModal({
             </div>
           ) : (
             <div className="space-y-5">
+          <PolicyLinks />
               {/* Payment Mode Selector */}
               {paymentSettings?.paymobEnabled && (
                 <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover rounded-2xl border border-border-ui">

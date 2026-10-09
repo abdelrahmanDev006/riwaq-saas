@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import PolicyLinks from "@/components/policies/PolicyLinks";
 import { Check, GraduationCap, ShieldCheck, Wallet } from "lucide-react";
 import RiwaqLogo from "@/components/RiwaqLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -9,12 +10,12 @@ const defaultHighlights = [
   {
     icon: ShieldCheck,
     title: "حماية مشددة للمحاضرات",
-    desc: "مشغل فيديو آمن وعلامة مائية ديناميكية لمنع تصوير الشاشة والتسريب.",
+    desc: "علامة مائية متحركة ببيانات الطالب مع التحقق من صلاحية وصوله للمحتوى.",
   },
   {
     icon: Wallet,
     title: "دفع مباشر بلا عمولات",
-    desc: "استقبل أموالك عبر المحفظة الإلكترونية وإنستا باي بنقرة واحدة بدون أي نسبة مقتطعة.",
+    desc: "يحوّل الطالب إلى بيانات الدفع التي تحددها ويرفع إيصالاً لمراجعتك قبل تفعيل المحتوى.",
   },
   {
     icon: GraduationCap,
@@ -111,7 +112,7 @@ export default function AuthShell({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>دعم فني 24/7</span>
+                  <span>تذاكر دعم داخل الحساب</span>
                 </span>
               </>
             )}
@@ -136,6 +137,7 @@ export default function AuthShell({
             </div>
 
             {children}
+            <PolicyLinks className="mt-6 justify-center text-muted" />
           </div>
         </div>
       </div>

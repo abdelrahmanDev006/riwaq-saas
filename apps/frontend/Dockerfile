@@ -1,4 +1,8 @@
 FROM node:22-alpine
+ARG RIWAQ_BUILD_COMMIT=unknown
+ARG RIWAQ_BUILD_ID=unknown
+LABEL org.opencontainers.image.revision=$RIWAQ_BUILD_COMMIT
+LABEL org.opencontainers.image.version=$RIWAQ_BUILD_ID
 WORKDIR /app
 COPY package*.json ./
 COPY packages/database/package*.json ./packages/database/
@@ -23,4 +27,4 @@ RUN cp -R public .next/standalone/apps/frontend/public
 
 EXPOSE 3000
 ENV HOSTNAME=0.0.0.0
-CMD ["node", ".next/standalone/apps/frontend/server.js"]
+CMD ["node", "--require", "./scripts/validate-ssr-runtime.cjs", ".next/standalone/apps/frontend/server.js"]

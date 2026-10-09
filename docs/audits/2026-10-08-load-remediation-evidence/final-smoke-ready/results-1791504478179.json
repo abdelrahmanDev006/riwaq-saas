@@ -1,0 +1,786 @@
+{
+  "outcome": "passed",
+  "requiredPhases": [
+    "smoke"
+  ],
+  "incompletePhases": [],
+  "createdAt": "2026-10-09T00:07:58.176Z",
+  "mode": "smoke",
+  "authentication": "400 private JWT session fixtures; real password logins measured separately",
+  "quizWriteSkippedInResume": false,
+  "realPasswordLoginAttempts": 10,
+  "limitations": [
+    "2 MiB synthetic bytes are not playable video",
+    "VU is not concurrent students watching video",
+    "Resource limited isolated clone; no production capacity promise",
+    "One-second think time after every request, including CSRF setup and persistence verification"
+  ],
+  "stopped": false,
+  "stages": [
+    {
+      "name": "smoke",
+      "elapsedSeconds": 51.319580504,
+      "completed": true,
+      "outcome": "passed"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 1",
+      "passed": true
+    },
+    {
+      "name": "secure HttpOnly auth cookie and cookie session",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 2",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 3",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 4",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 5",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 6",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 7",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 8",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 9",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "real password login 10",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "load-one enrolled courses",
+      "passed": true
+    },
+    {
+      "name": "load-one enrolled course",
+      "passed": true
+    },
+    {
+      "name": "load-one enrolled quiz",
+      "passed": true
+    },
+    {
+      "name": "load-one enrolled stream",
+      "passed": true
+    },
+    {
+      "name": "load-one enrolled dashboard",
+      "passed": true
+    },
+    {
+      "name": "cross tenant denied",
+      "passed": true
+    },
+    {
+      "name": "missing CSRF denied",
+      "passed": true
+    },
+    {
+      "name": "CSRF progress accepted",
+      "passed": true
+    },
+    {
+      "name": "progress persisted",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "load-two enrolled courses",
+      "passed": true
+    },
+    {
+      "name": "load-two enrolled course",
+      "passed": true
+    },
+    {
+      "name": "load-two enrolled quiz",
+      "passed": true
+    },
+    {
+      "name": "load-two enrolled stream",
+      "passed": true
+    },
+    {
+      "name": "load-two enrolled dashboard",
+      "passed": true
+    },
+    {
+      "name": "cross tenant denied",
+      "passed": true
+    },
+    {
+      "name": "missing CSRF denied",
+      "passed": true
+    },
+    {
+      "name": "CSRF progress accepted",
+      "passed": true
+    },
+    {
+      "name": "progress persisted",
+      "passed": true
+    },
+    {
+      "name": "smoke CSRF status and token",
+      "passed": true
+    },
+    {
+      "name": "expired teacher mutations denied",
+      "passed": true
+    },
+    {
+      "name": "tenant SSR returns 200",
+      "passed": true
+    }
+  ],
+  "assertionFailures": [],
+  "routes": {
+    "smoke:csrf": {
+      "count": 13,
+      "p50": 13.705011999998533,
+      "p95": 131.71867300000002,
+      "p99": 131.71867300000002,
+      "max": 131.71867300000002,
+      "offeredRequestRps": 0.2533146193388456,
+      "achievedRequestRps": 0.2533146193388456,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 13
+      },
+      "transportErrors": 0,
+      "successes": 13
+    },
+    "smoke:password_login": {
+      "count": 10,
+      "p50": 611.2156320000013,
+      "p95": 682.1530679999996,
+      "p99": 682.1530679999996,
+      "max": 682.1530679999996,
+      "offeredRequestRps": 0.19485739949141967,
+      "achievedRequestRps": 0.19485739949141967,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 10
+      },
+      "transportErrors": 0,
+      "successes": 10
+    },
+    "smoke:cookie_me": {
+      "count": 1,
+      "p50": 33.35214999999971,
+      "p95": 33.35214999999971,
+      "p99": 33.35214999999971,
+      "max": 33.35214999999971,
+      "offeredRequestRps": 0.019485739949141965,
+      "achievedRequestRps": 0.019485739949141965,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 1
+      },
+      "transportErrors": 0,
+      "successes": 1
+    },
+    "smoke:courses": {
+      "count": 2,
+      "p50": 31.620514000002004,
+      "p95": 48.998167000005196,
+      "p99": 48.998167000005196,
+      "max": 48.998167000005196,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 2
+      },
+      "transportErrors": 0,
+      "successes": 2
+    },
+    "smoke:course": {
+      "count": 2,
+      "p50": 22.93004899999505,
+      "p95": 32.62751500000013,
+      "p99": 32.62751500000013,
+      "max": 32.62751500000013,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 2
+      },
+      "transportErrors": 0,
+      "successes": 2
+    },
+    "smoke:quiz": {
+      "count": 2,
+      "p50": 40.60677900000155,
+      "p95": 49.202618000002985,
+      "p99": 49.202618000002985,
+      "max": 49.202618000002985,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 2
+      },
+      "transportErrors": 0,
+      "successes": 2
+    },
+    "smoke:stream": {
+      "count": 2,
+      "p50": 31.68153799999709,
+      "p95": 48.21948100000009,
+      "p99": 48.21948100000009,
+      "max": 48.21948100000009,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 2
+      },
+      "transportErrors": 0,
+      "successes": 2
+    },
+    "smoke:dashboard": {
+      "count": 2,
+      "p50": 34.622199999997974,
+      "p95": 42.7137819999989,
+      "p99": 42.7137819999989,
+      "max": 42.7137819999989,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 2
+      },
+      "transportErrors": 0,
+      "successes": 2
+    },
+    "smoke:cross_tenant": {
+      "count": 2,
+      "p50": 11.221637000002374,
+      "p95": 17.048212000001513,
+      "p99": 17.048212000001513,
+      "max": 17.048212000001513,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "403": 2
+      },
+      "transportErrors": 0,
+      "successes": 0
+    },
+    "smoke:csrf_denial": {
+      "count": 2,
+      "p50": 6.45659500000329,
+      "p95": 10.674090000000433,
+      "p99": 10.674090000000433,
+      "max": 10.674090000000433,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "403": 2
+      },
+      "transportErrors": 0,
+      "successes": 0
+    },
+    "smoke:progress_write": {
+      "count": 2,
+      "p50": 38.88399799999752,
+      "p95": 43.04582899999514,
+      "p99": 43.04582899999514,
+      "max": 43.04582899999514,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 2
+      },
+      "transportErrors": 0,
+      "successes": 2
+    },
+    "smoke:progress_verify": {
+      "count": 2,
+      "p50": 19.836231999994197,
+      "p95": 23.4117350000015,
+      "p99": 23.4117350000015,
+      "max": 23.4117350000015,
+      "offeredRequestRps": 0.03897147989828393,
+      "achievedRequestRps": 0.03897147989828393,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 2
+      },
+      "transportErrors": 0,
+      "successes": 2
+    },
+    "smoke:frozen_teacher": {
+      "count": 1,
+      "p50": 20.52451999999903,
+      "p95": 20.52451999999903,
+      "p99": 20.52451999999903,
+      "max": 20.52451999999903,
+      "offeredRequestRps": 0.019485739949141965,
+      "achievedRequestRps": 0.019485739949141965,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "403": 1
+      },
+      "transportErrors": 0,
+      "successes": 0
+    },
+    "smoke:tenant_ssr": {
+      "count": 1,
+      "p50": 139.46977500000503,
+      "p95": 139.46977500000503,
+      "p99": 139.46977500000503,
+      "max": 139.46977500000503,
+      "offeredRequestRps": 0.019485739949141965,
+      "achievedRequestRps": 0.019485739949141965,
+      "failedRequests": 0,
+      "errorRate": 0,
+      "statuses": {
+        "200": 1
+      },
+      "transportErrors": 0,
+      "successes": 1
+    }
+  },
+  "requests": [
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 131.71867300000002,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 600.079342,
+      "status": 200,
+      "bytes": 769,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "cookie_me",
+      "ms": 33.35214999999971,
+      "status": 200,
+      "bytes": 368,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 7.992338000000018,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 598.9990850000004,
+      "status": 200,
+      "bytes": 769,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 8.967759999999544,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 628.9227860000001,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 24.451404999999795,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 597.7347570000002,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 20.44876899999872,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 611.2156320000013,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 10.349396999999954,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 618.8122949999997,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 18.089085999999952,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 632.9132510000018,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 25.402471000001242,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 682.1530679999996,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 14.906813999998121,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 637.3288859999993,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 13.705011999998533,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "password_login",
+      "ms": 587.1311679999999,
+      "status": 200,
+      "bytes": 757,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 9.656639999997424,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "courses",
+      "ms": 31.620514000002004,
+      "status": 200,
+      "bytes": 446,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "course",
+      "ms": 32.62751500000013,
+      "status": 200,
+      "bytes": 1037,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "quiz",
+      "ms": 40.60677900000155,
+      "status": 200,
+      "bytes": 1242,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "stream",
+      "ms": 48.21948100000009,
+      "status": 200,
+      "bytes": 496,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "dashboard",
+      "ms": 42.7137819999989,
+      "status": 200,
+      "bytes": 471,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "cross_tenant",
+      "ms": 17.048212000001513,
+      "status": 403,
+      "bytes": 32,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf_denial",
+      "ms": 10.674090000000433,
+      "status": 403,
+      "bytes": 42,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "progress_write",
+      "ms": 43.04582899999514,
+      "status": 200,
+      "bytes": 121,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "progress_verify",
+      "ms": 23.4117350000015,
+      "status": 200,
+      "bytes": 123,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 9.748630000001867,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "courses",
+      "ms": 48.998167000005196,
+      "status": 200,
+      "bytes": 446,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "course",
+      "ms": 22.93004899999505,
+      "status": 200,
+      "bytes": 1037,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "quiz",
+      "ms": 49.202618000002985,
+      "status": 200,
+      "bytes": 843,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "stream",
+      "ms": 31.68153799999709,
+      "status": 200,
+      "bytes": 496,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "dashboard",
+      "ms": 34.622199999997974,
+      "status": 200,
+      "bytes": 266,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "cross_tenant",
+      "ms": 11.221637000002374,
+      "status": 403,
+      "bytes": 32,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf_denial",
+      "ms": 6.45659500000329,
+      "status": 403,
+      "bytes": 42,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "progress_write",
+      "ms": 38.88399799999752,
+      "status": 200,
+      "bytes": 121,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "progress_verify",
+      "ms": 19.836231999994197,
+      "status": 200,
+      "bytes": 123,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "csrf",
+      "ms": 8.31985700000223,
+      "status": 200,
+      "bytes": 145,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "frozen_teacher",
+      "ms": 20.52451999999903,
+      "status": 403,
+      "bytes": 250,
+      "error": null
+    },
+    {
+      "stage": "smoke",
+      "route": "tenant_ssr",
+      "ms": 139.46977500000503,
+      "status": 200,
+      "bytes": 85018,
+      "error": null
+    }
+  ]
+}

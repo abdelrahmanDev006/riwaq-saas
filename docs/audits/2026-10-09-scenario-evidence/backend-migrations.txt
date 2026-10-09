@@ -1,0 +1,93 @@
+
+> riwaq@1.0.0 pretest:backend
+> bash -c 'cd packages/database && DATABASE_URL="${TEST_DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/riwaq_test?schema=public}" npx prisma migrate deploy'
+
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "riwaq_scenario_backend", schema "public" at "127.0.0.1:5432"
+
+26 migrations found in prisma/migrations
+
+Applying migration `20260728134249_init`
+Applying migration `20260805120000_add_subscriptions_quizzes_coupons_refunds`
+Applying migration `20260809120000_production_ready_hardening`
+Applying migration `20260812160000_tenant_idempotency_and_perf_indexes`
+Applying migration `20260813100000_password_reset_single_use`
+Applying migration `20260815100000_email_verification_otp`
+Applying migration `20260821000000_otp_lockout_and_payment_ref`
+Applying migration `20260826000000_add_paymob_integration`
+Applying migration `20260904210000_add_instructor_permissions`
+Applying migration `20260905000000_add_support_notifications_and_missing_schema`
+Applying migration `20260909000000_add_paymob_receipt_indexes`
+Applying migration `20260909010000_add_performance_and_fk_indexes`
+Applying migration `20260911100000_security_and_integrity_hardening`
+Applying migration `20260911110000_refresh_token_rotation_chain`
+Applying migration `20260911120000_soft_delete_content`
+Applying migration `20260911130000_remove_enterprise_plan`
+Applying migration `20260911140000_add_ultra_plan`
+Applying migration `20260911150000_add_two_factor_auth`
+Applying migration `20260911160000_switch_to_email_otp`
+Applying migration `20260919232000_add_per_lesson_sales`
+Applying migration `20260920002500_add_coupon_lesson_relation`
+Applying migration `20260920015500_add_sequential_quiz_lock`
+Applying migration `20260920140000_add_quiz_question_image`
+Applying migration `20260920143500_add_admin_security_pin`
+Applying migration `20260925050000_add_tenant_and_course_seo_fields`
+Applying migration `20261008130000_session_assurance`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260728134249_init/
+    └─ migration.sql
+  └─ 20260805120000_add_subscriptions_quizzes_coupons_refunds/
+    └─ migration.sql
+  └─ 20260809120000_production_ready_hardening/
+    └─ migration.sql
+  └─ 20260812160000_tenant_idempotency_and_perf_indexes/
+    └─ migration.sql
+  └─ 20260813100000_password_reset_single_use/
+    └─ migration.sql
+  └─ 20260815100000_email_verification_otp/
+    └─ migration.sql
+  └─ 20260821000000_otp_lockout_and_payment_ref/
+    └─ migration.sql
+  └─ 20260826000000_add_paymob_integration/
+    └─ migration.sql
+  └─ 20260904210000_add_instructor_permissions/
+    └─ migration.sql
+  └─ 20260905000000_add_support_notifications_and_missing_schema/
+    └─ migration.sql
+  └─ 20260909000000_add_paymob_receipt_indexes/
+    └─ migration.sql
+  └─ 20260909010000_add_performance_and_fk_indexes/
+    └─ migration.sql
+  └─ 20260911100000_security_and_integrity_hardening/
+    └─ migration.sql
+  └─ 20260911110000_refresh_token_rotation_chain/
+    └─ migration.sql
+  └─ 20260911120000_soft_delete_content/
+    └─ migration.sql
+  └─ 20260911130000_remove_enterprise_plan/
+    └─ migration.sql
+  └─ 20260911140000_add_ultra_plan/
+    └─ migration.sql
+  └─ 20260911150000_add_two_factor_auth/
+    └─ migration.sql
+  └─ 20260911160000_switch_to_email_otp/
+    └─ migration.sql
+  └─ 20260919232000_add_per_lesson_sales/
+    └─ migration.sql
+  └─ 20260920002500_add_coupon_lesson_relation/
+    └─ migration.sql
+  └─ 20260920015500_add_sequential_quiz_lock/
+    └─ migration.sql
+  └─ 20260920140000_add_quiz_question_image/
+    └─ migration.sql
+  └─ 20260920143500_add_admin_security_pin/
+    └─ migration.sql
+  └─ 20260925050000_add_tenant_and_course_seo_fields/
+    └─ migration.sql
+  └─ 20261008130000_session_assurance/
+    └─ migration.sql
+
+All migrations have been successfully applied.

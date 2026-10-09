@@ -1,0 +1,4 @@
+PASS: deployment guards dirty source before setup
+PASS: untracked source refused
+PASS: staged source refused
+PASS: committed snapshot excludes ignored secrets/diagnostics and survives checkout changes

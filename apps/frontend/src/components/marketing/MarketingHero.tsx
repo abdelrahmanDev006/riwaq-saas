@@ -37,7 +37,7 @@ export function MarketingHero() {
               </h1>
 
               <p className="text-base sm:text-lg text-muted font-medium leading-relaxed max-w-xl text-pretty">
-                انشر دوراتك بحماية متقدمة ضد التسريب وتصوير الشاشة، وأدر مبيعاتك وطلابك، واستقبل أموالك فوراً عبر إنستا باي والمحفظة الإلكترونية مباشرة في محفظتك دون أي اقتطاع.
+                انشر دوراتك بعلامة مائية وصلاحيات وصول، وأدر مبيعاتك وطلابك. يحوّل الطالب عبر إنستا باي أو المحفظة إلى بياناتك، ثم يرفع إيصالاً لمراجعتك قبل تفعيل المحتوى.
               </p>
             </div>
 
@@ -67,11 +67,11 @@ export function MarketingHero() {
               </div>
               <div className="inline-flex items-center gap-1.5 text-foreground bg-surface border border-border-ui px-3 py-1.5 rounded-full shadow-2xs">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>جاهزة في 60 ثانية</span>
+                <span>إعداد أكاديميتك من لوحة التحكم</span>
               </div>
               <div className="inline-flex items-center gap-1.5 text-foreground bg-surface border border-border-ui px-3 py-1.5 rounded-full shadow-2xs">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>دعم فني متواصل 24/7</span>
+                <span>تذاكر دعم من داخل الحساب</span>
               </div>
             </div>
           </div>
@@ -100,7 +100,7 @@ export function MarketingHero() {
 
                   <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/60 px-2.5 py-0.5 rounded-full border border-primary-200/60 dark:border-primary-800/60 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>متصل الآن</span>
+                    <span>نموذج توضيحي</span>
                   </div>
                 </div>
 
@@ -163,7 +163,7 @@ export function MarketingHero() {
                         <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       </div>
                       <p className="text-sm sm:text-base font-black text-foreground">
-                        100% <span className="text-[9px] font-sans text-muted font-normal">مشفر</span>
+                        <span className="text-[11px] font-sans">صلاحيات وصول</span>
                       </p>
                       <span className="text-[9px] sm:text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
                         علامة مائية نشطة
@@ -176,7 +176,7 @@ export function MarketingHero() {
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-bold text-foreground flex items-center gap-1.5">
                         <Play className="w-3 h-3 text-primary-600 dark:text-primary-400 fill-primary-600 dark:fill-primary-400" />
-                        مشغل الفيديو المؤمن (DRM + Watermark):
+                        مشغل الفيديو مع العلامة المائية:
                       </span>
                       <span className="text-[10px] font-bold text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/60 px-2 py-0.5 rounded border border-primary-200/50 dark:border-primary-800/60">
                         1080p Ultra HD
@@ -230,15 +230,15 @@ export function MarketingHero() {
                       </div>
                       <div className="min-w-0">
                         <p className="font-black text-foreground text-xs truncate">
-                          استلام فوري عبر إنستا باي (InstaPay)
+                          إيصال تحويل بانتظار المراجعة
                         </p>
                         <p className="text-[10px] text-muted truncate">
-                          تم تحويل 450 ج.م مباشرة إلى حسابك البنكي • 0% عمولة
+                          أرسل الطالب إيصالاً بقيمة 450 ج.م • نموذج توضيحي
                         </p>
                       </div>
                     </div>
                     <span className="text-[11px] font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md shrink-0 ms-2">
-                      +450 ج.م
+                      450 ج.م
                     </span>
                   </div>
                 </div>

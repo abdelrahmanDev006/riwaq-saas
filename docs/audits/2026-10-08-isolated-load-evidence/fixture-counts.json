@@ -1,0 +1,21 @@
+{
+  "externalAfterFullAndTail": {
+    "tenants": 2,
+    "students": 400,
+    "progress": 400,
+    "quizResults": 400,
+    "correctQuizResults": 400,
+    "paymentReceipts": 0,
+    "refundRequests": 0
+  },
+  "localFinal": {
+    "tenants": 2,
+    "students": 400,
+    "progress": 400,
+    "quizResults": 200,
+    "correctQuizResults": 200,
+    "paymentReceipts": 0,
+    "refundRequests": 0
+  },
+  "betweenIndependentRoundsResetOwnQuizAndProgress": 400
+}

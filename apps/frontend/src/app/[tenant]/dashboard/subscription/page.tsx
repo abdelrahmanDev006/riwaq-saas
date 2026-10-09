@@ -29,7 +29,7 @@ import {
 const PLANS: Record<string, { name: string; tagline: string; priceMonthly: number; priceYearly: number; strip: string; tile: string; ribbon?: string; features: string[] }> = {
   FREE: {
     name: "التجربة المجانية",
-    tagline: "انطلق مجاناً وجرب المنصة بكافة إمكانياتها",
+    tagline: "حالة الفوترة FREE؛ تظهر مزايا التجربة أدناه عند تفعيلها",
     priceMonthly: 0,
     priceYearly: 0,
     strip: "bg-border-ui",
@@ -129,6 +129,11 @@ const PAYMENT_STATUS_META: Record<string, { label: string; chip: string }> = {
 export default function SubscriptionPage() {
   const [loading, setLoading] = useState(true);
   const [subscription, setSubscription] = useState<any>(null);
+  const [entitlements, setEntitlements] = useState<{
+    effectivePlan: string;
+    isTrialActive: boolean;
+    planLimits: { maxCourses: number; maxStudents: number };
+  } | null>(null);
   const [lifecycle, setLifecycle] = useState<any>(null);
   const [platformSettings, setPlatformSettings] = useState<any>(null);
   const [payments, setPayments] = useState<any[]>([]);
@@ -192,6 +197,11 @@ export default function SubscriptionPage() {
       ]);
 
       setSubscription(subRes.data.subscription);
+      if (subRes.data.planLimits && subRes.data.effectivePlan) {
+        setEntitlements({ effectivePlan: subRes.data.effectivePlan, isTrialActive: Boolean(subRes.data.isTrialActive), planLimits: subRes.data.planLimits });
+      } else {
+        setEntitlements(null);
+      }
       if (subRes.data.lifecycle) {
         setLifecycle(subRes.data.lifecycle);
       }
@@ -335,7 +345,7 @@ export default function SubscriptionPage() {
             <div className="space-y-1">
               <h3 className="text-base font-black text-rose-600 dark:text-rose-400">انتهت فترة اشتراك باقتك وانقضت مهلة السماح (الأكاديمية مجمدة مؤقتاً)</h3>
               <p className="text-xs text-muted font-medium max-w-xl leading-relaxed">
-                جميع بياناتك وكورساتك وطلابك وفيديوهاتك محفوظة بأمان 100%. يرجى اختيار الباقة بالأسفل وإرسال إيصال التحويل لإعادة تفعيل الأكاديمية وفك التجميد فوراً.
+                انتهاء الاشتراك لا يحذف بيانات الأكاديمية أو محتواها. اختر الباقة وأرسل إيصال التحويل للمراجعة؛ تُعاد المزايا ويُرفع التجميد بعد اعتماد الإيصال.
               </p>
             </div>
           </div>
@@ -374,6 +384,11 @@ export default function SubscriptionPage() {
             </a>
           )}
         </div>
+
+        {entitlements && <p className="text-sm text-muted">
+          المزايا المتاحة: {entitlements.effectivePlan} — حتى {entitlements.planLimits.maxCourses} دورة و{entitlements.planLimits.maxStudents} طالب.
+          {entitlements.isTrialActive && " تجربة 7 أيام؛ تنتهي هذه المزايا عند الموعد المحدد للتجربة، دون تغيير باقة الفوترة."}
+        </p>}
 
         {periodEnd && (
           <div className="space-y-4">

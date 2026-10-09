@@ -1,0 +1,3 @@
+OK: riwaq-backend image matches 6ae22fffb797a5016db27a4088f012da6f38e244
+OK: riwaq-frontend image matches 6ae22fffb797a5016db27a4088f012da6f38e244
+OK: healthy backend runtime matches release image metadata

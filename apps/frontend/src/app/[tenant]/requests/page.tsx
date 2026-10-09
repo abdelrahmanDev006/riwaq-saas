@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
+import RefundRequests from "@/components/RefundRequests";
 import TenantHeader from "../../../components/TenantHeader";
 
 interface CourseInfo {
@@ -41,7 +42,7 @@ interface RequestItem {
   id: string;
   amount: number | string;
   currency?: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "REFUNDED";
   notes?: string | null;
   rejectionReason?: string | null;
   createdAt: string;
@@ -53,7 +54,7 @@ interface RequestItem {
   referenceNumber?: string | null;
 }
 
-type FilterStatus = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
+type FilterStatus = "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "REFUNDED";
 
 export default function StudentRequestsPage({
   params,
@@ -165,9 +166,9 @@ export default function StudentRequestsPage({
 
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden selection:bg-primary-500/30">
-      {/* Background Glow Mesh */}
+      {/* Background Glow */}
       <div
-        className="absolute inset-0 z-0 bg-mesh opacity-25 dark:opacity-10 pointer-events-none"
+        className="absolute inset-0 z-0 opacity-25 dark:opacity-10 pointer-events-none"
         style={{
           backgroundImage:
             "radial-gradient(at 0% 0%, rgba(var(--color-primary-500-rgb), 0.12) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(var(--color-secondary-500-rgb), 0.1) 0px, transparent 50%)",
@@ -193,6 +194,8 @@ export default function StudentRequestsPage({
             تابع حالة فواتيرك وإيصالات الدفع للكورسات المسجلة، واطلع على حالة المراجعة والتفعيل فوراً.
           </p>
         </header>
+
+        <RefundRequests mode="student" />
 
         {/* Statistics Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
@@ -423,6 +426,7 @@ export default function StudentRequestsPage({
                           </span>
                         )}
 
+                        {request.status === "REFUNDED" && <span className="font-bold text-primary-600">استرداد معتمد — تحويل المبلغ منفصل</span>}
                         {request.status === "REJECTED" && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/30 rounded-xl text-xs font-black shadow-sm">
                             <XCircle className="w-3.5 h-3.5 text-rose-500" />
@@ -509,7 +513,7 @@ export default function StudentRequestsPage({
                       {request.status === "PENDING" && (
                         <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 shrink-0" />
-                          <span>يقوم فريق الأكاديمية بمراجعة طلبك وتفعيل حسابك خلال دقائق.</span>
+                          <span>طلبك قيد المراجعة اليدوية لدى الأكاديمية. يُفعّل الوصول إلى المحتوى بعد الموافقة.</span>
                         </p>
                       )}
 
@@ -543,7 +547,7 @@ export default function StudentRequestsPage({
             <div className="space-y-0.5">
               <h4 className="text-sm font-black text-foreground">هل لديك استفسار حول طلبك؟</h4>
               <p className="text-xs text-muted font-bold">
-                فريق الدعم الفني جاهز لمساعدتك في أي وقت لحل أي مشكلة تتعلق بالدفع والتفعيل.
+                يمكنك إرسال تذكرة دعم في أي وقت للاستفسار عن الدفع والتفعيل، ويتابعها فريق الدعم عند مراجعتها.
               </p>
             </div>
           </div>

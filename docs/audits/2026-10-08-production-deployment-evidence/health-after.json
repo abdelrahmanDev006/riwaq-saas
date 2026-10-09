@@ -1,0 +1,1 @@
+{"status":"healthy","timestamp":"2026-10-08T14:34:17.468Z","release":{"commit":"b3b4a9288308c8e34694c3ff8d4782d958f39a34","build":"prod-20261008-b3b4a92"},"services":{"database":"up","redis":"up"}}

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "login teacher qa-active",
+    "status": "PASS",
+    "http": 200
+  },
+  {
+    "name": "presign real video",
+    "status": "PASS"
+  },
+  {
+    "name": "real storage endpoint is isolated MinIO",
+    "status": "PASS"
+  },
+  {
+    "name": "presigned video bytes uploaded",
+    "status": "PASS",
+    "http": 200,
+    "bytes": 1128375
+  },
+  {
+    "name": "uploaded object verified and attached",
+    "status": "FAIL",
+    "http": 404
+  }
+]

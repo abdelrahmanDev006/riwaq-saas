@@ -10,7 +10,7 @@ const ADMIN_PASSWORD = "EmailOtpAdmin123!";
 type Agent = ReturnType<typeof createAgent>;
 
 const loginAdmin = (agent: Agent, body: Record<string, unknown>) =>
-  agent.post("/api/v1/admin/login").send(body);
+  agent.post("/api/v1/admin/login").send({ pin: env.ADMIN_SECURITY_PIN || "123456", ...body });
 
 const getLatestLoginOtp = async (email: string): Promise<string> => {
   const job = await prisma.emailJob.findFirst({
@@ -51,9 +51,19 @@ describe("Email OTP second factor for the super admin", () => {
     env.REQUIRE_2FA_FOR_SUPER_ADMIN = false;
   });
 
-  it("keeps the classic password-only login working while the feature is disabled", async () => {
+  it("enforces PIN when email 2FA is disabled, without requiring email OTP", async () => {
     env.REQUIRE_2FA_FOR_SUPER_ADMIN = false;
 
+    // Without PIN -> returns requiresPin challenge
+    const challengeRes = await createAgent()
+      .post("/api/v1/admin/login")
+      .send({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+    assert.equal(challengeRes.status, 200);
+    assert.equal(challengeRes.body.requiresPin, true);
+    assert.equal(challengeRes.body.requires2FA, undefined);
+    assert.equal(challengeRes.body.token, undefined);
+
+    // With PIN -> succeeds without email OTP
     const res = await loginAdmin(createAgent(), { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
     assert.equal(res.status, 200);
     assert.equal(res.body.requires2FA, undefined);
@@ -102,10 +112,15 @@ describe("Email OTP second factor for the super admin", () => {
 
   it("locks the account after ten failed verification attempts", async () => {
     const agent = createAgent();
-    const challenge = await startChallenge(agent);
-
-    for (let i = 0; i < 10; i++) {
-      await verify(agent, challenge.challengeToken, "000000");
+    // A challenge expires after five failures. Start another password-verified
+    // challenge to exercise ten genuine factor failures across login attempts.
+    for (let challengeIndex = 0; challengeIndex < 2; challengeIndex++) {
+      const challenge = await startChallenge(agent);
+      const code = await getLatestLoginOtp(ADMIN_EMAIL);
+      const wrongCode = code === "000000" ? "999999" : "000000";
+      for (let i = 0; i < 5; i++) {
+        assert.equal((await verify(agent, challenge.challengeToken, wrongCode)).status, 401);
+      }
     }
 
     const locked = await loginAdmin(createAgent(), { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });

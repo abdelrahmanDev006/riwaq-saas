@@ -1,10 +1,11 @@
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
-import { getPlanLimits } from "../config/plans";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { isValidQuizImageUrl } from "../utils/storage";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
 
@@ -24,7 +25,7 @@ const QUESTION_TYPES = new Set(["MCQ", "TRUE_FALSE", "ESSAY"]);
 
 const assertQuizAllowed = async (tenantId: string): Promise<boolean> => {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-  return !!tenant && getPlanLimits(tenant.plan).allowQuizzes;
+  return !!tenant && (await getTenantEntitlements(tenantId)).limits.allowQuizzes;
 };
 
 export const getQuizForStudent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -37,17 +38,12 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       return;
     }
 
-    if (!(await assertQuizAllowed(tenantId))) {
-      res.status(403).json({ error: QUIZ_PLAN_GATE });
-      return;
-    }
-
     // Gate access exactly like submitQuiz: students may only open quizzes for
     // lessons of courses they are enrolled in (free-preview / free courses are
     // open). Staff can always preview.
     if (req.user?.role === "STUDENT") {
       const lessonAccess = await prisma.lesson.findFirst({
-        where: { id: lessonId, tenantId, deletedAt: null },
+        where: { id: lessonId, tenantId, deletedAt: null, module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } } },
         select: {
           isFreePreview: true,
           module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
@@ -60,7 +56,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       }
 
       const courseId = lessonAccess.module?.courseId;
-      const isCourseFree = Number(lessonAccess.module?.course?.price) === 0;
+      const isCourseFree = Number(lessonAccess.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
       let hasActiveEnrollment = false;
       if (!lessonAccess.isFreePreview && !isCourseFree && courseId) {
         const [enrollment, lessonEnrollment] = await Promise.all([
@@ -88,7 +84,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       (req.user?.role === "INSTRUCTOR" && (req.user?.permissions || []).includes("manage_quizzes"));
 
     const quiz = await prisma.quiz.findFirst({
-      where: { lessonId, tenantId, deletedAt: null },
+      where: { lessonId, tenantId, deletedAt: null, lesson: { tenantId, deletedAt: null, module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } } } },
       select: {
         id: true,
         title: true,
@@ -162,7 +158,7 @@ export const getQuizForAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     const quiz = await prisma.quiz.findFirst({
-      where: { lessonId, tenantId, deletedAt: null },
+      where: { lessonId, tenantId, deletedAt: null, lesson: { tenantId, deletedAt: null, module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } } } },
       include: {
         questions: {
           orderBy: { createdAt: "asc" },
@@ -282,6 +278,12 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
     }
 
     const quiz = await prisma.$transaction(async (tx) => {
+      const lesson = await tx.lesson.findFirst({
+        where: { id: lessonId, tenantId, deletedAt: null,
+          module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } } },
+        select: { id: true },
+      });
+      if (!lesson) throw new Error("QUIZ_LESSON_NOT_FOUND");
       let currentQuizId: string;
       const currentQuiz = await tx.quiz.findFirst({ 
         where: { lessonId, tenantId },
@@ -428,6 +430,10 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
 
     res.status(200).json({ message: "تم حفظ الاختبار بنجاح", quiz });
   } catch (error: any) {
+    if (error?.message === "QUIZ_LESSON_NOT_FOUND") {
+      res.status(404).json({ error: "Lesson not found." });
+      return;
+    }
     if (error?.message === "QUIZ_QUESTION_NOT_IN_QUIZ") {
       res.status(400).json({ error: "توجد أسئلة لا تنتمي لهذا الاختبار. الرجاء تحديث الصفحة والمحاولة مرة أخرى." });
       return;
@@ -505,13 +511,8 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    if (!(await assertQuizAllowed(tenantId))) {
-      res.status(403).json({ error: QUIZ_PLAN_GATE });
-      return;
-    }
-
     const quiz = await prisma.quiz.findFirst({
-      where: { lessonId, tenantId, deletedAt: null },
+      where: { lessonId, tenantId, deletedAt: null, lesson: { tenantId, deletedAt: null, module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } } } },
       include: {
         lesson: {
           select: { isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
@@ -530,7 +531,7 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
     // Students may only submit quizzes for lessons of courses they are
     // enrolled in (free-preview lessons and free courses are open to all students).
     if (req.user?.role === "STUDENT") {
-      const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0;
+      const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
       const courseId = quiz.lesson?.module?.courseId ?? "";
       let isEnrolled = Boolean(quiz.lesson?.isFreePreview || isCourseFree);
       if (!isEnrolled && courseId) {

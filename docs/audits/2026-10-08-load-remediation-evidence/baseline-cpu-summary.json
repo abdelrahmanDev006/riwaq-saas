@@ -1,0 +1,247 @@
+[
+  {
+    "function": "(idle)",
+    "url": "",
+    "line": 0,
+    "sample_ms": 251544.9,
+    "busy_pct": 99.23
+  },
+  {
+    "function": "createPublicKey",
+    "url": "node:internal/crypto/keys",
+    "line": 699,
+    "sample_ms": 53718.4,
+    "busy_pct": 21.19
+  },
+  {
+    "function": "",
+    "url": "file:///app/node_modules/@prisma/client/runtime/library.js",
+    "line": 111,
+    "sample_ms": 19534.8,
+    "busy_pct": 7.71
+  },
+  {
+    "function": "(garbage collector)",
+    "url": "",
+    "line": 0,
+    "sample_ms": 17900.1,
+    "busy_pct": 7.06
+  },
+  {
+    "function": "(program)",
+    "url": "",
+    "line": 0,
+    "sample_ms": 16355.0,
+    "busy_pct": 6.45
+  },
+  {
+    "function": "writeUtf8String",
+    "url": "",
+    "line": 0,
+    "sample_ms": 8102.3,
+    "busy_pct": 3.2
+  },
+  {
+    "function": "Hmac",
+    "url": "node:internal/crypto/hash",
+    "line": 161,
+    "sample_ms": 6801.2,
+    "busy_pct": 2.68
+  },
+  {
+    "function": "",
+    "url": "file:///app/node_modules/@prisma/client/runtime/library.js",
+    "line": 31,
+    "sample_ms": 4627.1,
+    "busy_pct": 1.83
+  },
+  {
+    "function": "safeJsonParse",
+    "url": "file:///app/node_modules/jws/lib/verify-stream.js",
+    "line": 14,
+    "sample_ms": 3444.5,
+    "busy_pct": 1.36
+  },
+  {
+    "function": "next",
+    "url": "file:///app/node_modules/router/index.js",
+    "line": 188,
+    "sample_ms": 3278.8,
+    "busy_pct": 1.29
+  },
+  {
+    "function": "writev",
+    "url": "",
+    "line": 0,
+    "sample_ms": 3263.1,
+    "busy_pct": 1.29
+  },
+  {
+    "function": "parseEngineResponse",
+    "url": "file:///app/node_modules/@prisma/client/runtime/library.js",
+    "line": 112,
+    "sample_ms": 2727.6,
+    "busy_pct": 1.08
+  },
+  {
+    "function": "",
+    "url": "file:///app/node_modules/express-rate-limit/dist/index.cjs",
+    "line": 907,
+    "sample_ms": 2567.8,
+    "busy_pct": 1.01
+  },
+  {
+    "function": "nextTick",
+    "url": "node:internal/process/task_queues",
+    "line": 111,
+    "sample_ms": 2335.6,
+    "busy_pct": 0.92
+  },
+  {
+    "function": "recordStartTime",
+    "url": "file:///app/apps/backend/node_modules/morgan/index.js",
+    "line": 574,
+    "sample_ms": 2126.9,
+    "busy_pct": 0.84
+  },
+  {
+    "function": "connectionListenerInternal",
+    "url": "node:_http_server",
+    "line": 695,
+    "sample_ms": 1925.1,
+    "busy_pct": 0.76
+  },
+  {
+    "function": "ConnResetException",
+    "url": "node:internal/errors",
+    "line": 832,
+    "sample_ms": 1770.5,
+    "busy_pct": 0.7
+  },
+  {
+    "function": "handleRequest",
+    "url": "file:///app/node_modules/router/lib/layer.js",
+    "line": 142,
+    "sample_ms": 1763.5,
+    "busy_pct": 0.7
+  },
+  {
+    "function": "randomFillSync",
+    "url": "node:internal/crypto/random",
+    "line": 118,
+    "sample_ms": 1751.2,
+    "busy_pct": 0.69
+  },
+  {
+    "function": "createSecretKey",
+    "url": "node:internal/crypto/keys",
+    "line": 692,
+    "sample_ms": 1728.2,
+    "busy_pct": 0.68
+  },
+  {
+    "function": "handle",
+    "url": "file:///app/node_modules/router/index.js",
+    "line": 149,
+    "sample_ms": 1690.4,
+    "busy_pct": 0.67
+  },
+  {
+    "function": "digest",
+    "url": "node:internal/crypto/hash",
+    "line": 180,
+    "sample_ms": 1653.3,
+    "busy_pct": 0.65
+  },
+  {
+    "function": "request",
+    "url": "file:///app/node_modules/@prisma/client/runtime/library.js",
+    "line": 112,
+    "sample_ms": 1595.2,
+    "busy_pct": 0.63
+  },
+  {
+    "function": "trimPrefix",
+    "url": "file:///app/node_modules/router/index.js",
+    "line": 304,
+    "sample_ms": 1466.2,
+    "busy_pct": 0.58
+  },
+  {
+    "function": "stringify",
+    "url": "file:///app/node_modules/express/lib/response.js",
+    "line": 1029,
+    "sample_ms": 1360.6,
+    "busy_pct": 0.54
+  },
+  {
+    "function": "setHeader",
+    "url": "node:_http_outgoing",
+    "line": 698,
+    "sample_ms": 1339.6,
+    "busy_pct": 0.53
+  },
+  {
+    "function": "NodeError",
+    "url": "node:internal/errors",
+    "line": 498,
+    "sample_ms": 1215.6,
+    "busy_pct": 0.48
+  },
+  {
+    "function": "parse",
+    "url": "file:///app/node_modules/content-type/index.js",
+    "line": 106,
+    "sample_ms": 1201.3,
+    "busy_pct": 0.47
+  },
+  {
+    "function": "",
+    "url": "file:///app/apps/backend/src/middlewares/auth.middleware.ts",
+    "line": 2,
+    "sample_ms": 1143.7,
+    "busy_pct": 0.45
+  },
+  {
+    "function": "serialize",
+    "url": "file:///app/node_modules/cookie/index.js",
+    "line": 185,
+    "sample_ms": 1106.5,
+    "busy_pct": 0.44
+  },
+  {
+    "function": "runMicrotasks",
+    "url": "",
+    "line": 0,
+    "sample_ms": 1093.7,
+    "busy_pct": 0.43
+  },
+  {
+    "function": "emit",
+    "url": "node:events",
+    "line": 466,
+    "sample_ms": 1084.7,
+    "busy_pct": 0.43
+  },
+  {
+    "function": "compression",
+    "url": "file:///app/apps/backend/node_modules/compression/index.js",
+    "line": 81,
+    "sample_ms": 1082.4,
+    "busy_pct": 0.43
+  },
+  {
+    "function": "get",
+    "url": "node:internal/bootstrap/node",
+    "line": 475,
+    "sample_ms": 1045.4,
+    "busy_pct": 0.41
+  },
+  {
+    "function": "",
+    "url": "file:///app/apps/backend/src/middlewares/tenant.middleware.ts",
+    "line": 2,
+    "sample_ms": 1031.0,
+    "busy_pct": 0.41
+  }
+]

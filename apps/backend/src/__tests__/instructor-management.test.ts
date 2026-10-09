@@ -1,7 +1,7 @@
 import "./env";
 import { test, describe, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { prisma, resetDatabase, seedTestData, createAgent, login } from "./setup";
+import { activateTenantPlan, prisma, resetDatabase, seedTestData, createAgent, login } from "./setup";
 
 const TEST_PASSWORD = "SecurePassword123!";
 
@@ -23,6 +23,7 @@ describe("Instructor Management & Plan Gating", () => {
       data: { plan: "FREE" },
     });
 
+    await activateTenantPlan(data.tenantA.id);
     const agent = createAgent();
     await login(agent, data.tenantAdminA.email, TEST_PASSWORD, data.tenantA.subdomain);
 
@@ -51,6 +52,7 @@ describe("Instructor Management & Plan Gating", () => {
       data: { plan: "BASIC" },
     });
 
+    await activateTenantPlan(data.tenantA.id);
     const agent = createAgent();
     await login(agent, data.tenantAdminA.email, TEST_PASSWORD, data.tenantA.subdomain);
 
