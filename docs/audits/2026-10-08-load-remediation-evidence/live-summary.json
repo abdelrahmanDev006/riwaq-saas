@@ -1,0 +1,21 @@
+{
+  "source": "67f0ce0d219333127f8bb4790e02a438076e929e",
+  "deployed": true,
+  "preflight": {
+    "pass": 32,
+    "warn": 0,
+    "fail": 0
+  },
+  "browser": {
+    "homepageRendered": true,
+    "loginFormRendered": true,
+    "consoleErrors": 0
+  },
+  "consistentBackup": true,
+  "offServerEncryptedBackupBytes": 101970111,
+  "ownedTestInfrastructureCleaned": true,
+  "wholeIsolatedPressureOutcome": "failed",
+  "steady50ExperimentOutcome": "incomplete",
+  "completedSteady50PhaseOutcome": "passed",
+  "remaining": "High-load capacity not proven for production; 100/200/400 isolated failures retained."
+}

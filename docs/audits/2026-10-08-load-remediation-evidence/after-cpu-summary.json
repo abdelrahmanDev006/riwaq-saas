@@ -1,0 +1,119 @@
+{
+  "scope": "Complete after profile including startup and idle intervals; busy excludes idle; sampled wall time under CPU throttling, not CPU utilization.",
+  "busySampleMs": 251948.597,
+  "createPublicKeySampleMs": 0.0,
+  "topBusy": [
+    {
+      "function": "(garbage collector)",
+      "url": "",
+      "line": 0,
+      "sampleMs": 24223.092,
+      "busyPct": 9.61
+    },
+    {
+      "function": "",
+      "url": "file:///app/node_modules/@prisma/client/runtime/library.js",
+      "line": 111,
+      "sampleMs": 20096.599,
+      "busyPct": 7.98
+    },
+    {
+      "function": "(program)",
+      "url": "",
+      "line": 0,
+      "sampleMs": 18271.302,
+      "busyPct": 7.25
+    },
+    {
+      "function": "writeUtf8String",
+      "url": "",
+      "line": 0,
+      "sampleMs": 9459.495,
+      "busyPct": 3.75
+    },
+    {
+      "function": "parseEngineResponse",
+      "url": "file:///app/node_modules/@prisma/client/runtime/library.js",
+      "line": 112,
+      "sampleMs": 5878.853,
+      "busyPct": 2.33
+    },
+    {
+      "function": "writev",
+      "url": "",
+      "line": 0,
+      "sampleMs": 5673.96,
+      "busyPct": 2.25
+    },
+    {
+      "function": "",
+      "url": "file:///app/node_modules/@prisma/client/runtime/library.js",
+      "line": 31,
+      "sampleMs": 5579.682,
+      "busyPct": 2.21
+    },
+    {
+      "function": "Hmac",
+      "url": "node:internal/crypto/hash",
+      "line": 161,
+      "sampleMs": 5046.501,
+      "busyPct": 2.0
+    },
+    {
+      "function": "readFileUtf8",
+      "url": "",
+      "line": 0,
+      "sampleMs": 3618.96,
+      "busyPct": 1.44
+    },
+    {
+      "function": "next",
+      "url": "file:///app/node_modules/router/index.js",
+      "line": 188,
+      "sampleMs": 3130.162,
+      "busyPct": 1.24
+    },
+    {
+      "function": "",
+      "url": "file:///app/node_modules/express-rate-limit/dist/index.cjs",
+      "line": 907,
+      "sampleMs": 2511.853,
+      "busyPct": 1.0
+    },
+    {
+      "function": "ConnResetException",
+      "url": "node:internal/errors",
+      "line": 832,
+      "sampleMs": 2296.502,
+      "busyPct": 0.91
+    },
+    {
+      "function": "stringify",
+      "url": "file:///app/node_modules/express/lib/response.js",
+      "line": 1029,
+      "sampleMs": 2266.655,
+      "busyPct": 0.9
+    },
+    {
+      "function": "recordStartTime",
+      "url": "file:///app/apps/backend/node_modules/morgan/index.js",
+      "line": 574,
+      "sampleMs": 2236.181,
+      "busyPct": 0.89
+    },
+    {
+      "function": "handle",
+      "url": "file:///app/node_modules/router/index.js",
+      "line": 149,
+      "sampleMs": 2179.083,
+      "busyPct": 0.86
+    },
+    {
+      "function": "nextTick",
+      "url": "node:internal/process/task_queues",
+      "line": 111,
+      "sampleMs": 2062.443,
+      "busyPct": 0.82
+    }
+  ]
+}
