@@ -90,6 +90,8 @@ export default function AdminSecurityPanel() {
             prefetch={false}
             onClick={(event) => {
               event.preventDefault();
+              // A fresh document resets the cached admin layout after all sessions are revoked.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
               window.location.href = "/admin";
             }}
             className="underline"
