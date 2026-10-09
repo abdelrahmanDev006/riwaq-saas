@@ -1,235 +1,260 @@
-# 🚀 منصة رِواق التعليمية (Riwaq SaaS)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/frontend/public/brand/riwaq-wordmark-inverse.svg">
+    <img src="apps/frontend/public/brand/riwaq-wordmark.svg" alt="رِواق" width="200">
+  </picture>
 
-**منصة رِواق** هي منصة سحابية برمجية متكاملة للتعليم الإلكتروني (B2B Multi-Tenant E-Learning SaaS). تتيح للمدرسين المستقلين والأكاديميات والمؤسسات التعليمية إطلاق أكاديمياتهم الخاصة فوراً وتحت نطاقات فرعية مخصصة (مثل: `teacher.riwaq.com`) مع توفير أعلى مستويات الأمان وحماية الفيديوهات من السرقة، وإدارة الطلاب والاختبارات وبوابات الدفع المباشرة.
+  <h1>رِواق · Riwaq</h1>
+  <p><strong>أكاديميتك باسمك، ومحتواك وطلابك في مكان واحد.</strong></p>
+  <p>منصة تعليمية متعددة الأكاديميات، بواجهة عربية وإدارة مستقلة لكل مدرس.</p>
 
----
+  <p>
+    <a href="https://riwaq-academy.org">المنصة</a> ·
+    <a href="#المميزات">المميزات</a> ·
+    <a href="#التشغيل-المحلي">التشغيل المحلي</a> ·
+    <a href="#الاختبارات-والتحقق">الاختبارات</a> ·
+    <a href="#النشر-والتشغيل">النشر</a>
+  </p>
 
-## 💻 التكنولوجيات المستخدمة (Tech Stack)
-
-تم بناء المشروع كـ Monorepo منظّم وعالي الأداء باستخدام أفضل التقنيات الحديثة:
-
-### ⚙️ الباك إند (Backend Infrastructure)
-- **البيئة والإطار:** Node.js 20+، Express.js (v5)
-- **اللغة:** TypeScript بالكامل
-- **قاعدة البيانات:** PostgreSQL 15+ مع Prisma ORM (Migrations)
-- **المعمارية:** عزل الأكاديميات متعدد المستأجرين (Strict Multi-Tenancy Isolation)
-- **التخزين السحابي:** AWS S3 / Cloudflare R2 / MinIO (في التطوير) مع توليد روابط بث مشفرة ومؤقتة (Presigned URLs)
-- **الأمان والتحقق:** JWT (Access & Refresh Tokens Cookie-based)، Helmet، CORS، Rate Limiting (Redis-backed)، Audit Logging
-- **المراقبة:** Structured JSON Logging، Sentry للـ Error Tracking، Request ID Tracing
-
-### 🎨 الفرونت إند (Frontend Application)
-- **الإطار:** Next.js 16 (App Router / Turbopack)
-- **التصميم والتنسيق:** Tailwind CSS v4 مع دعم كامل للغة العربية (Native RTL)
-- **لغة التصميم:** Web 3.0 Glassmorphism, Dark Mode عالي الفخامة, خط القاهرة (Cairo Font)
-- **جلب البيانات:** Axios مع معالجة التجديد التلقائي للرموز (Token Refresh Interceptor)
-
----
-
-## ✨ المميزات الرئيسية للمنصة
-
-### 🔒 1. نظام حماية الفيديوهات الفائق ضد التسريب (Anti-Piracy Video Player)
-- **العلامة المائية الديناميكية المتحركة:** شريط زجاجي شفاف يضم **اسم الطالب الثلاثي، رقم هاتفه المحمول، وإيميله الشخصي** يتحرك بسلاسة فوق الفيديو لردع وتحديد أي محاولة لتسريب أو تصوير الشاشة بكاميرا خارجية.
-- **تكامل ملء الشاشة الكامل (Container Fullscreen):** الحفاظ على ظهور العلامة المائية فوق الفيديو حتى عند تكبير الشاشة بالكامل.
-- **حجب تصوير الشاشة:** إيقاف وحجب الفيديو بصفحة أمنية سوداء فور استشعار محاولات لقطات الشاشة (`PrintScreen` أو `Snipping Tool`) أو عند مغادرة النافذة.
-
-### 📝 2. لوحة نتائج وتصحيح اختبارات الطلاب (`/dashboard/quizzes`)
-- متابعة كاملة لمجموع درجات الطلاب ونسب الاجتياز الإجمالية لكل كورس.
-- شاشة تفاعلية لمراجعة وتصحيح الإجابات المقالية وتعديل نقاط الطالب وحفظ النتيجة فوراً.
-
-### 🏷️ 3. نظام كوبونات الخصم والتجميد المؤقت (`/dashboard/coupons`)
-- إمكانية إنشاء كروت وكوبونات خصم بنسبة مئوية أو قيمة ثابتة.
-- ميزة **إيقاف/تفعيل الكوبون مؤقتاً (Pause / Activate)** بدون حاجتك لحذفه نهائياً.
-
-### ⚙️ 4. قسم إعدادات المعلم المباشرة (`/dashboard/settings`)
-- يتيح للمعلم تعديل اسم أكاديميته، اسمه الشخصي، رقم الهاتف، كلمة المرور، ووسائل استقبال التحويلات المالية المباشرة (Vodafone Cash & InstaPay).
-
-### 💎 5. نظام الباقات و 7-Days Free Trial (`/pricing` & `/dashboard/subscription`)
-- دعم 4 باقات رئيسية (**المجانية التجريبية 🎁 | الأساسية ⚡ | الاحترافية PRO 💎 | الشاملة للمؤسسات 👑**).
-- تفعيل اشتراك تجريبي تلقائي لمدة 7 أيام عند التسجيل مع نظام تنبيه متقدم بانتهاء الفترة التجريبية وضرورة الترقية.
-
-### 🛡️ 6. مركز قيادة المشرف العام (`/admin`)
-- لوحة تحكم مركزية لمالك المنصة (Super Admin) لمتابعة الأكاديميات المسجلة، إحصائيات الاشتراكات، وتجميد/تفعيل أي أكاديمية بضغطة زر.
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22">
+    <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&amp;logoColor=white" alt="Next.js 16">
+    <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript 5">
+    <img src="https://img.shields.io/badge/PostgreSQL-15%2B-4169E1?logo=postgresql&amp;logoColor=white" alt="PostgreSQL 15+">
+    <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&amp;logoColor=white" alt="Tailwind CSS 4">
+  </p>
+</div>
 
 ---
 
-## 🛠️ دليل التشغيل المحلي (Local Development)
+## نظرة عامة
 
-### المتطلبات الأساسية
-- Node.js >= 20
-- PostgreSQL 15+
-- Redis Server (مطلوب للـ Rate Limiting في الإنتاج؛ اختياري في التطوير/الاختبارات)
+تتيح **رِواق** للمدرسين والأكاديميات نشر دوراتهم عبر نطاق فرعي مستقل، وإدارة الطلاب والمحتوى والاختبارات والإيصالات من لوحة واحدة. لكل أكاديمية بيانات وصلاحيات منفصلة، بينما يدير المشرف العام اشتراكات الأكاديميات ومتابعة المنصة.
 
-### 1. تثبيت المشروع
+واجهة عربية من اليمين إلى اليسار، ووضع داكن، وتجربة استخدام متجاوبة للطالب والمدرس وفريق الأكاديمية.
+
+## المميزات
+
+| المجال | ما توفره المنصة |
+|---|---|
+| الأكاديميات | نطاق فرعي، هوية وإعدادات مستقلة، وعزل البيانات والصلاحيات |
+| المحتوى | دورات ووحدات ودروس، مرفقات، رفع فيديو مباشر ومتعدد الأجزاء، وإعدادات SEO |
+| تجربة الطالب | مشاهدة الدروس، حفظ التقدم، مناقشات، إعجابات وتقييمات |
+| الاختبارات | أسئلة اختيار ومقالية، تصحيح آلي للاختيار، مراجعة يدوية للمقالي، ونتائج محفوظة |
+| إدارة الفريق | مدرسون ومساعدون بصلاحيات محددة، وإدارة حسابات الطلاب |
+| الدفع | بيانات تحويل تحددها الأكاديمية، رفع إيصال، ومراجعة واعتماد أو رفض |
+| الاسترداد | طلب ومراجعة الاسترداد، مع معالجة صلاحية الوصول للمحتوى |
+| التسويق | كوبونات نسبة أو مبلغ ثابت، وحدود استخدام وإيقاف وإعادة تفعيل |
+| المتابعة | تقارير، إشعارات داخلية، وتذاكر دعم |
+| إدارة المنصة | لوحة المشرف العام، اشتراكات الأكاديميات، وإيقافها وإعادة تفعيلها |
+
+### التجربة والاشتراك
+
+- تجربة لمدة **7 أيام** بمزايا باقة **ULTRA**، ضمن حدود الاستخدام المطبقة.
+- تتوقف تسجيلات الطلاب والمشتريات الجديدة عند انتهاء الاشتراك.
+- تتجمد تعديلات فريق الأكاديمية بعد انتهاء مهلة السماح، ومدتها **3 أيام**.
+- يظل الطالب المسجل قادرًا على الوصول إلى المحتوى الذي يملك صلاحية له. انتهاء اشتراك المدرس يختلف عن إيقاف الأكاديمية إداريًا، الذي يمنع الوصول إليها.
+
+### الفيديو والدفع
+
+الوصول إلى الفيديو يخضع للتحقق من صلاحية الطالب، مع روابط مؤقتة وعلامة مائية ببياناته. هذه وسائل للتحكم في الوصول وردع التسريب؛ **لا تضمن منع تسجيل الشاشة**.
+
+في مسار الإيصالات اليدوية، يحوّل الطالب الأموال إلى بيانات الأكاديمية ثم يرفع الإيصال للمراجعة. اعتماد الإيصال أو طلب الاسترداد داخل المنصة **لا ينفّذ تحويلًا بنكيًا تلقائيًا**. التكاملات الخارجية تعتمد على إعدادها والتحقق منها بصورة مستقلة.
+
+## التقنيات والبنية
+
+| الطبقة | التقنيات |
+|---|---|
+| الواجهة | Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Axios |
+| واجهة API | Express 5 · Node.js · TypeScript |
+| قاعدة البيانات | PostgreSQL 15+ · Prisma 6 |
+| التخزين | MinIO أو تخزين متوافق مع S3 · روابط رفع وقراءة مؤقتة |
+| الجلسات والحماية | JWT · كوكيز HttpOnly · CSRF · Helmet · CORS · حدود طلبات عبر Redis |
+| التشغيل | Docker Compose · Nginx · HTTPS · سجل طلبات · Sentry اختياري |
+
+```mermaid
+flowchart LR
+    Browser["المتصفح"] --> Gateway["Nginx / HTTPS"]
+    Gateway --> Web["Next.js"]
+    Gateway --> API["Express API"]
+    Web -->|SSR| API
+    API --> DB[(PostgreSQL)]
+    API --> Cache[(Redis)]
+    API --> Storage["MinIO / S3"]
+```
+
+### هيكل المستودع
+
+```text
+apps/
+  backend/       واجهة API والمنطق واختبارات الباك إند
+  frontend/      صفحات Next.js والمكونات واختبارات الواجهة
+packages/
+  database/      مخطط Prisma والترحيلات والعميل المشترك
+scripts/         التحقق والنشر والاستعادة واختبارات التشغيل
+.github/
+  workflows/     التكامل المستمر
+docs/            أدلة التشغيل والسياسات وتقارير الفحص
+```
+
+## التشغيل المحلي
+
+### المتطلبات
+
+- **Node.js 22**، وهو الإصدار المستخدم في Docker وCI.
+- **PostgreSQL 15+** وقاعدة تطوير باسم `riwaq` أو اسم تختاره في `DATABASE_URL`.
+- **Redis** على المنفذ الافتراضي6379؛ مطلوب لاختبار HTTPS ووضع الإنتاج.
+- **MinIO أو S3** عند اختبار التخزين الحقيقي؛ يوجد مسار تخزين محلي للتطوير.
+
+### 1. تثبيت الاعتماديات
+
 ```bash
 git clone https://github.com/abdelrahmanDev006/riwaq-saas.git
 cd riwaq-saas
-npm install
+npm ci
+cp .env.example .env
 ```
 
-### 2. إعداد متغيرات البيئة (Environment Variables)
-أنشئ ملف `.env` في جذر المشروع:
-```env
-PORT=4000
-NODE_ENV=development
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/riwaq?schema=public"
-JWT_SECRET="your_super_secret_jwt_key"
-CORS_ORIGIN=http://localhost:3000
-NEXT_PUBLIC_API_URL=http://localhost:4000/api
-NEXT_PUBLIC_ROOT_DOMAIN=localhost:3000
+عدّل `.env` قبل التشغيل. استبدل القيم النموذجية، واضبط اتصال قاعدة التطوير، واجعل `ROOT_DOMAIN=localhost:3000` و`COOKIE_SECURE=false` للتطوير المحلي. لتوليد مفاتيح عشوائية:
 
-# AWS S3 / MinIO (تطوير)
-AWS_ACCESS_KEY_ID="minioadmin"
-AWS_SECRET_ACCESS_KEY="minioadmin"
-AWS_ENDPOINT="http://localhost:9000"
-AWS_REGION="us-east-1"
-AWS_S3_BUCKET="riwaq-storage-bucket"
-
-# Super Admin Bootstrap
-ALLOW_SUPER_ADMIN_BOOTSTRAP=true
-SUPER_ADMIN_EMAIL=admin@riwaq.com
-SUPER_ADMIN_PASSWORD=AdminPass123!
-
-# Sentry (اختياري)
-SENTRY_DSN=""
-
-# Redis (إنتاج)
-REDIS_URL="redis://localhost:6379"
-```
-
-### 3. إعداد وتحديث قاعدة البيانات
 ```bash
-# توليد Prisma Client
-npm run generate -w packages/database
-
-# تطبيق الـ migrations (طريقة الإنتاج الموصى بها)
-npm run migrate:deploy -w @riwaq/database
-
-# أو في التطوير: إنشاء migration جديدة من تغييرات الـ schema
-npm run migrate:dev -w @riwaq/database
+openssl rand -hex 48  # JWT_SECRET
+openssl rand -hex 32  # SSR_PROXY_SECRET، عند تفعيل هوية زوار SSR
 ```
 
-### 4. تشغيل خوادم التطوير
+لا تستخدم المفتاح نفسه للمتغيرين. يبقى `ALLOW_SUPER_ADMIN_BOOTSTRAP=false` افتراضيًا؛ فتحه لإنشاء أول مشرف إجراء إعداد مستقل، ثم يُغلق بعد الإنشاء.
+
+### 2. إعداد بيئة الواجهة
+
+أنشئ `apps/frontend/.env.local`:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
+NEXT_PUBLIC_ROOT_DOMAIN=localhost:3000
+INTERNAL_API_URL=http://localhost:4000/api/v1
+```
+
+إذا فعّلت `SSR_PROXY_SECRET`، أضف **القيمة نفسها** إلى ملفي بيئة الخلفية والواجهة؛ المفتاح خاص بالخادم ولا يأخذ بادئة `NEXT_PUBLIC_`.
+
+### 3. إعداد قاعدة البيانات
+
+من جذر المستودع، ولّد العميل ثم طبّق الترحيلات. أمر Prisma المباشر أدناه يعمل من الجذر لقراءة `.env` الموجود فيه:
+
+```bash
+npm run generate:database
+npx prisma migrate deploy --schema packages/database/prisma/schema.prisma
+```
+
+عند تعديل المخطط في التطوير، استخدم `migrate dev` لإنشاء ترحيل جديد. داخل أوامر workspace، مرّر `DATABASE_URL` في البيئة عند الحاجة. للإنتاج استخدم `migrate deploy`؛ لا تستبدله بـ `db push`.
+
+### 4. بدء خوادم التطوير
+
 ```bash
 npm run dev
 ```
 
-- **الصفحة الرئيسية للمنصة:** http://localhost:3000
-- **لوحة المشرف العام:** http://localhost:3000/admin
-- **لوحة تحكم الأكاديمية:** http://<subdomain>.localhost:3000/dashboard
-- **حالة الباك إند:** http://localhost:4000/health
+| الخدمة | العنوان |
+|---|---|
+| المنصة | http://localhost:3000 |
+| المشرف العام | http://localhost:3000/admin |
+| API | http://localhost:4000/api/v1 |
+| فحص الصحة | http://localhost:4000/health |
+| لوحة الأكاديمية | `http://<subdomain>.localhost:3000/dashboard` |
 
-### 5. تشغيل الاختبارات
+وجود النطاق الفرعي وحده لا ينشئ أكاديمية؛ يجب أن تكون مسجلة في قاعدة البيانات.
+
+## الاختبارات والتحقق
+
+نفّذ الأوامر من جذر المستودع:
+
+| الأمر | الغرض |
+|---|---|
+| `npm run test:backend` | اختبارات الباك إند مع PostgreSQL منفصل |
+| `npm run test:ui -w frontend` | اختبارات المكونات وعميل API |
+| `npm run test:e2e` | رحلة API عبر HTTPS بوضعproduction، مع CSRF وSecure cookies وRedis |
+| `npm run typecheck:backend` | فحص أنواع الباك إند |
+| `npm run lint` | فحص الواجهة بـESLint |
+| `npm run build:frontend` | بناء واجهة الإنتاج |
+| `npm run build:backend` | بناء الباك إند |
+| `bash scripts/preflight.sh` | فحص إعدادات وخدمات بيئة النشر |
+
+**قواعد الاختبار منفصلة عن التطوير والإنتاج.** اختبارات الباك إند تستخدم `TEST_DATABASE_URL` أو `riwaq_test` وتعيد تهيئة بياناتها. رحلة HTTPS تستخدم `E2E_DATABASE_URL` أو `riwaq_e2e` وتتطلب PostgreSQL وRedis. جهّز القواعد والترحيلات قبل الرحلة، ولا توجّهها إلى بيانات حقيقية.
+
+تتضمن [سيرورة CI](.github/workflows/ci.yml) فحص الأنواع وESLint، واختبارات الواجهة والباك إند ورحلة HTTPS، والبناء، وفحوص تشغيل وتبعيات.
+
+### نتائج موثقة — 9 أكتوبر 2026
+
+| مجموعة التحقق | النتيجة | نطاق الدليل |
+|---|---:|---|
+| الباك إند |420/420|API ووحدات مع قاعدة اختبار |
+| الواجهة |143/143|مكونات وعميل HTTP؛ أُعيدت قبل رفع الفرع |
+| رحلة HTTPS |34/34|رحلة API، وليست جميع صفحات المتصفح |
+| تخزين حقيقي |23/23|MinIO ورفع وقراءة وRange على بيانات صناعية |
+| ما بعد النشر |32 ناجحًا|إعدادات وإصدار وصور تشغيل وخدمات |
+
+هذه نتائج جولات محددة، وليست حالة CI مباشرة أو ضمانًا لتغطية جميع السيناريوهات.
+
+**الضغط العالي:** اكتمل الاختبار على نسخة معزولة بحد1.5نواة، لكنه فشل عند200 و400 مستخدم افتراضي وفي الثبات عند50 بعد الزحام. نجاح100 لمدة30ثانية لا يثبت سعة إنتاج مستدامة، والمستخدم الافتراضي لا يعني طالبًا يشاهد فيديو. التفاصيل والقيود في [تقرير الضغط](docs/audits/2026-10-09-pressure-verification.md).
+
+## النشر والتشغيل
+
+التكوين الموجود في المستودع يشغّل الواجهة والخلفية وقاعدة البيانات وRedis وMinIO عبر **Docker Compose على VPS**، معNginx وHTTPS ونطاق فرعي لكل أكاديمية.
+
+1. حدّد إصدارGit نظيفًا، وجهّز إعدادات البيئة وDNS وشهادةTLS التي تشمل نطاقات الأكاديميات.
+2. احتفظ بصور وإعدادات الإصدار السابق، وخذ نسخة احتياطية لقاعدة البيانات والتخزين وتحقق منها.
+3. حمّل إعدادات بيئة الإنتاج ثم نفّذpreflight؛ تشغيله دون متغيرات البيئة المطلوبة لا يثبت صلاحية النشر.
+4. ابنِ صور التشغيل مع بيانات الإصدار، وطبّق الترحيلات، وحدّث خدمات التطبيق.
+5. تحقق منhealth وتطابق المصدر والصور والإصدار، ثم أعد فحص ما بعد النشر.
+
+| المتغير | متطلب الإنتاج |
+|---|---|
+| `JWT_SECRET` | مفتاح قوي لا يقل عن32حرفًا |
+| `SSR_PROXY_SECRET` | مفتاح مستقل لا يقل عن32بايت، ومطابق في الواجهة والخلفية لتوقيع هوية الزائر |
+| `COOKIE_SECURE` | `true` معHTTPS |
+| `REDIS_URL` | اتصال Redis لحدود الطلبات المشتركة |
+| `CORS_ORIGIN` / `ROOT_DOMAIN` | النطاقات المصرّح بها ونطاق المنصة |
+| `ALLOW_SUPER_ADMIN_BOOTSTRAP` | `false` بعد إنشاء المشرف |
+| إعدادات البريد | مزوّد مهيّأ ومختبر عند استخدام التحقق البريدي |
+
+[deploy.sh](deploy.sh) سكربت إعداد ونشر شامل: يثبّت حزمًا ويكتب إعدادات البيئة وNginx. راجعه قبل استخدامه على سيرفر قائم؛ تحديث صور التطبيق لا يستلزم إعادة إعداد السيرفر كله.
+
+### النسخ الاحتياطي والاستعادة
+
 ```bash
-npm run test:backend      # 133 اختبار (Node test runner + supertest)
-npm run typecheck:backend # فحص الأنواع
-npm run lint             # فحص الـ frontend
+bash backup.sh
+bash scripts/restore.sh /opt/riwaq/backups/riwaq_YYYYMMDD_HHMMSS.dump
 ```
 
----
+النسخة تضم قاعدة PostgreSQL وملفات MinIO. يستخدم `backup.sh` تجميد كتابات التطبيق افتراضيًا للحصول على snapshot متوافق، ثم يستأنف الخدمة. الاستعادة إجراء تشغيل يعيد البيانات؛ راجع الخطة واحتفظ بنسخة قبل تنفيذها. إعداد النسخ المشفر خارج السيرفر موضح في [دليل النسخ الخارجي](docs/OFFSITE_BACKUP.md).
 
-## 📡 مرجع الـ API (API Reference)
+## مرجع API
 
-كل المسارات تحت `/api/v1/` ما عدا `/health`. يتطلب أغلبها هيدر `x-tenant-subdomain` + توكن JWT (Cookie).
+المسارات تحت **`/api/v1`**، باستثناء **`/health`**. تعتمد الجلسات على كوكيزHttpOnly، وتتطلب التعديلات حمايةCSRF، مع سياق الأكاديمية وفحص صلاحيات المستخدم.
 
-### المصادقة (`/api/v1/auth`)
-| الطريقة | المسار | الوصف | الدور |
-|---------|--------|-------|------|
-| POST | `/register` | تسجيل طالب/معلم جديد | عام |
-| POST | `/login` | تسجيل الدخول | عام |
-| POST | `/logout` | تسجيل الخروج وإبطال التوكن | مستوثق |
-| POST | `/refresh` | تجديد Access Token | مستوثق |
-| GET | `/me` | بيانات المستخدم الحالي | مستوثق |
+| المجموعة | الاستخدام | المصدر |
+|---|---|---|
+| `/auth` | الدخول والتسجيل والجلسات و2FA | [auth.routes.ts](apps/backend/src/routes/auth.routes.ts) |
+| `/admin` | المشرف العام والأكاديميات | [admin.routes.ts](apps/backend/src/routes/admin.routes.ts) |
+| `/courses` | الدورات والوحدات والدروس | [course.routes.ts](apps/backend/src/routes/course.routes.ts) |
+| `/lessons` | المشاهدة والاختبارات والتفاعل | [lesson.routes.ts](apps/backend/src/routes/lesson.routes.ts) |
+| `/payments` | الإيصالات ومراجعة الدفع والاسترداد | [payment.routes.ts](apps/backend/src/routes/payment.routes.ts) |
+| `/subscription` | اشتراك الأكاديمية وتجديده | [subscription.routes.ts](apps/backend/src/routes/subscription.routes.ts) |
+| `/students` | إدارة الطلاب | [student.routes.ts](apps/backend/src/routes/student.routes.ts) |
+| `/uploads` | روابط رفع الملفات والتحقق منها | [upload.routes.ts](apps/backend/src/routes/upload.routes.ts) |
+| `/public` | بيانات الأكاديمية والمحتوى العام | [public.routes.ts](apps/backend/src/routes/public.routes.ts) |
 
-### المشرف العام (`/api/v1/admin`)
-| الطريقة | المسار | الوصف |
-|---------|--------|-------|
-| POST | `/login` | دخول Super Admin |
-| GET | `/metrics` | إحصائيات المنصة |
-| GET | `/tenants` | كل الأكاديميات |
-| POST | `/tenants` | إنشاء أكاديمية |
-| POST | `/tenants/:id/toggle-status` | تفعيل/إيقاف أكاديمية |
-| POST | `/tenants/:id/plan` | تغيير باقة الأكاديمية |
-| POST | `/tenants/:id/impersonate` | دخول كمعلم |
-| DELETE | `/tenants/:id` | حذف أكاديمية |
-| GET/PUT | `/settings` | إعدادات المنصة |
+ملفات المسارات هي مرجع التفاصيل المحدث، بدل قائمة مختصرة قد تتقادم مع تغيّر واجهات API.
 
-### الكورسات (`/api/v1/courses`)
-| الطريقة | المسار | الدور |
-|---------|--------|------|
-| GET | `/` | استعراض الكورسات |
-| POST | `/` | TENANT_ADMIN / INSTRUCTOR |
-| GET/PUT/DELETE | `/:courseId` | إدارة كورس |
-| POST | `/:courseId/modules` | إنشاء موديول |
-| PUT | `/modules/:moduleId` | تعديل موديول |
-| POST | `/modules/:moduleId/lessons` | إنشاء درس |
-| PUT | `/modules/lessons/:lessonId` | تعديل درس |
-| GET | `/:courseId/enrollment-status` | حالة التسجيل |
+## أدلة المشروع
 
-### الدروس والاختبارات (`/api/v1/lessons`)
-| الطريقة | المسار | الوصف |
-|---------|--------|-------|
-| GET | `/:lessonId/stream-url` | رابط بث مؤقت |
-| GET | `/:lessonId/quiz` | اختبار الطالب |
-| POST | `/:lessonId/quiz` | حفظ/تعديل اختبار (معلم) |
-| POST | `/:lessonId/quiz/submit` | تسليم الإجابات |
-| GET | `/quizzes/submissions` | تسليمات الاختبارات (معلم) |
-| PATCH | `/quizzes/submissions/:id/grade` | تصحيح يدوي |
-| POST/DELETE | `/:lessonId/comments` | التعليقات |
-| POST | `/:lessonId/like` | إعجاب |
-
-### الدفعات (`/api/v1/payments`)
-| الطريقة | المسار | الدور |
-|---------|--------|------|
-| GET/PUT | `/settings` | إعدادات الدفع (TENANT_ADMIN) |
-| GET | `/pending` | الإيصالات المعلقة (معلم) |
-| POST | `/receipts` | إرسال إيصال (STUDENT) |
-| POST | `/:id/approve` | اعتماد إيصال (معلم) |
-| POST | `/:id/reject` | رفض إيصال (معلم) |
-| POST | `/:id/refund` | طلب استرجاع (STUDENT) |
-| POST | `/refunds/:id/approve` | اعتماد استرجاع (معلم) |
-
-### الطلاب (`/api/v1/students`)
-| الطريقة | المسار | الدور |
-|---------|--------|------|
-| GET | `/` | استعراض الطلاب (معلم) |
-| POST | `/:studentId/toggle-status` | إيقاف/تفعيل طالب |
-| PUT/DELETE | `/:studentId` | تعديل/حذف طالب |
-
-### الكوبونات (`/api/v1/coupons`)
-| الطريقة | المسار |
-|---------|--------|
-| POST | `/validate` |
-| GET | `/` |
-| POST | `/` |
-| PATCH | `/:couponId/toggle` |
-| DELETE | `/:couponId` |
-
-### الاشتراكات (`/api/v1/subscription`)
-| الطريقة | المسار |
-|---------|--------|
-| GET | `/` |
-| GET | `/platform-settings` |
-| POST | `/payment` |
-| GET | `/payments` |
-
-### أخرى
-| المسار | الوصف |
-|--------|-------|
-| `/api/v1/tenant/*` | إعدادات وإحصائيات الأكاديمية |
-| `/api/v1/uploads/*` | روابط رفع الملفات (Presigned URLs) |
-| `/api/v1/public/tenants/:subdomain` | صفحة الأكاديمية العامة |
-| `/health` | فحص صحة الباك إند |
+- [دليل الوكلاء والمطورين](AGENTS.md) — الأوامر والخدمات وإعداد الاختبار.
+- [التحقق من الإصدار](docs/RELEASE_VERIFICATION.md) — مصدر البناء وتطابق صور التشغيل وhealth.
+- [تقارير الفحص](docs/audits/) — سيناريوهات وتحقق ونشر ونتائج ضغط.
+- [سياسات المنصة](docs/policies/) — مستندات السياسات المرتبطة بالمنتج.
+- [هوية رِواق](docs/brand-guidelines.md) — الألوان والخط والأصول المعتمدة.
 
 ---
 
-## 🌍 طريقة النشر (Deployment Strategy)
-
-- **الفرونت إند (Next.js):** يتم نشره على **Vercel** مع تفعيل النطاق الجوكر (`*.riwaq.com`) لمعالجة التوجيه الديناميكي للأكاديميات عند الـ Edge.
-- **الباك إند وقاعدة البيانات:** يتم نشره عبر **Docker & Docker Compose** على خادم VPS (Ubuntu) مع **Nginx Reverse Proxy** لدعم رفع الملفات الكبيرة وسرعة الاستجابة.
-- **الـ Migrations:** تُطبّق عبر `npm run migrate:deploy` قبل الإقلاع.
-
----
-
-## 📄 الترخيص (License)
-
-جميع الحقوق محفوظة © 2026 **منصة رِواق التعليمية**.
+<div align="center">
+  <sub>رِواق · منصة تعليمية عربية متعددة الأكاديميات<br>© 2026 رِواق — جميع الحقوق محفوظة.</sub>
+</div>
