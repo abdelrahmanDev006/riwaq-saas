@@ -1,0 +1,56 @@
+==============================================
+ Riwaq Production Preflight
+==============================================
+
+[1/8] Runtime & required environment
+  [OK]   Node.js v20.20.2
+  [OK]   NODE_ENV=production
+  [OK]   DATABASE_URL is set
+  [OK]   JWT_SECRET is set
+  [OK]   REDIS_URL is set
+  [OK]   CORS_ORIGIN is set
+  [OK]   ROOT_DOMAIN is set
+  [OK]   JWT_SECRET length (96 chars)
+  [OK]   SSR_PROXY_SECRET meets minimum length
+  [OK]   COOKIE_SECURE=true
+  [OK]   ALLOW_SUPER_ADMIN_BOOTSTRAP is disabled
+  [OK]   ADMIN_SECURITY_PIN configured (6 digits fallback second factor)
+  [OK]   Shared Redis rate-limit store enforced
+
+[2/8] Email delivery
+  [OK]   Resend provider configured
+
+[3/8] Database & migrations
+  [OK]   Frontend/backend runtime SSR secret matches deployment configuration
+  [OK]   PostgreSQL container is accepting connections
+  [OK]   All Prisma migrations are applied (exact release CLI)
+
+[4/8] Redis
+  [OK]   Redis container responded to PING
+
+[5/8] Container runtime
+  [OK]   Docker is installed
+  [OK]   Docker daemon is running
+  [OK]   Docker Compose is available
+  [OK]   docker-compose.yml present
+  [OK]   .dockerignore present (no secrets leaked into image layers)
+  [OK]   Deployment environment provided
+
+[6/8] TLS / domains
+  [OK]   TLS certificate is valid until Nov 15 13:19:43 2026 GMT
+  [OK]   TLS certificate found at /etc/letsencrypt/live/riwaq-academy.org/fullchain.pem
+  [OK]   TLS certificate trust chain verified against trusted CAs
+  [OK]   Certificate covers *.riwaq-academy.org (verified hostname via OpenSSL)
+
+[7/8] Backups & disk
+  [OK]   Backup directory exists: /opt/riwaq/backups
+  [OK]   Latest backup is 9h old
+  [OK]   Disk space: 92GB free
+
+[8/8] Application health
+  [OK]   Health endpoint reports healthy
+
+==============================================
+ PASS: 32   WARN: 0   FAIL: 0
+==============================================
+ READY — no blocking issues found.
