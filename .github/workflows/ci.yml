@@ -59,6 +59,11 @@ jobs:
       - name: Build (Frontend)
         run: npm run build:frontend
 
+      - name: Public SSR metadata and request isolation
+        run: |
+          echo '127.0.0.1 academy.localhost' | sudo tee -a /etc/hosts > /dev/null
+          node_modules/.bin/tsx --test apps/frontend/src/lib/__tests__/publicSSR.integration.test.ts
+
       - name: Operational shell regressions
         run: |
           bash scripts/__tests__/operations-security-test.sh

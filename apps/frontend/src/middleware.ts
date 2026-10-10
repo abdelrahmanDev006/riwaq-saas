@@ -75,6 +75,7 @@ export default function middleware(req: NextRequest) {
   function applySeoHeaders(response: NextResponse, pathname: string): NextResponse {
     if (
       pathname.startsWith("/admin") ||
+      /(?:^|\/)(?:login|register|forgot-password|reset-password|payment-result|design-system)(?:\/|$)/.test(pathname) ||
       pathname.includes("/dashboard") ||
       pathname.includes("/account") ||
       pathname.includes("/my-courses") ||

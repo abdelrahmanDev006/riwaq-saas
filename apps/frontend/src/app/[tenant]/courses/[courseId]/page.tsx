@@ -11,11 +11,13 @@ import { serverApiGet } from "../../../../lib/serverApi";
 import { resolveStorageUrl } from "../../../../lib/storage";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { getTenantHost, getRootDomain } from "@/lib/tenantUrl";
+import { academyIcons, plainDescription } from "@/lib/platformMetadata";
 
 type PublicCourseResponse = {
   tenant: {
     name: string;
     subdomain: string;
+    teacher?: { firstName: string; lastName: string; avatarUrl: string | null } | null;
     metaTitle?: string | null;
     metaDescription?: string | null;
   };
@@ -66,45 +68,26 @@ export async function generateMetadata({
     data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
   } catch (error) {
     if (!(error instanceof ServerApiTemporaryError)) throw error;
-    return { title: "منصة رِواق التعليمية" };
+    return { title: "الخدمة غير متاحة مؤقتًا", robots: {index:false,follow:true} };
   }
 
   if (!data) {
-    return { title: "الدورة غير موجودة" };
+    return { title: "الدورة غير موجودة", robots: {index:false,follow:true} };
   }
 
   const { course, tenant } = data;
-  const defaultTitle = `كورس ${course.title} | ${tenant.name} - منصة رِواق`;
-  const defaultDescription = course.description || `سجل الآن في كورس ${course.title} في أكاديمية ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
+  const defaultTitle = `${course.title} | ${tenant.name}`;
+  const defaultDescription = (course.description ? plainDescription(course.description).slice(0,180) : "") || `سجل الآن في كورس ${course.title} في ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
   const title = course.metaTitle?.trim() || defaultTitle;
   const description = course.metaDescription?.trim() || defaultDescription;
   const thumbnail = resolveStorageUrl(course.thumbnailUrl);
+  const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
   const canonicalUrl = `https://${getTenantHost(subdomain)}/courses/${courseId}`;
   const isDraft = course.isPublished === false;
 
-  const dynamicKeywords = Array.from(
-    new Set([
-      course.title,
-      `كورس ${course.title}`,
-      `محاضرة ${course.title}`,
-      `شرح ${course.title}`,
-      `امتحان ${course.title}`,
-      tenant.name,
-      `أكاديمية ${tenant.name}`,
-      `منصة ${tenant.name}`,
-      "تعليم إلكتروني",
-      "شرح أونلاين",
-      "منصة رِواق",
-      "riwaq",
-      ...course.modules.map((m) => m.title),
-      ...course.modules.map((m) => `وحدة ${m.title}`),
-    ])
-  );
-
   return {
-    title,
+    title: { absolute: title },
     description,
-    keywords: dynamicKeywords,
     robots: isDraft
       ? { index: false, follow: false }
       : {
@@ -120,27 +103,17 @@ export async function generateMetadata({
         },
     alternates: {
       canonical: canonicalUrl,
-      languages: {
-        ar: canonicalUrl,
-        "ar-EG": canonicalUrl,
-        "x-default": canonicalUrl,
-      },
     },
-    icons: thumbnail
-      ? {
-          icon: thumbnail,
-          apple: thumbnail,
-        }
-      : undefined,
+    icons: academyIcons(avatar),
     openGraph: {
       title,
       description,
       url: canonicalUrl,
-      siteName: `أكاديمية ${tenant.name}`,
+      siteName: tenant.name,
       locale: "ar_EG",
       type: "website",
       images: thumbnail
-        ? [{ url: thumbnail, width: 1200, height: 630, alt: course.title }]
+        ? [{ url: thumbnail, alt: course.title }]
         : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: course.title }],
     },
     twitter: {
@@ -193,10 +166,6 @@ export default async function CourseDetailsPage({
         name: tenant.name,
         url: tenantUrl,
       },
-      instructor: {
-        "@type": "Person",
-        name: tenant.name,
-      },
       offers: {
         "@type": "Offer",
         price: Number(course.price) || 0,
@@ -218,7 +187,11 @@ export default async function CourseDetailsPage({
       hasCourseInstance: {
         "@type": "CourseInstance",
         courseMode: "online",
-        courseWorkload: `PT${Math.max(1, totalLessons * 45)}M`,
+        ...(tenant.teacher ? { instructor: {
+          "@type": "Person",
+          name: `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim(),
+          image: resolveStorageUrl(tenant.teacher.avatarUrl) || undefined,
+        }} : {}),
       },
     },
     {
