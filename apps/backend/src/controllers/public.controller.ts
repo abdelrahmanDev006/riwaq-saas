@@ -57,6 +57,7 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
           where: {
             role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] },
             isSuspended: false,
+            deletedAt: null,
           },
           select: {
             id: true,
@@ -156,6 +157,20 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         subdomain: true,
         metaTitle: true,
         metaDescription: true,
+        users: {
+          where: {
+            role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] },
+            isSuspended: false,
+            deletedAt: null,
+          },
+          select: {
+            firstName: true,
+            lastName: true,
+            avatarUrl: true,
+          },
+          orderBy: { createdAt: "asc" },
+          take: 1,
+        },
       },
     });
 
@@ -235,6 +250,7 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         subdomain: tenant.subdomain,
         metaTitle: tenant.metaTitle,
         metaDescription: tenant.metaDescription,
+        teacher: tenant.users[0] || null,
       },
       course: formattedCourse,
     });

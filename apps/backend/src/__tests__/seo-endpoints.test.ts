@@ -17,6 +17,70 @@ describe("SEO Endpoints and Customization", () => {
     await prisma.$disconnect();
   });
 
+  it("returns only the earliest active teacher's public identity on academy and course pages", async () => {
+    const tenant = await prisma.tenant.create({
+      data: { name: "Teacher Academy", subdomain: "teacher-identity", status: "ACTIVE" },
+    });
+    const otherTenant = await prisma.tenant.create({
+      data: { name: "Other Academy", subdomain: "other-identity", status: "ACTIVE" },
+    });
+    await prisma.user.createMany({
+      data: [
+        { email: "deleted@example.test", firstName: "Deleted", lastName: "Teacher", role: "TENANT_ADMIN", tenantId: tenant.id, deletedAt: new Date(), createdAt: new Date("2020-01-01") },
+        { email: "suspended@example.test", firstName: "Suspended", lastName: "Teacher", role: "INSTRUCTOR", tenantId: tenant.id, isSuspended: true, createdAt: new Date("2020-01-02") },
+        { email: "student@example.test", firstName: "Student", lastName: "Account", role: "STUDENT", tenantId: tenant.id, createdAt: new Date("2020-01-03") },
+        { email: "other@example.test", firstName: "Other", lastName: "Teacher", role: "TENANT_ADMIN", tenantId: otherTenant.id, createdAt: new Date("2020-01-01") },
+        {
+          email: "private-teacher@example.test", passwordHash: "private-password-hash",
+          phone: "private-phone", loginOtpCodeHash: "private-otp-hash",
+          loginOtpBackupCodes: ["private-backup-code"], emailVerifyCode: "private-verify-code",
+          firstName: "أحمد", lastName: "النسر", avatarUrl: "https://example.test/teacher.png",
+          role: "INSTRUCTOR", tenantId: tenant.id, createdAt: new Date("2020-01-04"),
+        },
+        { email: "later@example.test", firstName: "Later", lastName: "Admin", role: "TENANT_ADMIN", tenantId: tenant.id, createdAt: new Date("2020-01-05") },
+      ],
+    });
+    const course = await prisma.course.create({
+      data: { title: "Public Course", price: 100, isPublished: true, tenantId: tenant.id },
+    });
+
+    for (const path of [
+      `/api/v1/public/tenants/${tenant.subdomain}`,
+      `/api/v1/public/tenants/${tenant.subdomain}/courses/${course.id}`,
+    ]) {
+      const res = await request(app).get(path);
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.tenant.teacher, {
+        firstName: "أحمد", lastName: "النسر", avatarUrl: "https://example.test/teacher.png",
+      });
+      assert.equal("users" in res.body.tenant, false);
+      assert.doesNotMatch(JSON.stringify(res.body), /private-(teacher|password|phone|otp|backup|verify)/);
+    }
+  });
+
+  it("returns null teacher without eligible staff and keeps anonymous draft courses hidden", async () => {
+    const tenant = await prisma.tenant.create({
+      data: { name: "Empty Academy", subdomain: "empty-identity", status: "ACTIVE" },
+    });
+    await prisma.user.create({
+      data: { email: "former@example.test", firstName: "Former", lastName: "Teacher", role: "TENANT_ADMIN", tenantId: tenant.id, deletedAt: new Date() },
+    });
+    const course = await prisma.course.create({
+      data: { title: "Public Course", price: 0, isPublished: true, tenantId: tenant.id },
+    });
+    for (const path of [
+      `/api/v1/public/tenants/${tenant.subdomain}`,
+      `/api/v1/public/tenants/${tenant.subdomain}/courses/${course.id}`,
+    ]) {
+      const res = await request(app).get(path);
+      assert.equal(res.status, 200);
+      assert.equal(res.body.tenant.teacher, null);
+    }
+    await prisma.course.update({ where: { id: course.id }, data: { isPublished: false } });
+    const draftRes = await request(app).get(`/api/v1/public/tenants/${tenant.subdomain}/courses/${course.id}`);
+    assert.equal(draftRes.status, 404);
+  });
+
   it("returns metaTitle and metaDescription for public tenant and course", async () => {
     const tenant = await prisma.tenant.create({
       data: {
