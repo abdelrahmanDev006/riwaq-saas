@@ -48,16 +48,7 @@ function wordmark(fill) {
   return svg(width, height, placed(mark, fill, 40, 40, scale));
 }
 
-function icon(size) {
-  const targetWidth = size * 0.92;
-  const scale = targetWidth / (mark.bounds.maxX - mark.bounds.minX);
-  const markHeight = (mark.bounds.maxY - mark.bounds.minY) * scale;
-  const x = (size - targetWidth) / 2;
-  const y = (size - markHeight) / 2;
-  return svg(size, size, placed(mark, royalBlue, x, y, scale));
-}
-
-function appTileIcon(size, { background = royalBlue, foreground = white, paddingRatio = 0.72 } = {}) {
+function appTileIcon(size, { background = white, foreground = royalBlue, paddingRatio = 0.72 } = {}) {
   const targetWidth = size * paddingRatio;
   const scale = targetWidth / (mark.bounds.maxX - mark.bounds.minX);
   const markHeight = (mark.bounds.maxY - mark.bounds.minY) * scale;
@@ -80,25 +71,30 @@ for (const [name, fill] of [
   await write(`public/brand/${name}.svg`, wordmark(fill));
 }
 
-const transparentIconFiles = new Map([
-  [48, ["public/icon.png", "src/app/icon.png"]],
+// Public metadata paths are the sole icon source; App Router auto-discovery would
+// produce competing icon declarations if its generated files remained present.
+for (const file of ["favicon.ico", "icon.png", "apple-icon.png"]) {
+  await fs.rm(path.join(root, "src/app", file), { force: true });
+}
+
+const faviconFiles = new Map([
+  [48, ["public/icon.png"]],
   [96, ["public/icon-96.png"]],
 ]);
 
-for (const [size, files] of transparentIconFiles) {
-  const png = await sharp(Buffer.from(icon(size))).png().toBuffer();
+for (const [size, files] of faviconFiles) {
+  const png = await sharp(Buffer.from(appTileIcon(size))).png().toBuffer();
   for (const file of files) await write(file, png);
   if (size === 48) {
     // Array input preserves the native 48px PNG instead of upscaling it to 256px.
     const ico = await pngToIco([png]);
     await write("public/favicon.ico", ico);
-    await write("src/app/favicon.ico", ico);
   }
 }
 
-// App icons with solid brand background for Desktop PWA / Taskbar / Apple Touch
+// Complete blue wordmark on opaque white for Desktop PWA / Taskbar / Apple Touch.
 const appIconFiles = new Map([
-  [180, ["public/apple-touch-icon.png", "src/app/apple-icon.png"]],
+  [180, ["public/apple-touch-icon.png"]],
   [192, ["public/icon-192.png"]],
   [512, ["public/icon-512.png"]],
 ]);

@@ -21,7 +21,7 @@ The primary and only logo is the complete Arabic wordmark `رِواق`. Its arch
 | `riwaq-wordmark-inverse.svg` | White `#FFFFFF` | Riwaq Royal Blue or sufficiently dark surfaces |
 | `riwaq-wordmark-mono.svg` | Ink `#0F172A` | Single-color output and neutral light surfaces when Royal Blue is unavailable |
 
-Choose the variant that preserves strong contrast. Do not recolor the generated files or substitute navy for Royal Blue. Small application icons always contain the full white wordmark, centered with 18% horizontal padding on a solid Riwaq Royal Blue `#2563EB` background. Navy or Ink must never be used for an application-icon background.
+Choose the variant that preserves strong contrast. Do not recolor the generated files or substitute navy for Royal Blue. Application icons always contain the complete Riwaq Royal Blue `#2563EB` wordmark on an opaque white `#FFFFFF` background. Normal favicon, Apple, PWA, and logo PNG/JPEG outputs fit the wordmark to 72% of the canvas width, centered with 14% horizontal padding per side. Maskable outputs use 65% width, with all letters and diacritics inside the centered safe circle of radius 40% of the canvas width. This approved application-icon treatment supersedes the earlier white-on-blue rule.
 
 ## Color system
 
@@ -86,6 +86,8 @@ From the repository root, regenerate the complete family with:
 npm run generate:brand -w frontend
 ```
 
-The command writes the three public SVG wordmarks; 48, 96, 180, 192, and 512px application-icon PNGs; public and App Router favicons/icons; and the 1200×630 Open Graph image. It must retain the complete `رِواق` wordmark, the approved variant fills, the solid `#2563EB` application-icon background, and the approved Arabic proposition.
+The command writes the three public SVG wordmarks; 48, 96, 180, 192, and 512px application-icon PNGs; the public favicon, logo PNG/JPEG, and maskable icons; and the 1200×630 Open Graph image. It must retain the complete `رِواق` wordmark, the approved variant fills, the opaque white `#FFFFFF` application-icon background and Royal Blue `#2563EB` foreground, and the approved Arabic proposition.
+
+Public asset paths are the sole metadata icon source. The generator removes competing App Router `favicon.ico`, `icon.png`, and `apple-icon.png` files.
 
 After any intentional generator or source change, regenerate all outputs together, review the diff for determinism, verify file types and dimensions, and run the UI tests and production frontend build. Never patch an individual generated asset to create a one-off variant; update the generator and regenerate the family.
