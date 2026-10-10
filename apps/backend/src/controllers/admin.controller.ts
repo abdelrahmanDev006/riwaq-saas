@@ -121,6 +121,11 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    if (admin.adminPasskeysEnabled) {
+      res.status(403).json({ code: "ADMIN_PASSKEY_REQUIRED", error: "Use your administrator passkey to sign in." });
+      return;
+    }
+
     // SEC-05: Check account lockout before bcrypt.
     if (admin.loginLockedUntil && admin.loginLockedUntil > new Date()) {
       const remainingMs = admin.loginLockedUntil.getTime() - Date.now();
@@ -225,7 +230,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     const completed = await prisma.user.updateMany({
-      where: { id: admin.id, role: "SUPER_ADMIN", deletedAt: null, isSuspended: false,
+      where: { id: admin.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, deletedAt: null, isSuspended: false,
         OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
     });
@@ -278,7 +283,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    if (!matchesPendingLoginChallenge(payload, admin)) {
+    if (admin.adminPasskeysEnabled || !matchesPendingLoginChallenge(payload, admin)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
       return;
     }
@@ -332,7 +337,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
     }
 
     const consumed = await prisma.user.updateMany({
-      where: { id: admin.id, role: "SUPER_ADMIN", loginOtpCodeHash: admin.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+      where: { id: admin.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, loginOtpCodeHash: admin.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
         OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
     });
@@ -1908,8 +1913,13 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
 
     const admin = await prisma.user.findUnique({
       where: { id: adminId },
-      select: { id: true, passwordHash: true },
+      select: { id: true, passwordHash: true, adminPasskeysEnabled: true, sessionVersion: true },
     });
+
+    if (admin?.adminPasskeysEnabled) {
+      res.status(400).json({ code: 'ADMIN_SECURE_PASSWORD_REQUIRED', error: 'Use the administrator security screen to confirm changing your recovery password with a passkey.' });
+      return;
+    }
 
     if (!admin || !admin.passwordHash) {
       res.status(404).json({ error: "الحساب غير موجود" });
@@ -1924,16 +1934,18 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
 
     const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: adminId },
-        data: { passwordHash: newHash },
-      }),
-      prisma.refreshToken.updateMany({
-        where: { userId: adminId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${adminId} FOR UPDATE`;
+      const live = await tx.user.findUnique({ where: { id: adminId } });
+      if (!live || live.role !== 'SUPER_ADMIN' || live.tenantId || live.isSuspended || live.deletedAt || live.adminPasskeysEnabled || live.sessionVersion !== admin.sessionVersion || live.passwordHash !== admin.passwordHash) {
+        throw Object.assign(new Error('Use the administrator security screen to change your recovery password.'), { statusCode: 400 });
+      }
+      await tx.user.update({ where: { id: adminId }, data: { passwordHash: newHash, sessionVersion: { increment: 1 }, loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginOtpBackupCodes: [] } });
+      await tx.refreshToken.updateMany({ where: { userId: adminId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.adminWebAuthnChallenge.updateMany({ where: { userId: adminId, consumedAt: null }, data: { consumedAt: new Date() } });
+      await tx.adminStepUpApproval.deleteMany({ where: { userId: adminId } });
+      await tx.passwordResetToken.updateMany({ where: { userId: adminId, consumedAt: null }, data: { consumedAt: new Date() } });
+    });
 
     await cacheDelete(`user:${adminId}`);
 

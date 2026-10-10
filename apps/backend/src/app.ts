@@ -105,6 +105,8 @@ if (!env.IS_EXPLICIT_DEV_OR_TEST && !env.COOKIE_DOMAIN) {
 }
 app.use(express.json({ limit: "1mb" }));
 app.use(requestId);
+// Invitation capabilities are secrets even though their API uses a URL parameter.
+morgan.token("url", (req) => ((req as express.Request).originalUrl || req.url || "").replace(/(\/api\/v1\/admin\/invitations\/)[^/?]+/gi, "$1[REDACTED]"));
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(apiRateLimiter);
 
