@@ -20,9 +20,11 @@ Arabic security/team/invitation/recovery UI, server-validated role context, scop
 - Frontend complete UI suite172/172 after integration; final invitation body change tested separately9/9 then complete suite rerun.
 - Production-mode HTTPS journey20/20: real Express, Secure/HttpOnly/host-only admin cookies, CSRF, Redis, owner enrollment, passkey login, exact approval, invitation acceptance and support permission denial. The generated certificate is explicitly trusted; TLS verification remains enabled in this new journey.
 - Backend/frontend builds and type checks passed; targeted lint0 errors (existing API navigation warnings). Runtime dependency audit0 vulnerabilities.
-- Initial broad backend run was started during implementation and saw one legacy-reset regression before its fix; focused final auth suite5 passed after the fix. Fresh immutable-commit CI is the final broad gate. Do not interpret the initial run as a green full suite.
+- Initial broad backend run was started during implementation and saw one legacy-reset regression before its fix; focused final auth suite5 passed after the fix. Fresh immutable-commit CI is the final broad gate. Do not interpret the initial run as a green full suite. Its final result was451/452 with exactly the subsequently fixed legacy-reset regression.
 
 Commands: `npm run test:backend`, `npm run test:ui -w frontend`, `npm run typecheck:backend`, `npm run build:backend`, `npm run build:frontend`, `npm run test:admin:https`. The new HTTPS script refuses any database except `riwaq_admin_https`; apply migrations first. Existing backend tests use TEST_DATABASE_URL and destructive test resets; never use a live database.
+
+Root-routing regressions additionally verified /admin-invite and /admin-recover stay on the platform root and receive noindex headers; both initially redirected to tenant subdomains (301) before the fix.
 
 ## Deployment and owner onboarding
 
