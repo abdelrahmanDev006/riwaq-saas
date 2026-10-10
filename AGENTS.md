@@ -1,5 +1,9 @@
 # Riwaq Platform - Agent Guide
 
+## Product reference
+
+For product changes, authorization, academy billing, student access, payments/refunds, content, SEO or deployment work, read [PRD.md](PRD.md) first. It maps implemented behavior, business invariants, code ownership and verification; keep it updated when an approved product rule changes.
+
 ## Quick Commands
 
 | Task | Command |
