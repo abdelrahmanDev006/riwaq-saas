@@ -48,3 +48,7 @@ for (const outcome of ["cancel", "success", "denied"]) test(`removing team membe
  if(outcome==="denied")assert.match(window.document.querySelector('[role="alert"]')!.textContent!,/آخر مالك/);
  });}finally{api.get=oldGet;api.delete=oldDelete;}
 });
+test('legacy member role controls remain disabled until passkey enrollment',async()=>{
+ const oldGet=api.get;api.get=(async()=>({data:{members:[{id:'legacy',email:'legacy@example.test',firstName:'Owner',lastName:'Test',platformAdminRole:null,adminPasskeysEnabled:false,isSuspended:false}]}})) as typeof api.get;
+ try{await withRenderedDom(()=><AdminTeamPanel/>,async w=>assert.ok(w.document.querySelector<HTMLSelectElement>('[aria-label="صلاحية legacy@example.test"]')!.disabled));}finally{api.get=oldGet;}
+});

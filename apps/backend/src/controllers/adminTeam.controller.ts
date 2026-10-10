@@ -57,7 +57,9 @@ const mutateMember = (remove = false, revokeOnly = false) => handler(async (req,
         const user = await tx.user.findUnique({ where: { id: targetId } });
         if (!user || user.role !== 'SUPER_ADMIN' || user.tenantId !== null || user.deletedAt)
             fail(404, 'Platform member not found');
-        if (!revokeOnly && !user!.isSuspended && effectiveAdminRole(user!) === 'OWNER' && (remove || isSuspended === true || (platformAdminRole !== undefined && platformAdminRole !== 'OWNER'))) {
+        if (!remove && !revokeOnly && platformAdminRole !== undefined && user!.platformAdminRole === null && !user!.adminPasskeysEnabled)
+        fail(409, 'Enroll a passkey before changing a legacy owner role');
+    if (!revokeOnly && !user!.isSuspended && effectiveAdminRole(user!) === 'OWNER' && (remove || isSuspended === true || (platformAdminRole !== undefined && platformAdminRole !== 'OWNER'))) {
             const owners = await tx.user.count({ where: { role: 'SUPER_ADMIN', tenantId: null, isSuspended: false, deletedAt: null, OR: [{ platformAdminRole: null }, { platformAdminRole: 'OWNER' }] } });
             if (owners <= 1)
                 fail(409, 'Cannot remove the last active owner');

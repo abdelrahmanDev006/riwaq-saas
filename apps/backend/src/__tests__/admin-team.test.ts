@@ -202,3 +202,15 @@ test('support can attach ticket files but cannot request lesson attachments or v
  const lesson=await call(token,'post','/uploads/presigned-attachment-url',{fileName:'lesson.pdf',fileType:'application/pdf',fileSize:32,lessonId:'private'});assert.equal(lesson.status,403);
  assert.equal((await call(token,'post','/uploads/presigned-video-url',{})).status,403);
 });
+
+test('legacy owner cannot lose initial enrollment by assigning explicit OWNER before enrolling',async()=>{
+ const owner=await admin();const bcrypt=await import('bcrypt');await prisma.user.update({where:{id:owner.user.id},data:{passwordHash:await bcrypt.hash('OwnerPassword123!',4)}});
+ const result=await call(owner.token,'patch',`/admin/team/${owner.user.id}`,{platformAdminRole:'OWNER'});assert.equal(result.status,409);
+ const live=await prisma.user.findUniqueOrThrow({where:{id:owner.user.id}});assert.equal(live.platformAdminRole,null);assert.equal(live.sessionVersion,owner.user.sessionVersion);
+ assert.equal((await call(owner.token,'post','/admin/security/registration/options',{password:'OwnerPassword123!'})).status,200);
+});
+test('another legacy owner must enroll before being assigned a restricted platform role',async()=>{
+ const owner=await admin();const target=await prisma.user.create({data:{email:'other-legacy@example.test',firstName:'Other',lastName:'Owner',role:'SUPER_ADMIN'}});
+ assert.equal((await call(owner.token,'patch',`/admin/team/${target.id}`,{platformAdminRole:'SUPPORT'})).status,409);
+ assert.equal((await prisma.user.findUniqueOrThrow({where:{id:target.id}})).platformAdminRole,null);
+});

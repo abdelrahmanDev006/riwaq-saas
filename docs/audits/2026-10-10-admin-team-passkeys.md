@@ -12,11 +12,11 @@ Sensitive route definitions carry their own approval middleware; changing URL ca
 
 Invitation URLs use a browser fragment that is removed after capture. Invitation API operations send tokens in JSON bodies, so proxy request URLs do not expose them. Audit logs omit passwords, passkey responses, recovery codes and invitation secrets. Owners view recent audit entries. Members can inspect refresh sessions, stop their renewal, or terminate all sessions immediately; individual refresh revocation does not invalidate an already issued access token until expiry.
 
-Arabic security/team/invitation/recovery UI, server-validated role context, scoped navigation and academy actions. First existing-owner enrollment requires its current assured login and password. Existing owners keep their old factor until completing enrollment, preventing automatic lockout. No real colleague account has been created by this implementation.
+Arabic security/team/invitation/recovery UI, server-validated role context, scoped navigation and academy actions. First existing-owner enrollment requires its current assured login and password. Existing owners keep their old factor until completing enrollment, preventing automatic lockout. No real colleague account has been created by this implementation. Legacy owners cannot be assigned an explicit platform role until they enroll a passkey; this prevents the role update from removing their initial-enrollment eligibility. Two backend regressions and a UI regression verify this migration guard.
 
 ## Verification evidence
 
-- Disposable PostgreSQL: passkey cryptography/lifecycle10, team policy/invitations19, auth lifecycle5, all passed in focused runs.
+- Disposable PostgreSQL: passkey cryptography/lifecycle10, team policy/invitations21, auth lifecycle5, all passed in focused runs.
 - Frontend complete UI suite172/172 after integration; final invitation body change tested separately9/9 then complete suite rerun.
 - Production-mode HTTPS journey20/20: real Express, Secure/HttpOnly/host-only admin cookies, CSRF, Redis, owner enrollment, passkey login, exact approval, invitation acceptance and support permission denial. The generated certificate is explicitly trusted; TLS verification remains enabled in this new journey.
 - Backend/frontend builds and type checks passed; targeted lint0 errors (existing API navigation warnings). Runtime dependency audit0 vulnerabilities.
@@ -26,6 +26,8 @@ Commands: `npm run test:backend`, `npm run test:ui -w frontend`, `npm run typech
 
 Root-routing regressions additionally verified /admin-invite and /admin-recover stay on the platform root and receive noindex headers; both initially redirected to tenant subdomains (301) before the fix.
 
+The prior immutable release181b7ad passed all three CI jobs (run38007146193). The subsequent legacy-role migration guard passed21/21 team backend tests and6/6 team DOM tests; final commit CI remains required before deployment.
+
 ## Deployment and owner onboarding
 
 Deployment status: pending immutable build, fresh consistent database/storage backup, additive migration and runtime smoke gates. Production was last checked healthy at release1dd5f51. This report will be updated with actual deployment evidence.
@@ -33,3 +35,7 @@ Deployment status: pending immutable build, fresh consistent database/storage ba
 Configure ADMIN_WEBAUTHN_ORIGIN=https://riwaq-academy.org and ADMIN_WEBAUTHN_RP_ID=riwaq-academy.org in backend environment. Owner signs in normally, opens /admin/security, enrolls a passkey on their own device, saves recovery codes privately and signs in again using the new passkey. Register an independent spare key before removing the first. Invite colleagues from /admin/team, choose the minimum role, deliver each private link personally and have them enroll their own device.
 
 Physical device ceremonies (iPhone/Safari, Android and actual hardware security keys) remain a human onboarding verification. Synthetic authenticators verify cryptography and server workflows, not a physical biometric sensor. No claim of zero possible errors or load-capacity improvement is made.
+
+### Rollback boundary
+
+Before actual team onboarding, the previous release1dd5f51 can serve the original legacy owner against the additive database schema. After enrolling owners or activating team members, that old backend is not an authorization-compatible rollback: it ignores the new platform roles and passkey requirement. Preserve the new authorization policy in any rollback, or suspend newly activated members and prevent enrolled-account access before serving an older backend. Database schema compatibility alone does not establish authorization compatibility.
