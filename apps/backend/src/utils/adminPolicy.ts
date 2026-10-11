@@ -27,7 +27,7 @@ export const enforceAdminOperation = (req: Request, res: Response, next: NextFun
         return next();
     const shared = (method === 'POST' && path === '/logout') || /^\/security(?:\/|$)/.test(path) || (method === 'GET' && path === '/profile');
     const academy = role === 'ACADEMY' && ((method === 'GET' && path === '/tenants') || (method === 'POST' && (path === '/tenants' || /^\/tenants\/[^/]+\/(toggle-status|plan)$/.test(path))));
-    const finance = role === 'FINANCE' && ((method === 'GET' && ['/payments', '/subscriptions', '/finance/summary', '/reports'].includes(path)) || (method === 'POST' && /^\/(payments\/[^/]+\/status|subscriptions\/[^/]+\/(approve|reject))$/.test(path)));
+    const finance = role === 'FINANCE' && ((method === 'GET' && ['/payments', '/subscriptions', '/finance/summary', '/reports', '/usage'].includes(path)) || (method === 'POST' && /^\/(payments\/[^/]+\/status|subscriptions\/[^/]+\/(approve|reject))$/.test(path)));
     if (role && (shared || academy || finance))
         return next();
     res.status(403).json({ error: 'Platform administrator permission required' });

@@ -631,7 +631,7 @@ export default function SuperAdminLayout({
     if (path.startsWith("/admin/security")) return true;
     if (adminRole === "OWNER") return true;
     if (path === "/admin" || path.startsWith("/admin/tenants")) return adminRole === "ACADEMY";
-    if (path.startsWith("/admin/finance") || path.startsWith("/admin/subscriptions") || path.startsWith("/admin/reports")) return adminRole === "FINANCE";
+    if (path.startsWith("/admin/usage") || path.startsWith("/admin/finance") || path.startsWith("/admin/subscriptions") || path.startsWith("/admin/reports")) return adminRole === "FINANCE";
     if (path.startsWith("/admin/support")) return adminRole === "SUPPORT";
     return false;
   };
@@ -645,6 +645,7 @@ export default function SuperAdminLayout({
       badge: pendingSubscriptions > 0 ? pendingSubscriptions : null,
       badgeTone: "warning" as const,
     },
+    { href: "/admin/usage", label: "استهلاك الأكاديميات", icon: BarChart3 },
     { href: "/admin/reports", label: "التقارير والإحصائيات", icon: BarChart3 },
     {
       href: "/admin/support",
