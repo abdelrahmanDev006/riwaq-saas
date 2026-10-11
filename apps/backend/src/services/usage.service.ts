@@ -1,13 +1,14 @@
 import { createHash } from 'crypto';
 import { ListObjectsV2Command, type ListObjectsV2CommandOutput } from '@aws-sdk/client-s3';
 import { prisma } from '@riwaq/database';
+import { logger } from '../utils/logger';
 import { s3Client, S3_BUCKET } from '../config/s3';
 
 export type InventoryInput = { Prefix: string; MaxKeys: number; ContinuationToken?: string };
 export type InventoryResult = { bytes: bigint | null; objectCount: number | null; complete: boolean; error: string | null };
 // Enumerate object keys, not course DB references: archives and orphan uploads remain visible.
 // This is current object payload storage, excluding non-current versions and incomplete multipart parts.
-export async function inventoryTenant(tenantId: string, list: (input: InventoryInput) => Promise<Pick<ListObjectsV2CommandOutput, 'Contents' | 'IsTruncated' | 'NextContinuationToken'>>, options: { maxPages?: number; timeoutMs?: number } = {}): Promise<InventoryResult> {
+export async function inventoryTenant(tenantId: string, list: (input: InventoryInput, signal?: AbortSignal) => Promise<Pick<ListObjectsV2CommandOutput, 'Contents' | 'IsTruncated' | 'NextContinuationToken'>>, options: { maxPages?: number; timeoutMs?: number } = {}): Promise<InventoryResult> {
   const prefix = `tenants/${tenantId}/`;
   const deadline = Date.now() + (options.timeoutMs ?? 30000);
   const seen = new Set<string>();
@@ -15,7 +16,14 @@ export async function inventoryTenant(tenantId: string, list: (input: InventoryI
   try {
     for (let page = 0; page < (options.maxPages ?? 100); page++) {
       if (Date.now() >= deadline) throw Error('bounded');
-      const response = await list({ Prefix: prefix, MaxKeys: 1000, ...(token ? { ContinuationToken: token } : {}) });
+      // Actively bound each await by the remaining scan deadline, reserving the
+      // final five seconds of the DB transaction for persisting incomplete state.
+      const controller = new AbortController();
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const response = await Promise.race([
+        list({ Prefix: prefix, MaxKeys: 1000, ...(token ? { ContinuationToken: token } : {}) }, controller.signal),
+        new Promise<never>((_resolve, reject) => { timeout = setTimeout(() => { controller.abort(); reject(Error('bounded')); }, Math.max(1, Math.min(5000, deadline - Date.now()))); }),
+      ]).finally(() => clearTimeout(timeout));
       if (typeof response.IsTruncated !== 'boolean' || Date.now() >= deadline || (response.Contents?.length ?? 0) > 1000) throw Error('bounded');
       for (const object of response.Contents ?? []) {
         if (!object.Key?.startsWith(prefix) || !Number.isSafeInteger(object.Size) || object.Size! < 0) throw Error('invalid');
@@ -50,18 +58,23 @@ export function parseDownloadAudit(value: unknown, bucket: string, deployment: s
   return { id: createHash('sha256').update(`${deployment}\0${entry.requestID}`).digest('hex'), tenantId: match[1], month: occurredAt.toISOString().slice(0, 7), outputBytes: api.tx === undefined || api.tx === -1 ? null : BigInt(api.tx as number), occurredAt };
 }
 
-export async function ingestDownloadAudit(event: DownloadAudit): Promise<'recorded' | 'duplicate' | 'ignored'> {
+export async function ingestDownloadAudit(event: DownloadAudit, receivedAt = new Date()): Promise<'recorded' | 'duplicate' | 'ignored'> {
   return prisma.$transaction(async tx => {
     // Tenant lookup is mandatory: provider must never create a fabricated academy.
     if (!await tx.tenant.findUnique({ where: { id: event.tenantId }, select: { id: true } })) return 'ignored';
-    const inserted = await tx.tenantDownloadUsageEvent.createMany({ data: [event], skipDuplicates: true });
+    const inserted = await tx.tenantDownloadUsageEvent.createMany({ data: [{...event, receivedAt}], skipDuplicates: true });
     if (!inserted.count) return 'duplicate';
-    const receivedAt = new Date();
-    await tx.tenantMonthlyDownloadUsage.upsert({
-      where: { tenantId_month: { tenantId: event.tenantId, month: event.month } },
-      create: { tenantId: event.tenantId, month: event.month, outputBytes: event.outputBytes ?? 0n, requests: 1, unknownByteRequests: event.outputBytes === null ? 1 : 0, firstReceivedAt: receivedAt, lastReceivedAt: receivedAt },
-      update: { outputBytes: { increment: event.outputBytes ?? 0n }, requests: { increment: 1 }, unknownByteRequests: { increment: event.outputBytes === null ? 1 : 0 }, lastReceivedAt: receivedAt },
-    });
+    // Concurrent deliveries can commit out of receipt order. Preserve both
+    // timestamp extrema atomically under PostgreSQL's conflict row lock.
+    await tx.$executeRaw`INSERT INTO "TenantMonthlyDownloadUsage"
+      ("tenantId", "month", "outputBytes", "requests", "unknownByteRequests", "firstReceivedAt", "lastReceivedAt")
+      VALUES (${event.tenantId}, ${event.month}, ${event.outputBytes ?? 0n}, 1, ${event.outputBytes === null ? 1 : 0}, (${receivedAt}::timestamptz AT TIME ZONE 'UTC'), (${receivedAt}::timestamptz AT TIME ZONE 'UTC'))
+      ON CONFLICT ("tenantId", "month") DO UPDATE SET
+        "outputBytes" = "TenantMonthlyDownloadUsage"."outputBytes" + EXCLUDED."outputBytes",
+        "requests" = "TenantMonthlyDownloadUsage"."requests" + 1,
+        "unknownByteRequests" = "TenantMonthlyDownloadUsage"."unknownByteRequests" + EXCLUDED."unknownByteRequests",
+        "firstReceivedAt" = LEAST("TenantMonthlyDownloadUsage"."firstReceivedAt", EXCLUDED."firstReceivedAt"),
+        "lastReceivedAt" = GREATEST("TenantMonthlyDownloadUsage"."lastReceivedAt", EXCLUDED."lastReceivedAt")`;
     return 'recorded';
   });
 }
@@ -70,15 +83,28 @@ export async function scanTenantStorage(tenantId: string, list?: Parameters<type
   await prisma.$transaction(async tx => {
     const [lock] = await tx.$queryRaw<{ acquired: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtextextended(${`usage-inventory:${tenantId}`}, 0)) AS acquired`;
     if (!lock.acquired) return;
-    const result = await inventoryTenant(tenantId, list ?? (input => s3Client.send(new ListObjectsV2Command({ Bucket: S3_BUCKET, ...input }), { abortSignal: AbortSignal.timeout(5000) })));
+    const result = await inventoryTenant(tenantId, list ?? ((input, signal) => s3Client.send(new ListObjectsV2Command({ Bucket: S3_BUCKET, ...input }), { abortSignal: signal })));
     const attemptedAt = new Date();
     const success = result.complete ? { bytes: result.bytes, objectCount: result.objectCount, measuredAt: attemptedAt } : {};
     await tx.tenantStorageUsage.upsert({ where: { tenantId }, create: { tenantId, attemptedAt, complete: result.complete, error: result.error, ...success }, update: { attemptedAt, complete: result.complete, error: result.error, ...success } });
   }, { timeout: 35000 });
 }
 
-export async function scanStorageUsageBatch(): Promise<void> {
+export async function scanStorageUsageBatch(scan: (tenantId: string) => Promise<void> = scanTenantStorage): Promise<void> {
   // Oldest/unscanned first; at most 25 academies per job, no user-triggered inventory endpoint.
   const tenants = await prisma.$queryRaw<{ id: string }[]>`SELECT t.id FROM "Tenant" t LEFT JOIN "TenantStorageUsage" s ON s."tenantId"=t.id ORDER BY s."attemptedAt" ASC NULLS FIRST, t.id LIMIT 25`;
-  for (const tenant of tenants) await scanTenantStorage(tenant.id);
+  for (const tenant of tenants) {
+    try { await scan(tenant.id); } catch { logger.warn('USAGE_TENANT_INVENTORY_FAILED', { tenantId: tenant.id }); }
+  }
+}
+
+// Global provider gap counter. Delivery attempts may repeat after response loss;
+// these are not unique events and cannot be attributed to an academy safely.
+export async function recordAuditRejection(reason:'INVALID_EVENT'|'PAYLOAD_TOO_LARGE'|'UNSUPPORTED_ENCODING'): Promise<void> {
+  const lastRejectedAt=new Date();
+  await prisma.$executeRaw`INSERT INTO "MinioAuditHealth" ("id", "rejectedDeliveries", "lastRejectedAt", "lastRejectionReason")
+    VALUES ('minio', 1, (${lastRejectedAt}::timestamptz AT TIME ZONE 'UTC'), ${reason}) ON CONFLICT ("id") DO UPDATE SET
+    "rejectedDeliveries" = "MinioAuditHealth"."rejectedDeliveries" + 1,
+    "lastRejectionReason" = CASE WHEN "MinioAuditHealth"."lastRejectedAt" IS NULL OR "MinioAuditHealth"."lastRejectedAt" <= EXCLUDED."lastRejectedAt" THEN EXCLUDED."lastRejectionReason" ELSE "MinioAuditHealth"."lastRejectionReason" END,
+    "lastRejectedAt" = GREATEST("MinioAuditHealth"."lastRejectedAt", EXCLUDED."lastRejectedAt")`;
 }

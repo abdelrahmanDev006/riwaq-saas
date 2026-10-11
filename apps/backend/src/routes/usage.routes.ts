@@ -4,7 +4,7 @@ import { authenticateJWT } from '../middlewares/auth.middleware';
 import { enforceSuperAdmin } from '../controllers/admin.controller';
 import { enforceAdminOperation } from '../utils/adminPolicy';
 import { getUsage } from '../controllers/usage.controller';
-import { parseDownloadAudit, ingestDownloadAudit } from '../services/usage.service';
+import { parseDownloadAudit, ingestDownloadAudit, recordAuditRejection } from '../services/usage.service';
 import { S3_BUCKET } from '../config/s3';
 
 export const adminUsageRoutes = Router();
@@ -24,7 +24,7 @@ usageWebhookRoutes.post('/minio-audit', (req:Request,res:Response,next:NextFunct
     if (typeof req.body!=='string') throw Error('INVALID_AUDIT');
     // MinIO batch_size=1 encodes one JSON object followed by a newline.
     event = parseDownloadAudit(JSON.parse(req.body),S3_BUCKET,process.env.MINIO_AUDIT_DEPLOYMENT_ID!);
-  } catch {res.status(400).json({error:'Invalid provider event'});return;}
+  } catch {await acknowledgeRejectedDelivery(res, 'INVALID_EVENT');return;}
   try {
     if (event) await ingestDownloadAudit(event);
     res.status(204).end();
@@ -33,4 +33,14 @@ usageWebhookRoutes.post('/minio-audit', (req:Request,res:Response,next:NextFunct
     res.status(503).json({error:'Usage ingestion unavailable'});
   }
 });
-usageWebhookRoutes.use((error:{status?:number},_req:Request,res:Response,_next:NextFunction) => {res.status(error.status===413?413:400).json({error:'Invalid or oversized provider event'});});
+// MinIO's persistent queue retries one key before moving to the next. Terminal
+// failures must be acknowledged only after recording a safe coverage gap.
+async function acknowledgeRejectedDelivery(res:Response, reason:'INVALID_EVENT'|'PAYLOAD_TOO_LARGE'|'UNSUPPORTED_ENCODING'): Promise<void> {
+  try {
+    await recordAuditRejection(reason);
+    res.status(204).end();
+  } catch { res.status(503).json({error:'Usage ingestion unavailable'}); }
+}
+usageWebhookRoutes.use(async (error:{status?:number;type?:string},_req:Request,res:Response,_next:NextFunction) => {
+  await acknowledgeRejectedDelivery(res,error.status===413?'PAYLOAD_TOO_LARGE':error.type==='encoding.unsupported'?'UNSUPPORTED_ENCODING':'INVALID_EVENT');
+});

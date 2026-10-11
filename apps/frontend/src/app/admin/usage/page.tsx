@@ -10,7 +10,7 @@ type AcademyUsage = {
   storage: { bytes: string | null; objectCount: number | null; measuredAt: string | null; attemptedAt: string | null; complete: boolean; error: string | null };
   downloads: { bytes: string | null; requests: number | null; unknownByteRequests: number | null; firstReceivedAt: string | null; lastReceivedAt: string | null; complete: boolean };
 };
-type UsageResponse = { tenants: AcademyUsage[]; nextCursor: string | null; downloadConfigured: boolean };
+type UsageResponse = { tenants: AcademyUsage[]; nextCursor: string | null; downloadConfigured: boolean; ingestionHealth: { rejectedDeliveries: string; lastRejectedAt: string | null; lastRejectionReason: string | null } };
 const bytes = (value: string | null) => value === null ? "غير متاح" : `${BigInt(value).toLocaleString("ar-EG")} بايت`;
 const date = (value: string | null) => value ? new Date(value).toLocaleString("ar-EG") : "لم يُقَس بعد";
 
@@ -54,6 +54,11 @@ export default function AdminUsagePage() {
     {loading && <p role="status">جاري تحميل القراءات...</p>}
     {error && <p role="alert" className="text-danger-600">{error}</p>}
     {!loading && data && <>
+      <section className="rounded-xl border border-border-ui bg-surface p-4 space-y-2" aria-label="صحة استقبال المزوّد">
+        <h2 className="font-bold">محاولات التسليم المرفوضة: {BigInt(data.ingestionHealth.rejectedDeliveries).toLocaleString("ar-EG")}</h2>
+        <p className="text-sm">عداد عام منذ بدء القياس، وليس عدد أحداث فريدة أو بايتات. قد تتكرر المحاولة عند فقد الرد. الرفض يعني فجوة محتملة في القياس؛ لا يمكن إسناد الحدث المرفوض إلى أكاديمية بأمان.</p>
+        {data.ingestionHealth.lastRejectedAt && <p className="text-sm">آخر رفض: {date(data.ingestionHealth.lastRejectedAt)} — {data.ingestionHealth.lastRejectionReason === "PAYLOAD_TOO_LARGE" ? "حجم الحدث يتجاوز حد الاستقبال" : data.ingestionHealth.lastRejectionReason === "UNSUPPORTED_ENCODING" ? "ترميز غير مدعوم" : "بنية حدث غير صالحة أو غير مدعومة"}</p>}
+      </section>
       {!data.downloadConfigured && <p className="rounded-xl border border-border-ui p-4">ربط أحداث MinIO غير مفعّل حاليًا. القراءات السابقة، إن وجدت، محفوظة.</p>}
       {data.tenants.length === 0 && <p>لا توجد أكاديميات في هذه الصفحة.</p>}
       <div className="grid gap-4 xl:grid-cols-2">
