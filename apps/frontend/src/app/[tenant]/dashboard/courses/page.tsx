@@ -31,11 +31,13 @@ export default function CoursesListPage() {
   const [loading, setLoading] = useState(true);
   const [meta, setMeta] = useState({ page: 1, limit: 50, total: 0 });
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT" | "ARCHIVED">("ALL");
 
   const router = useRouter();
 
   // Plan info
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [sellingUsed, setSellingUsed] = useState(0);
   const [planName, setPlanName] = useState("FREE");
   const [planCoursesLimit, setPlanCoursesLimit] = useState(999);
 
@@ -76,6 +78,7 @@ export default function CoursesListPage() {
       const res = await api.get("/tenant/stats");
       setPlanName(res.data?.tenant?.plan || "FREE");
       setPlanCoursesLimit(res.data?.usage?.coursesLimit ?? 999);
+      setSellingUsed(res.data?.usage?.coursesUsed ?? 0);
     } catch {
       // Non-critical
     }
@@ -106,13 +109,9 @@ export default function CoursesListPage() {
     }
   };
 
-  const atCourseLimit = planCoursesLimit < 999 && courses.length >= planCoursesLimit;
+  const atCourseLimit = planCoursesLimit < 999 && sellingUsed >= planCoursesLimit;
 
   const handleOpenCreate = () => {
-    if (atCourseLimit) {
-      setShowLimitModal(true);
-      return;
-    }
     setLimitError(null);
     setNewTitle("");
     setNewDescription("");
@@ -195,6 +194,27 @@ export default function CoursesListPage() {
     }
   };
 
+  const transitionArchive = (course: any) => {
+    const restoring = Boolean(course.isArchived);
+    setConfirmAction({
+      title: restoring ? "استعادة الدورة للبيع" : "أرشفة الدورة",
+      message: restoring ? "ستظهر الدورة للبيع مجدداً وتستهلك مكاناً ضمن حد الدورات المتاحة للبيع في باقتك." : "ستتوقف المبيعات الجديدة وتختفي الدورة من الكتالوج. يحتفظ الطلاب بحقوقهم في دراسة المحتوى المشترى.",
+      actionText: restoring ? "استعادة للبيع" : "أرشفة الدورة",
+      onConfirm: async () => {
+        setActionError(null);
+        try {
+          const res = await api.post(`/courses/${course.id}/${restoring ? "restore" : "archive"}`);
+          setCourses(prev => prev.map(c => c.id === course.id ? {...c, ...res.data.course} : c));
+          await fetchPlanLimit();
+          window.dispatchEvent(new Event("riwaq:planUpdated"));
+        } catch (error: any) {
+          setActionError(error.response?.data?.error || "تعذر تغيير حالة الدورة. حاول مجدداً.");
+          if (error.response?.data?.limitReached) setShowLimitModal(true);
+        } finally { setConfirmAction(null); }
+      },
+    });
+  };
+
   const handleDelete = (id: string, title: string) => {
     setConfirmAction({
       title: "حذف المحاضرة نهائياً",
@@ -205,8 +225,8 @@ export default function CoursesListPage() {
           await api.delete(`/courses/${id}`);
           window.dispatchEvent(new Event("riwaq:planUpdated"));
           setCourses((prev) => prev.filter((c) => c.id !== id));
-        } catch (error) {
-          console.error("Failed to delete course", error);
+        } catch (error: any) {
+          setActionError(error.response?.data?.error || "فشل حذف الدورة. استخدم الأرشفة للحفاظ على حقوق الطلاب.");
         } finally {
           setConfirmAction(null);
         }
@@ -215,13 +235,17 @@ export default function CoursesListPage() {
   };
 
   const togglePublish = async (id: string, currentState: boolean) => {
+    setActionError(null);
     try {
       await api.put(`/courses/${id}`, { isPublished: !currentState });
       setCourses((prev) =>
         prev.map((c) => (c.id === id ? { ...c, isPublished: !currentState } : c))
       );
-    } catch (error) {
-      console.error("Failed to toggle publish state", error);
+          await fetchPlanLimit();
+      window.dispatchEvent(new Event("riwaq:planUpdated"));
+    } catch (error: any) {
+      setActionError(error.response?.data?.error || "تعذر النشر. تحقق من حد الدورات المتاحة للبيع وحقوق الطلاب.");
+      if (error.response?.data?.limitReached) setShowLimitModal(true);
     }
   };
 
@@ -233,13 +257,14 @@ export default function CoursesListPage() {
       (course.description && course.description.toLowerCase().includes(searchQuery.toLowerCase()));
 
     if (!matchesSearch) return false;
-    if (statusFilter === "PUBLISHED") return course.isPublished;
-    if (statusFilter === "DRAFT") return !course.isPublished;
+    if (statusFilter === "ARCHIVED") return course.isArchived;
+    if (statusFilter === "PUBLISHED") return course.isPublished && !course.isArchived;
+    if (statusFilter === "DRAFT") return !course.isPublished && !course.isArchived;
     return true;
   });
 
   const publishedCount = courses.filter((c) => c.isPublished).length;
-  const draftCount = courses.filter((c) => !c.isPublished).length;
+  const draftCount = courses.filter((c) => !c.isPublished && !c.isArchived).length;
   const totalLessonsCount = courses.reduce(
     (acc, c) =>
       acc +
@@ -270,6 +295,8 @@ export default function CoursesListPage() {
 
   return (
     <div className="w-full space-y-6 sm:space-y-8 font-sans">
+      {actionError && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-foreground">{actionError}</p>}
+      <p className="text-sm text-muted">الدورات المتاحة للبيع: {sellingUsed} / {planCoursesLimit}. المسودات والأرشيف لا يستهلكان أماكن البيع. {atCourseLimit && "يمكنك أرشفة دورة لإتاحة مكان للبيع."}</p>
       {/* ===== 1. HEADER BAR ===== */}
       <section className="relative overflow-hidden p-6 sm:p-7 rounded-3xl bg-surface border border-border-ui shadow-2xs">
         <div className="absolute -top-16 -end-16 w-56 h-56 bg-blue-600/8 dark:bg-blue-600/12 rounded-full blur-2xl pointer-events-none" />
@@ -388,6 +415,7 @@ export default function CoursesListPage() {
           >
             المسودات ({draftCount})
           </button>
+          <button aria-pressed={statusFilter === "ARCHIVED"} onClick={() => setStatusFilter("ARCHIVED")} className="px-3.5 py-1.5 rounded-xl text-xs font-bold">الأرشيف ({courses.filter(c => c.isArchived).length})</button>
         </div>
 
         {/* Search */}
@@ -477,7 +505,7 @@ export default function CoursesListPage() {
                             course.isPublished ? "bg-white animate-pulse" : "bg-slate-400"
                           }`}
                         />
-                        {course.isPublished ? "منشور للطلاب" : "مسودة خاصة"}
+                        {course.isArchived ? "مؤرشفة — حقوق الطلاب محفوظة" : course.isPublished ? "متاحة للبيع" : "مسودة خاصة"}
                       </span>
                     </div>
 
@@ -515,6 +543,7 @@ export default function CoursesListPage() {
                   </div>
                 </div>
 
+                {course.hasProtectedAccess && <p className="px-5 pb-3 text-xs text-muted">حقوق الطلاب تمنع الحذف وإزالة المحتوى. استخدم الأرشفة لإيقاف البيع.</p>}
                 {/* Card Footer Actions */}
                 <div className="p-4 pt-0 border-t border-border-ui/60 mt-2 pt-3">
                   <div className="flex items-center gap-2">
@@ -526,7 +555,9 @@ export default function CoursesListPage() {
                       <span>تعديل وبناء المحتوى</span>
                     </Link>
 
-                    <button
+                    {!course.isArchived && <button
+                      disabled={course.isPublished && course.hasProtectedAccess}
+                      aria-label={course.isPublished ? "إخفاء الدورة عن الطلاب" : "نشر الدورة للطلاب"}
                       onClick={() => togglePublish(course.id, course.isPublished)}
                       className={`p-2.5 rounded-2xl border text-xs font-bold transition-all active:scale-95 ${
                         course.isPublished
@@ -536,9 +567,12 @@ export default function CoursesListPage() {
                       title={course.isPublished ? "إخفاء الدورة عن الطلاب" : "نشر الدورة للطلاب"}
                     >
                       {course.isPublished ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                    </button>}
+                    <button className="px-3 py-2.5 rounded-xl border border-border-ui text-xs" onClick={() => transitionArchive(course)}>{course.isArchived ? "استعادة للبيع" : "أرشفة الدورة"}</button>
 
                     <button
+                      disabled={course.hasProtectedAccess}
+                      aria-label="حذف الدورة نهائياً"
                       onClick={() => handleDelete(course.id, course.title)}
                       className="p-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-all active:scale-95"
                       title="حذف الدورة نهائياً"
@@ -728,13 +762,13 @@ export default function CoursesListPage() {
               <Zap className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-base font-black text-foreground">بلغت الحد الأقصى للمحاضرات</h3>
+              <h3 className="text-base font-black text-foreground">بلغت حد الدورات المتاحة للبيع</h3>
               <p className="text-xs text-muted leading-relaxed">
                 باقتك الحالية <span className="font-bold text-foreground">({planLabel(planName)})</span> تسمح بحد أقصى{" "}
                 <span className="font-bold text-foreground font-mono">
                   {planCoursesLimit === 1 ? "كورس واحد" : `${planCoursesLimit} كورسات`}
                 </span>
-                . يمكنك ترقية الباقة لإنشاء عدد غير محدود من المحاضرات والدروس.
+                . أرشف دورة لإتاحة مكان للبيع أو اختر باقة بحد أعلى. يمكنك إنشاء مسودات دون استهلاك أماكن البيع.
               </p>
             </div>
             <div className="flex items-center gap-2 pt-2">

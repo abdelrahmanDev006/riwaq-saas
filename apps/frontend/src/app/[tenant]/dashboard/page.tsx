@@ -167,7 +167,7 @@ export default function TeacherDashboardPage() {
     ...(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")
       ? [
           {
-            label: "الدورات والمحاضرات",
+            label: "الدورات المتاحة للبيع",
             value: usage ? usage.coursesUsed : courses.length,
             suffix: usage && usage.coursesLimit < 999999 ? `/ ${usage.coursesLimit}` : "",
             badge: `${courses.filter((c) => c.isPublished).length} دورات منشورة`,
@@ -177,7 +177,7 @@ export default function TeacherDashboardPage() {
             linkText: "إدارة الكورسات",
             progress: usage && usage.coursesLimit < 999999 ? Math.min(100, (usage.coursesUsed / (usage.coursesLimit || 1)) * 100) : null,
             isMaxed: usage ? usage.coursesUsed >= usage.coursesLimit && usage.coursesLimit < 999999 : false,
-            subtext: `${courses.length} كورس إجمالي في الأكاديمية`,
+            subtext: "المسودات والأرشيف لا يستهلكان أماكن البيع",
           },
         ]
       : []),

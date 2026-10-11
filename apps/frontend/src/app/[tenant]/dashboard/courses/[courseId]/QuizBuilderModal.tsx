@@ -40,13 +40,14 @@ interface Question {
 }
 
 interface QuizBuilderModalProps {
+  hasProtectedAccess?: boolean;
   lessonId: string;
   lessonTitle: string;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClose }: QuizBuilderModalProps) {
+export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClose, hasProtectedAccess = false }: QuizBuilderModalProps) {
   const [title, setTitle] = useState("اختبار تقييم استيعاب الدرس");
   const [passingScore, setPassingScore] = useState(70);
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(0);
@@ -63,6 +64,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     },
   ]);
 
+  const [quizId, setQuizId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -94,6 +96,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       } catch {
         res = await api.get(`/lessons/${lessonId}/quiz`);
       }
+      setQuizId(res.data.quiz?.id || null);
       if (res.data.quiz) {
         setTitle(res.data.quiz.title || "اختبار تقييم استيعاب الدرس");
         setPassingScore(res.data.quiz.passingScore || 70);
@@ -335,8 +338,8 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       setTimeout(() => {
         onClose();
       }, 1000);
-    } catch {
-      setError("فشل حذف الاختبار");
+    } catch (error: any) {
+      setError(error.response?.data?.error || "تعذر حذف الاختبار. حقوق الطلاب محفوظة.");
     } finally {
       setSaving(false);
     }
@@ -820,12 +823,13 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
           </div>
         )}
 
+        {hasProtectedAccess && quizId && <p className="text-xs text-muted">حقوق الطلاب تمنع حذف الاختبار الحالي أو تغيير بنيته.</p>}
         {/* Modal Action Buttons Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-ui pt-4 shrink-0">
           <button
             type="button"
             onClick={() => setShowDeleteConfirm(true)}
-            disabled={saving}
+            disabled={saving || (hasProtectedAccess && !!quizId)}
             className="px-4 py-2.5 text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 rounded-xl font-bold text-xs transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
           >
             <Trash2 className="w-4 h-4" />
@@ -844,7 +848,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || (hasProtectedAccess && !!quizId)}
               className="px-7 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-xl shadow-md shadow-primary-600/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
             >
               <Sparkles className="w-3.5 h-3.5" />

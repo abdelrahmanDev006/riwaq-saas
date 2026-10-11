@@ -33,6 +33,7 @@ export function PricingMatrix({
 }: PricingMatrixProps) {
   return (
     <div className="space-y-10">
+      <p className="text-sm text-muted text-center">حد الدورات يخص الدورات المنشورة والمتاحة للبيع. المسودات والأرشيف لا يستهلكان أماكن البيع، وحقوق الطلاب في المحتوى المشترى محفوظة.</p>
       {onBillingCycleChange && (
         <div className="flex items-center justify-center">
           <div className="p-1 rounded-full bg-surface border border-border-ui inline-flex items-center gap-1 shadow-xs">

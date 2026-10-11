@@ -35,7 +35,7 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     strip: "bg-border-ui",
     tile: "bg-surface-hover text-muted",
     features: [
-      "كورس تعليمي واحد بجميع وحداته ودروسه",
+      "دورة واحدة متاحة للبيع بجميع وحداتها ودروسها",
       "حتى 50 طالباً مسجلاً",
       "نطاق فرعي رسمي لأكاديميتك (subdomain)",
       "مشغل فيديو محمي بعلامة مائية باسم ورقم الطالب",
@@ -52,7 +52,7 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     strip: "bg-sky-500",
     tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20",
     features: [
-      "حتى 3 كورسات تعليمية كاملة",
+      "حتى 3 دورات متاحة للبيع",
       "حتى 150 طالباً نشط",
       "إدارة مدرسين مساعدين بصلاحيات محددة",
       "نظام كوبونات خصم ترويجية بنسب وحدود مخصصة",
@@ -71,7 +71,7 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     tile: "bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20",
     ribbon: "موصى بها",
     features: [
-      "حتى 10 كورسات تعليمية كاملة",
+      "حتى 10 دورات متاحة للبيع",
       "حتى 500 طالب نشط",
       "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
       "إدارة مدرسين مساعدين بصلاحيات محددة",
@@ -89,7 +89,7 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
     strip: "bg-primary-600",
     tile: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60",
     features: [
-      "حتى 20 كورساً تعليمياً كاملاً",
+      "حتى 20 دورة متاحة للبيع",
       "حتى 1,000 طالب نشط",
       "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
       "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",

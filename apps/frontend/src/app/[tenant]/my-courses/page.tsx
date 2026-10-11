@@ -20,6 +20,7 @@ type CourseProgress = {
   description: string | null;
   thumbnailUrl: string | null;
   enrolledAt: string;
+  isArchived?: boolean;
   totalLessons: number;
   completedLessons: number;
   progressPercent: number;
@@ -166,7 +167,7 @@ export default function StudentDashboardPage() {
               {courses.map((course) => (
                 <Link
                   key={course.id}
-                  href={`/courses/${course.id}`}
+                  href={`/my-courses/${course.id}`}
                   className="bg-surface border border-border-ui rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-primary-500 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-4">
@@ -187,6 +188,7 @@ export default function StudentDashboardPage() {
                       <h3 className="text-base sm:text-lg font-bold text-foreground group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                         {course.title}
                       </h3>
+                      {course.isArchived && <p className="text-xs text-muted">مؤرشفة — وصولك المستحق محفوظ</p>}
                       <p className="text-xs text-muted font-medium mt-1">
                         {course.completedLessons} من {course.totalLessons} درس مكتمل
                       </p>

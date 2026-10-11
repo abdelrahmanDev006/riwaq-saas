@@ -324,7 +324,7 @@ export default function LessonViewerPage() {
 
         {/* Top Header */}
         <header className="h-16 sm:h-20 bg-surface/95 backdrop-blur-xl border-b border-border-ui flex items-center justify-between px-3 sm:px-6 md:px-10 shrink-0 shadow-sm sticky top-0 z-30 gap-2">
-           <Link href={`/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1.5 font-black text-xs sm:text-sm bg-surface-hover px-3 sm:px-4 py-2 rounded-full border border-border-ui shadow-sm shrink-0">
+           <Link href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1.5 font-black text-xs sm:text-sm bg-surface-hover px-3 sm:px-4 py-2 rounded-full border border-border-ui shadow-sm shrink-0">
              <svg className="w-4 h-4 transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
              <span className="hidden sm:inline">العودة للمنصة</span>
              <span className="sm:hidden">العودة</span>
@@ -427,7 +427,7 @@ export default function LessonViewerPage() {
                     </div>
 
                     <Link
-                      href={`/courses/${courseId}`}
+                      href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`}
                       className="mt-5 w-full py-3 px-4 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground font-bold text-sm border border-border-ui transition-all flex items-center justify-center gap-2 text-center"
                     >
                       <span>الانضمام للكورس</span>
@@ -445,7 +445,7 @@ export default function LessonViewerPage() {
                       انضم للكورس الكامل للوصول إلى كافة الدروس والمواد الملحقة والمتابعة مع المعلم.
                     </p>
                     <Link
-                      href={`/courses/${courseId}`}
+                      href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`}
                       className="w-full py-3.5 px-6 rounded-xl gradient-primary text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2"
                     >
                       <Sparkles className="w-4 h-4" />
@@ -528,7 +528,7 @@ export default function LessonViewerPage() {
                 ) : null}
 
                 <Link
-                  href={`/courses/${courseId}`}
+                  href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`}
                   className="w-full sm:w-auto py-3.5 px-5 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground font-bold text-xs border border-border-ui transition-all flex items-center justify-center gap-1.5"
                 >
                   <span>فهرس الكورس</span>
