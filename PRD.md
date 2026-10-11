@@ -1,6 +1,6 @@
 # Riwaq — Product Requirements and Agent Handoff
 
-**Document version:** 1.1 · **Reviewed:** 11 October 2026  
+**Document version:** 1.1 · **Reviewed:** 11 October 2026
 **Product:** رواق / رِواق / Riwaq Academy · **Repository:** `abdelrahmanDev006/riwaq-saas`  
 **Reviewed application snapshot:** `9029ce795ef99ada00791c0da5428d294554595f`
 
