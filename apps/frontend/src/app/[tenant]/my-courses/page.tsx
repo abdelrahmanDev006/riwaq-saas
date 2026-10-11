@@ -167,7 +167,7 @@ export default function StudentDashboardPage() {
               {courses.map((course) => (
                 <Link
                   key={course.id}
-                  href={`/my-courses/${course.id}`}
+                  href={course.isArchived ? `/my-courses/${course.id}` : `/courses/${course.id}`}
                   className="bg-surface border border-border-ui rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-primary-500 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-4">

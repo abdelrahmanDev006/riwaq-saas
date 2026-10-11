@@ -50,3 +50,13 @@ test('builder deletion failure retains module and surfaces server reason',async(
  assert.ok(window.document.querySelector('button[title="حذف الوحدة بالكامل"]'));
  });}finally{Object.assign(api,original);}
 });
+test('an originally enabled protected quiz requirement can undo an unsaved toggle',async()=>{
+ const original=api.get;api.get=(async(url:string)=>({data:url==='/courses/c1'?{course:{id:'c1',title:'دورة',hasProtectedAccess:true,requireQuizToUnlockNextLesson:true,modules:[]}}:{planLimits:{},attachments:[]}}))as typeof api.get;
+ try{await withRenderedDom(()=> <PathParamsContext.Provider value={{tenant:'academy',courseId:'c1'}}><CourseBuilder/></PathParamsContext.Provider>,async window=>{
+ const toggle=window.document.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+ assert.equal(toggle.getAttribute('aria-checked'),'true');
+ await act(async()=>toggle.click());assert.equal(toggle.getAttribute('aria-checked'),'false');
+ assert.equal(toggle.disabled,false);
+ await act(async()=>toggle.click());assert.equal(toggle.getAttribute('aria-checked'),'true');
+ });}finally{api.get=original;}
+});

@@ -34,8 +34,9 @@ export default function OwnedCourse({ courseId }: { courseId: string }) {
         {error ? <p role="alert">{error}</p> : !course ? <p role="status">جاري تحميل الدورة...</p> : <>
           <h1 className="text-2xl font-bold">{course.title}</h1>
           {course.isArchived && <p className="rounded-xl border border-border-ui bg-surface p-4">هذه الدورة مؤرشفة. حقوقك في دراسة المحتوى المستحق محفوظة.</p>}
-          {/* The authenticated API returns only entitled lessons for a lesson-only archive buyer. */}
-          {course.modules.map((module) => (
+          {!course.isArchived && <Link className="block rounded-xl border border-border-ui bg-surface p-4 text-primary-600" href={`/courses/${course.id}`}>فتح صفحة الدورة والمنهج وخيارات الاشتراك</Link>}
+          {/* Archived detail returns only entitled lessons for a lesson-only buyer. */}
+          {course.isArchived && course.modules.map((module) => (
             <section key={module.id} className="rounded-xl bg-surface border border-border-ui p-5 space-y-3">
               <h2 className="font-bold">{module.title}</h2>
               <ul className="space-y-2">

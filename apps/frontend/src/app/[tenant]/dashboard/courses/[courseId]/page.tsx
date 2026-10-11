@@ -62,6 +62,7 @@ export default function CourseBuilderPage() {
   const params = useParams();
   const tenant = typeof params.tenant === "string" ? params.tenant : "";
   const [course, setCourse] = useState<any>(null);
+  const [savedQuizRequirement, setSavedQuizRequirement] = useState(false);
   const [modules, setModules] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -136,6 +137,7 @@ export default function CourseBuilderPage() {
       ]);
       if (res.data.course) {
         setCourse(res.data.course);
+        setSavedQuizRequirement(Boolean(res.data.course.requireQuizToUnlockNextLesson));
         setModules(res.data.course.modules || []);
       }
       if (statsRes?.data?.planLimits?.allowPerLessonSales) {
@@ -466,6 +468,7 @@ export default function CourseBuilderPage() {
         metaDescription: course.metaDescription || null,
       });
 
+      setSavedQuizRequirement(Boolean(course.requireQuizToUnlockNextLesson));
       for (const mod of modules) {
         await api.put(`/courses/modules/${mod.id}`, { title: mod.title });
         for (const lesson of (mod.lessons || [])) {
@@ -787,7 +790,7 @@ export default function CourseBuilderPage() {
                   type="button"
                   dir="ltr"
                   role="switch"
-                  disabled={Boolean(course?.hasProtectedAccess && !course?.requireQuizToUnlockNextLesson)}
+                  disabled={Boolean(course?.hasProtectedAccess && !savedQuizRequirement)}
                   aria-checked={Boolean(course?.requireQuizToUnlockNextLesson)}
                   onClick={() => setCourse({
                     ...course,
