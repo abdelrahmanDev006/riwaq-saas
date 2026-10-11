@@ -1,8 +1,8 @@
 # Riwaq — Product Requirements and Agent Handoff
 
-**Document version:** 1.0 · **Reviewed:** 10 October 2026  
+**Document version:** 1.1 · **Reviewed:** 11 October 2026  
 **Product:** رواق / رِواق / Riwaq Academy · **Repository:** `abdelrahmanDev006/riwaq-saas`  
-**Reviewed application snapshot:** `fc6c03d7ae7ee855240caab5aad3d3f598c85622`
+**Reviewed application snapshot:** `9029ce795ef99ada00791c0da5428d294554595f`
 
 > **ملخص للمالك:** رواق منصة SaaS عربية تتيح لكل مدرس إنشاء أكاديمية مستقلة بنطاق فرعي، ونشر الكورسات والاختبارات وإدارة الطلاب والإيصالات. اشتراك المدرس في رواق يختلف عن شراء الطالب للكورس. عند انتهاء اشتراك المدرس تتوقف التسجيلات والمبيعات الجديدة، بينما يحتفظ الطلاب بوصولهم المستحق للمحتوى. هذا الملف يشرح المنتج والقواعد والبنية وأماكن تعديل الكود لأي AI Agent جديد.
 
@@ -43,6 +43,7 @@ Before implementation:
 ### Product invariants to preserve
 
 - Every tenant operation scopes both the actor and the target entity to the same authorized tenant; related IDs are checked too.
+- Public/student direct learning endpoints require a published course and non-deleted lesson/module/course before preview, free-price, enrollment or cache checks. Authorized staff retain draft previews. Unpublishing is distinct from academy billing expiry.
 - An expired teacher subscription is different from an administratively suspended academy or a suspended/deleted student.
 - Existing students keep valid learning access when only teacher billing expires. New registration and commerce stop at the billing deadline, before the staff grace period ends.
 - Teacher-to-platform subscription receipts and student-to-teacher course receipts are separate money flows.
@@ -448,7 +449,7 @@ Account quotas do not measure concurrent users or students watching video. Earli
 
 ## 14. Production, backup and recovery
 
-Inspect current runtime/repository state before acting; production is not automatically the GitHub default branch. At the reviewed release, application `fc6c03d` was deployed while PR #3/PR #4 remained separate integration work. Later documentation-only commits do not imply different application images. Verify the current remote state instead of assuming these dated facts remain true.
+Inspect current runtime/repository state before acting; production is not automatically the GitHub default branch. At the SEO release recorded on 10 October, application `fc6c03d` was deployed while PR #3/PR #4 remained separate integration work. Later documentation-only commits do not imply different application images. Verify the current remote state instead of assuming these dated facts remain true.
 
 ### Deployment contract
 
