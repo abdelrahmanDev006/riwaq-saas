@@ -45,11 +45,16 @@ test('empty or incomplete provider response must not be asserted as complete zer
   assert.equal(result.bytes, null); assert.equal(result.complete,false);
 });
 
-test('inventory overall deadline actively aborts a slow page instead of waiting beyond its transaction margin', async () => {
- const started=Date.now();let aborted=false;
- const result=await inventoryTenant('t',async (_input,signal)=>{
+test('inventory overall deadline actively aborts an unresolved page at its remaining deadline', async t => {
+ t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+ let aborted=false;
+ const pending=inventoryTenant('t',async (_input,signal)=>{
    signal?.addEventListener('abort',()=>{aborted=true;});
-   await new Promise(resolve=>setTimeout(resolve,80));return{IsTruncated:false,Contents:[]};
+   return new Promise<never>(()=>{});
  },{timeoutMs:20});
- assert.equal(result.complete,false);assert.ok(Date.now()-started<65);assert.equal(aborted,true);
+ t.mock.timers.tick(19);
+ assert.equal(aborted,false);
+ t.mock.timers.tick(1);
+ const result=await pending;
+ assert.equal(result.complete,false);assert.equal(aborted,true);
 });
