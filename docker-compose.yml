@@ -33,6 +33,9 @@ services:
       - DATABASE_URL=${DATABASE_URL:?DATABASE_URL environment variable is required}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET environment variable is required}
       - SSR_PROXY_SECRET=${SSR_PROXY_SECRET:-}
+      - USAGE_INVENTORY_ENABLED=${USAGE_INVENTORY_ENABLED:-false}
+      - MINIO_AUDIT_TOKEN=${MINIO_AUDIT_TOKEN:-}
+      - MINIO_AUDIT_DEPLOYMENT_ID=${MINIO_AUDIT_DEPLOYMENT_ID:-}
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       - REFRESH_TOKEN_COOKIE_MAX_AGE_MS=${REFRESH_TOKEN_COOKIE_MAX_AGE_MS:-604800000}
@@ -134,17 +137,28 @@ services:
       - riwaq-backend
 
   minio:
-    image: minio/minio
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
     container_name: riwaq-minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-riwaqminio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD environment variable is required}
+      MINIO_AUDIT_WEBHOOK_ENABLE: ${MINIO_AUDIT_WEBHOOK_ENABLE:-off}
+      MINIO_AUDIT_WEBHOOK_ENDPOINT: http://riwaq-backend:4000/api/v1/usage/minio-audit
+      MINIO_AUDIT_WEBHOOK_AUTH_TOKEN: "Bearer ${MINIO_AUDIT_TOKEN:-}"
+      MINIO_AUDIT_WEBHOOK_BATCH_SIZE: "1"
+      MINIO_AUDIT_WEBHOOK_QUEUE_DIR: /audit-queue
+      MINIO_AUDIT_WEBHOOK_QUEUE_SIZE: "10000"
+      MINIO_AUDIT_WEBHOOK_MAX_RETRY: "0"
+      MINIO_AUDIT_WEBHOOK_RETRY_INTERVAL: 3s
+      MINIO_AUDIT_WEBHOOK_HTTP_TIMEOUT: 5s
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     volumes:
       - minio-data:/data
+      # Private telemetry queue contains provider audit records, never public objects.
+      - minio-audit-queue:/audit-queue
     restart: always
     deploy:
       resources:
@@ -210,3 +224,4 @@ services:
 volumes:
   postgres-data:
   minio-data:
+  minio-audit-queue:
