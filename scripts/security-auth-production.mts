@@ -9,8 +9,8 @@ try{
  const cookie=(csrf.headers['set-cookie'] as unknown as string[]).find(c=>c.startsWith('riwaq_csrf_nonce='))!.split(';')[0];
  const post=(origin='https://assessment.example.test',token=csrf.body.csrfToken)=>request(app).post('/api/v1/auth/login').set('Origin',origin).set('Cookie',cookie).set('x-csrf-token',token);
  check((await request(app).post('/api/v1/auth/login').send({})).status,403,'unsafe login without CSRF denied');
- {const r=await post('https://evil.example.test').send({});assert.ok([403,500].includes(r.status));checks++;console.log(`PASS untrusted origin denied; status ${r.status} (500 is error-classification defect)`);}
- {const r=await post('https://assessment.example.test.evil.invalid').send({});assert.ok([403,500].includes(r.status));checks++;console.log(`PASS lookalike root origin denied; status ${r.status} (500 is error-classification defect)`);}
+ check((await post('https://evil.example.test').send({})).status,403,'untrusted origin denied with 403');
+ check((await post('https://assessment.example.test.evil.invalid').send({})).status,403,'lookalike origin denied with 403');
  check((await post(undefined,'forged').send({})).status,403,'forged CSRF denied');
  const none=`${Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url')}.${Buffer.from(JSON.stringify({id:'attacker',role:'SUPER_ADMIN',tenantId:null,exp:Math.floor(Date.now()/1000)+300})).toString('base64url')}.`;
  check((await request(app).get('/api/v1/admin/team').set('Authorization',`Bearer ${none}`)).status,401,'unsigned owner JWT denied');

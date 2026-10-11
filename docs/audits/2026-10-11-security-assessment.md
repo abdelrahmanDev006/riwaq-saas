@@ -1,5 +1,7 @@
 # Riwaq — Authorized security assessment, 11 October 2026
 
+> Historical assessment of `fc6c03d`, captured before repair. See [security remediation](2026-10-11-security-fixes.md) for subsequent fix and deployment status. Commands/results below describe the pre-fix source; the current reproduction scripts are expected to pass after repair.
+
 ## Summary / ملخص
 
 Owner authorized active testing on an isolated copy followed by limited live verification. This is an engineering security assessment with source access and selected adversarial reproductions, not an independent certification or exhaustive penetration test.

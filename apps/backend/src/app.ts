@@ -58,7 +58,7 @@ const corsOrigin: CorsOptions["origin"] = (origin, callback) => {
     return;
   }
 
-  callback(new Error("Origin not allowed by CORS"));
+  callback(Object.assign(new Error("Origin not allowed by CORS"), { status: 403 }));
 };
 
 app.use(

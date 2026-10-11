@@ -471,7 +471,7 @@ Encrypted off-site scripts exist, but [OFFSITE_BACKUP.md](docs/OFFSITE_BACKUP.md
 
 ## 15. Implemented versus proposed
 
-**Security follow-up (11 October 2026):** [authorized assessment](docs/audits/2026-10-11-security-assessment.md) reproduced an open draft-content authorization gap in stream/interaction endpoints and a CORS rejection status defect. Catalog visibility alone does not establish protection of direct lesson URLs. Preserve the intended visibility policy and consult the report before claiming these boundaries are fixed.
+**Security follow-up (11 October 2026):** [authorized assessment](docs/audits/2026-10-11-security-assessment.md) reproduced a draft-content authorization gap and CORS rejection status defect. [Remediation](docs/audits/2026-10-11-security-fixes.md) adds a visibility guard before direct learning endpoints and deliberate 403 origin rejection. Consult the remediation report for source/runtime verification; the original assessment remains historical evidence.
 
 | Capability | Reviewed status |
 |---|---|
