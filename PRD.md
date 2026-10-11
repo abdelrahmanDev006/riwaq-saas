@@ -1,8 +1,8 @@
 # Riwaq — Product Requirements and Agent Handoff
 
-**Document version:** 1.1 · **Reviewed:** 11 October 2026
+**Document version:** 1.2 · **Reviewed:** 12 October 2026
 **Product:** رواق / رِواق / Riwaq Academy · **Repository:** `abdelrahmanDev006/riwaq-saas`  
-**Reviewed application snapshot:** `9029ce795ef99ada00791c0da5428d294554595f`
+**Reviewed application snapshot:** `3c025542191a891cfe69586d0d70dbf11ce6bd66`
 
 > **ملخص للمالك:** رواق منصة SaaS عربية تتيح لكل مدرس إنشاء أكاديمية مستقلة بنطاق فرعي، ونشر الكورسات والاختبارات وإدارة الطلاب والإيصالات. اشتراك المدرس في رواق يختلف عن شراء الطالب للكورس. عند انتهاء اشتراك المدرس تتوقف التسجيلات والمبيعات الجديدة، بينما يحتفظ الطلاب بوصولهم المستحق للمحتوى. هذا الملف يشرح المنتج والقواعد والبنية وأماكن تعديل الكود لأي AI Agent جديد.
 
@@ -43,7 +43,7 @@ Before implementation:
 ### Product invariants to preserve
 
 - Every tenant operation scopes both the actor and the target entity to the same authorized tenant; related IDs are checked too.
-- Public/student direct learning endpoints require a published course and non-deleted lesson/module/course before preview, free-price, enrollment or cache checks. Authorized staff retain draft previews. Unpublishing is distinct from academy billing expiry.
+- Public catalog/commerce requires a selling course: published, non-archived and non-deleted. Archived courses remain private to eligible existing course or exact lesson grants, with non-deleted parent/lesson checks before preview/free-price/cache decisions. Authorized staff retain draft previews. Ordinary unpublishing must not remove protected rights.
 - An expired teacher subscription is different from an administratively suspended academy or a suspended/deleted student.
 - Existing students keep valid learning access when only teacher billing expires. New registration and commerce stop at the billing deadline, before the staff grace period ends.
 - Teacher-to-platform subscription receipts and student-to-teacher course receipts are separate money flows.
@@ -109,7 +109,7 @@ Platform team accounts have `role=SUPER_ADMIN` and `tenantId=null`; these are no
 |---|---|
 | `OWNER` | Platform settings/team/audit, academies, subscriptions, finance, support and guarded impersonation |
 | `ACADEMY` | Academy listing, creation, status and plan actions; no deletion, impersonation, team/settings or finance |
-| `FINANCE` | Payments, subscription review, finance summary/reports; no team/settings or academy mutation |
+| `FINANCE` | Payments, subscription review, finance summary/reports and academy usage measurement; no team/settings or academy mutation |
 | `SUPPORT` | Support tickets; no financial or platform-team administration |
 
 Shared personal security/session operations remain available to valid platform members. `platformAdminRole=null` identifies a legacy owner during migration; unknown explicit roles fail closed. A legacy owner cannot receive an explicit role until enrolling a passkey, preventing loss of initial-enrollment eligibility. Restricted members and enrolled owners cannot bypass policy using generic tenant administration APIs; use the explicitly guarded platform operation or permitted impersonation flow. Source: [adminPolicy.ts](apps/backend/src/utils/adminPolicy.ts).
@@ -118,7 +118,7 @@ Shared personal security/session operations remain available to valid platform m
 
 Source: [plans.ts](apps/backend/src/config/plans.ts), [tenantEntitlements.ts](apps/backend/src/utils/tenantEntitlements.ts), [subscriptionHealth.ts](apps/backend/src/utils/subscriptionHealth.ts). Values below are the reviewed snapshot; update pricing UI and tests if these change.
 
-| Stored plan | Courses | Students | Monthly EGP | Yearly EGP | Assistants/coupons/refunds | Quizzes | Advanced analytics / YouTube / lesson sales |
+| Stored plan | Selling courses | Students | Monthly EGP | Yearly EGP | Assistants/coupons/refunds | Quizzes | Advanced analytics / YouTube / lesson sales |
 |---|---:|---:|---:|---:|---|---|---|
 | `FREE` baseline | 1 | 50 | 0 | 0 | No | No | No |
 | `BASIC` | 3 | 150 | 499 | 4,990 | Yes | No | No |
@@ -130,10 +130,11 @@ Source: [plans.ts](apps/backend/src/config/plans.ts), [tenantEntitlements.ts](ap
 ### Seven-day trial
 
 - New academy trial duration: **7 days**, controlled by stored trial dates.
-- While `status=TRIAL` and the trial deadline has not passed, effective features and creation limits are **ULTRA:20 courses/1,000 students**.
+- While `status=TRIAL` and the trial deadline has not passed, effective features and quotas are **ULTRA:20 selling courses/1,000 students**.
 - Keep the actual billing plan/status and payment history intact. This is not a permanent free ULTRA tier.
 - During grace the trial entitlement has ended; feature checks use the underlying billing plan. Grace does not extend the trial or reopen sales.
-- Course creation counts non-deleted courses, including drafts. Student registration counts non-deleted `STUDENT` accounts, including suspended ones in the current registration controller. These are account quotas, not concurrent-session/viewer limits. Lowering a plan does not authorize deleting existing student/content history to fit a new creation quota.
+- Course quota counts non-deleted, published, non-archived courses currently for sale. Draft creation and archival do not consume sale slots; publish/restore checks the quota inside a shared academy transaction lock. Student registration counts non-deleted `STUDENT` accounts, including suspended ones. These quotas do not measure concurrent viewers. Lowering a plan preserves existing courses/rights; it does not authorize destructive deletion.
+- Storage/downloads are measured first. No new prices, storage quotas, commissions or automated object deletion are introduced. Archived and orphan objects still count toward measured storage.
 
 ### Deadline and grace policy
 
@@ -156,7 +157,7 @@ Root signup creates an academy and its tenant owner with a normalized, unique su
 
 ### J2 — Publish a course
 
-Owner or suitably authorized instructor creates a draft course, ordered modules and lessons. Uploads use approved tenant storage keys; attachments belong to lessons. Set pricing, preview flags and optional quiz gating/SEO. Published non-deleted material is exposed through public catalog endpoints; staff previews of drafts stay private/noindex. Soft deletion preserves learning/financial history while removing the object from ordinary reads.
+Owner or suitably authorized instructor creates a draft course, ordered modules and lessons. Uploads use approved tenant storage keys; attachments belong to lessons. Set pricing, preview flags and optional quiz gating/SEO. Published non-deleted material is exposed through public catalog endpoints; staff previews of drafts stay private/noindex. Archive stops new commerce and preserves existing eligible access. Deletion/ordinary unpublishing and destructive child-content edits are rejected when active enrollments or pending/approved receipts protect them. Soft deletion is available only when the protection check allows it.
 
 ### J3 — Student signup and manual purchase
 
@@ -237,7 +238,7 @@ Passwords, PINs, private keys, recovery codes, bearer/refresh/reset/invitation t
 
 ## 8. Data model and state transitions
 
-The authoritative schema is [schema.prisma](packages/database/prisma/schema.prisma). The following inventory covers **all34 current models**, with responsibilities rather than duplicating every field.
+The authoritative schema is [schema.prisma](packages/database/prisma/schema.prisma). The following inventory covers **all38 current models**, with responsibilities rather than duplicating every field.
 
 | Group | Models | Relationships / purpose |
 |---|---|---|
@@ -250,8 +251,20 @@ The authoritative schema is [schema.prisma](packages/database/prisma/schema.pris
 | Academy billing | `TenantSubscription`, `SubscriptionPayment`, `PlatformSettings` | One subscription per tenant, plan/cycle/dates; platform subscription receipts/settings |
 | Assessment | `Quiz`, `QuizQuestion`, `QuizOption`, `QuizResult` | Lesson quiz, questions/options, student-safe versus grading data, one saved student/quiz result |
 | Communication | `EmailJob`, `SupportTicket`, `SupportMessage`, `Notification` | Durable delivery queue, user/tenant tickets and conversations, internal notifications |
+| Usage | `TenantStorageUsage`, `TenantDownloadUsageEvent`, `TenantMonthlyDownloadUsage`, `MinioAuditHealth` | Actual object inventory, deduplicated observed download bytes, UTC aggregates and global rejection-attempt coverage gaps |
 | Audit | `AuditLog` | Actor/action/resource/context attribution without secrets |
 | Admin security | `AdminPasskey`, `AdminWebAuthnChallenge`, `AdminRecoveryCode`, `AdminStepUpApproval`, `AdminInvitation` | User key material/public credential data and version-bound one-use security capabilities |
+
+### Course lifecycle and purchased rights
+
+- Draft: `isPublished=false,isArchived=false`; selling: `isPublished=true,isArchived=false`; archive: `isPublished=false,isArchived=true`; deletion uses `deletedAt`.
+- `POST /courses/:courseId/archive` and `/restore` require authorized course management. Restore publishes subject to the current sale quota.
+- Staff responses provide `hasProtectedAccess`. Protected mutations return409 `CONTENT_HAS_ACTIVE_RIGHTS`; over-quota publication returns403 `limitReached`.
+- Existing course grants preserve whole-course access; lesson grants preserve only purchased lessons, even when archived lessons are free/previewable. Owned archive pages use `/<tenant>/my-courses/:courseId`, private and noindex.
+- Active grants and pending/approved student receipts protect content. Pending settlements/refunds remain resolvable after archival; price snapshots must be preserved. Course/module/lesson deletion, protected video/file removal or replacement, quiz structural destruction and newly enabling sequential quiz locks must not remove rights. Tenant hard purge checks these rights before removing their records.
+- Content/reference mutations and receipt/grant writes share a Tenant row lock; database triggers serialize relevant writes. ReadCommitted transactions with explicit lock give fresh sale-policy reads.
+- Safe attachment reference deletion retains object bytes; shared/orphan objects are measured. No automated garbage collector is established.
+- Additive backfill archives protected unpublished non-deleted courses; it never resurrects deleted content. An older archive-unaware application is not a functionality-compatible rollback; prefer forward repair.
 
 ### Critical constraints and semantics
 
@@ -347,6 +360,7 @@ API base is `/api/v1`; health is `/health` outside that prefix. Root production 
 | `/support` | [support.routes.ts](apps/backend/src/routes/support.routes.ts) | Ticket and message workflows |
 | `/notifications` | [notification.routes.ts](apps/backend/src/routes/notification.routes.ts) | Recipient notification state |
 | `/admin` | [admin.routes.ts](apps/backend/src/routes/admin.routes.ts) | Platform auth/team/academies/subscriptions/settings/finance/reports/audit |
+| `/admin/usage`, `/usage/minio-audit` | [usage.routes.ts](apps/backend/src/routes/usage.routes.ts) | OWNER/FINANCE read-only measurement versus independently authenticated private MinIO audit ingress |
 | `/admin/security`, `/admin/passkeys` | [adminSecurity.routes.ts](apps/backend/src/routes/adminSecurity.routes.ts) | Personal protected security versus public login/recovery ceremonies |
 
 Important exact contracts:
@@ -403,6 +417,8 @@ The approved complete `رِواق` outlined wordmark is the established identity
 | `SENTRY_DSN`, logs | Optional error tracking, request IDs and redacted attribution |
 
 Read `.env.example` and `config/env.ts` for all current names/defaults. This document contains no actual deployment values for secrets. Local frontend `NEXT_PUBLIC_API_URL` is browser-facing; `INTERNAL_API_URL` is SSR-facing. Never move a server secret under the public prefix.
+
+Usage measurement: [usage-metering.md](docs/usage-metering.md) defines actual tenant-prefix storage scans, UTC observed MinIO `api.tx` body bytes, provider authentication, persistent private queue and coverage gaps. Reads are OWNER/FINANCE only at `/admin/usage`; inventory is opt-in every15 minutes, bounded to25 academies. Unknown/stale/incomplete values are explicit; CDN cache hits, past traffic, provider loss and physical-storage overhead are not recovered or estimated. No consumption-based billing is established.
 
 Background work in [cron.ts](apps/backend/src/cron.ts): hourly subscription-status synchronization; minute-based durable email processing; daily03:30 cleanup of completed/failed email jobs older than30 days. Timezone defaults to `Africa/Cairo`. Email queue stores retries/backoff with default5 attempts; delivery state follows provider outcome. Cron uses Redis advisory locks; unavailability/error can fall back to local execution, so that fallback is not proof of cross-replica exactly-once operation. Request-time lifecycle checks remain required even if cron is late.
 
@@ -478,6 +494,8 @@ Encrypted off-site scripts exist, but [OFFSITE_BACKUP.md](docs/OFFSITE_BACKUP.md
 |---|---|
 | Multi-tenant catalogs, protected content, student/teacher/admin UI | Implemented; actual access/feature checks still apply |
 | Seven-day full ULTRA trial and student-protecting billing expiry | Implemented |
+| Archival, purchased-rights protection and selling-course quotas | Implemented; consult the archive release evidence for runtime status |
+| Actual storage and observed MinIO download measurement | Implemented; opt-in provider collection, no new pricing, incomplete/unknown coverage disclosed |
 | Manual receipts, review, refunds and academy subscription receipts | Implemented; external manual money movement is outside the application transition |
 | Platform independent roles/passkeys/security/invitations/audit | Implemented and deployed; each human must enroll their real device |
 | Public Arabic/English brand identity, academy/course metadata, automatic per-host sitemaps, white app icons | Implemented and deployed |
