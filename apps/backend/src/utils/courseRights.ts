@@ -1,0 +1,129 @@
+import { prisma, Prisma } from "@riwaq/database";
+import { Response } from "express";
+
+export async function lockContentTenant(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+) {
+  await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id=${tenantId} FOR UPDATE`;
+}
+export async function hasProtectedAccess(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  courseId: string,
+  lessonIds?: string[],
+) {
+  const [course, lessons, receipts] = await Promise.all([
+    tx.enrollment.count({ where: { tenantId, courseId, status: "ACTIVE" } }),
+    tx.lessonEnrollment.count({
+      where: {
+        tenantId,
+        status: "ACTIVE",
+        lesson: {
+          module: { courseId },
+          ...(lessonIds ? { id: { in: lessonIds } } : {}),
+        },
+      },
+    }),
+    tx.paymentReceipt.count({
+      where: {
+        tenantId,
+        status: { in: ["APPROVED", "PENDING"] },
+        OR: [
+          { courseId, lessonId: null },
+          {
+            lesson: {
+              module: { courseId },
+              ...(lessonIds ? { id: { in: lessonIds } } : {}),
+            },
+          },
+        ],
+      },
+    }),
+  ]);
+  return Boolean(course || lessons || receipts);
+}
+export function rightsConflict(res: Response) {
+  res.status(409).json({
+    code: "CONTENT_HAS_ACTIVE_RIGHTS",
+    error:
+      "هذا المحتوى مرتبط بحقوق طلاب أو إيصالات قيد المراجعة. يمكنك أرشفة الكورس للحفاظ على وصول الطلاب.",
+  });
+}
+export async function archivedCourseScope(
+  tenantId: string,
+  courseId: string,
+  studentId: string,
+) {
+  const [course, lessons] = await Promise.all([
+    prisma.enrollment.findFirst({
+      where: { tenantId, courseId, studentId, status: "ACTIVE" },
+      select: { id: true },
+    }),
+    prisma.lessonEnrollment.findMany({
+      where: {
+        tenantId,
+        studentId,
+        status: "ACTIVE",
+        lesson: { deletedAt: null, module: { courseId, deletedAt: null } },
+      },
+      select: { lessonId: true },
+    }),
+  ]);
+  return { full: Boolean(course), lessonIds: lessons.map((l) => l.lessonId) };
+}
+
+/** Check sale eligibility after acquiring the tenant lock, using a fresh snapshot. */
+export async function assertSellingContent(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  courseId: string,
+  lessonId?: string,
+) {
+  const course = await tx.course.findFirst({
+    where: {
+      id: courseId,
+      tenantId,
+      isPublished: true,
+      isArchived: false,
+      deletedAt: null,
+    },
+    select: { id: true },
+  });
+  const lesson = lessonId
+    ? await tx.lesson.findFirst({
+        where: {
+          id: lessonId,
+          tenantId,
+          deletedAt: null,
+          module: { courseId, tenantId, deletedAt: null },
+        },
+        select: { id: true },
+      })
+    : true;
+  if (!course || !lesson) throw new Error("COURSE_NOT_SELLING");
+}
+
+/** A page of staff courses uses one bounded query for its rights flags. */
+export async function protectedCourseIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  courseIds: string[],
+) {
+  if (!courseIds.length) return new Set<string>();
+  const ids = Prisma.join(courseIds);
+  const rows = await tx.$queryRaw<{ courseId: string }[]>(Prisma.sql`
+    SELECT e."courseId" FROM "Enrollment" e
+    WHERE e."tenantId"=${tenantId} AND e.status='ACTIVE' AND e."courseId" IN (${ids})
+    UNION
+    SELECT m."courseId" FROM "LessonEnrollment" e
+    JOIN "Lesson" l ON l.id=e."lessonId" JOIN "Module" m ON m.id=l."moduleId"
+    WHERE e."tenantId"=${tenantId} AND e.status='ACTIVE' AND m."courseId" IN (${ids})
+    UNION
+    SELECT (CASE WHEN p."lessonId" IS NULL THEN p."courseId" ELSE m."courseId" END) AS "courseId" FROM "PaymentReceipt" p
+    LEFT JOIN "Lesson" l ON l.id=p."lessonId" LEFT JOIN "Module" m ON m.id=l."moduleId"
+    WHERE p."tenantId"=${tenantId} AND p.status IN ('PENDING','APPROVED')
+      AND (CASE WHEN p."lessonId" IS NULL THEN p."courseId" ELSE m."courseId" END) IN (${ids})
+  `);
+  return new Set(rows.map((row) => row.courseId));
+}

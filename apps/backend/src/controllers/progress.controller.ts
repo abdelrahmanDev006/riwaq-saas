@@ -237,7 +237,7 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
     const tenantId = tid;
 
     const enrollments = await prisma.enrollment.findMany({
-      where: { studentId, tenantId, status: "ACTIVE" },
+      where: { studentId, tenantId, status: "ACTIVE",course:{deletedAt:null} },
       include: {
         course: {
           select: {
@@ -245,6 +245,7 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
             title: true,
             description: true,
             thumbnailUrl: true,
+            isArchived:true,
             modules: {
               where: { deletedAt: null },
               select: {
@@ -281,12 +282,26 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
           title: enrollment.course.title,
           description: enrollment.course.description,
           thumbnailUrl: enrollment.course.thumbnailUrl,
+          isArchived:enrollment.course.isArchived,
+          enrolledLessonIds:[] as string[],
           enrolledAt: enrollment.createdAt,
           totalLessons,
           completedLessons,
           progressPercent: totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
         };
       });
+
+    const lessonGrants=await prisma.lessonEnrollment.findMany({where:{studentId,tenantId,status:'ACTIVE',lesson:{deletedAt:null,module:{deletedAt:null,course:{deletedAt:null}}}},include:{lesson:{include:{module:{include:{course:true}}}}}});
+    const partial=new Map<string,typeof coursesWithProgress[number]>();
+    for(const grant of lessonGrants){
+      const course=grant.lesson.module.course;
+      if(coursesWithProgress.some(c=>c.id===course.id)) continue;
+      let entry=partial.get(course.id);
+      if(!entry){entry={id:course.id,title:course.title,description:course.description,thumbnailUrl:course.thumbnailUrl,isArchived:course.isArchived,enrolledLessonIds:[],enrolledAt:grant.createdAt,totalLessons:0,completedLessons:0,progressPercent:0};partial.set(course.id,entry);}
+      entry.enrolledLessonIds.push(grant.lessonId);entry.totalLessons++;
+    }
+    const completedLessonIds=new Set((await prisma.lessonProgress.findMany({where:{studentId,tenantId,completed:true},select:{lessonId:true}})).map(p=>p.lessonId));
+    for(const entry of partial.values()){entry.completedLessons=entry.enrolledLessonIds.filter(id=>completedLessonIds.has(id)).length;entry.progressPercent=Math.round(entry.completedLessons/entry.totalLessons*100);coursesWithProgress.push(entry);}
 
     // Quiz results summary
     const quizResults = await prisma.quizResult.findMany({

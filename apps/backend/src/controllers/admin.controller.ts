@@ -1,3 +1,4 @@
+import {lockContentTenant,hasProtectedAccess,rightsConflict} from '../utils/courseRights';
 import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
@@ -1212,7 +1213,11 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id } });
+    const deleted=await prisma.$transaction(async tx=>{
+      await lockContentTenant(tx,id);
+      const courses=await tx.course.findMany({where:{tenantId:id},select:{id:true}});
+      for(const c of courses) if(await hasProtectedAccess(tx,id,c.id)) {rightsConflict(res);return;}
+    const tenant = await tx.tenant.findUnique({ where: { id } });
     if (!tenant) {
       res.status(404).json({ error: "الأكاديمية غير موجودة" });
       return;
@@ -1221,10 +1226,10 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
     // Financial records must never be destroyed. If the academy has processed
     // money, deletion is refused and the admin is directed to suspend instead.
     const [paidReceipts, paidSubscriptions] = await Promise.all([
-      prisma.paymentReceipt.count({
+      tx.paymentReceipt.count({
         where: { tenantId: id, status: { in: ["APPROVED", "REFUNDED"] } },
       }),
-      prisma.subscriptionPayment.count({
+      tx.subscriptionPayment.count({
         where: { tenantId: id, status: "APPROVED" },
       }),
     ]);
@@ -1238,28 +1243,28 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    await prisma.$transaction([
-      prisma.supportMessage.deleteMany({ where: { ticket: { tenantId: id } } }),
-      prisma.supportTicket.deleteMany({ where: { tenantId: id } }),
-      prisma.notification.deleteMany({ where: { tenantId: id } }),
-      prisma.lessonProgress.deleteMany({ where: { tenantId: id } }),
-      prisma.refundRequest.deleteMany({ where: { tenantId: id } }),
-      prisma.coupon.deleteMany({ where: { tenantId: id } }),
-      prisma.quizResult.deleteMany({ where: { tenantId: id } }),
-      prisma.quiz.deleteMany({ where: { tenantId: id } }),
-      prisma.attachment.deleteMany({ where: { tenantId: id } }),
-      prisma.lessonComment.deleteMany({ where: { tenantId: id } }),
-      prisma.lessonLike.deleteMany({ where: { tenantId: id } }),
-      prisma.enrollment.deleteMany({ where: { tenantId: id } }),
-      prisma.courseReview.deleteMany({ where: { tenantId: id } }),
-      prisma.paymentReceipt.deleteMany({ where: { tenantId: id } }),
-      prisma.lesson.deleteMany({ where: { tenantId: id } }),
-      prisma.module.deleteMany({ where: { tenantId: id } }),
-      prisma.course.deleteMany({ where: { tenantId: id } }),
-      prisma.subscriptionPayment.deleteMany({ where: { tenantId: id } }),
-      prisma.user.deleteMany({ where: { tenantId: id } }),
-      prisma.tenantSubscription.deleteMany({ where: { tenantId: id } }),
-      prisma.tenant.delete({ where: { id } }),
+    await Promise.all([
+      tx.supportMessage.deleteMany({ where: { ticket: { tenantId: id } } }),
+      tx.supportTicket.deleteMany({ where: { tenantId: id } }),
+      tx.notification.deleteMany({ where: { tenantId: id } }),
+      tx.lessonProgress.deleteMany({ where: { tenantId: id } }),
+      tx.refundRequest.deleteMany({ where: { tenantId: id } }),
+      tx.coupon.deleteMany({ where: { tenantId: id } }),
+      tx.quizResult.deleteMany({ where: { tenantId: id } }),
+      tx.quiz.deleteMany({ where: { tenantId: id } }),
+      tx.attachment.deleteMany({ where: { tenantId: id } }),
+      tx.lessonComment.deleteMany({ where: { tenantId: id } }),
+      tx.lessonLike.deleteMany({ where: { tenantId: id } }),
+      tx.enrollment.deleteMany({ where: { tenantId: id } }),
+      tx.courseReview.deleteMany({ where: { tenantId: id } }),
+      tx.paymentReceipt.deleteMany({ where: { tenantId: id } }),
+      tx.lesson.deleteMany({ where: { tenantId: id } }),
+      tx.module.deleteMany({ where: { tenantId: id } }),
+      tx.course.deleteMany({ where: { tenantId: id } }),
+      tx.subscriptionPayment.deleteMany({ where: { tenantId: id } }),
+      tx.user.deleteMany({ where: { tenantId: id } }),
+      tx.tenantSubscription.deleteMany({ where: { tenantId: id } }),
+      tx.tenant.delete({ where: { id } }),
     ]);
 
     cacheDelete(`tenant:subdomain:${tenant.subdomain}`);
@@ -1269,7 +1274,9 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       tenantSubdomain: tenant.subdomain,
     });
 
-    res.json({ message: "تم حذف الأكاديمية وكافة بياناتها بنجاح" });
+    return true;
+    });
+    if(deleted) res.json({ message: "تم حذف الأكاديمية وكافة بياناتها بنجاح" });
   } catch (error) {
     next(error);
   }
@@ -1428,7 +1435,7 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
 
       if (receipt.lessonId) {
         const lesson = await tx.lesson.findFirst({
-          where: { id: receipt.lessonId, tenantId: receipt.tenantId },
+          where: { id: receipt.lessonId, tenantId: receipt.tenantId,deletedAt:null,module:{deletedAt:null,course:{deletedAt:null}} },
           select: { id: true },
         });
 
@@ -1459,7 +1466,7 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       }
 
       const course = await tx.course.findFirst({
-        where: { id: receipt.courseId, tenantId: receipt.tenantId, isPublished: true },
+        where: { id: receipt.courseId, tenantId: receipt.tenantId, deletedAt:null,OR:[{isPublished:true},{isArchived:true}] },
         select: { id: true },
       });
 

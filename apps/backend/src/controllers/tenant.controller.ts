@@ -35,6 +35,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
       return;
     }
 
+    const [sellingCourses,draftCourses,archivedCourses]=await Promise.all([prisma.course.count({where:{tenantId,deletedAt:null,isPublished:true,isArchived:false}}),prisma.course.count({where:{tenantId,deletedAt:null,isPublished:false,isArchived:false}}),prisma.course.count({where:{tenantId,deletedAt:null,isArchived:true}})]);
     const receiptRevenue = revenueAggregation._sum.amount ? Number(revenueAggregation._sum.amount) : 0;
     const totalRevenue = receiptRevenue;
     const planLimits = entitlements.limits;
@@ -42,7 +43,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
     res.json({
       stats: {
         totalStudents,
-        totalCourses,
+        totalCourses, sellingCourses, draftCourses, archivedCourses,
         totalRevenue,
       },
       tenant: {
@@ -54,7 +55,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
       },
       planLimits,
       usage: {
-        coursesUsed: totalCourses,
+        coursesUsed: sellingCourses,
         coursesLimit: planLimits.maxCourses,
         studentsUsed: totalStudents,
         studentsLimit: planLimits.maxStudents,

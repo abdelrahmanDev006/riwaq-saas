@@ -1,6 +1,6 @@
 import { Router } from "express";
 import {
-  createCourse,
+  createCourse, archiveCourse, restoreCourse,
   getCourses,
   createModule,
   createLesson,
@@ -38,6 +38,9 @@ router.post("/:courseId/reviews", requireRoles("STUDENT"), submitCourseReview);
 router.get("/:courseId", getCourseById);
 router.put("/:courseId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, updateCourse);
 router.delete("/:courseId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, deleteCourse);
+
+router.post('/:courseId/archive',courseMutationRateLimiter,canManageCourses,enforceActiveSubscription,archiveCourse);
+router.post('/:courseId/restore',courseMutationRateLimiter,canManageCourses,enforceActiveSubscription,restoreCourse);
 
 // Nested routes for Hierarchy
 router.post("/:courseId/modules", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, createModule);

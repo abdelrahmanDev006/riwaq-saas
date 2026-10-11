@@ -32,6 +32,7 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
 
     const where = {
       isPublished: true,
+      isArchived:false,
       ...(freeOnly ? { price: 0 } : {}),
       ...(search ? { title: { contains: search, mode: "insensitive" as const } } : {}),
     };
@@ -190,7 +191,7 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         id: courseId,
         tenantId: tenant.id,
         deletedAt: null,
-        ...(isStaff ? {} : { isPublished: true }),
+        ...(isStaff ? {} : { isPublished: true,isArchived:false }),
       },
       select: {
         id: true,
@@ -292,7 +293,7 @@ export const getPublicCourseReviews = async (req: Request, res: Response, next: 
         id: courseId,
         tenantId: tenant.id,
         deletedAt: null,
-        ...(isStaff ? {} : { isPublished: true }),
+        ...(isStaff ? {} : { isPublished: true,isArchived:false }),
       },
       select: {
         id: true,
@@ -375,11 +376,11 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
           },
           _count: {
             select: {
-              courses: { where: { isPublished: true, deletedAt: null } },
+              courses: { where: { isPublished: true, isArchived:false, deletedAt: null } },
             },
           },
           courses: {
-            where: { isPublished: true, deletedAt: null },
+            where: { isPublished: true, isArchived:false, deletedAt: null },
             take: 3,
             orderBy: { createdAt: "desc" },
             select: {
@@ -496,7 +497,7 @@ export const getPublicSitemapData = async (req: Request, res: Response, next: Ne
         subdomain: true,
         updatedAt: true,
         courses: {
-          where: { isPublished: true, deletedAt: null },
+          where: { isPublished: true, isArchived:false, deletedAt: null },
           select: {
             id: true,
             title: true,

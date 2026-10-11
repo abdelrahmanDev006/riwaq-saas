@@ -101,6 +101,9 @@ enum NotificationType {
 // --- MODELS ---
 
 model Tenant {
+  storageUsage TenantStorageUsage?
+  downloadUsageEvents TenantDownloadUsageEvent[]
+  monthlyDownloadUsage TenantMonthlyDownloadUsage[]
   id                  String           @id @default(uuid())
   name                String
   subdomain           String           @unique
@@ -278,6 +281,7 @@ model Course {
   thumbnailUrl String?  // Direct S3/R2 reference
   price        Decimal  @db.Decimal(10, 2)
   isPublished  Boolean  @default(false)
+  isArchived   Boolean  @default(false)
   requireQuizToUnlockNextLesson Boolean @default(false)
   // SEO Customization (optional override with smart automated fallbacks)
   metaTitle    String?
@@ -998,4 +1002,43 @@ model AdminInvitation {
   createdAt DateTime @default(now())
   createdById String
   @@index([userId])
+}
+
+model TenantStorageUsage {
+ tenantId String @id
+ tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+ bytes BigInt?
+ objectCount Int?
+ measuredAt DateTime?
+ attemptedAt DateTime
+ complete Boolean @default(false)
+ error String?
+}
+model TenantDownloadUsageEvent {
+ id String @id
+ tenantId String
+ tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+ month String
+ outputBytes BigInt?
+ occurredAt DateTime
+ receivedAt DateTime @default(now())
+ @@index([tenantId,receivedAt])
+}
+model TenantMonthlyDownloadUsage {
+ tenantId String
+ tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+ month String
+ outputBytes BigInt @default(0)
+ requests Int @default(0)
+ unknownByteRequests Int @default(0)
+ firstReceivedAt DateTime @default(now())
+ lastReceivedAt DateTime @default(now())
+ @@id([tenantId,month])
+}
+
+model MinioAuditHealth {
+  id String @id
+  rejectedDeliveries BigInt @default(0)
+  lastRejectedAt DateTime?
+  lastRejectionReason String?
 }

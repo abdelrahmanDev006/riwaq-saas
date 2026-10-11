@@ -77,7 +77,7 @@ describeLearning("Learning Domain Hardening", () => {
     assert.equal(res.status, 403);
   });
 
-  it("REGRESSION: deleting a course soft-deletes it and preserves learning history", async () => {
+  it("REGRESSION: deleting a course after rights cancellation preserves learning history", async () => {
     await resetDatabase();
     const seed = await seedTestData();
 
@@ -106,6 +106,10 @@ describeLearning("Learning Domain Hardening", () => {
 
     const adminAgent = createAgent();
     await login(adminAgent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+    const protectedDelete = await adminAgent.delete(`/api/v1/courses/${seed.courseA.id}`).set("x-tenant-subdomain",seed.tenantA.subdomain);
+    assert.equal(protectedDelete.status,409);
+    assert.equal(protectedDelete.body.code,"CONTENT_HAS_ACTIVE_RIGHTS");
+    await prisma.enrollment.updateMany({where:{courseId:seed.courseA.id},data:{status:"CANCELLED"}});
     const deleteRes = await adminAgent
       .delete(`/api/v1/courses/${seed.courseA.id}`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
