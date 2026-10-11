@@ -471,6 +471,8 @@ Encrypted off-site scripts exist, but [OFFSITE_BACKUP.md](docs/OFFSITE_BACKUP.md
 
 ## 15. Implemented versus proposed
 
+**Security follow-up (11 October 2026):** [authorized assessment](docs/audits/2026-10-11-security-assessment.md) reproduced an open draft-content authorization gap in stream/interaction endpoints and a CORS rejection status defect. Catalog visibility alone does not establish protection of direct lesson URLs. Preserve the intended visibility policy and consult the report before claiming these boundaries are fixed.
+
 | Capability | Reviewed status |
 |---|---|
 | Multi-tenant catalogs, protected content, student/teacher/admin UI | Implemented; actual access/feature checks still apply |
