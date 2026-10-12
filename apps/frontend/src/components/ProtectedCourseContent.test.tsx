@@ -130,3 +130,55 @@ test('attachments and quiz protection follow the selected lesson in a partially 
   assert.ok(buttons().find(b=>b.textContent==='نعم، احذف الاختبار'));
  });}finally{api.get=original;}
 });
+
+for (const kind of ['lesson', 'module'] as const) {
+ for (const protectedChild of [false, true]) {
+  test(`new ${kind} uses authoritative creation protection ${protectedChild} without reloading`, async () => {
+   const original = { get: api.get, post: api.post, delete: api.delete };
+   const deletions: string[] = [];
+   let courseReads = 0;
+   api.get = (async (url: string) => {
+    if (url === '/courses/c1') {
+     courseReads++;
+     return { data: { course: {
+      id: 'c1', title: 'دورة', hasProtectedAccess: true,
+      modules: [{ id: 'owned', title: 'وحدة مشتراة', hasProtectedAccess: true, lessons: [
+       { id: 'paid', title: 'درس مشترى', hasProtectedAccess: true },
+      ] }],
+     } } };
+    }
+    return { data: { planLimits: {}, attachments: [] } };
+   }) as typeof api.get;
+   api.post = (async (url: string) => {
+    assert.equal(url, kind === 'lesson' ? '/courses/modules/owned/lessons' : '/courses/c1/modules');
+    const child = { id: 'new', title: kind === 'lesson' ? 'درس جديد' : 'وحدة جديدة', hasProtectedAccess: protectedChild };
+    return { data: kind === 'lesson' ? { lesson: child } : { module: child } };
+   }) as typeof api.post;
+   api.delete = (async (url: string) => { deletions.push(url); return { data: {} }; }) as typeof api.delete;
+   try {
+    await withRenderedDom(() => <PathParamsContext.Provider value={{ tenant: 'academy', courseId: 'c1' }}><CourseBuilder /></PathParamsContext.Provider>, async window => {
+     const buttons = () => Array.from(window.document.querySelectorAll('button'));
+     const deleteTitle = kind === 'lesson' ? 'حذف الدرس' : 'حذف الوحدة بالكامل';
+     const confirmText = kind === 'lesson' ? 'حذف الدرس' : 'حذف الوحدة';
+     const childDeletes = () => Array.from(window.document.querySelectorAll<HTMLButtonElement>(`button[title="${deleteTitle}"]`));
+     await act(async () => buttons().find(b => b.textContent === (kind === 'lesson' ? 'إضافة درس' : 'إضافة وحدة تعليمية جديدة للمنهج'))!.click());
+     assert.equal(childDeletes().length, 2);
+     await act(async () => childDeletes()[1].click());
+     if (protectedChild) {
+      assert.match(window.document.querySelector('[role="alert"]')?.textContent || '', kind === 'lesson' ? /حقوق الطلاب تمنع حذف الدرس/ : /حقوق الطلاب تمنع حذف الوحدة/);
+      assert.equal(buttons().find(b => b.textContent === confirmText), undefined);
+      assert.deepEqual(deletions, []);
+      assert.equal(childDeletes().length, 2);
+     } else {
+      const confirm = buttons().find(b => b.textContent === confirmText);
+      assert.ok(confirm);
+      await act(async () => confirm.click());
+      assert.deepEqual(deletions, [kind === 'lesson' ? '/courses/modules/lessons/new' : '/courses/modules/new']);
+      assert.equal(childDeletes().length, 1);
+     }
+     assert.equal(courseReads, 1);
+    });
+   } finally { Object.assign(api, original); }
+  });
+ }
+}
