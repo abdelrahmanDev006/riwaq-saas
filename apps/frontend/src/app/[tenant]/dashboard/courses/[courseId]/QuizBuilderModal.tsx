@@ -269,6 +269,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   };
 
   const handleSave = async () => {
+    if (hasProtectedAccess && quizId) { setError("حقوق الطلاب تمنع تغيير بنية الاختبار المشترى."); return; }
     setError("");
     setSuccess("");
 
@@ -330,6 +331,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   };
 
   const executeDeleteQuiz = async () => {
+    if (hasProtectedAccess && quizId) { setShowDeleteConfirm(false); setError("حقوق الطلاب تمنع حذف الاختبار المشترى."); return; }
     setShowDeleteConfirm(false);
     setSaving(true);
     try {
@@ -376,7 +378,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         </div>
 
         {error && (
-          <div className="p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-400 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
+          <div role="alert" className="p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-400 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
             {error}
           </div>
         )}
@@ -828,8 +830,8 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-ui pt-4 shrink-0">
           <button
             type="button"
-            onClick={() => setShowDeleteConfirm(true)}
-            disabled={saving || (hasProtectedAccess && !!quizId)}
+            onClick={() => hasProtectedAccess && quizId ? setError("حقوق الطلاب تمنع حذف الاختبار المشترى.") : setShowDeleteConfirm(true)}
+            disabled={saving}
             className="px-4 py-2.5 text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 rounded-xl font-bold text-xs transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
           >
             <Trash2 className="w-4 h-4" />
@@ -848,7 +850,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving || (hasProtectedAccess && !!quizId)}
+              disabled={saving}
               className="px-7 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-xl shadow-md shadow-primary-600/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
             >
               <Sparkles className="w-3.5 h-3.5" />

@@ -190,9 +190,8 @@ export default function LessonAttachments({ lessonId, hasProtectedAccess = false
                 </a>
                 <button
                   type="button"
-                  disabled={hasProtectedAccess}
                   aria-label="حذف المرفق"
-                  onClick={() => setDeleteConfirmId(file.id)}
+                  onClick={() => hasProtectedAccess ? setError("حقوق الطلاب تمنع حذف المرفق المشترى. يمكنك إضافة مرفقات جديدة.") : setDeleteConfirmId(file.id)}
                   className="p-1.5 text-muted hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
                   title="حذف المرفق"
                 >

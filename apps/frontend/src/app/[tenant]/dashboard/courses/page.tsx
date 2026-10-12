@@ -60,6 +60,9 @@ export default function CoursesListPage() {
   const [uploadingNewThumbnail, setUploadingNewThumbnail] = useState(false);
   const newThumbnailInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
+  const pendingCourseRef = useRef<string | null>(null);
+
   // Confirmation modal
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
@@ -194,13 +197,17 @@ export default function CoursesListPage() {
     }
   };
 
-  const transitionArchive = (course: any) => {
+  const transitionArchive = (course: any, protectedDelete = false) => {
+    if (pendingCourseRef.current) return;
     const restoring = Boolean(course.isArchived);
     setConfirmAction({
       title: restoring ? "استعادة الدورة للبيع" : "أرشفة الدورة",
-      message: restoring ? "ستظهر الدورة للبيع مجدداً وتستهلك مكاناً ضمن حد الدورات المتاحة للبيع في باقتك." : "ستتوقف المبيعات الجديدة وتختفي الدورة من الكتالوج. يحتفظ الطلاب بحقوقهم في دراسة المحتوى المشترى.",
+      message: protectedDelete ? "لا يمكن حذف الدورة لوجود حقوق طلاب محفوظة. يمكنك أرشفتها لإيقاف البيع مع استمرار وصول الطلاب إلى المحتوى المشترى." : restoring ? "ستظهر الدورة للبيع مجدداً وتستهلك مكاناً ضمن حد الدورات المتاحة للبيع في باقتك." : "ستتوقف المبيعات الجديدة وتختفي الدورة من الكتالوج. يحتفظ الطلاب بحقوقهم في دراسة المحتوى المشترى.",
       actionText: restoring ? "استعادة للبيع" : "أرشفة الدورة",
       onConfirm: async () => {
+        if (pendingCourseRef.current) return;
+        pendingCourseRef.current = course.id;
+        setPendingCourseId(course.id);
         setActionError(null);
         try {
           const res = await api.post(`/courses/${course.id}/${restoring ? "restore" : "archive"}`);
@@ -210,17 +217,27 @@ export default function CoursesListPage() {
         } catch (error: any) {
           setActionError(error.response?.data?.error || "تعذر تغيير حالة الدورة. حاول مجدداً.");
           if (error.response?.data?.limitReached) setShowLimitModal(true);
-        } finally { setConfirmAction(null); }
+        } finally { pendingCourseRef.current = null; setPendingCourseId(null); setConfirmAction(null); }
       },
     });
   };
 
   const handleDelete = (id: string, title: string) => {
+    if (pendingCourseRef.current) return;
+    const course = courses.find(c => c.id === id);
+    if (course?.hasProtectedAccess) {
+      if (course.isArchived) setActionError("لا يمكن حذف الدورة لوجود حقوق طلاب محفوظة. الدورة مؤرشفة ومتوقفة عن البيع.");
+      else transitionArchive(course, true);
+      return;
+    }
     setConfirmAction({
       title: "حذف المحاضرة نهائياً",
       message: `هل أنت متأكد من رغبتك في حذف محاضرة "${title}" بجميع وحداتها ودروسها؟ لا يمكن التراجع عن هذا الإجراء.`,
       actionText: "حذف المحاضرة",
       onConfirm: async () => {
+        if (pendingCourseRef.current) return;
+        pendingCourseRef.current = id;
+        setPendingCourseId(id);
         try {
           await api.delete(`/courses/${id}`);
           window.dispatchEvent(new Event("riwaq:planUpdated"));
@@ -228,6 +245,8 @@ export default function CoursesListPage() {
         } catch (error: any) {
           setActionError(error.response?.data?.error || "فشل حذف الدورة. استخدم الأرشفة للحفاظ على حقوق الطلاب.");
         } finally {
+          pendingCourseRef.current = null;
+          setPendingCourseId(null);
           setConfirmAction(null);
         }
       },
@@ -235,6 +254,9 @@ export default function CoursesListPage() {
   };
 
   const togglePublish = async (id: string, currentState: boolean) => {
+    if (pendingCourseRef.current) return;
+    pendingCourseRef.current = id;
+    setPendingCourseId(id);
     setActionError(null);
     try {
       await api.put(`/courses/${id}`, { isPublished: !currentState });
@@ -246,6 +268,9 @@ export default function CoursesListPage() {
     } catch (error: any) {
       setActionError(error.response?.data?.error || "تعذر النشر. تحقق من حد الدورات المتاحة للبيع وحقوق الطلاب.");
       if (error.response?.data?.limitReached) setShowLimitModal(true);
+    } finally {
+      pendingCourseRef.current = null;
+      setPendingCourseId(null);
     }
   };
 
@@ -556,22 +581,22 @@ export default function CoursesListPage() {
                     </Link>
 
                     {!course.isArchived && <button
-                      disabled={course.isPublished && course.hasProtectedAccess}
-                      aria-label={course.isPublished ? "إخفاء الدورة عن الطلاب" : "نشر الدورة للطلاب"}
-                      onClick={() => togglePublish(course.id, course.isPublished)}
+                      disabled={pendingCourseId !== null}
+                      aria-label={course.isPublished ? (course.hasProtectedAccess ? "إيقاف البيع مع حفظ وصول الطلاب" : "إخفاء الدورة عن الطلاب") : "نشر الدورة للطلاب"}
+                      onClick={() => course.isPublished && course.hasProtectedAccess ? transitionArchive(course) : togglePublish(course.id, course.isPublished)}
                       className={`p-2.5 rounded-2xl border text-xs font-bold transition-all active:scale-95 ${
                         course.isPublished
                           ? "bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/20"
                           : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
                       }`}
-                      title={course.isPublished ? "إخفاء الدورة عن الطلاب" : "نشر الدورة للطلاب"}
+                      title={course.isPublished ? (course.hasProtectedAccess ? "إيقاف البيع مع حفظ وصول الطلاب" : "إخفاء الدورة عن الطلاب") : "نشر الدورة للطلاب"}
                     >
                       {course.isPublished ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>}
-                    <button className="px-3 py-2.5 rounded-xl border border-border-ui text-xs" onClick={() => transitionArchive(course)}>{course.isArchived ? "استعادة للبيع" : "أرشفة الدورة"}</button>
+                    <button disabled={pendingCourseId !== null} className="px-3 py-2.5 rounded-xl border border-border-ui text-xs" onClick={() => transitionArchive(course)}>{course.isArchived ? "استعادة للبيع" : "أرشفة الدورة"}</button>
 
                     <button
-                      disabled={course.hasProtectedAccess}
+                      disabled={pendingCourseId !== null}
                       aria-label="حذف الدورة نهائياً"
                       onClick={() => handleDelete(course.id, course.title)}
                       className="p-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-all active:scale-95"
@@ -805,6 +830,7 @@ export default function CoursesListPage() {
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
+                disabled={pendingCourseId !== null}
                 onClick={() => setConfirmAction(null)}
                 className="flex-1 py-2.5 text-xs font-bold text-muted hover:bg-surface-hover rounded-2xl border border-border-ui transition-colors"
               >
@@ -812,6 +838,7 @@ export default function CoursesListPage() {
               </button>
               <button
                 type="button"
+                disabled={pendingCourseId !== null}
                 onClick={confirmAction.onConfirm}
                 className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl text-xs shadow-xs transition-all active:scale-98"
               >

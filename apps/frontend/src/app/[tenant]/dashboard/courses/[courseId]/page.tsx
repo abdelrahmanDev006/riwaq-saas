@@ -68,7 +68,9 @@ export default function CourseBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{message: string, type: "success" | "error"} | null>(null);
   const [activeUploads, setActiveUploads] = useState<{ [key: string]: { progress: number, status: UploadStatus, key?: string } }>({});
-  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; actionText?: string; onConfirm: () => void } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; actionText?: string; onConfirm: () => void | Promise<void> } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const confirmingRef = useRef(false);
   const [activeCommentsLesson, setActiveCommentsLesson] = useState<{ id: string, title: string } | null>(null);
   const [activeQuizLesson, setActiveQuizLesson] = useState<{ id: string, title: string } | null>(null);
   const [youTubeModalLesson, setYouTubeModalLesson] = useState<{ moduleId: string; lessonId: string; currentUrl?: string; lessonTitle: string } | null>(null);
@@ -181,9 +183,13 @@ export default function CourseBuilderPage() {
     }
   };
 
+  // Older staff projections omit child flags; keep their course-wide protection.
+  const isProtected = (content: any) => Boolean(content?.hasProtectedAccess ?? course?.hasProtectedAccess);
+  const findLesson = (lessonId: string) => modules.flatMap(m => m.lessons || []).find(l => l.id === lessonId);
+
   const handleVideoUpload = async (moduleId: string, lessonId: string, file: File) => {
     if (!course) return;
-    if (course.hasProtectedAccess && modules.some(m => m.id === moduleId && m.lessons?.some((l: any) => l.id === lessonId && l.videoUrl))) { setToast({message: "حقوق الطلاب تمنع استبدال الفيديو المشترى.", type: "error"}); return; }
+    if (isProtected(findLesson(lessonId)) && findLesson(lessonId)?.videoUrl) { setToast({message: "حقوق الطلاب تمنع استبدال الفيديو المشترى.", type: "error"}); return; }
     const uploadKey = `${moduleId}_${lessonId}`;
     setActiveUploads(prev => ({ ...prev, [uploadKey]: { progress: 0, status: "UPLOADING" } }));
     
@@ -225,7 +231,7 @@ export default function CourseBuilderPage() {
   };
 
   const handleDeleteVideo = async (moduleId: string, lessonId: string) => {
-    if (course?.hasProtectedAccess) return;
+    if (isProtected(findLesson(lessonId))) { setToast({message: "حقوق الطلاب تمنع حذف الفيديو المشترى.", type: "error"}); return; }
     setConfirmAction({
       title: "حذف الفيديو",
       message: "هل أنت متأكد من رغبتك في حذف هذا الفيديو من الدرس؟ لا يمكن التراجع عن هذه الخطوة.",
@@ -262,7 +268,7 @@ export default function CourseBuilderPage() {
   };
 
   const handleSaveYouTubeUrl = async (moduleId: string, lessonId: string, url: string) => {
-    if (course?.hasProtectedAccess && modules.some(m => m.id === moduleId && m.lessons?.some((l: any) => l.id === lessonId && l.videoUrl))) { setToast({message: "حقوق الطلاب تمنع استبدال الفيديو المشترى.", type: "error"}); return; }
+    if (isProtected(findLesson(lessonId)) && findLesson(lessonId)?.videoUrl) { setToast({message: "حقوق الطلاب تمنع استبدال الفيديو المشترى.", type: "error"}); return; }
     const trimmed = url.trim();
     if (!trimmed) return;
     const ytid = extractYouTubeVideoId(trimmed);
@@ -341,7 +347,7 @@ export default function CourseBuilderPage() {
   };
 
   const handleDeleteModule = (moduleId: string) => {
-    if (course?.hasProtectedAccess) return;
+    if (isProtected(modules.find(m => m.id === moduleId))) { setToast({message: "حقوق الطلاب تمنع حذف الوحدة ومحتواها المشترى.", type: "error"}); return; }
     setConfirmAction({
       title: "حذف الوحدة التعليمية",
       message: "هل أنت متأكد من رغبتك في حذف هذه الوحدة وجميع الدروس والاختبارات التابعة لها؟",
@@ -361,7 +367,7 @@ export default function CourseBuilderPage() {
   };
 
   const handleDeleteLesson = (moduleId: string, lessonId: string) => {
-    if (course?.hasProtectedAccess) return;
+    if (isProtected(findLesson(lessonId))) { setToast({message: "حقوق الطلاب تمنع حذف الدرس المشترى.", type: "error"}); return; }
     setConfirmAction({
       title: "حذف الدرس",
       message: "هل أنت متأكد من رغبتك في حذف هذا الدرس نهائياً من الوحدة التعليمية؟",
@@ -935,7 +941,7 @@ export default function CourseBuilderPage() {
                     </button>
                     <button
                       type="button"
-                      disabled={Boolean(course?.hasProtectedAccess)}
+                      aria-label="حذف الوحدة بالكامل"
                       onClick={() => handleDeleteModule(mod.id)}
                       className="p-2 text-muted hover:text-rose-600 hover:bg-rose-500/10 rounded-xl transition-colors border border-transparent hover:border-rose-500/20 cursor-pointer"
                       title="حذف الوحدة بالكامل"
@@ -994,8 +1000,8 @@ export default function CourseBuilderPage() {
 
                             <button
                               type="button"
-                              disabled={Boolean(course?.hasProtectedAccess)}
-                      onClick={() => handleDeleteLesson(mod.id, lesson.id)}
+                              aria-label="حذف الدرس"
+                              onClick={() => handleDeleteLesson(mod.id, lesson.id)}
                               className="p-2 text-muted hover:text-rose-600 hover:bg-rose-500/10 rounded-xl transition-colors border border-transparent hover:border-rose-500/20 cursor-pointer"
                               title="حذف الدرس"
                             >
@@ -1124,8 +1130,8 @@ export default function CourseBuilderPage() {
 
                                         <button
                                           type="button"
-                                          disabled={Boolean(course?.hasProtectedAccess && lesson.videoUrl)}
                                           onClick={() => {
+                                            if (isProtected(lesson) && lesson.videoUrl) { setToast({message: "حقوق الطلاب تمنع استبدال الفيديو المشترى.", type: "error"}); return; }
                                             setYouTubeModalLesson({ moduleId: mod.id, lessonId: lesson.id, currentUrl: lesson.videoUrl, lessonTitle: lesson.title });
                                             setYouTubeInputUrl(lesson.videoUrl || "");
                                           }}
@@ -1137,7 +1143,7 @@ export default function CourseBuilderPage() {
 
                                         <button 
                                           type="button"
-                                          disabled={Boolean(course?.hasProtectedAccess)}
+                                          aria-label="حذف الفيديو"
                                         onClick={() => handleDeleteVideo(mod.id, lesson.id)}
                                           className="px-3 py-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 rounded-xl text-xs font-bold transition-all border border-rose-500/20 flex items-center gap-1.5 shadow-xs cursor-pointer"
                                           title="حذف الفيديو"
@@ -1176,12 +1182,12 @@ export default function CourseBuilderPage() {
                                         <span>معاينة الفيديو</span>
                                       </button>
 
-                                      <label className="flex-1 py-2 bg-surface hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition-all border border-border-ui flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98">
+                                      <label role={isProtected(lesson) ? "button" : undefined} tabIndex={isProtected(lesson) ? 0 : undefined} onKeyDown={e => { if (isProtected(lesson) && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setToast({message: "حقوق الطلاب تمنع استبدال الفيديو المشترى.", type: "error"}); } }} title={isProtected(lesson) ? "حقوق الطلاب تمنع استبدال الفيديو المشترى" : "تغيير الفيديو"} onClick={() => { if (isProtected(lesson) && lesson.videoUrl) setToast({message: "حقوق الطلاب تمنع استبدال الفيديو المشترى.", type: "error"}); }} className="flex-1 py-2 bg-surface hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition-all border border-border-ui flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98">
                                         <RefreshCw className="w-3.5 h-3.5 text-primary-500" />
                                         <span>تغيير الفيديو</span>
                                         <input 
                                           type="file"
-                                          disabled={Boolean(course?.hasProtectedAccess && lesson.videoUrl)}
+                                          disabled={Boolean(isProtected(lesson) && lesson.videoUrl)}
                                           accept="video/mp4,video/webm" 
                                           className="hidden" 
                                           onChange={(e) => {
@@ -1192,7 +1198,7 @@ export default function CourseBuilderPage() {
 
                                       <button 
                                         type="button"
-                                        disabled={Boolean(course?.hasProtectedAccess)}
+                                        aria-label="حذف الفيديو"
                                         onClick={() => handleDeleteVideo(mod.id, lesson.id)}
                                         className="px-3 py-2 bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 rounded-xl text-xs font-bold transition-all border border-rose-500/20 flex items-center gap-1.5 shadow-xs cursor-pointer"
                                         title="حذف الفيديو"
@@ -1303,7 +1309,7 @@ export default function CourseBuilderPage() {
                         </div>
 
                         {/* Attachments Tray */}
-                        <LessonAttachments lessonId={lesson.id} hasProtectedAccess={Boolean(course?.hasProtectedAccess)} />
+                        <LessonAttachments lessonId={lesson.id} hasProtectedAccess={isProtected(lesson)} />
                       </div>
                     );
                   })}
@@ -1335,7 +1341,7 @@ export default function CourseBuilderPage() {
       
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-[99999] px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 transition-all animate-bounce ${
+        <div role={toast.type === "error" ? "alert" : "status"} className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-[99999] px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 transition-all animate-bounce ${
           toast.type === "success" ? "bg-slate-900 text-white border border-slate-700" : "bg-rose-600 text-white"
         }`}>
           <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-white shrink-0">
@@ -1364,13 +1370,21 @@ export default function CourseBuilderPage() {
 
             <div className="flex gap-3 pt-2">
               <button
+                disabled={confirming}
                 onClick={() => setConfirmAction(null)}
                 className="flex-1 py-2.5 bg-surface-hover hover:bg-surface-hover/80 text-muted font-bold rounded-xl text-xs transition-colors cursor-pointer"
               >
                 إلغاء
               </button>
               <button
-                onClick={confirmAction.onConfirm}
+                disabled={confirming}
+                onClick={async () => {
+                  if (confirmingRef.current) return;
+                  confirmingRef.current = true;
+                  setConfirming(true);
+                  try { await confirmAction.onConfirm(); }
+                  finally { confirmingRef.current = false; setConfirming(false); }
+                }}
                 className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-rose-600/20 cursor-pointer"
               >
                 {confirmAction.actionText || "تأكيد الحذف"}
@@ -1394,7 +1408,7 @@ export default function CourseBuilderPage() {
       {activeQuizLesson && mounted && (
         <QuizBuilderModal
           lessonId={activeQuizLesson.id}
-          hasProtectedAccess={Boolean(course?.hasProtectedAccess)}
+          hasProtectedAccess={isProtected(findLesson(activeQuizLesson.id))}
           lessonTitle={activeQuizLesson.title}
           isOpen={!!activeQuizLesson}
           onClose={() => setActiveQuizLesson(null)}
