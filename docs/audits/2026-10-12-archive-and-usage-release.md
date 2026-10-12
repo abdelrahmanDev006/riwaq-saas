@@ -25,6 +25,14 @@ The owner approved preserving purchased learning when teachers archive courses, 
 - Synthetic legacy archive migration: one protected unpublished non-deleted course became archived; ordinary draft and deleted protected content were unchanged.
 - Local PostgreSQL14.24 evidence is provisional. PostgreSQL15 full CI is the release gate.
 
+## Full-suite gate and follow-up
+
+The first exact-commit PostgreSQL15 run, [CI38185396009](https://github.com/abdelrahmanDev006/riwaq-saas/actions/runs/38185396009), passed UI217, builds/types/SSR/operations/audit and both HTTPS journeys, but passed only491/492 backend tests. Concurrent approval/rejection exposed a receipt-row-before-Tenant deadlock. Deployment was blocked; images for `3aa47bb` were built but never used by the running application.
+
+The repair applies Tenant-first ordering to affected payment/provider/refund, module/rating, student deletion, academy profile and subscription-review writers, preserving refund Serializable isolation and bounded retries. A separate regression caught legacy-owner publication with a missing lifecycle record waiting on its own Tenant lock; lifecycle initialization now occurs before publication while quota enforcement remains under the lock. The expanded focused run passed87/87; final scoped concurrency/additive-video checks passed7/7, with fresh backend compilation and independent approval. Controller review also corrected the additive-content rule: a protected empty lesson may receive its first video; removing/replacing an existing purchased video remains blocked.
+
+A fresh immutable source and full PostgreSQL15 CI are required after these fixes before cutover.
+
 ## Release status
 
 Pending exact-commit CI and production verification. The previous deployed application is `9029ce795ef99ada00791c0da5428d294554595f`; do not infer deployment from implementation commits.
