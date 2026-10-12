@@ -1,5 +1,5 @@
 import { cacheDelete } from "../utils/cache";
-import { lockContentTenant, hasProtectedAccess, rightsConflict, archivedCourseScope, protectedCourseIds } from "../utils/courseRights";
+import { lockContentTenant, hasProtectedAccess, rightsConflict, archivedCourseScope, protectedCourseIds, protectedCourseContent } from "../utils/courseRights";
 import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
@@ -516,7 +516,21 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    res.json({ course: {...course,hasProtectedAccess:await hasProtectedAccess(prisma,tenantId,courseId)} });
+    const protection = await protectedCourseContent(prisma, tenantId, courseId);
+    res.json({
+      course: {
+        ...course,
+        hasProtectedAccess: protection.hasProtectedAccess,
+        modules: course.modules.map((module) => ({
+          ...module,
+          hasProtectedAccess: protection.fullCourse || protection.moduleIds.has(module.id),
+          lessons: module.lessons.map((lesson) => ({
+            ...lesson,
+            hasProtectedAccess: protection.fullCourse || protection.lessonIds.has(lesson.id),
+          })),
+        })),
+      },
+    });
   } catch (error) {
     next(error);
   }

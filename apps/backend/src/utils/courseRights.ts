@@ -43,6 +43,42 @@ export async function hasProtectedAccess(
   ]);
   return Boolean(course || lessons || receipts);
 }
+
+/** Staff detail policy flags, using three queries regardless of lesson count. */
+export async function protectedCourseContent(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  courseId: string,
+) {
+  const [enrollments, receipts, lessons] = await Promise.all([
+    tx.enrollment.count({ where: { tenantId, courseId, status: "ACTIVE" } }),
+    tx.paymentReceipt.count({
+      where: {
+        tenantId,
+        courseId,
+        lessonId: null,
+        status: { in: ["APPROVED", "PENDING"] },
+      },
+    }),
+    // Include deleted children: deleteModule checks rights on every child lesson.
+    tx.$queryRaw<{ lessonId: string; moduleId: string }[]>(Prisma.sql`
+      SELECT l.id AS "lessonId", l."moduleId" FROM "LessonEnrollment" e
+      JOIN "Lesson" l ON l.id=e."lessonId" JOIN "Module" m ON m.id=l."moduleId"
+      WHERE e."tenantId"=${tenantId} AND e.status='ACTIVE' AND m."courseId"=${courseId}
+      UNION
+      SELECT l.id AS "lessonId", l."moduleId" FROM "PaymentReceipt" p
+      JOIN "Lesson" l ON l.id=p."lessonId" JOIN "Module" m ON m.id=l."moduleId"
+      WHERE p."tenantId"=${tenantId} AND p.status IN ('PENDING','APPROVED') AND m."courseId"=${courseId}
+    `),
+  ]);
+  const fullCourse = Boolean(enrollments || receipts);
+  return {
+    fullCourse,
+    hasProtectedAccess: fullCourse || lessons.length > 0,
+    moduleIds: new Set(lessons.map((lesson) => lesson.moduleId)),
+    lessonIds: new Set(lessons.map((lesson) => lesson.lessonId)),
+  };
+}
 export function rightsConflict(res: Response) {
   res.status(409).json({
     code: "CONTENT_HAS_ACTIVE_RIGHTS",
