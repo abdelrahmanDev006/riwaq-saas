@@ -76,3 +76,51 @@ for (const kind of ["lesson-grant", "lesson-pending", "lesson-approved", "course
     assert.equal(foreign.status, 404);
   });
 }
+
+for (const scope of ["lesson-grant", "course-grant", "lesson-pending", "course-pending"] as const) {
+  for (const child of ["module", "lesson"] as const) {
+    it(`creation returns precise ${child} rights for ${scope}`, async () => {
+      const s = await seedTestData();
+      const fullCourse = scope.startsWith("course-");
+      if (scope.endsWith("pending")) {
+        await prisma.paymentReceipt.create({
+          data: {
+            tenantId: s.tenantA.id,
+            studentId: s.studentA.id,
+            courseId: s.courseA.id,
+            lessonId: fullCourse ? null : s.lessonA.id,
+            amount: 100,
+            receiptImageUrl: "test/creation-receipt.png",
+            status: "PENDING",
+          },
+        });
+      } else if (fullCourse) {
+        await prisma.enrollment.create({
+          data: { tenantId: s.tenantA.id, courseId: s.courseA.id, studentId: s.studentA.id },
+        });
+      } else {
+        await prisma.lessonEnrollment.create({
+          data: { tenantId: s.tenantA.id, lessonId: s.lessonA.id, studentId: s.studentA.id },
+        });
+      }
+      const staff = createAgent();
+      await login(staff, s.tenantAdminA.email, s.tenantAdminA.password, s.tenantA.subdomain);
+      const creationPath = child === "module"
+        ? `/api/v1/courses/${s.courseA.id}/modules`
+        : `/api/v1/courses/modules/${s.moduleA.id}/lessons`;
+      const created = await staff.post(creationPath)
+        .set("x-tenant-subdomain", s.tenantA.subdomain)
+        .send({ title: "New unbought content", order: 1 });
+      assert.equal(created.status, 201);
+      assert.equal(created.body[child].hasProtectedAccess, fullCourse);
+      const childId = created.body[child].id;
+      const deletionPath = child === "module"
+        ? `/api/v1/courses/modules/${childId}`
+        : `/api/v1/courses/modules/lessons/${childId}`;
+      const deleted = await staff.delete(deletionPath)
+        .set("x-tenant-subdomain", s.tenantA.subdomain);
+      assert.equal(deleted.status, fullCourse ? 409 : 200);
+      if (fullCourse) assert.equal(deleted.body.code, "CONTENT_HAS_ACTIVE_RIGHTS");
+    });
+  }
+}

@@ -204,7 +204,14 @@ export const createModule = async (req: Request, res: Response, next: NextFuncti
       },
     });
 
-    res.status(201).json({ message: "Module created", module: newModule });
+    res.status(201).json({
+      message: "Module created",
+      module: {
+        ...newModule,
+        // A new module has no children; only whole-course rights protect it.
+        hasProtectedAccess: await hasProtectedAccess(prisma, tenantId, courseId, []),
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -305,7 +312,13 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
       lessonId: lesson.id,
     });
 
-    res.status(201).json({ message: "Lesson created", lesson });
+    res.status(201).json({
+      message: "Lesson created",
+      lesson: {
+        ...lesson,
+        hasProtectedAccess: await hasProtectedAccess(prisma, tenantId, moduleItem.courseId, [lesson.id]),
+      },
+    });
   } catch (error) {
     next(error);
   }
