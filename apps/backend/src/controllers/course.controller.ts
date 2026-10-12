@@ -24,6 +24,7 @@ export const refreshCourseRating = async (
   courseId: string,
   tenantId: string,
 ): Promise<void> => {
+  await lockContentTenant(tx, tenantId);
   const agg = await tx.courseReview.aggregate({
     where: { courseId, tenantId },
     _avg: { rating: true },
@@ -350,6 +351,11 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
       }
     }
 
+    // Legacy platform owners bypass the subscription middleware. Initialize a
+    // missing lifecycle row before taking Tenant FOR UPDATE: a separate client
+    // cannot insert that FK-backed row while this transaction owns the lock.
+    if (isPublished === true) await getTenantSubscriptionHealth(tenantId);
+
     // Atomic update: verify ownership and mutate inside the same transaction
     // to prevent race conditions where a record could change between read and write.
     const updatedCourse = await prisma.$transaction(async (tx) => {
@@ -534,6 +540,7 @@ export const updateModule = async (req: Request, res: Response, next: NextFuncti
 
     // Atomic update that verifies ownership and mutates inside the same transaction.
     const updatedModule = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const existing = await tx.module.findFirst({
         where: { id: moduleId, tenantId },
         select: { id: true },
@@ -577,14 +584,20 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    if (videoUrl !== undefined && videoUrl !== null && typeof videoUrl !== "string") {
+      res.status(400).json({ error: "Video URL must be a string or null." });
+      return;
+    }
+    const parsedVideoUrl = videoUrl === undefined ? undefined : isNonEmptyString(videoUrl) ? videoUrl.trim() : null;
+
     if (videoUrl !== undefined) {
-      const videoValidation = validateVideoUrl(videoUrl, tenantId);
+      const videoValidation = validateVideoUrl(parsedVideoUrl ?? undefined, tenantId);
       if (!videoValidation.valid) {
         res.status(400).json({ error: videoValidation.error });
         return;
       }
 
-      if (isNonEmptyString(videoUrl) && isYouTubeUrl(videoUrl.trim())) {
+      if (parsedVideoUrl && isYouTubeUrl(parsedVideoUrl)) {
         const tenant = await prisma.tenant.findUnique({
           where: { id: tenantId },
           select: { plan: true },
@@ -623,13 +636,13 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
       });
       if (!existing) return null;
 
-      if (videoUrl !== undefined && videoUrl !== existing.videoUrl && await hasProtectedAccess(tx,tenantId,existing.module.courseId,[lessonId])) {rightsConflict(res);return null;}
+      if (parsedVideoUrl !== undefined && isNonEmptyString(existing.videoUrl) && parsedVideoUrl !== existing.videoUrl.trim() && await hasProtectedAccess(tx,tenantId,existing.module.courseId,[lessonId])) {rightsConflict(res);return null;}
       return tx.lesson.update({
         where: { id: existing.id },
         data: {
           ...(isNonEmptyString(title) && { title: title.trim() }),
           ...(description !== undefined && { description: isNonEmptyString(description) ? description.trim() : null }),
-          ...(videoUrl !== undefined && { videoUrl: isNonEmptyString(videoUrl) ? videoUrl.trim() : null }),
+          ...(parsedVideoUrl !== undefined && { videoUrl: parsedVideoUrl }),
           ...(typeof isFreePreview === "boolean" && { isFreePreview }),
           ...(typeof isAvailableIndividually === "boolean" && { isAvailableIndividually }),
           ...(price !== undefined && {
@@ -881,6 +894,7 @@ export const submitCourseReview = async (req: Request, res: Response, next: Next
 
     const studentName = `${student.firstName} ${student.lastName}`.trim() || "طالب أكاديمي";
     const review = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const saved = await tx.courseReview.upsert({
         where: {
           studentId_courseId: {

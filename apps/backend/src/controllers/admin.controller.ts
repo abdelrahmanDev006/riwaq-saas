@@ -1409,6 +1409,9 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      const scope = await tx.paymentReceipt.findUnique({ where: { id }, select: { tenantId: true } });
+      if (!scope) return null;
+      await lockContentTenant(tx, scope.tenantId);
       // Only allow a single transition from PENDING to APPROVED/REJECTED.
       const { count } = await tx.paymentReceipt.updateMany({
         where: { id, status: "PENDING" },
@@ -1578,6 +1581,9 @@ export const approveSubscriptionPayment = async (req: Request, res: Response, ne
     const adminId = req.user?.id;
 
     const result = await prisma.$transaction(async (tx) => {
+      const scope = await tx.subscriptionPayment.findUnique({ where: { id }, select: { tenantId: true } });
+      if (!scope) throw new Error("Pending payment not found or already processed");
+      await lockContentTenant(tx, scope.tenantId);
       const { count } = await tx.subscriptionPayment.updateMany({
         where: { id, status: "PENDING" },
         data: { 

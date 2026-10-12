@@ -391,9 +391,12 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     });
 
     if (session.orderId) {
-      await prisma.paymentReceipt.update({
-        where: { id: receipt.id },
-        data: { paymobOrderId: session.orderId },
+      await prisma.$transaction(async (tx) => {
+        await lockContentTenant(tx, tenantId);
+        return tx.paymentReceipt.update({
+          where: { id: receipt.id, tenantId },
+          data: { paymobOrderId: session.orderId },
+        });
       });
     }
 
@@ -535,7 +538,7 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
       const reversed = await withRefundTransaction((tx) => reversePaymentEntitlements(tx, receipt, {
         ...(transactionId ? { paymobTransactionId: transactionId } : {}),
         notes: `Paymob ${isVoided ? "void" : "refund"} — transaction ${transactionId || "n/a"}`,
-      }));
+      }), receipt.tenantId);
 
       logger.info("Paymob Webhook reversal processed", { receiptId: receipt.id, isVoided, reversed });
       res.status(200).json({ received: true, status: reversed ? (isVoided ? "voided" : "refunded") : "already_processed" });
@@ -572,6 +575,7 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
     if (isSuccess && !isPending && !isRefunded && !isVoided) {
       let wasApproved = false;
       await prisma.$transaction(async (tx) => {
+        await lockContentTenant(tx, receipt.tenantId);
         // Atomic conditional update ensures only one concurrent webhook run approves
         const updateResult = await tx.paymentReceipt.updateMany({
           where: { id: receipt.id, status: "PENDING" },
@@ -698,13 +702,16 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
     } else if (!isSuccess && !isPending) {
       // Conditional update: a late decline callback must never overwrite a
       // receipt that was already approved (or refunded).
-      await prisma.paymentReceipt.updateMany({
+      await prisma.$transaction(async (tx) => {
+        await lockContentTenant(tx, receipt.tenantId);
+        return tx.paymentReceipt.updateMany({
         where: { id: receipt.id, status: "PENDING" },
         data: {
           status: "REJECTED",
           paymobTransactionId: transactionId || null,
           notes: `Paymob Payment Failed: ${obj.data?.message || "Declined"}`,
         },
+      });
       });
 
       res.status(200).json({ received: true, status: "declined" });
@@ -1409,6 +1416,7 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
     }
 
     const updatedReceipt = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const receipt = await tx.paymentReceipt.findFirst({
         where: { id, tenantId, status: "PENDING" },
         select: { id: true, couponId: true },
@@ -1561,7 +1569,7 @@ export const requestRefund = async (req: Request, res: Response, next: NextFunct
       return tx.refundRequest.create({
         data: { receiptId: id, tenantId, amount: receipt.amount, reason: isNonEmptyString(reason) ? reason.trim() : null },
       });
-    });
+    }, tenantId);
 
     audit("REFUND_REQUEST", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
       refundId: refund.id,
@@ -1621,7 +1629,7 @@ export const approveRefund = async (req: Request, res: Response, next: NextFunct
       });
 
       return tx.refundRequest.findFirstOrThrow({ where: { id: refundId, tenantId }, include: { receipt: true } });
-    });
+    }, tenantId);
 
     audit("REFUND_APPROVE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
       refundId: result.id,

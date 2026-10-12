@@ -1,3 +1,4 @@
+import { lockContentTenant } from "../utils/courseRights";
 import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
@@ -212,27 +213,14 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
       }
     }
 
-    const dbOperations: any[] = [
-      prisma.user.update({
-        where: { id: userId },
-        data: userUpdateData,
-      }),
-      prisma.tenant.update({
-        where: { id: tenantId },
-        data: tenantUpdateData,
-      }),
-    ];
-
-    if (userUpdateData.passwordHash) {
-      dbOperations.push(
-        prisma.refreshToken.updateMany({
-          where: { userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        })
-      );
-    }
-
-    await prisma.$transaction(dbOperations);
+    await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      await tx.user.update({ where: { id: userId }, data: userUpdateData });
+      await tx.tenant.update({ where: { id: tenantId }, data: tenantUpdateData });
+      if (userUpdateData.passwordHash) {
+        await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      }
+    });
 
     if (userUpdateData.passwordHash) {
       await cacheDelete(`user:${userId}`);

@@ -1,3 +1,4 @@
+import { lockContentTenant } from "../utils/courseRights";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getPagination, getParam, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
@@ -494,6 +495,7 @@ export const deleteStudent = async (req: Request, res: Response, next: NextFunct
     // Use deleteMany for the user mutation as well so tenantId (and role) are part
     // of the mutation condition itself, preventing a race between read and delete.
     const result = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const student = await tx.user.findFirst({
         where: { id: studentId, tenantId, role: "STUDENT", deletedAt: null },
         select: { id: true },

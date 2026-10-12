@@ -689,7 +689,9 @@ it("removing an unprotected attachment reference retains a shared purchased obje
       objects.delete(command.input.Key);
       return { $metadata: { httpStatusCode: 204 } };
     }
-    throw new Error("Unexpected storage operation in attachment deletion fixture");
+    throw new Error(
+      "Unexpected storage operation in attachment deletion fixture",
+    );
   }) as typeof s3Client.send;
   try {
     const staff = createAgent();
@@ -802,6 +804,147 @@ for (const scope of ["course", "lesson"] as const) {
         where: { lessonId: s.lessonA.id, status: "ACTIVE" },
       }),
       scope === "lesson" ? 1 : 0,
+    );
+  });
+}
+
+it("legacy owner publishes a draft when the academy has no subscription row", async () => {
+  await resetDatabase();
+  const s = await seedTestData();
+  const draft = await prisma.course.create({
+    data: { tenantId: s.tenantA.id, title: "Legacy draft", price: 100 },
+  });
+  const owner = await prisma.user.create({
+    data: {
+      email: "legacy-owner@archive.test",
+      firstName: "Legacy",
+      lastName: "Owner",
+      role: "SUPER_ADMIN",
+    },
+  });
+  const { signAccessToken } = await import("../utils/authTokens");
+  const token = signAccessToken({
+    id: owner.id,
+    role: owner.role,
+    tenantId: null,
+    sessionVersion: owner.sessionVersion,
+    adminFactorVersion: 1,
+  });
+  const response = await createAgent()
+    .put(`/api/v1/courses/${draft.id}`)
+    .set("x-tenant-subdomain", s.tenantA.subdomain)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ isPublished: true });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.course.isPublished, true);
+  assert.equal(
+    await prisma.tenantSubscription.count({
+      where: { tenantId: s.tenantA.id },
+    }),
+    1,
+  );
+});
+
+it("module metadata edits and module deletion serialize without a server failure", async () => {
+  await resetDatabase();
+  const s = await seedTestData();
+  const staff = createAgent();
+  await login(
+    staff,
+    s.tenantAdminA.email,
+    s.tenantAdminA.password,
+    s.tenantA.subdomain,
+  );
+  const [edited, deleted] = await Promise.all([
+    staff
+      .put(`/api/v1/courses/modules/${s.moduleA.id}`)
+      .set("x-tenant-subdomain", s.tenantA.subdomain)
+      .send({ title: "Corrected module" }),
+    staff
+      .delete(`/api/v1/courses/modules/${s.moduleA.id}`)
+      .set("x-tenant-subdomain", s.tenantA.subdomain),
+  ]);
+  assert.ok([200, 404].includes(edited.status));
+  assert.equal(deleted.status, 200);
+  assert.ok(
+    (await prisma.module.findUniqueOrThrow({ where: { id: s.moduleA.id } }))
+      .deletedAt,
+  );
+});
+it("student review ratings and archival serialize without a server failure", async () => {
+  await resetDatabase();
+  const s = await seedTestData();
+  await prisma.course.update({
+    where: { id: s.courseA.id },
+    data: { price: 0 },
+  });
+  const student = createAgent(),
+    staff = createAgent();
+  await login(
+    student,
+    s.studentA.email,
+    s.studentA.password,
+    s.tenantA.subdomain,
+  );
+  await login(
+    staff,
+    s.tenantAdminA.email,
+    s.tenantAdminA.password,
+    s.tenantA.subdomain,
+  );
+  const [reviewed, archived] = await Promise.all([
+    student
+      .post(`/api/v1/courses/${s.courseA.id}/reviews`)
+      .set("x-tenant-subdomain", s.tenantA.subdomain)
+      .send({ rating: 4, comment: "Useful course" }),
+    staff
+      .post(`/api/v1/courses/${s.courseA.id}/archive`)
+      .set("x-tenant-subdomain", s.tenantA.subdomain),
+  ]);
+  assert.ok([200, 403].includes(reviewed.status));
+  assert.equal(archived.status, 200);
+  const course = await prisma.course.findUniqueOrThrow({
+    where: { id: s.courseA.id },
+  });
+  assert.equal(course.isArchived, true);
+  assert.equal(course.isPublished, false);
+  assert.equal(course.ratingCount, reviewed.status === 200 ? 1 : 0);
+});
+
+for (const existingVideo of [false, true]) {
+  it(`additive protected video ${existingVideo ? "canonical no-op" : "first addition"} is allowed`, async () => {
+    await resetDatabase();
+    const s = await seedTestData();
+    const key = `tenants/${s.tenantA.id}/courses/${s.courseA.id}/lessons/additive.mp4`;
+    if (existingVideo)
+      await prisma.lesson.update({
+        where: { id: s.lessonA.id },
+        data: { videoUrl: key },
+      });
+    await prisma.enrollment.create({
+      data: {
+        tenantId: s.tenantA.id,
+        studentId: s.studentA.id,
+        courseId: s.courseA.id,
+        status: "ACTIVE",
+      },
+    });
+    const staff = createAgent();
+    await login(
+      staff,
+      s.tenantAdminA.email,
+      s.tenantAdminA.password,
+      s.tenantA.subdomain,
+    );
+    const updated = await staff
+      .put(`/api/v1/courses/modules/lessons/${s.lessonA.id}`)
+      .set("x-tenant-subdomain", s.tenantA.subdomain)
+      .send({ videoUrl: existingVideo ? `  ${key}  ` : key });
+    assert.equal(updated.status, 200);
+    assert.equal(
+      (await prisma.lesson.findUniqueOrThrow({ where: { id: s.lessonA.id } }))
+        .videoUrl,
+      key,
     );
   });
 }
