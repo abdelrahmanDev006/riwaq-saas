@@ -33,11 +33,20 @@ The repair applies Tenant-first ordering to affected payment/provider/refund, mo
 
 A fresh immutable source and full PostgreSQL15 CI are required after these fixes before cutover.
 
-## Release status
+## Verified production release
 
-Pending exact-commit CI and production verification. The previous deployed application is `9029ce795ef99ada00791c0da5428d294554595f`; do not infer deployment from implementation commits.
+- Application/source: `5aa5c218d5c94317d1baa64838b09a46645766d9`, build `prod-20261012-5aa5c21`.
+- Full exact-commit [CI38187050553](https://github.com/abdelrahmanDev006/riwaq-saas/actions/runs/38187050553): all three jobs succeeded; PostgreSQL15 backend **497/497**, UI **217/217**, real Next SSR **1/1**, student HTTPS **34/34** and administrator HTTPS **20/20**, plus compilation/builds, operational regressions and dependency gate.
+- Final production verification: **12 October2026, 03:33:31 Africa/Cairo** (`00:33:31Z`). Public TLS health and both runtime image labels match the verified source. All five services healthy; preflight **32 PASS /0 WARN /0 FAIL**. Rejected CORS origin remains403; anonymous usage read401.
+- Fresh paired frozen PostgreSQL/object backup exists under `/opt/riwaq-deployments/20261012-5aa5c21/predeploy-backup/`, with its completion/consistency record. Source bundle/archive digests, prior protected environment, previous image IDs and CI-approved source were retained in that private release directory.
+- Before migration: **1** protected unpublished non-deleted course. After migration: **1** archived course, none publicly published. Its public detail returned404 and a real existing eligible student's private course detail returned200. The existing **1** deleted course remains deleted. No live fixtures, purchases, receipts, grant changes or account changes were introduced by verification.
+- Actual inventory: all **6/6** academies scanned completely; successful object payload sum **65,454,783 bytes**, including archives/orphans. This is a scan reading, not a permanent capacity claim or atomic snapshot.
+- Two repeated real operator `GetObject` HTTP206 probes each read **one byte** and correlated the real MinIO request to the persisted deduplicated event with exactly one body byte. These are operator verification reads, not evidence of student viewing demand. Global rejected delivery attempts0 at verification.
+- The first live usage probe after provider recreation failed with a generic private diagnostic. That initial exit/report was preserved as `cutover-initial.exit` and the original cutover log. A scoped diagnostic repeat and a second recorded repeat succeeded without an application-code change. The first failure's exact cause was not captured; it is not silently rewritten as a successful first attempt. All final preflight/runtime/public/private/provider gates were rerun before final completion.
+- Existing MinIO binary and data-volume identity were preserved. MinIO was intentionally recreated to apply webhook/queue configuration; PostgreSQL/Redis container IDs were unchanged. Only four measurement configuration values were added/updated; unrelated configuration was compared unchanged. No new root/account passwords or personal factors were changed.
+- Audit queue: private0700, actual process UID/GID0/0; final metadata inspection found no queued files. No raw provider records were read or printed. The dedicated queue is separate from public object storage.
 
-The controller will record the verified source/CI, paired frozen database/object backup, actual migration backfill counts, runtime checks and real provider delivery evidence here after rollout. No production test accounts, receipts, purchases, grants or content fixtures are created.
+No merge was performed. Post-verification documentation commits do not change the deployed application source above.
 
 ## Operational limits
 

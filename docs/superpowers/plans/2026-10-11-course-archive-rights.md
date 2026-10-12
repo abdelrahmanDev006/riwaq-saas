@@ -42,9 +42,9 @@ Owner: usage_metering. Files: separate usage service/controllers/routes/tests an
 ## Task 4: Integrate, review, release
 
 Owner: controller; may dispatch scoped task reviewers and final reviewer under skill.
-- [ ] Inspect all outputs/diffs and resolve shared interfaces; maintain plan-specific ledger.
-- [ ] Review each task against spec and code quality; route findings to implementers. Run focused cross-feature journeys, full CI and migrations on PostgreSQL15.
-- [ ] Update PRD/model/route/ops references and audit with dated evidence, preserving historical reports.
-- [ ] Commit/push branch and attach PR if a new PR is needed. Existing PR4 already attached; do not merge.
-- [ ] Build immutable images/source, preflight, paired freeze-consistent backup; deploy only verified revision with safe migration/rollback handling. Enable metering with generated protected secret if supported; verify without exposing it.
-- [ ] Scoped live public/private guards, archived existing eligible content read-only, actual usage telemetry health; cleanup owned local services and report actual outcomes/limits.
+- [x] Inspect all outputs/diffs and resolve shared interfaces; maintain plan-specific ledger.
+- [x] Review each task against spec and code quality; route findings to implementers. Run focused cross-feature journeys, full CI and migrations on PostgreSQL15.
+- [x] Update PRD/model/route/ops references and audit with dated evidence, preserving historical reports.
+- [x] Commit/push branch and attach PR if a new PR is needed. Existing PR4 already attached; do not merge.
+- [x] Build immutable images/source, preflight, paired freeze-consistent backup; deploy only verified revision with safe migration/rollback handling. Enable metering with generated protected secret if supported; verify without exposing it.
+- [x] Scoped live public/private guards, archived existing eligible content read-only, actual usage telemetry health; cleanup owned local services and report actual outcomes/limits.

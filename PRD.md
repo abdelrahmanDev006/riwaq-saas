@@ -2,7 +2,7 @@
 
 **Document version:** 1.2 · **Reviewed:** 12 October 2026
 **Product:** رواق / رِواق / Riwaq Academy · **Repository:** `abdelrahmanDev006/riwaq-saas`  
-**Reviewed application snapshot:** `4c84dbee9450948dc83d98dedaf79faa392913b9`
+**Reviewed application snapshot:** `5aa5c218d5c94317d1baa64838b09a46645766d9`
 
 > **ملخص للمالك:** رواق منصة SaaS عربية تتيح لكل مدرس إنشاء أكاديمية مستقلة بنطاق فرعي، ونشر الكورسات والاختبارات وإدارة الطلاب والإيصالات. اشتراك المدرس في رواق يختلف عن شراء الطالب للكورس. عند انتهاء اشتراك المدرس تتوقف التسجيلات والمبيعات الجديدة، بينما يحتفظ الطلاب بوصولهم المستحق للمحتوى. هذا الملف يشرح المنتج والقواعد والبنية وأماكن تعديل الكود لأي AI Agent جديد.
 
@@ -408,6 +408,7 @@ The approved complete `رِواق` outlined wordmark is the established identity
 | `SSR_PROXY_SECRET` | Dedicated server-only SSR identity signing, at least32 bytes and different from JWT key |
 | `REDIS_URL` | Shared rate limits and cron locks; memory fallback is not equivalent to distributed protection |
 | `AWS_*` / S3/MinIO configuration | Object storage, signed read/write and uploaded-object verification |
+| `USAGE_INVENTORY_ENABLED`, `MINIO_AUDIT_*`, `MINIO_AUDIT_WEBHOOK_ENABLE` | Opt-in real inventory and authenticated pinned-MinIO audit ingestion; private persistent queue and observed-only coverage |
 | SMTP or Resend | Optional provider-backed email; missing delivery is not successful send |
 | Google OAuth configuration | Optional third-party login with validated account/tenant assignment |
 | Paymob credentials/settings | Gateway adapter/verified callbacks; real operational availability requires provider configuration and end-to-end verification |
@@ -494,8 +495,8 @@ Encrypted off-site scripts exist, but [OFFSITE_BACKUP.md](docs/OFFSITE_BACKUP.md
 |---|---|
 | Multi-tenant catalogs, protected content, student/teacher/admin UI | Implemented; actual access/feature checks still apply |
 | Seven-day full ULTRA trial and student-protecting billing expiry | Implemented |
-| Archival, purchased-rights protection and selling-course quotas | Implemented; consult the archive release evidence for runtime status |
-| Actual storage and observed MinIO download measurement | Implemented; opt-in provider collection, no new pricing, incomplete/unknown coverage disclosed |
+| Archival, purchased-rights protection and selling-course quotas | Implemented and deployed; existing archived buyer/public visibility verified |
+| Actual storage and observed MinIO download measurement | Deployed and enabled; actual inventories and provider range-read events verified; no new pricing and coverage limits disclosed |
 | Manual receipts, review, refunds and academy subscription receipts | Implemented; external manual money movement is outside the application transition |
 | Platform independent roles/passkeys/security/invitations/audit | Implemented and deployed; each human must enroll their real device |
 | Public Arabic/English brand identity, academy/course metadata, automatic per-host sitemaps, white app icons | Implemented and deployed |
