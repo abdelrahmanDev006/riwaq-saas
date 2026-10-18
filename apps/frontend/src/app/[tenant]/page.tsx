@@ -6,8 +6,6 @@ import Link from "next/link";
 import PolicyLinks from "@/components/policies/PolicyLinks";
 import {
   BookOpen,
-  Sparkles,
-  ShieldCheck,
   ArrowLeft,
   GraduationCap,
   Video,
@@ -26,6 +24,7 @@ import { serverApiGet } from "../../lib/serverApi";
 import { resolveStorageUrl } from "../../lib/storage";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { getTenantHost, getRootDomain } from "@/lib/tenantUrl";
+import { academyIcons, academyTitle, academyDescription } from "@/lib/platformMetadata";
 
 type PublicCourse = {
   id: string;
@@ -63,75 +62,36 @@ export async function generateMetadata({
     data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
   } catch (error) {
     if (!(error instanceof ServerApiTemporaryError)) throw error;
-    return { title: "منصة رِواق التعليمية" };
+    return { title: "الخدمة غير متاحة مؤقتًا", robots: {index:false,follow:true} };
   }
 
-  if (!data) return { title: "الأكاديمية غير موجودة" };
+  if (!data) return { title: "الأكاديمية غير موجودة", robots: {index:false,follow:true} };
 
   const { tenant } = data;
-  const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : tenant.name;
-  const defaultTitle = `${tenant.name} | أكاديمية ${teacherName} التعليمية - منصة رِواق`;
-  const defaultDescription = `انضم إلى أكاديمية ${tenant.name} للمعلّم ${teacherName} على منصة رِواق التعليمية. تصفح الكورسات والمحاضرات التعليمية، واختبارات MCQ ومتابعة الدروس أونلاين.`;
+  const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : "";
+  const defaultTitle = academyTitle(tenant.name,teacherName);
+  const defaultDescription = academyDescription(tenant.name,teacherName);
   const title = tenant.metaTitle?.trim() || defaultTitle;
   const description = tenant.metaDescription?.trim() || defaultDescription;
   const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
   const canonicalUrl = `https://${getTenantHost(subdomain)}`;
 
-  const dynamicKeywords = Array.from(
-    new Set([
-      teacherName,
-      `مستر ${teacherName}`,
-      `الأستاذ ${teacherName}`,
-      `الاستاذ ${teacherName}`,
-      `معلم ${teacherName}`,
-      tenant.name,
-      `أكاديمية ${tenant.name}`,
-      `اكاديمية ${tenant.name}`,
-      `منصة ${tenant.name}`,
-      `موقع ${tenant.name}`,
-      subdomain,
-      "شرح اونلاين",
-      "منصة تعليمية",
-      "ثانوية عامة",
-      "كورسات اونلاين",
-      "محاضرات تعليمية",
-      "امتحانات اونلاين",
-      "مذكرات وملخصات",
-      "منصة رِواق",
-      "riwaq",
-      ...tenant.courses.map((c) => c.title),
-      ...tenant.courses.map((c) => `كورس ${c.title}`),
-      ...tenant.courses.map((c) => `شرح ${c.title}`),
-    ])
-  );
-
   return {
-    title,
+    title: { absolute: title },
     description,
-    keywords: dynamicKeywords,
     alternates: {
       canonical: canonicalUrl,
-      languages: {
-        ar: canonicalUrl,
-        "ar-EG": canonicalUrl,
-        "x-default": canonicalUrl,
-      },
     },
-    icons: avatar
-      ? {
-          icon: avatar,
-          apple: avatar,
-        }
-      : undefined,
+    icons: academyIcons(avatar),
     openGraph: {
       title,
       description,
       url: canonicalUrl,
-      siteName: `أكاديمية ${tenant.name}`,
+      siteName: tenant.name,
       locale: "ar_EG",
       type: "website",
       images: avatar
-        ? [{ url: avatar, width: 800, height: 800, alt: teacherName }]
+        ? [{ url: avatar, alt: teacherName }]
         : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: tenant.name }],
     },
     twitter: {
@@ -169,7 +129,7 @@ export default async function TenantLandingPage({
   }
 
   const { tenant } = data;
-  const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : tenant.name;
+  const teacherName = tenant.teacher ? `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : "";
   const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
   const tenantUrl = `https://${getTenantHost(tenant.subdomain)}`;
 
@@ -177,17 +137,18 @@ export default async function TenantLandingPage({
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: `${tenant.name} - ${teacherName}`,
+      name: tenant.name,
+      alternateName: !teacherName || teacherName === tenant.name ? undefined : teacherName,
       url: tenantUrl,
-      description: `الأكاديمية التعليمية للمعلّم ${teacherName} على منصة رِواق`,
+      description: academyDescription(tenant.name,teacherName),
       inLanguage: "ar",
     },
     {
       "@context": "https://schema.org",
       "@type": "EducationalOrganization",
       name: tenant.name,
-      alternateName: `أكاديمية ${teacherName}`,
-      description: `الأكاديمية التعليمية للمعلّم ${teacherName} على منصة رِواق`,
+      alternateName: teacherName ? `أكاديمية ${teacherName}` : undefined,
+      description: academyDescription(tenant.name,teacherName),
       url: tenantUrl,
       logo: avatar || undefined,
       founder: tenant.teacher
@@ -275,15 +236,12 @@ export default async function TenantLandingPage({
                     {tenant.teacher?.firstName ? tenant.teacher.firstName.charAt(0) : tenant.name.charAt(0)}
                   </div>
                 )}
-                <div className="absolute -bottom-1 -start-1 bg-emerald-600 text-white rounded-full p-1.5 shadow-sm" title="معلم معتمد وموثق">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
               </div>
 
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-border-ui bg-surface text-xs font-bold text-foreground">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                 <span>
-                  {tenant.teacher ? `الأستاذ ${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : `أكاديمية ${tenant.name}`}
+                  {tenant.teacher ? `الأستاذ ${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim() : tenant.name}
                 </span>
                 <span className="text-muted font-normal">| المنصة التعليمية الرسمية</span>
               </div>
@@ -294,14 +252,14 @@ export default async function TenantLandingPage({
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-foreground leading-[1.2] tracking-tight text-balance">
               {tenant.name}
               <span className="block text-primary-600 dark:text-primary-400 mt-2 font-black text-2xl sm:text-4xl lg:text-5xl">
-                طريقك إلى الفهم والتفوق مع الأستاذ {teacherName}
+                {teacherName ? `طريقك إلى الفهم والتفوق مع الأستاذ ${teacherName}` : "طريقك إلى الفهم والتفوق"}
               </span>
             </h1>
           </Reveal>
 
           <Reveal delay={150}>
             <p className="text-base sm:text-lg text-muted max-w-2xl mx-auto font-normal leading-relaxed text-pretty">
-              منصتك التعليمية المتكاملة مع الأستاذ {teacherName}. شروحات تفاعلية مبسطة، واجبات وامتحانات فورية، ومتابعة دراسية مستمرة من أي مكان وفي أي وقت.
+              {teacherName ? `منصتك التعليمية المتكاملة مع الأستاذ ${teacherName}.` : "منصتك التعليمية المتكاملة."} شروحات تفاعلية مبسطة، واجبات وامتحانات فورية، ومتابعة دراسية مستمرة من أي مكان وفي أي وقت.
             </p>
           </Reveal>
 

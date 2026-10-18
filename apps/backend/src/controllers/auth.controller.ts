@@ -459,6 +459,11 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     // Privileged accounts must clear the email second factor before a session exists.
+    if (user.role === "SUPER_ADMIN" && user.adminPasskeysEnabled) {
+      res.status(403).json({ code: "ADMIN_PASSKEY_REQUIRED", error: "Use your administrator passkey to sign in." });
+      return;
+    }
+
     if (user.role === "SUPER_ADMIN") {
       const gate = await issueSuperAdminLoginChallenge(user, "app");
       if (gate) {
@@ -864,6 +869,8 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
         phone: true,
         avatarUrl: true,
         role: true,
+        platformAdminRole: true,
+        adminPasskeysEnabled: true,
         permissions: true,
         isSuspended: true,
         tenantId: true,
@@ -890,6 +897,7 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
     res.json({
       user: {
         ...safeUser,
+        platformAdminRole: user.role === "SUPER_ADMIN" ? user.platformAdminRole ?? "OWNER" : null,
         permissions: user.permissions ?? [],
         hasPassword: !!passwordHash,
         subdomain: user.tenant?.subdomain ?? null,
@@ -1006,11 +1014,16 @@ export const changeMyPassword = async (req: Request, res: Response, next: NextFu
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true },
+      select: { passwordHash: true, role: true, adminPasskeysEnabled: true, sessionVersion: true },
     });
 
     if (!user) {
       res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    if (user.role === 'SUPER_ADMIN' && user.adminPasskeysEnabled) {
+      res.status(400).json({ code: 'ADMIN_SECURE_PASSWORD_REQUIRED', error: 'Use the administrator security screen to confirm changing your recovery password with a passkey.' });
       return;
     }
 
@@ -1026,17 +1039,20 @@ export const changeMyPassword = async (req: Request, res: Response, next: NextFu
     }
 
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: userId },
-        data: { passwordHash },
-      }),
-      // Invalidate all existing sessions for security
-      prisma.refreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      const live = await tx.user.findUnique({ where: { id: userId } });
+      if (!live || live.deletedAt || live.isSuspended || live.role !== user.role || live.sessionVersion !== user.sessionVersion || live.passwordHash !== user.passwordHash || (live.role === 'SUPER_ADMIN' && live.adminPasskeysEnabled)) {
+        throw Object.assign(new Error('Account changed. Use the administrator security screen for recovery password changes.'), { statusCode: 400 });
+      }
+      await tx.user.update({ where: { id: userId }, data: { passwordHash, ...(live.role === 'SUPER_ADMIN' ? { sessionVersion: { increment: 1 }, loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginOtpBackupCodes: [] } : {}) } });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (live.role === 'SUPER_ADMIN') {
+        await tx.adminWebAuthnChallenge.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date() } });
+        await tx.adminStepUpApproval.deleteMany({ where: { userId } });
+        await tx.passwordResetToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date() } });
+      }
+    });
 
     audit("PROFILE_PASSWORD_CHANGE", { req, actorId: userId, actorRole: req.user?.role, tenantId: req.user?.tenantId }, {});
 
@@ -1182,36 +1198,39 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const now = new Date();
 
-    // Single-use consumption: atomically claim the token row. Exactly one of
-    // two concurrent replays can succeed; the second sees consumedAt set and
-    // is rejected. Tokens issued before this feature (no jti) are rejected
-    // above, so every successful reset is attributable to a stored row.
-    const consumed = await prisma.passwordResetToken.updateMany({
-      where: {
-        tokenHash: hashResetTokenJti(payload.jti),
-        userId: payload.userId,
-        consumedAt: null,
-        expiresAt: { gt: now },
-      },
-      data: { consumedAt: now },
+    // Serialize reset with passkey enrollment and recovery, and claim the
+    // reset capability in the same transaction as credential invalidation.
+    const changed = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${payload.userId} FOR UPDATE`;
+      const live = await tx.user.findUnique({ where: { id: payload.userId } });
+      if (!live || live.deletedAt || live.role === 'INSTRUCTOR') return false;
+      const adminAccount = live.role === 'SUPER_ADMIN';
+      if (adminAccount && Buffer.byteLength(password, 'utf8') > 72) {
+        throw Object.assign(new Error('Recovery password must be at most 72 bytes'), { statusCode: 400 });
+      }
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { tokenHash: hashResetTokenJti(payload.jti!), userId: payload.userId, consumedAt: null, expiresAt: { gt: now } },
+        data: { consumedAt: now },
+      });
+      if (consumed.count !== 1) return false;
+      await tx.user.update({
+        where: { id: live.id },
+        data: { passwordHash, ...(adminAccount ? { sessionVersion: { increment: 1 }, loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginOtpBackupCodes: [] } : {}) },
+      });
+      await tx.refreshToken.updateMany({ where: { userId: live.id, revokedAt: null }, data: { revokedAt: now } });
+      if (adminAccount) {
+        await tx.adminWebAuthnChallenge.updateMany({ where: { userId: live.id, consumedAt: null }, data: { consumedAt: now } });
+        await tx.adminStepUpApproval.deleteMany({ where: { userId: live.id } });
+        await tx.passwordResetToken.updateMany({ where: { userId: live.id, consumedAt: null }, data: { consumedAt: now } });
+        await tx.auditLog.create({ data: { action: 'ADMIN_PASSWORD_RESET', actorId: live.id, actorRole: live.role } });
+      }
+      return true;
     });
 
-    if (consumed.count === 0) {
+    if (!changed) {
       res.status(400).json({ error: "انتهت صلاحية الرابط أو الرمز غير صالح." });
       return;
     }
-
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: payload.userId },
-        data: { passwordHash },
-      }),
-      // Invalidate all existing sessions for security
-      prisma.refreshToken.updateMany({
-        where: { userId: payload.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
 
     res.json({ message: "تم تغيير كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن." });
   } catch (error) {

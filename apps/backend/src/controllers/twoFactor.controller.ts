@@ -118,7 +118,7 @@ export const verifyTwoFactorLogin = async (
     }
 
     const user = await findSuperAdmin(payload.userId);
-    if (!user || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
+    if (!user || user.adminPasskeysEnabled || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -174,7 +174,7 @@ export const verifyTwoFactorLogin = async (
     }
 
     const consumed = await prisma.user.updateMany({
-      where: { id: user.id, role: "SUPER_ADMIN", loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+      where: { id: user.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
         OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: {
         loginOtpCodeHash: null,
@@ -237,7 +237,7 @@ export const resendLoginOtp = async (
     }
 
     const user = await findSuperAdmin(payload.userId);
-    if (!user || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
+    if (!user || user.adminPasskeysEnabled || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -264,7 +264,7 @@ export const resendLoginOtp = async (
     const code = generateLoginOtp();
 
     const resent = await prisma.user.updateMany({
-      where: { id: user.id, role: "SUPER_ADMIN", loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+      where: { id: user.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
         OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: {
         loginOtpCodeHash: bindLoginOtpHash(payload.nonce, user.id, code),

@@ -31,6 +31,7 @@ const NONCE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const EXEMPT_PATHS = new Set([
   "/api/v1/auth/google/callback",
   "/api/v1/payments/paymob/webhook",
+  "/api/v1/usage/minio-audit",
   "/api/v1/auth/handoff",
 ]);
 

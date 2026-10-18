@@ -20,6 +20,7 @@ import { isDevMockStorage } from "./utils/storage";
 import { isAllowedRootDomainOrigin } from "./utils/origin";
 import path from "path";
 
+import { adminUsageRoutes, usageWebhookRoutes } from "./routes/usage.routes";
 import uploadRoutes from "./routes/upload.routes";
 import courseRoutes from "./routes/course.routes";
 import paymentRoutes from "./routes/payment.routes";
@@ -58,7 +59,7 @@ const corsOrigin: CorsOptions["origin"] = (origin, callback) => {
     return;
   }
 
-  callback(new Error("Origin not allowed by CORS"));
+  callback(Object.assign(new Error("Origin not allowed by CORS"), { status: 403 }));
 };
 
 app.use(
@@ -103,8 +104,12 @@ if (!env.IS_EXPLICIT_DEV_OR_TEST && !env.COOKIE_DOMAIN) {
     next();
   });
 }
+// Authenticated provider ingress has its own small parser and safe error handling.
+app.use("/api/v1/usage", usageWebhookRoutes);
 app.use(express.json({ limit: "1mb" }));
 app.use(requestId);
+// Invitation capabilities are secrets even though their API uses a URL parameter.
+morgan.token("url", (req) => ((req as express.Request).originalUrl || req.url || "").replace(/(\/api\/v1\/admin\/invitations\/)[^/?]+/gi, "$1[REDACTED]"));
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(apiRateLimiter);
 
@@ -159,6 +164,7 @@ app.use("/api/v1/uploads", uploadRoutes);
 app.use("/api/v1/courses", courseRoutes);
 app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/lessons", lessonRoutes);
+app.use("/api/v1/admin", adminUsageRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/students", studentRoutes);
 app.use("/api/v1/auth", authRoutes);

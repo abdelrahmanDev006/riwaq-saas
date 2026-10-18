@@ -1,3 +1,5 @@
+import { cacheDelete } from "../utils/cache";
+import { lockContentTenant, hasProtectedAccess, rightsConflict, archivedCourseScope, protectedCourseIds, protectedCourseContent } from "../utils/courseRights";
 import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
@@ -22,6 +24,7 @@ export const refreshCourseRating = async (
   courseId: string,
   tenantId: string,
 ): Promise<void> => {
+  await lockContentTenant(tx, tenantId);
   const agg = await tx.courseReview.aggregate({
     where: { courseId, tenantId },
     _avg: { rating: true },
@@ -47,6 +50,7 @@ const courseListSelect = {
   thumbnailUrl: true,
   price: true,
   isPublished: true,
+  isArchived: true,
   requireQuizToUnlockNextLesson: true,
   createdAt: true,
   updatedAt: true,
@@ -103,27 +107,6 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const [tenant, existingCoursesCount] = await Promise.all([
-      prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } }),
-      prisma.course.count({ where: { tenantId, deletedAt: null } }),
-    ]);
-
-    if (!tenant) {
-      res.status(404).json({ error: "Tenant not found" });
-      return;
-    }
-
-    const limits = (await getTenantEntitlements(tenantId)).limits;
-    if (existingCoursesCount >= limits.maxCourses) {
-      res.status(403).json({
-        error: `لقد وصلت للحد الأقصى لعدد الكورسات المسموح بها في باقتك الحالية (${tenant.plan}: ${limits.maxCourses} كورس). يرجى ترقية الباقة لإنشاء المزيد من الكورسات.`,
-        limitReached: true,
-        currentPlan: tenant.plan,
-        maxCourses: limits.maxCourses,
-      });
-      return;
-    }
-
     const course = await prisma.course.create({
       data: {
         title: title.trim(),
@@ -164,7 +147,7 @@ export const getCourses = async (req: Request, res: Response, next: NextFunction
         where: {
           tenantId,
           deletedAt: null,
-          ...(studentView ? { isPublished: true } : {}),
+          ...(studentView ? { OR:[{isPublished:true,isArchived:false},{isArchived:true,OR:[{enrollments:{some:{studentId:req.user!.id,status:"ACTIVE"}}},{modules:{some:{deletedAt:null,lessons:{some:{deletedAt:null,lessonEnrollments:{some:{studentId:req.user!.id,status:"ACTIVE"}}}}}}}]}] } : {}),
         },
         select: courseListSelect,
         orderBy: { createdAt: "desc" },
@@ -175,13 +158,14 @@ export const getCourses = async (req: Request, res: Response, next: NextFunction
         where: {
           tenantId,
           deletedAt: null,
-          ...(studentView ? { isPublished: true } : {}),
+          ...(studentView ? { OR:[{isPublished:true,isArchived:false},{isArchived:true,OR:[{enrollments:{some:{studentId:req.user!.id,status:"ACTIVE"}}},{modules:{some:{deletedAt:null,lessons:{some:{deletedAt:null,lessonEnrollments:{some:{studentId:req.user!.id,status:"ACTIVE"}}}}}}}]}] } : {}),
         },
       }),
     ]);
 
+    const protectedIds=studentView ? new Set<string>() : await protectedCourseIds(prisma,tenantId,courses.map(c=>c.id));
     res.json({
-      courses,
+      courses: studentView ? courses : courses.map(c=>({...c,hasProtectedAccess:protectedIds.has(c.id)})),
       meta: paginationMeta(page, limit, total),
     });
   } catch (error) {
@@ -220,7 +204,14 @@ export const createModule = async (req: Request, res: Response, next: NextFuncti
       },
     });
 
-    res.status(201).json({ message: "Module created", module: newModule });
+    res.status(201).json({
+      message: "Module created",
+      module: {
+        ...newModule,
+        // A new module has no children; only whole-course rights protect it.
+        hasProtectedAccess: await hasProtectedAccess(prisma, tenantId, courseId, []),
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -321,7 +312,13 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
       lessonId: lesson.id,
     });
 
-    res.status(201).json({ message: "Lesson created", lesson });
+    res.status(201).json({
+      message: "Lesson created",
+      lesson: {
+        ...lesson,
+        hasProtectedAccess: await hasProtectedAccess(prisma, tenantId, moduleItem.courseId, [lesson.id]),
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -367,15 +364,24 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
       }
     }
 
+    // Legacy platform owners bypass the subscription middleware. Initialize a
+    // missing lifecycle row before taking Tenant FOR UPDATE: a separate client
+    // cannot insert that FK-backed row while this transaction owns the lock.
+    if (isPublished === true) await getTenantSubscriptionHealth(tenantId);
+
     // Atomic update: verify ownership and mutate inside the same transaction
     // to prevent race conditions where a record could change between read and write.
     const updatedCourse = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const existing = await tx.course.findFirst({
-        where: { id: courseId, tenantId },
-        select: { id: true },
+        where: { id: courseId, tenantId, deletedAt: null },
       });
       if (!existing) return null;
-
+      if ((isPublished === false && !existing.isArchived || requireQuizToUnlockNextLesson === true && !existing.requireQuizToUnlockNextLesson) && await hasProtectedAccess(tx, tenantId, courseId)) { rightsConflict(res); return null; }
+      if (isPublished === true && (!existing.isPublished || existing.isArchived)) {
+        const limits=(await getTenantEntitlements(tenantId)).limits;
+        if (await tx.course.count({where:{tenantId,deletedAt:null,isPublished:true,isArchived:false}}) >= limits.maxCourses) { res.status(403).json({limitReached:true,maxCourses:limits.maxCourses,error:'لقد وصلت للحد الأقصى للكورسات المعروضة للبيع.'}); return null; }
+      }
       return tx.course.update({
         where: { id: existing.id },
         data: {
@@ -383,7 +389,7 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
           ...(description !== undefined && { description: isNonEmptyString(description) ? description.trim() : null }),
           ...(thumbnailUrl !== undefined && { thumbnailUrl: isNonEmptyString(thumbnailUrl) ? thumbnailUrl.trim() : null }),
           ...(parsedPrice !== undefined && { price: parsedPrice }),
-          ...(typeof isPublished === "boolean" && { isPublished }),
+          ...(typeof isPublished === "boolean" && { isPublished, ...(isPublished ? {isArchived:false} : {}) }),
           ...(typeof requireQuizToUnlockNextLesson === "boolean" && { requireQuizToUnlockNextLesson }),
           ...(metaTitle !== undefined && { metaTitle: isNonEmptyString(metaTitle) ? metaTitle.trim() : null }),
           ...(metaDescription !== undefined && { metaDescription: isNonEmptyString(metaDescription) ? metaDescription.trim() : null }),
@@ -391,11 +397,13 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
       });
     });
 
+    if (res.headersSent) return;
     if (!updatedCourse) {
       res.status(404).json({ error: "Course not found" });
       return;
     }
 
+    await invalidateCourseDiscovery(tenantId);
     audit("COURSE_UPDATE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
       courseId: updatedCourse.id,
       titleChanged: isNonEmptyString(title),
@@ -403,7 +411,7 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
       publishChanged: typeof isPublished === "boolean",
     });
 
-    res.json({ message: "Course updated", course: updatedCourse });
+    res.json({ message: "Course updated", course: {...updatedCourse,hasProtectedAccess:await hasProtectedAccess(prisma,tenantId,courseId)} });
   } catch (error) {
     next(error);
   }
@@ -422,10 +430,12 @@ export const deleteCourse = async (req: Request, res: Response, next: NextFuncti
     // Soft delete: enrollments, progress, quiz results and payment receipts
     // must survive so learning/financial history is never destroyed. The
     // tenantId is part of the mutation condition itself (race-safe).
-    const { count } = await prisma.course.updateMany({
-      where: { id: courseId, tenantId, deletedAt: null },
-      data: { deletedAt: new Date(), isPublished: false },
+    const count = await prisma.$transaction(async tx => {
+      await lockContentTenant(tx,tenantId);
+      if (await hasProtectedAccess(tx,tenantId,courseId)) {rightsConflict(res); return 0;}
+      return (await tx.course.updateMany({where:{id:courseId,tenantId,deletedAt:null},data:{deletedAt:new Date(),isPublished:false}})).count;
     });
+    if (res.headersSent) return;
 
     if (count === 0) {
       res.status(404).json({ error: "Course not found" });
@@ -459,7 +469,7 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
         id: courseId,
         tenantId,
         deletedAt: null,
-        ...(studentView ? { isPublished: true } : {}),
+        ...(studentView ? { OR:[{isPublished:true,isArchived:false},{isArchived:true,OR:[{enrollments:{some:{studentId:req.user!.id,status:"ACTIVE"}}},{modules:{some:{deletedAt:null,lessons:{some:{deletedAt:null,lessonEnrollments:{some:{studentId:req.user!.id,status:"ACTIVE"}}}}}}}]}] } : {}),
       },
       include: {
         modules: {
@@ -508,6 +518,8 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
     }
 
     if (studentView) {
+      const scope=course.isArchived ? await archivedCourseScope(tenantId,courseId,req.user!.id) : null;
+      if(scope && !scope.full) { for(const module of course.modules) module.lessons=module.lessons.filter(l=>scope.lessonIds.includes(l.id)); }
       const { tenantId: _tenantId, ...rest } = course;
       const modules: ModuleWithPublicLessons[] = rest.modules.map((moduleItem) => {
         const { lessons, ...moduleRest } = moduleItem as any;
@@ -517,7 +529,21 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    res.json({ course });
+    const protection = await protectedCourseContent(prisma, tenantId, courseId);
+    res.json({
+      course: {
+        ...course,
+        hasProtectedAccess: protection.hasProtectedAccess,
+        modules: course.modules.map((module) => ({
+          ...module,
+          hasProtectedAccess: protection.fullCourse || protection.moduleIds.has(module.id),
+          lessons: module.lessons.map((lesson) => ({
+            ...lesson,
+            hasProtectedAccess: protection.fullCourse || protection.lessonIds.has(lesson.id),
+          })),
+        })),
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -541,6 +567,7 @@ export const updateModule = async (req: Request, res: Response, next: NextFuncti
 
     // Atomic update that verifies ownership and mutates inside the same transaction.
     const updatedModule = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const existing = await tx.module.findFirst({
         where: { id: moduleId, tenantId },
         select: { id: true },
@@ -584,14 +611,20 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    if (videoUrl !== undefined && videoUrl !== null && typeof videoUrl !== "string") {
+      res.status(400).json({ error: "Video URL must be a string or null." });
+      return;
+    }
+    const parsedVideoUrl = videoUrl === undefined ? undefined : isNonEmptyString(videoUrl) ? videoUrl.trim() : null;
+
     if (videoUrl !== undefined) {
-      const videoValidation = validateVideoUrl(videoUrl, tenantId);
+      const videoValidation = validateVideoUrl(parsedVideoUrl ?? undefined, tenantId);
       if (!videoValidation.valid) {
         res.status(400).json({ error: videoValidation.error });
         return;
       }
 
-      if (isNonEmptyString(videoUrl) && isYouTubeUrl(videoUrl.trim())) {
+      if (parsedVideoUrl && isYouTubeUrl(parsedVideoUrl)) {
         const tenant = await prisma.tenant.findUnique({
           where: { id: tenantId },
           select: { plan: true },
@@ -623,18 +656,20 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
 
     // Atomic update that verifies ownership and mutates inside the same transaction.
     const updatedLesson = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx,tenantId);
       const existing = await tx.lesson.findFirst({
-        where: { id: lessonId, tenantId },
-        select: { id: true },
+        where: { id: lessonId, tenantId, deletedAt:null },
+        include:{module:true},
       });
       if (!existing) return null;
 
+      if (parsedVideoUrl !== undefined && isNonEmptyString(existing.videoUrl) && parsedVideoUrl !== existing.videoUrl.trim() && await hasProtectedAccess(tx,tenantId,existing.module.courseId,[lessonId])) {rightsConflict(res);return null;}
       return tx.lesson.update({
         where: { id: existing.id },
         data: {
           ...(isNonEmptyString(title) && { title: title.trim() }),
           ...(description !== undefined && { description: isNonEmptyString(description) ? description.trim() : null }),
-          ...(videoUrl !== undefined && { videoUrl: isNonEmptyString(videoUrl) ? videoUrl.trim() : null }),
+          ...(parsedVideoUrl !== undefined && { videoUrl: parsedVideoUrl }),
           ...(typeof isFreePreview === "boolean" && { isFreePreview }),
           ...(typeof isAvailableIndividually === "boolean" && { isAvailableIndividually }),
           ...(price !== undefined && {
@@ -645,6 +680,7 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
       });
     });
 
+    if (res.headersSent) return;
     if (!updatedLesson) {
       res.status(404).json({ error: "Lesson not found" });
       return;
@@ -671,10 +707,14 @@ export const deleteLesson = async (req: Request, res: Response, next: NextFuncti
     }
 
     // Soft delete: student progress, comments and quiz grades are preserved.
-    const { count } = await prisma.lesson.updateMany({
-      where: { id: lessonId, tenantId, deletedAt: null },
-      data: { deletedAt: new Date() },
+    const count=await prisma.$transaction(async tx=>{
+      await lockContentTenant(tx,tenantId);
+      const lesson=await tx.lesson.findFirst({where:{id:lessonId,tenantId,deletedAt:null},include:{module:true}});
+      if(!lesson) return 0;
+      if(await hasProtectedAccess(tx,tenantId,lesson.module.courseId,[lessonId])) {rightsConflict(res);return 0;}
+      return (await tx.lesson.updateMany({where:{id:lessonId,tenantId,deletedAt:null},data:{deletedAt:new Date()}})).count;
     });
+    if(res.headersSent) return;
     if (count === 0) {
       res.status(404).json({ error: "Lesson not found" });
       return;
@@ -700,6 +740,10 @@ export const deleteModule = async (req: Request, res: Response, next: NextFuncti
     // Soft delete the module and everything under it (lessons + quizzes) so a
     // cascade can never destroy student progress or grades.
     const deleted = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx,tenantId);
+      const module=await tx.module.findFirst({where:{id:moduleId,tenantId,deletedAt:null},include:{lessons:{select:{id:true}}}});
+      if(!module) return false;
+      if(await hasProtectedAccess(tx,tenantId,module.courseId,module.lessons.map(l=>l.id))) {rightsConflict(res);return false;}
       const { count } = await tx.module.updateMany({
         where: { id: moduleId, tenantId, deletedAt: null },
         data: { deletedAt: new Date() },
@@ -717,6 +761,7 @@ export const deleteModule = async (req: Request, res: Response, next: NextFuncti
       return true;
     });
 
+    if (res.headersSent) return;
     if (!deleted) {
       res.status(404).json({ error: "Module not found" });
       return;
@@ -779,33 +824,40 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       }),
       prisma.course.findFirst({
         where: { id: courseId, tenantId, deletedAt: null },
-        select: { price: true },
+        select: { price: true, isPublished:true,isArchived:true },
       }),
       prisma.lessonEnrollment.findMany({
         where: {
           studentId,
           tenantId,
-          lesson: { module: { courseId } },
+          status:"ACTIVE",
+          lesson: { deletedAt:null,module: { courseId,deletedAt:null,course:{deletedAt:null} } },
         },
         select: { lessonId: true },
       }),
     ]);
 
+    if (!course || (!course.isPublished && !course.isArchived)) {res.json({isEnrolled:false,isSuspended:Boolean(student?.isSuspended),enrolledLessonIds:[]});return;}
     if (student?.isSuspended) {
       res.json({ isEnrolled: false, isSuspended: true, enrolledLessonIds: [] });
       return;
     }
 
     const enrollmentOpen = acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
-    const isFreeCourse = Boolean(course && Number(course.price) === 0);
+    const isFreeCourse = Boolean(course && course.isPublished && !course.isArchived && Number(course.price) === 0);
     const freeEnrollmentOpen = isFreeCourse && enrollmentOpen;
     if (enrollment || freeEnrollmentOpen) {
       if (!enrollment && freeEnrollmentOpen && userRole === "STUDENT") {
-        await prisma.enrollment.upsert({
+        const granted=await prisma.$transaction(async tx=>{
+          await lockContentTenant(tx,tenantId);
+          if(!await tx.course.findFirst({where:{id:courseId,tenantId,deletedAt:null,isPublished:true,isArchived:false}})) throw new Error("COURSE_NOT_SELLING");
+          return tx.enrollment.upsert({
           where: { studentId_courseId: { studentId, courseId } },
           create: { studentId, courseId, tenantId, status: "ACTIVE" },
           update: { status: "ACTIVE" },
-        }).catch((e) => logger.warn("Failed to auto-enroll student in free course", { error: e.message }));
+        })
+        }).catch((e) => { logger.warn("Failed to auto-enroll student in free course", { error: e.message }); return null; });
+        if(!granted){res.json({isEnrolled:false,isSuspended:false,isPending:!!pendingReceipt,enrollmentClosed:true,enrolledLessonIds:lessonEnrollments.map(l=>l.lessonId)});return;}
       }
       res.json({
         isEnrolled: true,
@@ -869,6 +921,7 @@ export const submitCourseReview = async (req: Request, res: Response, next: Next
 
     const studentName = `${student.firstName} ${student.lastName}`.trim() || "طالب أكاديمي";
     const review = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const saved = await tx.courseReview.upsert({
         where: {
           studentId_courseId: {
@@ -1001,3 +1054,66 @@ export const getCourseReviews = async (req: Request, res: Response, next: NextFu
     next(error);
   }
 };
+
+export const archiveCourse = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req);
+    const courseId = getParam(req, "courseId");
+    if (!tenantId || !courseId) {
+      res.status(400).json({ error: "Missing context" });
+      return;
+    }
+    const course = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      const c = await tx.course.findFirst({
+        where: { id: courseId, tenantId, deletedAt: null },
+      });
+      return c
+        ? tx.course.update({
+            where: { id: c.id },
+            data: { isArchived: true, isPublished: false },
+          })
+        : null;
+    });
+    if (!course) {
+      res.status(404).json({ error: "Course not found" });
+      return;
+    }
+    await invalidateCourseDiscovery(tenantId);
+    res.json({
+      course: {
+        ...course,
+        hasProtectedAccess: await hasProtectedAccess(
+          prisma,
+          tenantId,
+          courseId,
+        ),
+      },
+      message: "تمت أرشفة الكورس مع الحفاظ على وصول الطلاب المستحق.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+export const restoreCourse = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  req.body = { isPublished: true };
+  await updateCourse(req, res, next);
+};
+
+async function invalidateCourseDiscovery(tenantId: string) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { subdomain: true },
+  });
+  cacheDelete("public:top-rated-teachers");
+  cacheDelete("public:sitemap-data");
+  if (tenant) cacheDelete(`public:sitemap-data:${tenant.subdomain}`);
+}

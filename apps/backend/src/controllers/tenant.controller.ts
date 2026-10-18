@@ -1,3 +1,4 @@
+import { lockContentTenant } from "../utils/courseRights";
 import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
@@ -35,6 +36,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
       return;
     }
 
+    const [sellingCourses,draftCourses,archivedCourses]=await Promise.all([prisma.course.count({where:{tenantId,deletedAt:null,isPublished:true,isArchived:false}}),prisma.course.count({where:{tenantId,deletedAt:null,isPublished:false,isArchived:false}}),prisma.course.count({where:{tenantId,deletedAt:null,isArchived:true}})]);
     const receiptRevenue = revenueAggregation._sum.amount ? Number(revenueAggregation._sum.amount) : 0;
     const totalRevenue = receiptRevenue;
     const planLimits = entitlements.limits;
@@ -42,7 +44,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
     res.json({
       stats: {
         totalStudents,
-        totalCourses,
+        totalCourses, sellingCourses, draftCourses, archivedCourses,
         totalRevenue,
       },
       tenant: {
@@ -54,7 +56,7 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
       },
       planLimits,
       usage: {
-        coursesUsed: totalCourses,
+        coursesUsed: sellingCourses,
         coursesLimit: planLimits.maxCourses,
         studentsUsed: totalStudents,
         studentsLimit: planLimits.maxStudents,
@@ -211,27 +213,14 @@ export const updateTenantSettings = async (req: Request, res: Response, next: Ne
       }
     }
 
-    const dbOperations: any[] = [
-      prisma.user.update({
-        where: { id: userId },
-        data: userUpdateData,
-      }),
-      prisma.tenant.update({
-        where: { id: tenantId },
-        data: tenantUpdateData,
-      }),
-    ];
-
-    if (userUpdateData.passwordHash) {
-      dbOperations.push(
-        prisma.refreshToken.updateMany({
-          where: { userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        })
-      );
-    }
-
-    await prisma.$transaction(dbOperations);
+    await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      await tx.user.update({ where: { id: userId }, data: userUpdateData });
+      await tx.tenant.update({ where: { id: tenantId }, data: tenantUpdateData });
+      if (userUpdateData.passwordHash) {
+        await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      }
+    });
 
     if (userUpdateData.passwordHash) {
       await cacheDelete(`user:${userId}`);

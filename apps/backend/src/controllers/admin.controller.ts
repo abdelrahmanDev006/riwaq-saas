@@ -1,3 +1,4 @@
+import {lockContentTenant,hasProtectedAccess,rightsConflict} from '../utils/courseRights';
 import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
@@ -121,6 +122,11 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    if (admin.adminPasskeysEnabled) {
+      res.status(403).json({ code: "ADMIN_PASSKEY_REQUIRED", error: "Use your administrator passkey to sign in." });
+      return;
+    }
+
     // SEC-05: Check account lockout before bcrypt.
     if (admin.loginLockedUntil && admin.loginLockedUntil > new Date()) {
       const remainingMs = admin.loginLockedUntil.getTime() - Date.now();
@@ -225,7 +231,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     const completed = await prisma.user.updateMany({
-      where: { id: admin.id, role: "SUPER_ADMIN", deletedAt: null, isSuspended: false,
+      where: { id: admin.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, deletedAt: null, isSuspended: false,
         OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
     });
@@ -278,7 +284,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    if (!matchesPendingLoginChallenge(payload, admin)) {
+    if (admin.adminPasskeysEnabled || !matchesPendingLoginChallenge(payload, admin)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
       return;
     }
@@ -332,7 +338,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
     }
 
     const consumed = await prisma.user.updateMany({
-      where: { id: admin.id, role: "SUPER_ADMIN", loginOtpCodeHash: admin.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+      where: { id: admin.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, loginOtpCodeHash: admin.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
         OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: { loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
     });
@@ -1207,7 +1213,11 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id } });
+    const deleted=await prisma.$transaction(async tx=>{
+      await lockContentTenant(tx,id);
+      const courses=await tx.course.findMany({where:{tenantId:id},select:{id:true}});
+      for(const c of courses) if(await hasProtectedAccess(tx,id,c.id)) {rightsConflict(res);return;}
+    const tenant = await tx.tenant.findUnique({ where: { id } });
     if (!tenant) {
       res.status(404).json({ error: "الأكاديمية غير موجودة" });
       return;
@@ -1216,10 +1226,10 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
     // Financial records must never be destroyed. If the academy has processed
     // money, deletion is refused and the admin is directed to suspend instead.
     const [paidReceipts, paidSubscriptions] = await Promise.all([
-      prisma.paymentReceipt.count({
+      tx.paymentReceipt.count({
         where: { tenantId: id, status: { in: ["APPROVED", "REFUNDED"] } },
       }),
-      prisma.subscriptionPayment.count({
+      tx.subscriptionPayment.count({
         where: { tenantId: id, status: "APPROVED" },
       }),
     ]);
@@ -1233,28 +1243,28 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    await prisma.$transaction([
-      prisma.supportMessage.deleteMany({ where: { ticket: { tenantId: id } } }),
-      prisma.supportTicket.deleteMany({ where: { tenantId: id } }),
-      prisma.notification.deleteMany({ where: { tenantId: id } }),
-      prisma.lessonProgress.deleteMany({ where: { tenantId: id } }),
-      prisma.refundRequest.deleteMany({ where: { tenantId: id } }),
-      prisma.coupon.deleteMany({ where: { tenantId: id } }),
-      prisma.quizResult.deleteMany({ where: { tenantId: id } }),
-      prisma.quiz.deleteMany({ where: { tenantId: id } }),
-      prisma.attachment.deleteMany({ where: { tenantId: id } }),
-      prisma.lessonComment.deleteMany({ where: { tenantId: id } }),
-      prisma.lessonLike.deleteMany({ where: { tenantId: id } }),
-      prisma.enrollment.deleteMany({ where: { tenantId: id } }),
-      prisma.courseReview.deleteMany({ where: { tenantId: id } }),
-      prisma.paymentReceipt.deleteMany({ where: { tenantId: id } }),
-      prisma.lesson.deleteMany({ where: { tenantId: id } }),
-      prisma.module.deleteMany({ where: { tenantId: id } }),
-      prisma.course.deleteMany({ where: { tenantId: id } }),
-      prisma.subscriptionPayment.deleteMany({ where: { tenantId: id } }),
-      prisma.user.deleteMany({ where: { tenantId: id } }),
-      prisma.tenantSubscription.deleteMany({ where: { tenantId: id } }),
-      prisma.tenant.delete({ where: { id } }),
+    await Promise.all([
+      tx.supportMessage.deleteMany({ where: { ticket: { tenantId: id } } }),
+      tx.supportTicket.deleteMany({ where: { tenantId: id } }),
+      tx.notification.deleteMany({ where: { tenantId: id } }),
+      tx.lessonProgress.deleteMany({ where: { tenantId: id } }),
+      tx.refundRequest.deleteMany({ where: { tenantId: id } }),
+      tx.coupon.deleteMany({ where: { tenantId: id } }),
+      tx.quizResult.deleteMany({ where: { tenantId: id } }),
+      tx.quiz.deleteMany({ where: { tenantId: id } }),
+      tx.attachment.deleteMany({ where: { tenantId: id } }),
+      tx.lessonComment.deleteMany({ where: { tenantId: id } }),
+      tx.lessonLike.deleteMany({ where: { tenantId: id } }),
+      tx.enrollment.deleteMany({ where: { tenantId: id } }),
+      tx.courseReview.deleteMany({ where: { tenantId: id } }),
+      tx.paymentReceipt.deleteMany({ where: { tenantId: id } }),
+      tx.lesson.deleteMany({ where: { tenantId: id } }),
+      tx.module.deleteMany({ where: { tenantId: id } }),
+      tx.course.deleteMany({ where: { tenantId: id } }),
+      tx.subscriptionPayment.deleteMany({ where: { tenantId: id } }),
+      tx.user.deleteMany({ where: { tenantId: id } }),
+      tx.tenantSubscription.deleteMany({ where: { tenantId: id } }),
+      tx.tenant.delete({ where: { id } }),
     ]);
 
     cacheDelete(`tenant:subdomain:${tenant.subdomain}`);
@@ -1264,7 +1274,9 @@ export const deleteTenantByAdmin = async (req: Request, res: Response, next: Nex
       tenantSubdomain: tenant.subdomain,
     });
 
-    res.json({ message: "تم حذف الأكاديمية وكافة بياناتها بنجاح" });
+    return true;
+    });
+    if(deleted) res.json({ message: "تم حذف الأكاديمية وكافة بياناتها بنجاح" });
   } catch (error) {
     next(error);
   }
@@ -1397,6 +1409,9 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      const scope = await tx.paymentReceipt.findUnique({ where: { id }, select: { tenantId: true } });
+      if (!scope) return null;
+      await lockContentTenant(tx, scope.tenantId);
       // Only allow a single transition from PENDING to APPROVED/REJECTED.
       const { count } = await tx.paymentReceipt.updateMany({
         where: { id, status: "PENDING" },
@@ -1423,7 +1438,7 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
 
       if (receipt.lessonId) {
         const lesson = await tx.lesson.findFirst({
-          where: { id: receipt.lessonId, tenantId: receipt.tenantId },
+          where: { id: receipt.lessonId, tenantId: receipt.tenantId,deletedAt:null,module:{deletedAt:null,course:{deletedAt:null}} },
           select: { id: true },
         });
 
@@ -1454,7 +1469,7 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       }
 
       const course = await tx.course.findFirst({
-        where: { id: receipt.courseId, tenantId: receipt.tenantId, isPublished: true },
+        where: { id: receipt.courseId, tenantId: receipt.tenantId, deletedAt:null,OR:[{isPublished:true},{isArchived:true}] },
         select: { id: true },
       });
 
@@ -1566,6 +1581,9 @@ export const approveSubscriptionPayment = async (req: Request, res: Response, ne
     const adminId = req.user?.id;
 
     const result = await prisma.$transaction(async (tx) => {
+      const scope = await tx.subscriptionPayment.findUnique({ where: { id }, select: { tenantId: true } });
+      if (!scope) throw new Error("Pending payment not found or already processed");
+      await lockContentTenant(tx, scope.tenantId);
       const { count } = await tx.subscriptionPayment.updateMany({
         where: { id, status: "PENDING" },
         data: { 
@@ -1908,8 +1926,13 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
 
     const admin = await prisma.user.findUnique({
       where: { id: adminId },
-      select: { id: true, passwordHash: true },
+      select: { id: true, passwordHash: true, adminPasskeysEnabled: true, sessionVersion: true },
     });
+
+    if (admin?.adminPasskeysEnabled) {
+      res.status(400).json({ code: 'ADMIN_SECURE_PASSWORD_REQUIRED', error: 'Use the administrator security screen to confirm changing your recovery password with a passkey.' });
+      return;
+    }
 
     if (!admin || !admin.passwordHash) {
       res.status(404).json({ error: "الحساب غير موجود" });
@@ -1924,16 +1947,18 @@ export const updateSuperAdminPassword = async (req: Request, res: Response, next
 
     const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: adminId },
-        data: { passwordHash: newHash },
-      }),
-      prisma.refreshToken.updateMany({
-        where: { userId: adminId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${adminId} FOR UPDATE`;
+      const live = await tx.user.findUnique({ where: { id: adminId } });
+      if (!live || live.role !== 'SUPER_ADMIN' || live.tenantId || live.isSuspended || live.deletedAt || live.adminPasskeysEnabled || live.sessionVersion !== admin.sessionVersion || live.passwordHash !== admin.passwordHash) {
+        throw Object.assign(new Error('Use the administrator security screen to change your recovery password.'), { statusCode: 400 });
+      }
+      await tx.user.update({ where: { id: adminId }, data: { passwordHash: newHash, sessionVersion: { increment: 1 }, loginOtpCodeHash: null, loginOtpExpiresAt: null, loginOtpAttempts: 0, loginOtpBackupCodes: [] } });
+      await tx.refreshToken.updateMany({ where: { userId: adminId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.adminWebAuthnChallenge.updateMany({ where: { userId: adminId, consumedAt: null }, data: { consumedAt: new Date() } });
+      await tx.adminStepUpApproval.deleteMany({ where: { userId: adminId } });
+      await tx.passwordResetToken.updateMany({ where: { userId: adminId, consumedAt: null }, data: { consumedAt: new Date() } });
+    });
 
     await cacheDelete(`user:${adminId}`);
 

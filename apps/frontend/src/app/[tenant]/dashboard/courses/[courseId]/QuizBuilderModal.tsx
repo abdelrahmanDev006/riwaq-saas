@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -40,13 +40,32 @@ interface Question {
 }
 
 interface QuizBuilderModalProps {
+  hasProtectedAccess?: boolean;
   lessonId: string;
   lessonTitle: string;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClose }: QuizBuilderModalProps) {
+const getQuizStructureKey = (quizTitle: string, score: number, items: Question[]) =>
+  JSON.stringify({
+    title: quizTitle,
+    passingScore: score,
+    questions: items.map((question) => ({
+      id: question.id ?? null,
+      questionText: question.questionText,
+      imageUrl: question.imageUrl ?? null,
+      type: question.type,
+      points: question.points,
+      sampleAnswer: question.sampleAnswer ?? "",
+      options: (question.options ?? []).map((option) => ({
+        optionText: option.optionText,
+        isCorrect: Boolean(option.isCorrect),
+      })),
+    })),
+  });
+
+export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClose, hasProtectedAccess = false }: QuizBuilderModalProps) {
   const [title, setTitle] = useState("اختبار تقييم استيعاب الدرس");
   const [passingScore, setPassingScore] = useState(70);
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(0);
@@ -63,6 +82,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     },
   ]);
 
+  const [quizId, setQuizId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -71,6 +91,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [uploadingImageIndex, setUploadingImageIndex] = useState<number | null>(null);
   const [previewZoomImage, setPreviewZoomImage] = useState<string | null>(null);
+  const protectedStructureSnapshotRef = useRef<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -94,27 +115,40 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       } catch {
         res = await api.get(`/lessons/${lessonId}/quiz`);
       }
+      setQuizId(res.data.quiz?.id || null);
       if (res.data.quiz) {
-        setTitle(res.data.quiz.title || "اختبار تقييم استيعاب الدرس");
-        setPassingScore(res.data.quiz.passingScore || 70);
+        const loadedTitle = res.data.quiz.title || "اختبار تقييم استيعاب الدرس";
+        const loadedPassingScore = res.data.quiz.passingScore ?? 70;
+        const loadedQuestions: Question[] = (res.data.quiz.questions || []).map((q: any) => ({
+          id: q.id,
+          questionText: q.questionText,
+          imageUrl: q.imageUrl || null,
+          type: q.type || "MCQ",
+          points: q.points ?? 1,
+          sampleAnswer: q.sampleAnswer || "",
+          options: (q.options || []).map((opt: any) => ({
+            id: opt.id,
+            optionText: opt.optionText,
+            isCorrect: Boolean(opt.isCorrect),
+          })),
+        }));
+        const visibleQuestions: Question[] = loadedQuestions.length > 0 ? loadedQuestions : [{
+          questionText: "",
+          imageUrl: null,
+          type: "MCQ",
+          points: 1,
+          options: [
+            { optionText: "", isCorrect: true },
+            { optionText: "", isCorrect: false },
+          ],
+        }];
+        setTitle(loadedTitle);
+        setPassingScore(loadedPassingScore);
         setTimeLimitMinutes(res.data.quiz.timeLimitMinutes || 0);
-        if (res.data.quiz.questions && res.data.quiz.questions.length > 0) {
-          setQuestions(
-            res.data.quiz.questions.map((q: any) => ({
-              id: q.id,
-              questionText: q.questionText,
-              imageUrl: q.imageUrl || null,
-              type: q.type || "MCQ",
-              points: q.points || 1,
-              sampleAnswer: q.sampleAnswer || "",
-              options: (q.options || []).map((opt: any) => ({
-                id: opt.id,
-                optionText: opt.optionText,
-                isCorrect: Boolean(opt.isCorrect),
-              })),
-            }))
-          );
-        }
+        setQuestions(visibleQuestions);
+        protectedStructureSnapshotRef.current = getQuizStructureKey(loadedTitle, loadedPassingScore, visibleQuestions);
+      } else {
+        protectedStructureSnapshotRef.current = null;
       }
     } catch (err) {
       console.error("Failed to load quiz", err);
@@ -269,6 +303,31 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     setError("");
     setSuccess("");
 
+    if (hasProtectedAccess && quizId) {
+      if (protectedStructureSnapshotRef.current === null) {
+        setError("تعذر التحقق من محتوى الاختبار. أعد تحميله قبل حفظ المدة.");
+        return;
+      }
+      if (getQuizStructureKey(title, passingScore, questions) !== protectedStructureSnapshotRef.current) {
+        setError("حقوق الطلاب تمنع تغيير بنية الاختبار المشترى. احفظ المدة وحدها مع إبقاء الأسئلة والدرجات كما هي.");
+        return;
+      }
+
+      setSaving(true);
+      try {
+        await api.patch(`/lessons/${lessonId}/quiz/time-limit`, {
+          timeLimitMinutes: Math.max(0, Number(timeLimitMinutes) || 0),
+        });
+        setSuccess("تم حفظ مدة الاختبار مع الحفاظ على الأسئلة والدرجات.");
+        setTimeout(onClose, 1000);
+      } catch (err: any) {
+        setError(err.response?.data?.error || "فشل حفظ مدة الاختبار.");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!title.trim()) {
       setError("عنوان الاختبار مطلوب.");
       return;
@@ -327,6 +386,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   };
 
   const executeDeleteQuiz = async () => {
+    if (hasProtectedAccess && quizId) { setShowDeleteConfirm(false); setError("حقوق الطلاب تمنع حذف الاختبار المشترى."); return; }
     setShowDeleteConfirm(false);
     setSaving(true);
     try {
@@ -335,8 +395,8 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       setTimeout(() => {
         onClose();
       }, 1000);
-    } catch {
-      setError("فشل حذف الاختبار");
+    } catch (error: any) {
+      setError(error.response?.data?.error || "تعذر حذف الاختبار. حقوق الطلاب محفوظة.");
     } finally {
       setSaving(false);
     }
@@ -373,7 +433,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         </div>
 
         {error && (
-          <div className="p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-400 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
+          <div role="alert" className="p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-400 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
             {error}
           </div>
         )}
@@ -820,11 +880,12 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
           </div>
         )}
 
+        {hasProtectedAccess && quizId && <p className="text-xs text-muted">يمكنك تعديل مدة الاختبار فقط. الأسئلة والدرجات والحذف محمية للحفاظ على حقوق الطلاب.</p>}
         {/* Modal Action Buttons Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-ui pt-4 shrink-0">
           <button
             type="button"
-            onClick={() => setShowDeleteConfirm(true)}
+            onClick={() => hasProtectedAccess && quizId ? setError("حقوق الطلاب تمنع حذف الاختبار المشترى.") : setShowDeleteConfirm(true)}
             disabled={saving}
             className="px-4 py-2.5 text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 rounded-xl font-bold text-xs transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
           >
@@ -848,7 +909,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               className="px-7 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-xl shadow-md shadow-primary-600/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{saving ? "جاري الحفظ..." : "حفظ الاختبار ونشره"}</span>
+              <span>{saving ? "جاري الحفظ..." : hasProtectedAccess && quizId ? "حفظ مدة الاختبار" : "حفظ الاختبار ونشره"}</span>
             </button>
           </div>
         </div>

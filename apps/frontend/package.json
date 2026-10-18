@@ -11,6 +11,7 @@
     "test:ui": "bash -O globstar -O nullglob -c 'tsx --test src/components/**/*.test.tsx src/lib/__tests__/api.test.ts'"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.0.0",
     "axios": "^1.20.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.26.0",

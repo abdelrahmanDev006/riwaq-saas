@@ -5,6 +5,7 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { JSDOM } from 'jsdom';
 
 // Actual Next request context and React request cache, backed by a real HTTP API.
 test('public SSR forwards signed real IP/cookies, deduplicates metadata/page, isolates requests and renders outages', {timeout:120000}, async () => {
@@ -34,6 +35,12 @@ test('public SSR forwards signed real IP/cookies, deduplicates metadata/page, is
       const res=await fetchPage(url); const html=await res.text();
       assert.equal(res.status,200,logs); assert.ok(/Test (Academy|course)/.test(html), `Expected tenant render; calls=${JSON.stringify(calls)}; ${logs}`);
       assert.equal(calls.length,1,`metadata/page requests: ${JSON.stringify(calls)}`);
+      const dom=new JSDOM(html);
+      try {
+        assert.equal(dom.window.document.querySelectorAll('link[rel="icon"]').length,2,'exactly one ICO/PNG family, with no manual or App Router duplicates');
+        assert.equal(dom.window.document.title,url==='/'?'Test Academy':'Test course | Test Academy');
+      } finally {dom.window.close();}
+
       const call=calls[0]; assert.equal(call.headers.cookie,'visitor=a',JSON.stringify({calls,redirected:res.redirected,url:res.url})+logs); assert.equal(call.headers['x-riwaq-ssr-ip'],'192.0.2.40');
       assert.equal(call.headers['x-riwaq-ssr-signature'],createHmac('sha256',secret).update(`GET\n${call.url}\n192.0.2.40\n${call.headers['x-riwaq-ssr-timestamp']}`).digest('hex'));
     }

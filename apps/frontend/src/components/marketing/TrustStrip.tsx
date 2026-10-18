@@ -2,7 +2,7 @@ import { ShieldCheck, Users, GraduationCap, Star, type LucideIcon } from "lucide
 
 export const defaultTrustStats = [
   { value: "7 أيام", label: "تجربة بمزايا ULTRA حتى الموعد المحدد", icon: GraduationCap },
-  { value: "20 دورة", label: "الحد الأقصى للدورات في التجربة", icon: GraduationCap },
+  { value: "20 دورة", label: "دورات متاحة للبيع في التجربة", icon: GraduationCap },
   { value: "1000 طالب", label: "الحد الأقصى للطلاب في التجربة", icon: Users },
   { value: "0%", label: "عمولة المنصة على التحويلات اليدوية", icon: ShieldCheck },
 ];

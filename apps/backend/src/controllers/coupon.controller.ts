@@ -234,7 +234,7 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
 
     if (lessonId && isNonEmptyString(lessonId)) {
       const lesson = await prisma.lesson.findFirst({
-        where: { id: lessonId.trim(), tenantId, deletedAt: null },
+        where: { id: lessonId.trim(), tenantId, deletedAt: null,module:{deletedAt:null,course:{tenantId,deletedAt:null,isPublished:true,isArchived:false}} },
         include: { module: { select: { courseId: true } } },
       });
 
@@ -254,7 +254,7 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
       }
     } else {
       const course = await prisma.course.findFirst({
-        where: { id: courseId, tenantId, deletedAt: null },
+        where: { id: courseId, tenantId, deletedAt: null,isPublished:true,isArchived:false },
         select: { price: true },
       });
 

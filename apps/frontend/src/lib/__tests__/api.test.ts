@@ -249,3 +249,35 @@ test('direct upload sends CSRF only to the trusted API upload route', async()=>{
     }
   } finally {server.closeAllConnections();server.close();api.defaults.baseURL=base;api.defaults.adapter=adapter;axios.defaults.adapter=rawAdapter;clearLocalSession(true);}
 });
+
+test('admin sensitive mutation confirms a passkey and retries once with a path-bound approval', async () => {
+ const { browserCeremonies } = await import('../adminPasskeys');
+ const authenticate = browserCeremonies.authenticate;
+ const previousConfirm = window.confirm;
+ const previousAdapter = api.defaults.adapter, previousBase = api.defaults.baseURL;
+ let writes = 0, ceremonies = 0, confirmations = 0, target: unknown;
+ window.confirm = () => { confirmations++; return true; };
+ browserCeremonies.authenticate = (async () => { ceremonies++; return {id:'synthetic',rawId:'synthetic',response:{clientDataJSON:'',authenticatorData:'',signature:''},clientExtensionResults:{},type:'public-key'}; }) as typeof authenticate;
+ const server=createServer((req,res)=>{
+   res.setHeader('Content-Type','application/json');
+   let data=''; req.on('data',chunk=>data+=chunk);req.on('end',()=>{
+     if(req.url==='/admin/security/step-up/options'){target=JSON.parse(data);res.end(JSON.stringify({challengeId:'approval-challenge',options:{}}));return;}
+     if(req.url==='/admin/security/step-up/verify'){res.end(JSON.stringify({approvalToken:'single-use-approval'}));return;}
+     writes++;
+     if(req.headers['x-admin-approval']!=='single-use-approval'){res.statusCode=428;res.end(JSON.stringify({code:'ADMIN_STEP_UP_REQUIRED'}));return;}
+     assert.equal(JSON.parse(data).platformAdminRole,'FINANCE');res.end('{}');
+   });
+ });
+ server.listen(0,'127.0.0.1');await once(server,'listening');const addr=server.address();assert.ok(addr&&typeof addr!=='string');
+ api.defaults.baseURL=`http://127.0.0.1:${addr.port}`;api.defaults.adapter='http';setCsrfToken('test',api.defaults.baseURL);
+ try {await api.patch('/admin/team/member',{platformAdminRole:'FINANCE'});assert.equal(writes,2);assert.equal(ceremonies,1);assert.equal(confirmations,1);assert.deepEqual(target,{method:'PATCH',path:'/api/v1/admin/team/member'});}
+ finally {browserCeremonies.authenticate=authenticate;window.confirm=previousConfirm;api.defaults.baseURL=previousBase;api.defaults.adapter=previousAdapter;server.closeAllConnections();server.close();}
+});
+
+test('canceling sensitive admin confirmation does not invoke authenticator or repeat mutation',async()=>{
+ const previousConfirm=window.confirm,previousAdapter=api.defaults.adapter;let writes=0;
+ window.confirm=()=>false;
+ api.defaults.adapter=async config=>{writes++;throw new AxiosError('confirm','ERR_BAD_REQUEST',config,undefined,{status:428,statusText:'',data:{code:'ADMIN_STEP_UP_REQUIRED'},headers:{},config});};
+ setCsrfToken('test',api.defaults.baseURL);
+ try{await assert.rejects(api.delete('/admin/tenants/member'));assert.equal(writes,1);}finally{window.confirm=previousConfirm;api.defaults.adapter=previousAdapter;}
+});

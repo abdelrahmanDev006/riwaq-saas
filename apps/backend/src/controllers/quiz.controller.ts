@@ -1,3 +1,4 @@
+import {lockContentTenant,hasProtectedAccess,rightsConflict} from '../utils/courseRights';
 import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
@@ -177,6 +178,63 @@ export const getQuizForAdmin = async (req: Request, res: Response, next: NextFun
   }
 };
 
+export const updateQuizTimeLimit = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const lessonId = getParam(req, "lessonId");
+    const tenantId = getTenantId(req);
+    const { timeLimitMinutes } = req.body ?? {};
+
+    if (!lessonId || !tenantId) {
+      res.status(400).json({ error: "Lesson ID and tenant context are required." });
+      return;
+    }
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
+      return;
+    }
+    if (!Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 0 || timeLimitMinutes > 2_147_483_647) {
+      res.status(400).json({ error: "مدة الاختبار يجب أن تكون عدداً صحيحاً غير سالب بالدقائق." });
+      return;
+    }
+
+    const quiz = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      const lesson = await tx.lesson.findFirst({
+        where: {
+          id: lessonId,
+          tenantId,
+          deletedAt: null,
+          module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } },
+        },
+        select: { id: true },
+      });
+      if (!lesson) return null;
+
+      const existing = await tx.quiz.findFirst({ where: { lessonId, tenantId, deletedAt: null } });
+      if (!existing) return null;
+
+      return tx.quiz.update({
+        where: { id: existing.id, tenantId },
+        data: { timeLimitMinutes },
+      });
+    });
+
+    if (!quiz) {
+      res.status(404).json({ error: "Quiz not found." });
+      return;
+    }
+
+    audit("QUIZ_TIME_LIMIT_UPDATE", { req, actorId: req.user?.id, tenantId }, {
+      lessonId,
+      quizId: quiz.id,
+      timeLimitMinutes: quiz.timeLimitMinutes,
+    });
+    res.json({ message: "تم تحديث مدة الاختبار", quiz });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const saveQuiz = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const lessonId = getParam(req, "lessonId");
@@ -278,10 +336,11 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
     }
 
     const quiz = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx,tenantId);
       const lesson = await tx.lesson.findFirst({
         where: { id: lessonId, tenantId, deletedAt: null,
           module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } } },
-        select: { id: true },
+        include:{module:true},
       });
       if (!lesson) throw new Error("QUIZ_LESSON_NOT_FOUND");
       let currentQuizId: string;
@@ -290,6 +349,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
         include: { questions: true }
       });
 
+      if(currentQuiz && await hasProtectedAccess(tx,tenantId,lesson.module.courseId,[lessonId])) throw new Error("CONTENT_HAS_ACTIVE_RIGHTS");
       const parsedTimeLimit = Math.max(0, Number(timeLimitMinutes) || 0);
 
       if (!currentQuiz) {
@@ -438,6 +498,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
       res.status(400).json({ error: "توجد أسئلة لا تنتمي لهذا الاختبار. الرجاء تحديث الصفحة والمحاولة مرة أخرى." });
       return;
     }
+    if(error instanceof Error && error.message==="CONTENT_HAS_ACTIVE_RIGHTS"){rightsConflict(res);return;}
     next(error);
   }
 };
@@ -457,21 +518,27 @@ export const deleteQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const quiz = await prisma.quiz.findFirst({ where: { lessonId, tenantId, deletedAt: null } });
+    const deleted=await prisma.$transaction(async tx=>{
+      await lockContentTenant(tx,tenantId);
+      const lesson=await tx.lesson.findFirst({where:{id:lessonId,tenantId},include:{module:true}});
+      if(lesson && await hasProtectedAccess(tx,tenantId,lesson.module.courseId,[lessonId])) {rightsConflict(res);return;}
+    const quiz = await tx.quiz.findFirst({ where: { lessonId, tenantId, deletedAt: null } });
     if (!quiz) {
       res.status(404).json({ error: "Quiz not found." });
       return;
     }
 
     // Soft delete: student grades survive removing a quiz.
-    await prisma.quiz.updateMany({
+    await tx.quiz.updateMany({
       where: { id: quiz.id, tenantId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
 
     audit("QUIZ_DELETE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz.id });
 
-    res.json({ message: "تم حذف الاختبار بنجاح" });
+    return true;
+    });
+    if(deleted) res.json({ message: "تم حذف الاختبار بنجاح" });
   } catch (error) {
     next(error);
   }

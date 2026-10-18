@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import api from "@/lib/api";
+import { useAdminRole } from "@/lib/adminIdentity";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { getTenantUrl, getTenantHost, getRootDomain } from "@/lib/tenantUrl";
 import { resolveStorageUrl } from "@/lib/storage";
@@ -38,6 +39,7 @@ import {
 } from "lucide-react";
 
 export default function SuperAdminPage() {
+  const isOwner = useAdminRole() === "OWNER";
   const [metrics, setMetrics] = useState({
     totalTenants: 0,
     activeTenants: 0,
@@ -98,7 +100,7 @@ export default function SuperAdminPage() {
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
         const [metricsRes, tenantsRes] = await Promise.allSettled([
-          api.get("/admin/metrics"),
+          isOwner ? api.get("/admin/metrics") : Promise.resolve({ data: { metrics: null } }),
           api.get("/admin/tenants"),
         ]);
 
@@ -121,6 +123,7 @@ export default function SuperAdminPage() {
           tenantsData = metricsData.recentTenants;
         }
 
+        if (!isOwner) setMetrics(prev => ({ ...prev, totalTenants: tenantsData.length, activeTenants: tenantsData.filter(t => t.status === "ACTIVE").length, suspendedTenants: tenantsData.filter(t => t.status === "SUSPENDED").length }));
         setTenants(tenantsData);
         setLoading(false);
         setRefreshing(false);
@@ -333,21 +336,22 @@ export default function SuperAdminPage() {
       </div>
 
       {/* 2. Slim Executive Metric Strip (No Clunky Cards, Correct Numbers) */}
-      <div className="bg-surface border border-border-ui/80 rounded-2xl p-4 sm:p-5 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-border-ui/60 gap-4 sm:gap-0">
-          {/* KPI 1: Academies */}
-          <div className="flex items-center gap-3.5 sm:px-5 first:pe-5 first:ps-0">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/20 shrink-0">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold text-muted block">الأكاديميات</span>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-xl font-black text-foreground font-mono">{metrics.totalTenants}</span>
-                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{metrics.activeTenants} نشطة</span>
-                {metrics.suspendedTenants > 0 && (
-                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400">• {metrics.suspendedTenants} موقوفة</span>
-                )}
+      {isOwner && (
+        <div className="bg-surface border border-border-ui/80 rounded-2xl p-4 sm:p-5 shadow-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-border-ui/60 gap-4 sm:gap-0">
+            {/* KPI 1: Academies */}
+            <div className="flex items-center gap-3.5 sm:px-5 first:pe-5 first:ps-0">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/20 shrink-0">
+                <Building2 className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-[11px] font-bold text-muted block">الأكاديميات</span>
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <span className="text-xl font-black text-foreground font-mono">{metrics.totalTenants}</span>
+                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{metrics.activeTenants} نشطة</span>
+                  {metrics.suspendedTenants > 0 && (
+                    <span className="text-xs font-bold text-amber-600 dark:text-amber-400">• {metrics.suspendedTenants} موقوفة</span>
+      )}
               </div>
             </div>
           </div>
@@ -387,9 +391,10 @@ export default function SuperAdminPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. Smart Alert Banner (Only when actions are required) */}
-      {hasPendingActions && (
+      {isOwner && hasPendingActions && (
         <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-in fade-in">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
@@ -575,16 +580,18 @@ export default function SuperAdminPage() {
 
                   {/* Left Side: Actions */}
                   <div className="flex items-center gap-2 shrink-0 self-stretch sm:self-auto justify-end">
-                    <button
-                      onClick={() => handleImpersonate(t.id, t.subdomain)}
-                      disabled={processingId === t.id}
-                      className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
-                      title="فتح لوحة تحكم المعلم فوراً في تبويب مستقل"
-                    >
-                      <LogIn className="w-4 h-4" />
-                      <span>دخول كمعلم</span>
-                      <span className="text-sm">↗</span>
-                    </button>
+                    {isOwner && (
+                      <button
+                        onClick={() => handleImpersonate(t.id, t.subdomain)}
+                        disabled={processingId === t.id}
+                        className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+                        title="فتح لوحة تحكم المعلم فوراً في تبويب مستقل"
+                      >
+                        <LogIn className="w-4 h-4" />
+                        <span>دخول كمعلم</span>
+                        <span className="text-sm">↗</span>
+                      </button>
+                    )}
 
                     <button
                       onClick={() => toggleStatus(t.id, t.status)}
@@ -599,14 +606,16 @@ export default function SuperAdminPage() {
                       <Power className="w-4 h-4" />
                     </button>
 
-                    <button
-                      onClick={() => setDeleteConfirm({ id: t.id, name: t.name })}
-                      disabled={processingId === t.id}
-                      className="p-2.5 text-rose-600 hover:bg-rose-500/10 border border-rose-500/20 rounded-xl transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-                      title="حذف الأكاديمية"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {isOwner && (
+                      <button
+                        onClick={() => setDeleteConfirm({ id: t.id, name: t.name })}
+                        disabled={processingId === t.id}
+                        className="p-2.5 text-rose-600 hover:bg-rose-500/10 border border-rose-500/20 rounded-xl transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                        title="حذف الأكاديمية"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

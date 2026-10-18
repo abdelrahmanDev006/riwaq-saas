@@ -63,6 +63,7 @@ type AuditAction =
   | "COUPON_CREATE"
   | "COUPON_DELETE"
   | "QUIZ_SAVE"
+  | "QUIZ_TIME_LIMIT_UPDATE"
   | "QUIZ_DELETE"
   | "QUIZ_SUBMIT"
   | "LESSON_COMMENT_ADD"

@@ -39,6 +39,9 @@ cookies.txt
 scripts/*
 !scripts/baseline-legacy-db.sh
 !scripts/e2e-journey.mts
+!scripts/security-assessment.mts
+!scripts/security-content-production.mts
+!scripts/security-auth-production.mts
 !scripts/load-test.mjs
 !scripts/preflight.sh
 !scripts/restore.sh
@@ -84,3 +87,5 @@ backups/
 # Local remote server backups
 backups_remote/
 
+
+!scripts/admin-passkeys-https.mts

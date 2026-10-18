@@ -1,5 +1,7 @@
 "use client";
 
+import {academyTitle,academyDescription} from "@/lib/platformMetadata";
+
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
@@ -467,10 +469,10 @@ export default function TeacherSettingsPage() {
                   <span>.{getRootDomain()}</span>
                 </div>
                 <div className="text-base sm:text-lg font-bold text-blue-600 hover:underline cursor-pointer leading-snug">
-                  {metaTitle.trim() || `${academyName || "أكاديمية المعلم"} | أكاديمية ${firstName ? `الأستاذ ${firstName}` : "التعليمية"} - منصة رِواق`}
+                  {metaTitle.trim() || academyTitle(academyName || "أكاديمية المعلم",`${firstName} ${lastName}`.trim())}
                 </div>
                 <p className="text-xs sm:text-sm text-foreground/80 leading-relaxed font-normal">
-                  {metaDescription.trim() || `انضم إلى أكاديمية ${academyName || "المعلم"} وتصفح المحاضرات التعليمية، واختبارات MCQ ومتابعة الدروس أونلاين عبر منصة رِواق.`}
+                  {metaDescription.trim() || academyDescription(academyName || "أكاديمية المعلم",`${firstName} ${lastName}`.trim())}
                 </p>
               </div>
             </div>

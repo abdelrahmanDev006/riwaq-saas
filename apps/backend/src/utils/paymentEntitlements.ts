@@ -1,3 +1,4 @@
+import { lockContentTenant } from "./courseRights";
 import { prisma, Prisma, PaymentReceipt } from "@riwaq/database";
 
 /** Coverage decisions must serialize across DIFFERENT receipts too. Updating a
@@ -5,12 +6,24 @@ import { prisma, Prisma, PaymentReceipt } from "@riwaq/database";
  */
 export const withRefundTransaction = async <T>(
   action: (tx: Prisma.TransactionClient) => Promise<T>,
+  tenantId: string,
 ): Promise<T> => {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await prisma.$transaction(action, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return await prisma.$transaction(
+        async (tx) => {
+          await lockContentTenant(tx, tenantId);
+          return action(tx);
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034" || attempt >= 4) throw error;
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2034" ||
+        attempt >= 4
+      )
+        throw error;
     }
   }
 };
@@ -21,9 +34,16 @@ export const withRefundTransaction = async <T>(
  */
 export const reversePaymentEntitlements = async (
   tx: Prisma.TransactionClient,
-  receipt: Pick<PaymentReceipt, "id" | "tenantId" | "studentId" | "courseId" | "lessonId" | "couponId">,
-  review: Pick<Prisma.PaymentReceiptUpdateManyMutationInput, "reviewedBy" | "reviewedAt" | "notes" | "paymobTransactionId"> = {},
+  receipt: Pick<
+    PaymentReceipt,
+    "id" | "tenantId" | "studentId" | "courseId" | "lessonId" | "couponId"
+  >,
+  review: Pick<
+    Prisma.PaymentReceiptUpdateManyMutationInput,
+    "reviewedBy" | "reviewedAt" | "notes" | "paymobTransactionId"
+  > = {},
 ): Promise<boolean> => {
+  await lockContentTenant(tx, receipt.tenantId);
   const { count } = await tx.paymentReceipt.updateMany({
     where: { id: receipt.id, tenantId: receipt.tenantId, status: "APPROVED" },
     data: { ...review, status: "REFUNDED" },
@@ -32,7 +52,11 @@ export const reversePaymentEntitlements = async (
 
   if (receipt.couponId) {
     await tx.coupon.updateMany({
-      where: { id: receipt.couponId, tenantId: receipt.tenantId, usedCount: { gt: 0 } },
+      where: {
+        id: receipt.couponId,
+        tenantId: receipt.tenantId,
+        usedCount: { gt: 0 },
+      },
       data: { usedCount: { decrement: 1 } },
     });
   }
@@ -40,17 +64,29 @@ export const reversePaymentEntitlements = async (
   const scope = { studentId: receipt.studentId, tenantId: receipt.tenantId };
   if (receipt.lessonId) {
     const otherApproved = await tx.paymentReceipt.findFirst({
-      where: { ...scope, lessonId: receipt.lessonId, status: "APPROVED" }, select: { id: true },
+      where: { ...scope, lessonId: receipt.lessonId, status: "APPROVED" },
+      select: { id: true },
     });
     if (!otherApproved) {
-      await tx.lessonEnrollment.deleteMany({ where: { ...scope, lessonId: receipt.lessonId } });
+      await tx.lessonEnrollment.deleteMany({
+        where: { ...scope, lessonId: receipt.lessonId },
+      });
     }
   } else if (receipt.courseId) {
     const otherApproved = await tx.paymentReceipt.findFirst({
-      where: { ...scope, courseId: receipt.courseId, lessonId: null, status: "APPROVED" }, select: { id: true },
+      where: {
+        ...scope,
+        courseId: receipt.courseId,
+        lessonId: null,
+        status: "APPROVED",
+      },
+      select: { id: true },
     });
     if (!otherApproved) {
-      await tx.enrollment.updateMany({ where: { ...scope, courseId: receipt.courseId }, data: { status: "SUSPENDED" } });
+      await tx.enrollment.updateMany({
+        where: { ...scope, courseId: receipt.courseId },
+        data: { status: "SUSPENDED" },
+      });
     }
   }
   return true;

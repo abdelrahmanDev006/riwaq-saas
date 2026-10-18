@@ -15,7 +15,8 @@
     "pretypecheck:backend": "npm run generate:database",
     "typecheck:backend": "tsc --noEmit -p apps/backend/tsconfig.json",
     "build:backend": "npm run build -w @riwaq/backend",
-    "build:frontend": "npm run build -w frontend"
+    "build:frontend": "npm run build -w frontend",
+    "test:admin:https": "tsx scripts/admin-passkeys-https.mts"
   },
   "keywords": [],
   "author": "",

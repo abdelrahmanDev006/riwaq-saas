@@ -1,62 +1,36 @@
+import { PLATFORM_NAME, PLATFORM_ALTERNATE_NAMES, PLATFORM_DESCRIPTION, BRAND_ASSET_VERSION } from "./platformMetadata";
 export const getPlatformJsonLd = (siteUrl: string) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "EducationalOrganization",
       "@id": `${siteUrl}/#organization`,
-      name: "أكاديمية رِواق التعليمية",
-      alternateName: [
-        "أكاديمية رواق",
-        "اكاديمية رواق",
-        "أكاديميه رواق",
-        "اكاديميه رواق",
-        "منصة رِواق",
-        "منصة رواق",
-        "رِواق",
-        "رواق",
-        "رواق اكاديمي",
-        "رواق أكاديمي",
-        "Riwaq",
-        "Riwaq Academy",
-        "Rewaq",
-        "Rewaq Academy",
-        "Rwaq"
-      ],
+      name: PLATFORM_NAME,
+      alternateName: PLATFORM_ALTERNATE_NAMES,
       url: siteUrl,
       logo: {
         "@type": "ImageObject",
         "@id": `${siteUrl}/#logo`,
-        url: `${siteUrl}/brand/riwaq-wordmark.svg`,
+        url: `${siteUrl}/logo.png?v=${BRAND_ASSET_VERSION}`,
         caption: "أكاديمية رِواق التعليمية - Riwaq Academy",
-        width: 500,
-        height: 390,
+        width: 512,
+        height: 512,
       },
       image: `${siteUrl}/og-image.png`,
       description:
-        "المنصة الرائدة في تمكين المعلمين وصناع المحتوى من بناء وإدارة أكاديمياتهم التعليمية المستقلة وإدارة صلاحيات المحتوى ومراجعة إيصالات تحويل الطلاب.",
+        PLATFORM_DESCRIPTION,
     },
     {
       "@type": "WebSite",
       "@id": `${siteUrl}/#website`,
       url: siteUrl,
-      name: "أكاديمية رِواق التعليمية",
-      alternateName: [
-        "أكاديمية رواق",
-        "اكاديمية رواق",
-        "أكاديميه رواق",
-        "اكاديميه رواق",
-        "منصة رِواق",
-        "منصة رواق",
-        "رِواق",
-        "رواق",
-        "Riwaq",
-        "Riwaq Academy"
-      ],
+      name: PLATFORM_NAME,
+      alternateName: PLATFORM_ALTERNATE_NAMES,
       description: "صرح الأكاديميات الذكية للمحاضرين والمعلمين",
       publisher: {
         "@id": `${siteUrl}/#organization`,
       },
-      inLanguage: ["ar", "en"],
+      inLanguage: "ar",
     },
     {
       "@type": "ItemList",

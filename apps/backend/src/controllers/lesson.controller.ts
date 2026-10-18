@@ -1,3 +1,4 @@
+import {lockContentTenant,hasProtectedAccess,rightsConflict} from '../utils/courseRights';
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
@@ -344,50 +345,32 @@ export const deleteAttachment = async (req: Request, res: Response, next: NextFu
   try {
     const attachmentId = getParam(req, "attachmentId");
     const tenantId = getTenantId(req);
-
     if (!attachmentId || !tenantId) {
       res.status(400).json({ error: "Missing required fields." });
       return;
     }
 
-    const existing = await prisma.attachment.findFirst({
-      where: { id: attachmentId, tenantId },
-    });
-
-    if (!existing) {
-      res.status(404).json({ error: "Attachment not found." });
-      return;
-    }
-
-    // Best-effort S3 file deletion. Object keys are only ever derived from
-    // stored *keys*, never from an external URL — otherwise a crafted URL like
-    // https://evil/tenants/<tid>/attachments/x would delete arbitrary objects.
-    if (existing.fileUrl) {
-      try {
-        const isExternalUrl = existing.fileUrl.startsWith("http://") || existing.fileUrl.startsWith("https://");
-        const objectKey = isExternalUrl ? null : existing.fileUrl.replace(/^\//, "");
-
-        if (objectKey && isTenantObjectKey(objectKey, tenantId, "attachments")) {
-          const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
-          await s3Client.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: objectKey }));
-        }
-      } catch (s3Err) {
-        // Log but don't block the DB deletion — the file may already be gone
-        logger.error("[S3 Attachment Delete] Best-effort cleanup failed", {
-          error: s3Err instanceof Error ? s3Err.message : String(s3Err),
-        });
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      const existing = await tx.attachment.findFirst({
+        where: { id: attachmentId, tenantId },
+        include: { lesson: { include: { module: true } } },
+      });
+      if (!existing) return false;
+      if (await hasProtectedAccess(tx, tenantId, existing.lesson.module.courseId, [existing.lessonId])) {
+        rightsConflict(res);
+        return false;
       }
-    }
-
-    const { count } = await prisma.attachment.deleteMany({
-      where: { id: attachmentId, tenantId },
+      // Removing a reference must not delete a shared purchased object. Keep
+      // objects for inventory and explicit safe cleanup; storage deletion is
+      // irreversible and cannot be rolled back with this database transaction.
+      return (await tx.attachment.deleteMany({ where: { id: attachmentId, tenantId } })).count > 0;
     });
-
-    if (count === 0) {
+    if (res.headersSent) return;
+    if (!deleted) {
       res.status(404).json({ error: "Attachment not found." });
       return;
     }
-
     res.json({ message: "Attachment deleted" });
   } catch (error) {
     next(error);

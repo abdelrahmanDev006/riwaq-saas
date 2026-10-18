@@ -1,7 +1,8 @@
 // Service Worker for Riwaq SaaS (PWA)
 // v2: only static assets are cached; HTML navigations are never cached so a
 // shared device can never serve another session's page from Cache Storage.
-const CACHE_NAME = 'riwaq-cache-v2';
+// Approved white-background icon rollout: refresh the previous static family.
+const CACHE_NAME = 'riwaq-cache-v3-white-icons';
 const STATIC_ASSETS = [
   '/manifest.webmanifest',
   '/manifest.json',
