@@ -178,6 +178,63 @@ export const getQuizForAdmin = async (req: Request, res: Response, next: NextFun
   }
 };
 
+export const updateQuizTimeLimit = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const lessonId = getParam(req, "lessonId");
+    const tenantId = getTenantId(req);
+    const { timeLimitMinutes } = req.body ?? {};
+
+    if (!lessonId || !tenantId) {
+      res.status(400).json({ error: "Lesson ID and tenant context are required." });
+      return;
+    }
+    if (!(await assertQuizAllowed(tenantId))) {
+      res.status(403).json({ error: QUIZ_PLAN_GATE });
+      return;
+    }
+    if (!Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 0 || timeLimitMinutes > 2_147_483_647) {
+      res.status(400).json({ error: "مدة الاختبار يجب أن تكون عدداً صحيحاً غير سالب بالدقائق." });
+      return;
+    }
+
+    const quiz = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      const lesson = await tx.lesson.findFirst({
+        where: {
+          id: lessonId,
+          tenantId,
+          deletedAt: null,
+          module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } },
+        },
+        select: { id: true },
+      });
+      if (!lesson) return null;
+
+      const existing = await tx.quiz.findFirst({ where: { lessonId, tenantId, deletedAt: null } });
+      if (!existing) return null;
+
+      return tx.quiz.update({
+        where: { id: existing.id, tenantId },
+        data: { timeLimitMinutes },
+      });
+    });
+
+    if (!quiz) {
+      res.status(404).json({ error: "Quiz not found." });
+      return;
+    }
+
+    audit("QUIZ_TIME_LIMIT_UPDATE", { req, actorId: req.user?.id, tenantId }, {
+      lessonId,
+      quizId: quiz.id,
+      timeLimitMinutes: quiz.timeLimitMinutes,
+    });
+    res.json({ message: "تم تحديث مدة الاختبار", quiz });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const saveQuiz = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const lessonId = getParam(req, "lessonId");

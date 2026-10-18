@@ -24,17 +24,48 @@ test('attachment API rejection stays visible and preserves the attachment',async
  });}finally{Object.assign(api,original);}
 });
 test('existing protected quizzes cannot be structurally saved or deleted',async()=>{
- const original=api.get;api.get=(async()=>({data:{quiz:{id:'q',title:'اختبار',questions:[]}}}))as typeof api.get;
+ const original={get:api.get,post:api.post};api.get=(async()=>({data:{quiz:{id:'q',title:'اختبار',questions:[{id:'q1',questionText:'السؤال',type:'MCQ',points:1,options:[{optionText:'نعم',isCorrect:true},{optionText:'لا',isCorrect:false}]}]}}}))as typeof api.get;
+ api.post=(async()=>{throw new Error('Structural quiz save must not be called');})as typeof api.post;
  try{await withRenderedDom(()=> <QuizBuilderModal lessonId="l" lessonTitle="درس" isOpen onClose={()=>{}} hasProtectedAccess />,async window=>{
  const buttons=Array.from(window.document.querySelectorAll('button'));
- assert.equal(buttons.find(b=>b.textContent?.includes('حفظ الاختبار ونشره'))?.disabled,false);
- await act(async()=>buttons.find(b=>b.textContent?.includes('حفظ الاختبار ونشره'))!.click());
+ const input=window.document.querySelector('textarea[placeholder="اكتب نص السؤال هنا..."]') as HTMLTextAreaElement;
+ await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value')!.set!.call(input,'سؤال معدل');input.dispatchEvent(new window.Event('input',{bubbles:true}));});
+ await act(async()=>buttons.find(b=>b.textContent?.includes('حفظ مدة الاختبار'))!.click());
  assert.match(window.document.querySelector('[role="alert"]')?.textContent||'',/حقوق الطلاب/);
  assert.equal(buttons.find(b=>b.textContent?.includes('حذف الاختبار'))?.disabled,false);
  await act(async()=>buttons.find(b=>b.textContent?.includes('حذف الاختبار'))!.click());
  assert.match(window.document.querySelector('[role="alert"]')?.textContent||'',/حقوق الطلاب/);
  assert.match(window.document.body.textContent!,/حقوق الطلاب/);
- });}finally{api.get=original;}
+ });}finally{Object.assign(api,original);}
+});
+const protectedQuiz={quiz:{id:'quiz-paid',title:'اختبار محفوظ',passingScore:70,timeLimitMinutes:15,questions:[{id:'question-1',questionText:'السؤال الأصلي',type:'MCQ',points:2,options:[{id:'option-1',optionText:'إجابة صحيحة',isCorrect:true},{id:'option-2',optionText:'إجابة أخرى',isCorrect:false}]}]}};
+test('a protected quiz allows saving only a changed time limit',async()=>{
+ const original={get:api.get,patch:api.patch,post:api.post};const patches:any[]=[];const posts:any[]=[];
+ api.get=(async()=>({data:protectedQuiz}))as typeof api.get;
+ api.patch=(async(url:string,body:any)=>{patches.push({url,body});return{data:{quiz:{...protectedQuiz.quiz,timeLimitMinutes:30}}};})as typeof api.patch;
+ api.post=(async(...args:any[])=>{posts.push(args);throw new Error('Structural quiz save must not be called');})as typeof api.post;
+ try{await withRenderedDom(()=> <QuizBuilderModal lessonId="l" lessonTitle="درس" isOpen onClose={()=>{}} hasProtectedAccess />,async window=>{
+  const preset=Array.from(window.document.querySelectorAll('button')).find(b=>b.textContent==='30 دقيقة');assert.ok(preset);
+  await act(async()=>preset!.click());
+  await act(async()=>Array.from(window.document.querySelectorAll('button')).find(b=>b.textContent?.includes('حفظ مدة الاختبار'))!.click());
+  assert.deepEqual(patches,[{url:'/lessons/l/quiz/time-limit',body:{timeLimitMinutes:30}}]);
+  assert.equal(posts.length,0);
+  assert.match(window.document.body.textContent||'',/تم حفظ مدة الاختبار/);
+ });}finally{Object.assign(api,original);}
+});
+test('a protected quiz rejects a time save when exam content also changed',async()=>{
+ const original={get:api.get,patch:api.patch,post:api.post};let patches=0;let posts=0;
+ api.get=(async()=>({data:protectedQuiz}))as typeof api.get;
+ api.patch=(async()=>{patches++;return{data:{}};})as typeof api.patch;
+ api.post=(async()=>{posts++;return{data:{}};})as typeof api.post;
+ try{await withRenderedDom(()=> <QuizBuilderModal lessonId="l" lessonTitle="درس" isOpen onClose={()=>{}} hasProtectedAccess />,async window=>{
+  const input=window.document.querySelector('textarea[placeholder="اكتب نص السؤال هنا..."]') as HTMLTextAreaElement;assert.ok(input);
+  await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value')!.set!.call(input,'سؤال مختلف');input.dispatchEvent(new window.Event('input',{bubbles:true}));});
+  await act(async()=>Array.from(window.document.querySelectorAll('button')).find(b=>b.textContent==='30 دقيقة')!.click());
+  await act(async()=>Array.from(window.document.querySelectorAll('button')).find(b=>b.textContent?.includes('حفظ مدة الاختبار'))!.click());
+  assert.equal(patches,0);assert.equal(posts,0);
+  assert.match(window.document.querySelector('[role="alert"]')?.textContent||'',/حقوق الطلاب تمنع تغيير بنية/);
+ });}finally{Object.assign(api,original);}
 });
 import {PathParamsContext} from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import CourseBuilder from '../app/[tenant]/dashboard/courses/[courseId]/page';
