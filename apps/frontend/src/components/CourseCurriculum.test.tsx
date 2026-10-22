@@ -8,6 +8,8 @@ const sampleModules = [
     id: "mod-1",
     title: "الوحدة الأولى: مدخل إلى الإحصاء",
     order: 1,
+    isIndependentlyPurchasable: true,
+    price: 75,
     lessons: [
       {
         id: "lesson-1",
@@ -53,7 +55,6 @@ test("CourseCurriculum renders accordion view of modules", () => {
   const html = renderToStaticMarkup(
     <CourseCurriculum
       courseId="course-123"
-      courseTitle="مقدمة في الإحصاء"
       modules={sampleModules}
       coursePrice={150}
     />
@@ -80,7 +81,6 @@ test("CourseCurriculum renders expanded unit with lessons and quiz actions", () 
   const html = renderToStaticMarkup(
     <CourseCurriculum
       courseId="course-123"
-      courseTitle="مقدمة في الإحصاء"
       modules={sampleModules}
       coursePrice={0}
       initialModuleId="mod-1"
@@ -109,7 +109,6 @@ test("CourseCurriculum renders empty state when no modules exist", () => {
   const html = renderToStaticMarkup(
     <CourseCurriculum
       courseId="course-empty"
-      courseTitle="دورة فارغة"
       modules={[]}
       coursePrice={0}
     />
@@ -117,4 +116,13 @@ test("CourseCurriculum renders empty state when no modules exist", () => {
 
   assert.match(html, /جاري إعداد المنهج/);
   assert.match(html, /المعلم يقوم بإعداد الدروس حالياً/);
+});
+
+test("CourseCurriculum offers the complete module and never offers a single lesson", () => {
+  const html = renderToStaticMarkup(
+    <CourseCurriculum courseId="course-123" modules={sampleModules} coursePrice={150} initialModuleId="mod-1" />
+  );
+  assert.match(html, /شراء الوحدة كاملة/);
+  assert.match(html, /75 ج\.م/);
+  assert.doesNotMatch(html, /شراء الحصة/);
 });

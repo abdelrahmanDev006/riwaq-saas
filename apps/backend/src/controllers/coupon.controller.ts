@@ -222,9 +222,9 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
   try {
     const tenantId = getTenantId(req);
     // Ignore originalPrice from client for security
-    const { code, courseId, lessonId } = req.body;
+    const { code, courseId, lessonId, moduleId } = req.body;
 
-    if (!tenantId || !code || (!courseId && !lessonId)) {
+    if (!tenantId || !code || (!courseId && !lessonId && !moduleId)) {
       res.status(400).json({ error: "كود الخصم وسياق الأكاديمية والكورس أو الحصة مطلوبان." });
       return;
     }
@@ -232,7 +232,18 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
     let originalPrice = 0;
     let targetCourseId = courseId;
 
-    if (lessonId && isNonEmptyString(lessonId)) {
+    if (moduleId && isNonEmptyString(moduleId)) {
+      const module = await prisma.module.findFirst({
+        where: { id: moduleId.trim(), tenantId, courseId, deletedAt: null, isIndependentlyPurchasable: true },
+        select: { id: true, price: true, courseId: true },
+      });
+      if (!module || module.price === null) {
+        res.status(404).json({ error: "الوحدة غير متاحة للشراء." });
+        return;
+      }
+      originalPrice = Number(module.price);
+      targetCourseId = module.courseId;
+    } else if (lessonId && isNonEmptyString(lessonId)) {
       const lesson = await prisma.lesson.findFirst({
         where: { id: lessonId.trim(), tenantId, deletedAt: null,module:{deletedAt:null,course:{tenantId,deletedAt:null,isPublished:true,isArchived:false}} },
         include: { module: { select: { courseId: true } } },

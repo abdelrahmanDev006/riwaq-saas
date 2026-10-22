@@ -11,6 +11,7 @@ import { verifyUploadedObject } from "../utils/uploadVerification";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { hasLessonAccess } from "../utils/lessonAccess";
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -37,6 +38,10 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         moduleId: true,
         module: {
           select: {
+            id: true,
+            title: true,
+            isIndependentlyPurchasable: true,
+            price: true,
             courseId: true,
             course: { select: { price: true, deletedAt: true, requireQuizToUnlockNextLesson: true } },
           },
@@ -45,12 +50,6 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     });
 
     if (!lesson || !lesson.videoUrl || !lesson.module) {
-      res.status(404).json({ error: "Lesson not found or no video content available." });
-      return;
-    }
-
-    // Soft-deleted courses must stop streaming immediately.
-    if (lesson.module.course?.deletedAt) {
       res.status(404).json({ error: "Lesson not found or no video content available." });
       return;
     }
@@ -81,6 +80,11 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
 
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
+    if (lesson.module.course?.deletedAt) {
+      res.status(404).json({error:"Lesson not found or no video content available."});
+      return;
+    }
+
     // Existing free-course enrollments remain valid after expiry, but new viewers
     // cannot start a free course once new enrollments have closed.
     if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(health))) {
@@ -88,47 +92,31 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         res.status(403).json({
           error: "Access Denied. You do not have an active enrollment for this course or lesson.",
           code: "ENROLLMENT_REQUIRED",
-          isAvailableIndividually: lesson.isAvailableIndividually,
-          lessonPrice: lesson.price ? Number(lesson.price) : null,
           coursePrice: lesson.module.course?.price ? Number(lesson.module.course.price) : null,
           courseId: lesson.module.courseId,
           lessonTitle: lesson.title,
+          moduleId: lesson.moduleId,
+          moduleTitle: lesson.module.title,
+          modulePrice: lesson.module.price ? Number(lesson.module.price) : null,
+          isModulePurchasable: lesson.module.isIndependentlyPurchasable,
         });
         return;
       }
 
       if (effectiveRole === "STUDENT") {
-        const enrollment = await prisma.enrollment.findFirst({
-          where: {
-            studentId: effectiveUserId,
+        if (!(await hasLessonAccess(effectiveUserId, lessonId, tenantId))) {
+          res.status(403).json({
+            error: "Access Denied. You do not have an active enrollment for this course or lesson.",
+            code: "ENROLLMENT_REQUIRED",
+            coursePrice: lesson.module.course?.price ? Number(lesson.module.course.price) : null,
             courseId: lesson.module.courseId,
-            tenantId,
-            status: "ACTIVE",
-          },
-        });
-
-        if (!enrollment) {
-          const lessonEnrollment = await prisma.lessonEnrollment.findFirst({
-            where: {
-              studentId: effectiveUserId,
-              lessonId,
-              tenantId,
-              status: "ACTIVE",
-            },
+            lessonTitle: lesson.title,
+            moduleId: lesson.moduleId,
+            moduleTitle: lesson.module.title,
+            modulePrice: lesson.module.price ? Number(lesson.module.price) : null,
+            isModulePurchasable: lesson.module.isIndependentlyPurchasable,
           });
-
-          if (!lessonEnrollment) {
-            res.status(403).json({
-              error: "Access Denied. You do not have an active enrollment for this course or lesson.",
-              code: "ENROLLMENT_REQUIRED",
-              isAvailableIndividually: lesson.isAvailableIndividually,
-              lessonPrice: lesson.price ? Number(lesson.price) : null,
-              coursePrice: lesson.module.course?.price ? Number(lesson.module.course.price) : null,
-              courseId: lesson.module.courseId,
-              lessonTitle: lesson.title,
-            });
-            return;
-          }
+          return;
         }
       } else if (!["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(effectiveRole)) {
         res.status(403).json({ error: "Access Denied. You do not have an active enrollment for this course." });
@@ -148,7 +136,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       }
 
       const allModules = await prisma.module.findMany({
-        where: { courseId: lesson.module.courseId, deletedAt: null },
+        where: { courseId: lesson.module.courseId, OR: [{ deletedAt: null }, { id: lesson.module.id }] },
         orderBy: [{ order: "asc" }, { createdAt: "asc" }],
         include: {
           lessons: {
@@ -166,16 +154,23 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       const flatLessons = allModules.flatMap((m) => m.lessons);
       const currentIndex = flatLessons.findIndex((l) => l.id === lessonId);
 
-      // Check if student has full course enrollment or only single lesson enrollment
+      // Full course buyers follow the entire sequence. Module buyers follow
+      // the sequence inside their purchased module only.
       const courseEnrollment = await prisma.enrollment.findFirst({
         where: { studentId: effectiveUserId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
         select: { id: true },
       });
+      const moduleEnrollment = await prisma.moduleEnrollment.findFirst({
+        where: { studentId: effectiveUserId, moduleId: lesson.module.id, tenantId, status: "ACTIVE" },
+        select: { id: true },
+      });
 
-      // 1. If enrolled in the course and navigating past the first lesson, check previous lessons
-      if (courseEnrollment && currentIndex > 0) {
-        for (let i = 0; i < currentIndex; i++) {
-          const prevLesson = flatLessons[i];
+      // 1. Require earlier quizzes within the student's purchased scope.
+      if ((courseEnrollment || moduleEnrollment) && currentIndex > 0) {
+        const previousLessons = flatLessons.slice(0, currentIndex).filter((previous) =>
+          courseEnrollment || previous.moduleId === lesson.module.id
+        );
+        for (const prevLesson of previousLessons) {
           if (prevLesson.quiz && !prevLesson.quiz.deletedAt) {
             const quizResult = await prisma.quizResult.findFirst({
               where: {

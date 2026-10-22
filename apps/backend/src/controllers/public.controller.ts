@@ -186,12 +186,22 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         ((req.user.role === "TENANT_ADMIN" || req.user.role === "INSTRUCTOR") &&
           req.user.tenantId === tenant.id));
 
+    const isTenantStudent = req.user?.role === "STUDENT" && req.user.tenantId === tenant.id;
+    const [existingCourseEntitlement, ownedModules] = isTenantStudent
+      ? await Promise.all([
+          prisma.enrollment.findFirst({ where: { studentId: req.user!.id, courseId, tenantId: tenant.id, status: "ACTIVE" }, select: { id: true } }),
+          prisma.moduleEnrollment.findMany({ where: { studentId: req.user!.id, tenantId: tenant.id, status: "ACTIVE", module: { courseId } }, select: { moduleId: true } }),
+        ])
+      : [null, [] as Array<{ moduleId: string }>];
+    const hasExistingAccess = Boolean(existingCourseEntitlement || ownedModules.length);
+    const ownedModuleIds = ownedModules.map((row) => row.moduleId);
+
     const course = await prisma.course.findFirst({
       where: {
         id: courseId,
         tenantId: tenant.id,
         deletedAt: null,
-        ...(isStaff ? {} : { isPublished: true,isArchived:false }),
+        ...(isStaff || hasExistingAccess ? {} : { isPublished: true, isArchived: false }),
       },
       select: {
         id: true,
@@ -205,12 +215,16 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         ratingAvg: true,
         ratingCount: true,
         modules: {
-          where: { deletedAt: null },
+          where: hasExistingAccess && !existingCourseEntitlement
+            ? { OR: [{ deletedAt: null }, { id: { in: ownedModuleIds } }] }
+            : { deletedAt: null },
           orderBy: { order: "asc" },
           select: {
             id: true,
             title: true,
             order: true,
+            isIndependentlyPurchasable: true,
+            price: true,
             lessons: {
               where: { deletedAt: null },
               orderBy: { order: "asc" },

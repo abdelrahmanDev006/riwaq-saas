@@ -133,6 +133,7 @@ model Tenant {
   users               User[]
   courses             Course[]
   modules             Module[]
+  moduleEnrollments   ModuleEnrollment[]
   lessons             Lesson[]
   attachments         Attachment[]
   enrollments         Enrollment[]
@@ -224,6 +225,7 @@ model User {
   supportMessages SupportMessage[]
   notifications   Notification[]
   lessonEnrollments LessonEnrollment[]
+  moduleEnrollments ModuleEnrollment[]
 
   @@unique([email, tenantId])
   @@index([tenantId])
@@ -320,6 +322,8 @@ model Module {
   id           String   @id @default(uuid())
   title        String
   order        Int      @default(0)
+  isIndependentlyPurchasable Boolean @default(false)
+  price        Decimal? @db.Decimal(10, 2)
   // Soft delete: deleting a module must not destroy student progress history.
   deletedAt    DateTime?
 
@@ -331,6 +335,8 @@ model Module {
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   lessons      Lesson[]
+  moduleEnrollments ModuleEnrollment[]
+  payments     PaymentReceipt[]
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -525,6 +531,23 @@ model LessonEnrollment {
   @@index([tenantId, lessonId])
 }
 
+model ModuleEnrollment {
+  id        String           @id @default(uuid())
+  status    EnrollmentStatus @default(ACTIVE)
+  studentId String
+  student   User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  moduleId  String
+  module    Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([studentId, moduleId])
+  @@index([tenantId, studentId, status])
+  @@index([tenantId, moduleId, status])
+}
+
 model PaymentReceipt {
   id              String        @id @default(uuid())
   amount          Decimal       @db.Decimal(10, 2)
@@ -544,6 +567,9 @@ model PaymentReceipt {
 
   lessonId        String?
   lesson          Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+
+  moduleId        String?
+  module          Module?       @relation(fields: [moduleId], references: [id], onDelete: SetNull)
 
   couponId        String?
   coupon          Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
@@ -574,6 +600,7 @@ model PaymentReceipt {
   @@index([createdAt])
   @@index([courseId])
   @@index([lessonId])
+  @@index([moduleId])
   @@index([couponId])
   @@unique([tenantId, idempotencyKey])
   // Paymob identifiers must be unique per tenant: the webhook resolves receipts

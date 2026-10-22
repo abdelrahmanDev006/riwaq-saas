@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { hasLessonAccess } from "../utils/lessonAccess";
 
 export const markLessonComplete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -36,17 +37,7 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
     if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
-      const [enrollment, lessonEnrollment] = await Promise.all([
-        prisma.enrollment.findFirst({
-          where: { studentId: sid, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-        prisma.lessonEnrollment.findFirst({
-          where: { studentId: sid, lessonId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-      ]);
-      if (!enrollment && !lessonEnrollment) {
+      if (!(await hasLessonAccess(sid, lessonId, tenantId))) {
         res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتسجيل تقدمك." });
         return;
       }
@@ -127,17 +118,7 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
     if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
-      const [enrollment, lessonEnrollment] = await Promise.all([
-        prisma.enrollment.findFirst({
-          where: { studentId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-        prisma.lessonEnrollment.findFirst({
-          where: { studentId, lessonId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-      ]);
-      if (!enrollment && !lessonEnrollment) {
+      if (!(await hasLessonAccess(studentId, lessonId, tenantId))) {
         res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتسجيل تقدمك." });
         return;
       }
@@ -292,6 +273,10 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
       });
 
     const lessonGrants=await prisma.lessonEnrollment.findMany({where:{studentId,tenantId,status:'ACTIVE',lesson:{deletedAt:null,module:{deletedAt:null,course:{deletedAt:null}}}},include:{lesson:{include:{module:{include:{course:true}}}}}});
+    const moduleGrants = await prisma.moduleEnrollment.findMany({where:{studentId,tenantId,status:"ACTIVE",module:{deletedAt:null,course:{deletedAt:null}}},include:{module:{include:{course:true,lessons:{where:{deletedAt:null}}}}}});
+    for (const grant of moduleGrants) for (const lesson of grant.module.lessons) {
+      if (!lessonGrants.some(g=>g.lessonId===lesson.id)) lessonGrants.push({ ...grant, lessonId:lesson.id, lesson:{...lesson,module:{...grant.module,course:grant.module.course}} });
+    }
     const partial=new Map<string,typeof coursesWithProgress[number]>();
     for(const grant of lessonGrants){
       const course=grant.lesson.module.course;

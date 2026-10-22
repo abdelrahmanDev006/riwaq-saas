@@ -329,6 +329,58 @@ describe("Paymob Payment Gateway Integration", () => {
       assert.equal(dupRes.body.status, "already_approved");
     });
 
+    it("activates only the purchased module after a verified Paymob webhook", async () => {
+      const seed = await seedTestData();
+      const hmacSecret = "tenant_hmac_secret_key_12345";
+      await prisma.tenant.update({
+        where: { id: seed.tenantA.id },
+        data: {
+          plan: "ULTRA",
+          paymobEnabled: true,
+          paymobHmacSecret: hmacSecret,
+          paymobPublicKey: "test_public_key",
+          paymobSecretKey: "test_secret_key",
+        },
+      });
+      await prisma.module.update({
+        where: { id: seed.moduleA.id },
+        data: { isIndependentlyPurchasable: true, price: 75 },
+      });
+      const receipt = await prisma.paymentReceipt.create({
+        data: {
+          studentId: seed.studentA.id,
+          courseId: seed.courseA.id,
+          moduleId: seed.moduleA.id,
+          tenantId: seed.tenantA.id,
+          amount: 75,
+          receiptImageUrl: "PAYMOB_GATEWAY",
+          paymentMethod: "PAYMOB",
+          status: "PENDING",
+          paymobOrderId: "ORDER_MODULE_75",
+          idempotencyKey: "idemp_paymob_module_test",
+        },
+      });
+      const payload = {
+        type: "TRANSACTION",
+        obj: buildTransaction({
+          amount_cents: 7500,
+          order: { id: "ORDER_MODULE_75" },
+          special_reference: `RIWAQ_${seed.tenantA.id.slice(0, 6)}_${receipt.id}_module`,
+        }),
+      };
+      const hmac = paymobHmac(payload.obj, hmacSecret);
+      const response = await createAgent()
+        .post(`/api/v1/payments/paymob/webhook?tenantId=${seed.tenantA.id}&receiptId=${receipt.id}&hmac=${hmac}`)
+        .send(payload);
+
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      assert.equal(response.body.status, "approved");
+      assert.equal(await prisma.moduleEnrollment.count({
+        where: { studentId: seed.studentA.id, moduleId: seed.moduleA.id, status: "ACTIVE" },
+      }), 1);
+      assert.equal(await prisma.enrollment.count({ where: { studentId: seed.studentA.id, courseId: seed.courseA.id } }), 0);
+    });
+
     it("rejects a captured webhook replayed with a swapped receiptId", async () => {
       const seed = await seedTestData();
       const hmacSecret = "tenant_hmac_secret_key_12345";

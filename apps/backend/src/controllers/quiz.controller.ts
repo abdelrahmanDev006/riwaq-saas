@@ -7,6 +7,7 @@ import { audit } from "../utils/audit";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { isValidQuizImageUrl } from "../utils/storage";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { hasLessonAccess } from "../utils/lessonAccess";
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
 
@@ -60,17 +61,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       const isCourseFree = Number(lessonAccess.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
       let hasActiveEnrollment = false;
       if (!lessonAccess.isFreePreview && !isCourseFree && courseId) {
-        const [enrollment, lessonEnrollment] = await Promise.all([
-          prisma.enrollment.findFirst({
-            where: { studentId: req.user.id, courseId, tenantId, status: "ACTIVE" },
-            select: { id: true },
-          }),
-          prisma.lessonEnrollment.findFirst({
-            where: { studentId: req.user.id, lessonId, tenantId, status: "ACTIVE" },
-            select: { id: true },
-          }),
-        ]);
-        hasActiveEnrollment = Boolean(enrollment || lessonEnrollment);
+        hasActiveEnrollment = await hasLessonAccess(req.user.id, lessonId, tenantId);
       }
 
       if (!lessonAccess.isFreePreview && !isCourseFree && !hasActiveEnrollment) {
@@ -602,27 +593,7 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       const courseId = quiz.lesson?.module?.courseId ?? "";
       let isEnrolled = Boolean(quiz.lesson?.isFreePreview || isCourseFree);
       if (!isEnrolled && courseId) {
-        const [enrollment, lessonEnrollment] = await Promise.all([
-          prisma.enrollment.findFirst({
-            where: {
-              studentId: userId,
-              courseId,
-              tenantId,
-              status: "ACTIVE",
-            },
-            select: { id: true },
-          }),
-          prisma.lessonEnrollment.findFirst({
-            where: {
-              studentId: userId,
-              lessonId: quiz.lessonId,
-              tenantId,
-              status: "ACTIVE",
-            },
-            select: { id: true },
-          }),
-        ]);
-        isEnrolled = Boolean(enrollment || lessonEnrollment);
+        isEnrolled = await hasLessonAccess(userId, quiz.lessonId, tenantId);
       }
       if (!isEnrolled) {
         res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتقديم الاختبار." });

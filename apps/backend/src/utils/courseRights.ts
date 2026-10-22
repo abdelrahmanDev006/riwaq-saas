@@ -13,7 +13,7 @@ export async function hasProtectedAccess(
   courseId: string,
   lessonIds?: string[],
 ) {
-  const [course, lessons, receipts] = await Promise.all([
+  const [course, lessons, receipts, modules] = await Promise.all([
     tx.enrollment.count({ where: { tenantId, courseId, status: "ACTIVE" } }),
     tx.lessonEnrollment.count({
       where: {
@@ -30,7 +30,8 @@ export async function hasProtectedAccess(
         tenantId,
         status: { in: ["APPROVED", "PENDING"] },
         OR: [
-          { courseId, lessonId: null },
+          { courseId, lessonId: null, moduleId: null },
+          {module:{courseId,...(lessonIds ? {lessons:{some:{id:{in:lessonIds}}}} : {})}},
           {
             lesson: {
               module: { courseId },
@@ -40,8 +41,9 @@ export async function hasProtectedAccess(
         ],
       },
     }),
+    tx.moduleEnrollment.count({where:{tenantId,status:"ACTIVE",module:{courseId,...(lessonIds ? {lessons:{some:{id:{in:lessonIds}}}} : {})}}}),
   ]);
-  return Boolean(course || lessons || receipts);
+  return Boolean(course || lessons || receipts || modules);
 }
 
 /** Staff detail policy flags, using three queries regardless of lesson count. */
@@ -57,6 +59,7 @@ export async function protectedCourseContent(
         tenantId,
         courseId,
         lessonId: null,
+        moduleId: null,
         status: { in: ["APPROVED", "PENDING"] },
       },
     }),
@@ -68,6 +71,14 @@ export async function protectedCourseContent(
       UNION
       SELECT l.id AS "lessonId", l."moduleId" FROM "PaymentReceipt" p
       JOIN "Lesson" l ON l.id=p."lessonId" JOIN "Module" m ON m.id=l."moduleId"
+      WHERE p."tenantId"=${tenantId} AND p.status IN ('PENDING','APPROVED') AND m."courseId"=${courseId}
+      UNION
+      SELECT l.id AS "lessonId", m.id AS "moduleId" FROM "ModuleEnrollment" e
+      JOIN "Module" m ON m.id=e."moduleId" LEFT JOIN "Lesson" l ON l."moduleId"=m.id
+      WHERE e."tenantId"=${tenantId} AND e.status='ACTIVE' AND m."courseId"=${courseId}
+      UNION
+      SELECT l.id AS "lessonId", m.id AS "moduleId" FROM "PaymentReceipt" p
+      JOIN "Module" m ON m.id=p."moduleId" LEFT JOIN "Lesson" l ON l."moduleId"=m.id
       WHERE p."tenantId"=${tenantId} AND p.status IN ('PENDING','APPROVED') AND m."courseId"=${courseId}
     `),
   ]);
@@ -91,7 +102,7 @@ export async function archivedCourseScope(
   courseId: string,
   studentId: string,
 ) {
-  const [course, lessons] = await Promise.all([
+  const [course, lessons, moduleLessons] = await Promise.all([
     prisma.enrollment.findFirst({
       where: { tenantId, courseId, studentId, status: "ACTIVE" },
       select: { id: true },
@@ -105,8 +116,9 @@ export async function archivedCourseScope(
       },
       select: { lessonId: true },
     }),
+    prisma.lesson.findMany({where:{tenantId,deletedAt:null,module:{courseId,moduleEnrollments:{some:{studentId,tenantId,status:"ACTIVE"}}}},select:{id:true}}),
   ]);
-  return { full: Boolean(course), lessonIds: lessons.map((l) => l.lessonId) };
+  return { full: Boolean(course), lessonIds: [...lessons.map(l=>l.lessonId),...moduleLessons.map(l=>l.id)] };
 }
 
 /** Check sale eligibility after acquiring the tenant lock, using a fresh snapshot. */
@@ -115,6 +127,7 @@ export async function assertSellingContent(
   tenantId: string,
   courseId: string,
   lessonId?: string,
+  moduleId?: string,
 ) {
   const course = await tx.course.findFirst({
     where: {
@@ -137,7 +150,8 @@ export async function assertSellingContent(
         select: { id: true },
       })
     : true;
-  if (!course || !lesson) throw new Error("COURSE_NOT_SELLING");
+  const module = moduleId ? await tx.module.findFirst({where:{id:moduleId,tenantId,courseId,deletedAt:null,isIndependentlyPurchasable:true},select:{id:true}}) : true;
+  if (!course || !lesson || !module) throw new Error("COURSE_NOT_SELLING");
 }
 
 /** A page of staff courses uses one bounded query for its rights flags. */
@@ -154,6 +168,9 @@ export async function protectedCourseIds(
     UNION
     SELECT m."courseId" FROM "LessonEnrollment" e
     JOIN "Lesson" l ON l.id=e."lessonId" JOIN "Module" m ON m.id=l."moduleId"
+    WHERE e."tenantId"=${tenantId} AND e.status='ACTIVE' AND m."courseId" IN (${ids})
+    UNION
+    SELECT m."courseId" FROM "ModuleEnrollment" e JOIN "Module" m ON m.id=e."moduleId"
     WHERE e."tenantId"=${tenantId} AND e.status='ACTIVE' AND m."courseId" IN (${ids})
     UNION
     SELECT (CASE WHEN p."lessonId" IS NULL THEN p."courseId" ELSE m."courseId" END) AS "courseId" FROM "PaymentReceipt" p

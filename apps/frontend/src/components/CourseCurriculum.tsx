@@ -3,9 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
-  Folder,
   ArrowRight,
-  ChevronLeft,
   ChevronDown,
   Play,
   Sparkles,
@@ -16,7 +14,7 @@ import {
   FileQuestion,
 } from "lucide-react";
 import api, { isAuthenticated } from "../lib/api";
-import LessonCheckoutModal from "./LessonCheckoutModal";
+import EnrollmentCheckout from "./EnrollmentCheckout";
 
 interface LessonQuiz {
   id: string;
@@ -38,23 +36,27 @@ interface CurriculumModule {
   id: string;
   title: string;
   order: number;
+  isIndependentlyPurchasable?: boolean;
+  price?: number | string | null;
   lessons: CurriculumLesson[];
 }
 
 interface CourseCurriculumProps {
   courseId: string;
-  courseTitle?: string;
   modules: CurriculumModule[];
   coursePrice?: number;
   initialModuleId?: string | null;
+  tenantSubdomain?: string;
+  tenantName?: string;
 }
 
 export default function CourseCurriculum({
   courseId,
-  courseTitle,
   modules = [],
   coursePrice = 0,
   initialModuleId = null,
+  tenantSubdomain = "",
+  tenantName = "",
 }: CourseCurriculumProps) {
   // Set of open module IDs (inline accordion, stays on same page)
   const [expandedModuleIds, setExpandedModuleIds] = useState<Set<string>>(() => {
@@ -75,11 +77,10 @@ export default function CourseCurriculum({
   const [isSuspended, setIsSuspended] = useState(false);
   const [enrollmentClosed, setEnrollmentClosed] = useState(false);
   const [enrolledLessonIds, setEnrolledLessonIds] = useState<string[]>([]);
+  const [enrolledModuleIds, setEnrolledModuleIds] = useState<string[]>([]);
   const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
-  const [selectedLessonForCheckout, setSelectedLessonForCheckout] = useState<{
-    id: string;
-    title: string;
-    price: number;
+  const [selectedModuleForCheckout, setSelectedModuleForCheckout] = useState<{
+    id: string; title: string; price: number;
   } | null>(null);
 
   const checkStatus = useCallback(async () => {
@@ -104,6 +105,7 @@ export default function CourseCurriculum({
         if (Array.isArray(data?.enrolledLessonIds)) {
           setEnrolledLessonIds(data.enrolledLessonIds);
         }
+        if (Array.isArray(data?.enrolledModuleIds)) setEnrolledModuleIds(data.enrolledModuleIds);
       }
 
       if (progressRes.status === "fulfilled" && Array.isArray(progressRes.value.data?.progress)) {
@@ -200,6 +202,8 @@ export default function CourseCurriculum({
               const completedCount = lessons.filter((l) => completedLessonIds.includes(l.id)).length;
               const isFullyCompleted = lessonCount > 0 && completedCount === lessonCount;
               const progressPercent = lessonCount > 0 ? Math.round((completedCount / lessonCount) * 100) : 0;
+              const modulePurchased = enrolledModuleIds.includes(mod.id);
+              const canBuyModule = Number(coursePrice) > 0 && !isEnrolled && !modulePurchased && !enrollmentClosed && mod.isIndependentlyPurchasable && Number(mod.price) > 0;
 
               return (
                 <div
@@ -276,6 +280,13 @@ export default function CourseCurriculum({
 
                     {/* Left: Button "فتح محتوى الوحدة" with Animated Chevron */}
                     <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border-ui/40">
+                      {modulePurchased ? (
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">تم شراء الوحدة ✓</span>
+                      ) : canBuyModule ? (
+                        <button type="button" onClick={(e) => { e.stopPropagation(); setSelectedModuleForCheckout({ id: mod.id, title: mod.title, price: Number(mod.price) }); }} className="text-xs font-black bg-primary-600 hover:bg-primary-700 text-white px-3 py-2 rounded-xl">
+                          شراء الوحدة كاملة · {mod.price} ج.م
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={(e) => {
@@ -307,7 +318,7 @@ export default function CourseCurriculum({
                           const isLessonCompleted = completedLessonIds.includes(lesson.id);
                           const canAccess =
                             !isSuspended &&
-                            (isEnrolled || isLessonEnrolled || lesson.isFreePreview || (Number(coursePrice) === 0 && !enrollmentClosed));
+                            (isEnrolled || modulePurchased || isLessonEnrolled || lesson.isFreePreview || (Number(coursePrice) === 0 && !enrollmentClosed));
                           const formattedIndex = String(idx + 1).padStart(2, "0");
                           const hasQuiz = Boolean(lesson.quiz);
                           const isQuizExpanded = expandedQuizLessonIds.has(lesson.id);
@@ -360,20 +371,12 @@ export default function CourseCurriculum({
                                         </span>
                                       )}
 
-                                      {isLessonEnrolled && !isEnrolled && (
+                                      {isLessonEnrolled && !isEnrolled && !modulePurchased && (
                                         <span className="text-[10px] font-black text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-950/40 px-2 py-0.5 rounded-full border border-primary-200 dark:border-primary-800">
                                           تم شراء الحصة ✓
                                         </span>
                                       )}
 
-                                      {!canAccess && lesson.isAvailableIndividually && lesson.price && (
-                                        <span
-                                          className="text-[10px] font-black text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30 px-2 py-0.5 rounded-md border border-primary-200 dark:border-primary-800/50 font-mono"
-                                          dir="ltr"
-                                        >
-                                          {lesson.price} ج.م
-                                        </span>
-                                      )}
                                     </div>
 
                                     {lesson.description && (
@@ -393,25 +396,6 @@ export default function CourseCurriculum({
                                       <Play className="w-3.5 h-3.5 fill-current" />
                                       <span>شاهد الدرس</span>
                                     </Link>
-                                  ) : !enrollmentClosed && lesson.isAvailableIndividually && lesson.price && Number(lesson.price) > 0 ? (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        setSelectedLessonForCheckout({
-                                          id: lesson.id,
-                                          title: lesson.title,
-                                          price: Number(lesson.price),
-                                        });
-                                      }}
-                                      className="text-xs font-black bg-primary-600 hover:bg-primary-700 text-white px-3 py-2 rounded-xl transition-all shadow-2xs flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[38px] cursor-pointer"
-                                    >
-                                      <span>شراء الحصة</span>
-                                      <span className="font-mono bg-primary-700 px-1 py-0.5 rounded text-[10px]" dir="ltr">
-                                        {lesson.price} ج.م
-                                      </span>
-                                    </button>
                                   ) : (
                                     <div className="flex items-center justify-center gap-1.5 text-muted text-xs font-semibold bg-surface-hover px-3 py-2 rounded-xl border border-border-ui w-full sm:w-auto min-h-[38px]">
                                       <Lock className="w-3.5 h-3.5 text-muted" />
@@ -503,20 +487,13 @@ export default function CourseCurriculum({
         </div>
       )}
 
-      {/* Individual Lesson Purchase Modal (Preserved Functionality) */}
-      {selectedLessonForCheckout && (
-        <LessonCheckoutModal
-          isOpen={!!selectedLessonForCheckout}
-          onClose={() => setSelectedLessonForCheckout(null)}
-          courseId={courseId}
-          courseTitle={courseTitle}
-          lessonId={selectedLessonForCheckout.id}
-          lessonTitle={selectedLessonForCheckout.title}
-          lessonPrice={selectedLessonForCheckout.price}
-          onSuccess={() => {
-            checkStatus();
-          }}
-        />
+      {selectedModuleForCheckout && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={`شراء الوحدة ${selectedModuleForCheckout.title}`}>
+          <div className="w-full max-w-xl">
+            <button type="button" onClick={() => setSelectedModuleForCheckout(null)} className="mb-2 rounded-lg bg-surface px-3 py-2 text-sm font-bold">إغلاق</button>
+            <EnrollmentCheckout courseId={courseId} coursePrice={coursePrice} moduleId={selectedModuleForCheckout.id} moduleTitle={selectedModuleForCheckout.title} modulePrice={selectedModuleForCheckout.price} tenantSubdomain={tenantSubdomain} tenantName={tenantName} />
+          </div>
+        </div>
       )}
     </section>
   );

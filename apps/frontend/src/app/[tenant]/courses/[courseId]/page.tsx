@@ -40,6 +40,8 @@ type CourseModule = {
   id: string;
   title: string;
   order: number;
+  isIndependentlyPurchasable?: boolean;
+  price?: number | string | null;
   lessons: Lesson[];
 };
 
@@ -279,7 +281,6 @@ export default async function CourseDetailsPage({
           </div>
           <CourseCurriculum
             courseId={course.id}
-            courseTitle={course.title}
             modules={course.modules}
             coursePrice={Number(course.price)}
           />

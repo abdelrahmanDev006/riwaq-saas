@@ -531,3 +531,7 @@ This file should remain a coherent snapshot. When changing behavior, update the 
 | Off-site recovery | [OFFSITE_BACKUP](docs/OFFSITE_BACKUP.md), backup/restore/offsite scripts and operational tests |
 
 **Suggested handoff prompt:** “Read `AGENTS.md` and `PRD.md`, inspect the current branch and source files for the requested feature, then implement my requested change while preserving tenant isolation, subscription/student protection, financial idempotency and administrator security. Verify the affected behavior and update the PRD if the approved product rule changes.”
+
+## Module purchases (October 2026)
+
+New independent sales use Module.isIndependentlyPurchasable/price and ModuleEnrollment. A module purchase grants all current and future lessons in that module. Full-course and historical lesson entitlements remain valid. New individual lesson purchases are rejected. ULTRA and eligible trials use the existing entitlement policy. Manual approval and signed Paymob callbacks activate module access; refunds reverse only the corresponding scope. Protected module deletion is refused; course archiving preserves access and private library visibility. Module receipts and entitlements participate in tenant serialization and content protection.

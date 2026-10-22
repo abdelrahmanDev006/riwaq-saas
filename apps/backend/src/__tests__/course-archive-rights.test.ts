@@ -746,13 +746,12 @@ for (const scope of ["course", "lesson"] as const) {
       s.tenantAdminA.password,
       s.tenantA.subdomain,
     );
-    const submitted = await student
+    const submitted = scope === "lesson" ? {status:201,body:{receipt:await prisma.paymentReceipt.create({data:{studentId:s.studentA.id,tenantId:s.tenantA.id,courseId:s.courseA.id,lessonId:s.lessonA.id,amount:25,priceAtPurchase:25,status:"PENDING",receiptImageUrl:`tenants/${s.tenantA.id}/receipts/historical-lesson.pdf`}})}} : await student
       .post("/api/v1/payments/receipts")
       .set("x-tenant-subdomain", s.tenantA.subdomain)
       .send({
         courseId: s.courseA.id,
-        ...(scope === "lesson" ? { lessonId: s.lessonA.id } : {}),
-        amount: scope === "lesson" ? 25 : 100,
+        amount: 100,
         receiptImageUrl: `tenants/${s.tenantA.id}/receipts/historical-${scope}.pdf`,
         idempotencyKey: `historical-${scope}`,
       });
@@ -761,12 +760,8 @@ for (const scope of ["course", "lesson"] as const) {
       Number(submitted.body.receipt.priceAtPurchase),
       scope === "lesson" ? 25 : 100,
     );
-    const changed =
-      scope === "lesson"
-        ? await staff
-            .put(`/api/v1/courses/modules/lessons/${s.lessonA.id}`)
-            .set("x-tenant-subdomain", s.tenantA.subdomain)
-            .send({ price: 50 })
+    const changed = scope === "lesson"
+        ? {status:200,...await prisma.lesson.update({where:{id:s.lessonA.id},data:{price:50}})}
         : await staff
             .put(`/api/v1/courses/${s.courseA.id}`)
             .set("x-tenant-subdomain", s.tenantA.subdomain)

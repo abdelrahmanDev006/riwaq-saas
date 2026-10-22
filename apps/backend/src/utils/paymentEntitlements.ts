@@ -36,7 +36,7 @@ export const reversePaymentEntitlements = async (
   tx: Prisma.TransactionClient,
   receipt: Pick<
     PaymentReceipt,
-    "id" | "tenantId" | "studentId" | "courseId" | "lessonId" | "couponId"
+    "id" | "tenantId" | "studentId" | "courseId" | "lessonId" | "moduleId" | "couponId"
   >,
   review: Pick<
     Prisma.PaymentReceiptUpdateManyMutationInput,
@@ -72,12 +72,16 @@ export const reversePaymentEntitlements = async (
         where: { ...scope, lessonId: receipt.lessonId },
       });
     }
+  } else if (receipt.moduleId) {
+    const otherApproved = await tx.paymentReceipt.findFirst({where:{...scope,moduleId:receipt.moduleId,status:"APPROVED"},select:{id:true}});
+    if (!otherApproved) await tx.moduleEnrollment.updateMany({where:{...scope,moduleId:receipt.moduleId},data:{status:"SUSPENDED"}});
   } else if (receipt.courseId) {
     const otherApproved = await tx.paymentReceipt.findFirst({
       where: {
         ...scope,
         courseId: receipt.courseId,
         lessonId: null,
+        moduleId: null,
         status: "APPROVED",
       },
       select: { id: true },

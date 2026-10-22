@@ -25,7 +25,7 @@ describe("Trial entitlements and frozen tenant edits", () => {
       assert.equal(res.status, 200);
       assert.equal(res.body.planLimits.maxCourses, 20);
       assert.equal(res.body.planLimits.maxStudents, 1000);
-      for (const flag of ["allowInstructors", "allowCoupons", "allowQuizzes", "allowAdvancedAnalytics", "allowRefunds", "allowYouTubeVideos", "allowPerLessonSales"]) assert.equal(res.body.planLimits[flag], true, flag);
+      for (const flag of ["allowInstructors", "allowCoupons", "allowQuizzes", "allowAdvancedAnalytics", "allowRefunds", "allowYouTubeVideos", "allowModuleSales"]) assert.equal(res.body.planLimits[flag], true, flag);
       assert.equal(res.body.effectivePlan, "ULTRA");
       assert.equal(res.body.isTrialActive, true);
       assert.equal((res.body.tenant || res.body.subscription).plan, "FREE");
@@ -33,8 +33,10 @@ describe("Trial entitlements and frozen tenant edits", () => {
     }
     const save = await admin.post(`/api/v1/lessons/${seed.lessonA.id}/quiz`).set("x-tenant-subdomain", requestTenant()).send(quizBody);
     assert.equal(save.status, 200);
-    const video = await admin.put(`/api/v1/courses/modules/lessons/${seed.lessonA.id}`).set("x-tenant-subdomain", requestTenant()).send({ videoUrl: "https://youtu.be/dQw4w9WgXcQ", isAvailableIndividually: true, price: 20 });
+    const video = await admin.put(`/api/v1/courses/modules/lessons/${seed.lessonA.id}`).set("x-tenant-subdomain", requestTenant()).send({ videoUrl: "https://youtu.be/dQw4w9WgXcQ" });
     assert.equal(video.status, 200);
+    const unit = await admin.put(`/api/v1/courses/modules/${seed.moduleA.id}`).set("x-tenant-subdomain", requestTenant()).send({isIndependentlyPurchasable:true,price:20});
+    assert.equal(unit.status,200);
     const course = await admin.post("/api/v1/courses").set("x-tenant-subdomain", requestTenant()).send({ title: "Second course", price: 20 });
     assert.equal(course.status, 201);
   });
@@ -61,7 +63,7 @@ describe("Trial entitlements and frozen tenant edits", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.lifecycle.isFrozen, false);
     assert.equal(res.body.isTrialActive, false);
-    for (const flag of ["allowInstructors", "allowCoupons", "allowQuizzes", "allowAdvancedAnalytics", "allowRefunds", "allowYouTubeVideos", "allowPerLessonSales"]) assert.equal(res.body.planLimits[flag], false, flag);
+    for (const flag of ["allowInstructors", "allowCoupons", "allowQuizzes", "allowAdvancedAnalytics", "allowRefunds", "allowYouTubeVideos", "allowModuleSales"]) assert.equal(res.body.planLimits[flag], false, flag);
     assert.equal(res.body.planLimits.maxCourses, 1);
     const save = await admin.post(`/api/v1/lessons/${seed.lessonA.id}/quiz`).set("x-tenant-subdomain", requestTenant()).send(quizBody);
     assert.equal(save.status, 403);
@@ -130,6 +132,7 @@ describe("Trial entitlements and frozen tenant edits", () => {
       assert.equal(submit.status, 200);
       const video = await student.get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`).set("x-tenant-subdomain", requestTenant());
       assert.equal(video.status, 200);
+
       const comment = await student.post(`/api/v1/lessons/${seed.lessonA.id}/comments`).set("x-tenant-subdomain", requestTenant()).send({ content: "Learning continues" });
       assert.equal(comment.status, 201);
       // Wait for the asynchronous comment notification before the next destructive reset.
