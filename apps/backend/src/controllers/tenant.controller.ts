@@ -706,26 +706,35 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       };
     });
 
-    // Paginated student analytics to prevent OOM on large courses
-    const paginatedEnrollments = await prisma.enrollment.findMany({
-      where: { tenantId, courseId, status: "ACTIVE" },
-      skip: offset,
-      take: limit,
-      orderBy: { createdAt: "desc" },
-      include: {
-        student: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true,
-            avatarUrl: true,
-            studentCode: true,
-            createdAt: true,
-          },
+    // Include every purchase scope and students who watched a preview. Query
+    // users once so overlapping grants never duplicate a student or page count.
+    const audienceWhere: Prisma.UserWhereInput = {
+      tenantId, role: "STUDENT", deletedAt: null,
+      OR: [
+        { enrollments: { some: { tenantId, courseId, status: "ACTIVE" } } },
+        { moduleEnrollments: { some: { tenantId, status: "ACTIVE", module: { courseId, deletedAt: null } } } },
+        { lessonEnrollments: { some: { tenantId, status: "ACTIVE", lessonId: { in: lessonIds } } } },
+        { lessonProgress: { some: { tenantId, lessonId: { in: lessonIds } } } },
+      ],
+    };
+    const [audienceCount, audience] = await Promise.all([
+      prisma.user.count({ where: audienceWhere }),
+      prisma.user.findMany({
+        where: audienceWhere, skip: offset, take: limit,
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        select: {
+          id: true, firstName: true, lastName: true, email: true, phone: true,
+          avatarUrl: true, studentCode: true, createdAt: true,
+          enrollments: { where: { tenantId, courseId, status: "ACTIVE" }, select: { createdAt: true } },
+          moduleEnrollments: { where: { tenantId, status: "ACTIVE", module: { courseId, deletedAt: null } }, select: { createdAt: true } },
+          lessonEnrollments: { where: { tenantId, status: "ACTIVE", lessonId: { in: lessonIds } }, select: { createdAt: true } },
         },
-      },
+      }),
+    ]);
+    const paginatedEnrollments = audience.map(student => {
+      const grants = [...student.enrollments, ...student.moduleEnrollments, ...student.lessonEnrollments];
+      const enrolledAt = grants.length ? new Date(Math.min(...grants.map(g => g.createdAt.getTime()))) : null;
+      return { student, studentId: student.id, createdAt: student.createdAt, enrolledAt, isEnrolled: grants.length > 0 };
     });
 
     const paginatedStudentIds = paginatedEnrollments.map((e) => e.studentId);
@@ -818,8 +827,8 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
         phoneNumber: e.student.phone || "",
         avatarUrl: e.student.avatarUrl,
         studentCode: e.student.studentCode,
-        isEnrolled: true,
-        enrolledAt: e.createdAt,
+        isEnrolled: e.isEnrolled,
+        enrolledAt: e.enrolledAt,
         totalWatchedSeconds: watchedData?.watchedSeconds || 0,
         totalWatchedMinutes: Math.round((watchedData?.watchedSeconds || 0) / 60),
         completedLessonsCount: completedCount,
@@ -849,7 +858,7 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       },
       lessons: lessonsAnalytics,
       students,
-      pagination: paginationMeta(page, limit, enrolledStudentsCount),
+      pagination: paginationMeta(page, limit, audienceCount),
     });
   } catch (error) {
     next(error);
