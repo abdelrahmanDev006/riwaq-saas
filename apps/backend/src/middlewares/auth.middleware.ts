@@ -1,3 +1,4 @@
+import {requiresProfileCompletion} from "../utils/studentProfile";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getRequestToken } from "../utils/authCookies";
@@ -7,7 +8,7 @@ import { restrictedAdminRouteAllowed } from "../utils/adminPolicy";
 // could retain a privileged role or version after an owner changes the account.
 const findSessionUser = (id: string) => prisma.user.findUnique({
   where: { id },
-  select: { id: true, role: true, tenantId: true, sessionVersion: true, isSuspended: true, deletedAt: true, permissions: true, platformAdminRole: true, adminPasskeysEnabled: true },
+  select: { firstName:true,lastName:true,phone:true,id: true, role: true, tenantId: true, sessionVersion: true, isSuspended: true, deletedAt: true, permissions: true, platformAdminRole: true, adminPasskeysEnabled: true },
 });
 
 export const authenticateJWT = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -55,6 +56,9 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
     adminPasskeysEnabled: user.adminPasskeysEnabled,
   };
 
+  if (requiresProfileCompletion(user) && /^\/api\/v1\/(?:courses|lessons|progress|payments)(?:\/|$)/.test(req.originalUrl)) {
+    res.status(403).json({code:"PROFILE_COMPLETION_REQUIRED",error:"أكمل اسمك ورقم موبايلك قبل فتح محتوى الكورسات."}); return;
+  }
   next();
 };
 
@@ -72,6 +76,9 @@ export const optionalAuthenticateJWT = async (req: Request, res: Response, next:
     res.status(403).json({error: "Platform administrator permission required"});
     return;
   }
+    if (requiresProfileCompletion(user) && /^\/api\/v1\/lessons(?:\/|$)/.test(req.originalUrl)) {
+      res.status(403).json({code:"PROFILE_COMPLETION_REQUIRED",error:"أكمل اسمك ورقم موبايلك قبل فتح محتوى الكورسات."});return;
+    }
     req.user = {
       id: user.id,
       role: user.role as "STUDENT" | "TENANT_ADMIN" | "INSTRUCTOR" | "SUPER_ADMIN",

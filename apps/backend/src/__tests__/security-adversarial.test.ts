@@ -544,7 +544,7 @@ describe("Adversarial Security Verification", () => {
       const res = await request(app)
         .post("/api/v1/auth/register")
         .set("x-tenant-subdomain", tenant.subdomain)
-        .send({
+        .send({ phone: "01012345678",
           email: "overflow@free.test",
           password: "SecurePassword123!",
           firstName: "Overflow",
@@ -561,7 +561,7 @@ describe("Adversarial Security Verification", () => {
       const firstReg = await request(app)
         .post("/api/v1/auth/register")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
-        .send({
+        .send({ phone: "01012345678",
           email: "student.test@gmail.com",
           password: "SecurePassword123!",
           firstName: "Ahmed",
@@ -573,7 +573,7 @@ describe("Adversarial Security Verification", () => {
       const aliasReg = await request(app)
         .post("/api/v1/auth/register")
         .set("x-tenant-subdomain", data.tenantA.subdomain)
-        .send({
+        .send({ phone: "01012345678",
           email: "studenttest+bonus@googlemail.com",
           password: "SecurePassword123!",
           firstName: "Ahmed",

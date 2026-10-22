@@ -51,7 +51,7 @@ describe("Trial entitlements and frozen tenant edits", () => {
   it("allows trial registration beyond the ordinary FREE student cap", async () => {
     await prisma.user.createMany({ data: Array.from({ length: 50 }, (_, i) => ({ tenantId: seed.tenantA.id, email: `trial-student-${i}@test.com`, firstName: "Trial", lastName: "Student", role: "STUDENT" as const })) });
     const student = createAgent();
-    const registration = await student.post("/api/v1/auth/register").set("x-tenant-subdomain", requestTenant()).send({ firstName: "New", lastName: "Student", email: "trial-over-free-cap@test.com", password: "Password123!" });
+    const registration = await student.post("/api/v1/auth/register").set("x-tenant-subdomain", requestTenant()).send({ phone: "01012345678", firstName: "New", lastName: "Student", email: "trial-over-free-cap@test.com", password: "Password123!" });
     assert.equal(registration.status, 201);
     assert.equal(await prisma.user.count({ where: { tenantId: seed.tenantA.id, role: "STUDENT", deletedAt: null } }), 52);
   });

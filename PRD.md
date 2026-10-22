@@ -535,3 +535,7 @@ This file should remain a coherent snapshot. When changing behavior, update the 
 ## Module purchases (October 2026)
 
 New independent sales use Module.isIndependentlyPurchasable/price and ModuleEnrollment. A module purchase grants all current and future lessons in that module. Full-course and historical lesson entitlements remain valid. New individual lesson purchases are rejected. ULTRA and eligible trials use the existing entitlement policy. Manual approval and signed Paymob callbacks activate module access; refunds reverse only the corresponding scope. Protected module deletion is refused; course archiving preserves access and private library visibility. Module receipts and entitlements participate in tenant serialization and content protection.
+
+## Student profile completion (October 2026)
+
+Registration requires a plausible phone number (Arabic/Persian digits and formatting normalize before storage). Student sessions with missing phone, missing names or Google fallback names can sign in and edit their profile, but cannot access authenticated course content, progress, purchases or lesson streams/quizzes. Anonymous lesson streams require sign-in. Existing grants remain intact. Google sign-in itself remains available; the client routes incomplete students to account completion and returns them to a validated local destination after saving. Staff preview is exempt. Phone format validation is not phone ownership verification.

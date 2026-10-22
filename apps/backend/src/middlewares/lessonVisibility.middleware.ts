@@ -13,6 +13,7 @@ export const requireVisibleLesson = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
+    if (!req.user) {res.status(401).json({error:"سجل الدخول وأكمل بياناتك لمشاهدة الدرس."});return;}
     const lessonId = getParam(req, "lessonId");
     const tenantId = getTenantId(req);
     const staffPreview =

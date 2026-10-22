@@ -1,3 +1,4 @@
+import {normalizePhone,isValidPhone,requiresProfileCompletion} from "../utils/studentProfile";
 import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
@@ -62,6 +63,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
     const email = normalizeEmail(req.body.email);
     const { firstName, lastName, phone, academyName } = req.body;
     const password = req.body.password;
+    if (!isValidPhone(phone)) { res.status(400).json({error:"رقم الموبايل مطلوب وبصيغة صحيحة."}); return; }
     const tenantSubdomain = normalizeTenantSubdomain(req.headers["x-tenant-subdomain"] as string | undefined);
 
     if (!email || !isNonEmptyString(password) || !isNonEmptyString(firstName) || !isNonEmptyString(lastName)) {
@@ -160,7 +162,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
               passwordHash,
               firstName: firstName.trim(),
               lastName: lastName.trim(),
-              phone: isNonEmptyString(phone) ? phone.trim() : null,
+              phone: normalizePhone(phone),
               role: "STUDENT",
               tenantId: tenant.id,
               studentCode,
@@ -234,7 +236,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
             passwordHash,
             firstName: firstName.trim(),
             lastName: lastName.trim(),
-            phone: isNonEmptyString(phone) ? phone.trim() : null,
+            phone: normalizePhone(phone),
             role: "TENANT_ADMIN",
             tenantId: newTenant.id,
             ...(!env.REQUIRE_EMAIL_VERIFICATION ? { emailVerifiedAt: new Date() } : {}),
@@ -897,6 +899,7 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
     res.json({
       user: {
         ...safeUser,
+        requiresProfileCompletion: requiresProfileCompletion(user),
         platformAdminRole: user.role === "SUPER_ADMIN" ? user.platformAdminRole ?? "OWNER" : null,
         permissions: user.permissions ?? [],
         hasPassword: !!passwordHash,
@@ -918,7 +921,12 @@ export const updateMe = async (req: Request, res: Response, next: NextFunction):
 
     const firstName = isNonEmptyString(req.body.firstName) ? req.body.firstName.trim() : undefined;
     const lastName = isNonEmptyString(req.body.lastName) ? req.body.lastName.trim() : undefined;
-    const phone = isNonEmptyString(req.body.phone) ? req.body.phone.trim() : undefined;
+    const phone = req.body.phone !== undefined ? normalizePhone(req.body.phone) : undefined;
+    if (req.user?.role === "STUDENT" && (
+      (req.body.phone !== undefined && !isValidPhone(req.body.phone)) ||
+      (req.body.firstName !== undefined && (!firstName || firstName === "مستخدم")) ||
+      (req.body.lastName !== undefined && (!lastName || lastName === "جوجل"))
+    )) {res.status(400).json({error:"أدخل اسمك ورقم موبايل صحيح لإكمال بياناتك."}); return;}
     
     let avatarUrlUpdate: string | null | undefined = undefined;
     if (req.body.avatarUrl === null || req.body.avatarUrl === "") {

@@ -120,7 +120,7 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
 
     const registration = await createAgent().post("/api/v1/auth/register")
       .set("x-tenant-subdomain", seed.tenantA.subdomain)
-      .send({ email: "new-student@tenant-a.test", firstName: "New", lastName: "Student", password: "SecurePassword123!" });
+      .send({ phone: "01012345678", email: "new-student@tenant-a.test", firstName: "New", lastName: "Student", password: "SecurePassword123!" });
     assert.equal(registration.status, 403);
     assert.equal(registration.body.code, "ACADEMY_SUBSCRIPTION_EXPIRED");
     assert.equal(await prisma.user.count({ where: { email: "new-student@tenant-a.test" } }), 0);

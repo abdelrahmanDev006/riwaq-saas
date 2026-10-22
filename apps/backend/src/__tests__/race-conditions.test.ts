@@ -104,13 +104,13 @@ describe("Race Conditions", () => {
     const agent2 = createAgent();
 
     const [res1, res2] = await Promise.all([
-      agent1.post("/api/v1/auth/register").set("x-tenant-subdomain", data.tenantA.subdomain).send({
+      agent1.post("/api/v1/auth/register").set("x-tenant-subdomain", data.tenantA.subdomain).send({ phone: "01012345678",
         firstName: "Race1",
         lastName: "Student",
         email: "race1@example.com",
         password: "Password123!"
       }),
-      agent2.post("/api/v1/auth/register").set("x-tenant-subdomain", data.tenantA.subdomain).send({
+      agent2.post("/api/v1/auth/register").set("x-tenant-subdomain", data.tenantA.subdomain).send({ phone: "01012345678",
         firstName: "Race2",
         lastName: "Student",
         email: "race2@example.com",

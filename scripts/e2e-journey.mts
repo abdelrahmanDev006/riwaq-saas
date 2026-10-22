@@ -207,6 +207,7 @@ async function main(): Promise<void> {
     const teacher = request.agent(baseUrl);
     const tenantHeader = { "x-tenant-subdomain": subdomain };
     const regRes = await post(teacher, "/api/v1/auth/register", {
+      phone: "01012345678",
       email: teacherEmail,
       password,
       firstName: "E2E",
@@ -263,7 +264,7 @@ async function main(): Promise<void> {
     const studentReg = await post(
       student,
       "/api/v1/auth/register",
-      { email: studentEmail, password, firstName: "E2E", lastName: "Student" },
+      { email: studentEmail, password, firstName: "E2E", lastName: "Student", phone: "01012345678" },
       tenantHeader
     );
     check(studentReg.status === 201 && studentReg.body.role === "STUDENT", "student registered on the academy");

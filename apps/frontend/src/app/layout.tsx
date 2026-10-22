@@ -1,3 +1,4 @@
+import StudentProfileGate from "@/components/StudentProfileGate";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
@@ -41,6 +42,7 @@ export default function RootLayout({
       <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
         <ThemeProvider defaultTheme="light">
           <ServiceWorkerRegister />
+          <StudentProfileGate />
           {children}
           <InstallAppPrompt />
         </ThemeProvider>

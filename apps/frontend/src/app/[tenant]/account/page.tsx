@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {safeProfileReturn} from "@/lib/profileCompletion";
 import { User, Lock, ShieldCheck, BookOpen, Copy, Check } from "lucide-react";
 import api from "@/lib/api";
 import TenantHeader from "../../../components/TenantHeader";
@@ -18,6 +20,7 @@ type MeUser = {
   isSuspended: boolean;
   tenantId: string | null;
   hasPassword?: boolean;
+  requiresProfileCompletion?: boolean;
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -28,6 +31,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export default function AccountPage() {
+  const router=useRouter();
   const [me, setMe] = useState<MeUser | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [tenantName, setTenantName] = useState("");
@@ -69,8 +73,8 @@ export default function AccountPage() {
           return;
         }
         setMe(user);
-        setFirstName(user.firstName);
-        setLastName(user.lastName);
+        setFirstName(user.firstName === "مستخدم" ? "" : user.firstName);
+        setLastName(user.lastName === "جوجل" ? "" : user.lastName);
         setPhone(user.phone || "");
         if (user.tenantId) {
           const hostname = window.location.hostname.split(".")[0];
@@ -99,6 +103,7 @@ export default function AccountPage() {
       return;
     }
 
+    if (me?.role === "STUDENT" && !phone.trim()) {setSaveError("رقم الموبايل مطلوب لفتح الكورسات.");return;}
     setSaving(true);
     try {
       const res = await api.put("/auth/me", {
@@ -112,6 +117,8 @@ export default function AccountPage() {
         window.dispatchEvent(new Event("riwaq_profile_updated"));
       }
       setSaveSuccess(true);
+      const query=new URLSearchParams(window.location.search);
+      if(query.get("complete")==="1") router.replace(safeProfileReturn(query.get("returnTo")));
     } catch (err: any) {
       setSaveError(err.response?.data?.error || "حدث خطأ أثناء حفظ البيانات.");
     } finally {
@@ -186,6 +193,7 @@ export default function AccountPage() {
       </div>
 
       <div className="w-full max-w-4xl mx-auto px-6 pt-12 pb-16 relative z-10 space-y-8">
+        {me.role === "STUDENT" && me.requiresProfileCompletion && <div role="status" className="rounded-xl border border-primary-500/30 bg-primary-500/10 p-4 text-sm">أكمل اسمك الأول واسم العائلة ورقم موبايلك لفتح الدروس والاختبارات. بعد الحفظ ستعود للصفحة السابقة.</div>}
         {/* Header */}
         <div className="flex items-center gap-5">
           <div className="w-16 h-16 rounded-2xl bg-primary-600 text-white font-bold text-2xl flex items-center justify-center">
@@ -281,7 +289,7 @@ export default function AccountPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground">رقم الهاتف (اختياري)</label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} maxLength={20} dir="ltr" />
+              <input type="tel" required={me.role === "STUDENT"} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} maxLength={20} dir="ltr" />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground">البريد الإلكتروني</label>

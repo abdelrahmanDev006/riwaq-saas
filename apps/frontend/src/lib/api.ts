@@ -340,6 +340,12 @@ api.interceptors.response.use(
 
     const status = error.response?.status;
     const url = originalRequest.url ?? '';
+    if (status === 403 && (error.response?.data as {code?:string} | undefined)?.code === 'PROFILE_COMPLETION_REQUIRED' && typeof window !== 'undefined' && !/\/account\/?$/.test(window.location.pathname)) {
+      const {profileCompletionUrl} = await import('./profileCompletion');
+      window.location.assign(profileCompletionUrl(window.location.pathname+window.location.search,localStorage.getItem('riwaq_subdomain')));
+      return Promise.reject(error);
+    }
+
 
     if (status === 428 && (error.response?.data as { code?: string } | undefined)?.code === 'ADMIN_STEP_UP_REQUIRED' &&
         /^\/admin\/[A-Za-z0-9/_-]+$/.test(url) && !url.includes('/step-up/') && !originalRequest._adminApprovalRetry) {

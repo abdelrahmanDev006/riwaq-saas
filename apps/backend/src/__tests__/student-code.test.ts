@@ -16,7 +16,7 @@ describe("Student Code Feature", () => {
     const res = await agent
       .post("/api/v1/auth/register")
       .set("x-tenant-subdomain", seed.tenantA.subdomain)
-      .send({
+      .send({ phone: "01012345678",
         email: "newstudentcode@tenant-a.test",
         password: "SecurePassword123!",
         firstName: "كود",
