@@ -417,3 +417,78 @@
     }
   }
 }
+
+
+/* Finance ledger: adapt to the available content width, including the admin sidebar. */
+.finance-page {
+  min-inline-size: 0;
+  container-type: inline-size;
+  container-name: finance-page;
+}
+.finance-ledger {
+  inline-size: 100%;
+  table-layout: fixed;
+}
+.finance-ledger :is(th, td) {
+  padding: 1rem 0.75rem;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.finance-ledger :is(p, a, span) {
+  max-inline-size: 100%;
+}
+.finance-ledger td::before {
+  display: none;
+}
+.finance-date-filter input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+@container finance-page (max-width: 64rem) {
+  .finance-ledger,
+  .finance-ledger tbody {
+    display: block;
+    inline-size: 100%;
+  }
+  .finance-ledger thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .finance-ledger tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+  .finance-ledger td {
+    display: block;
+    min-inline-size: 0;
+    padding: 0;
+    text-align: start;
+  }
+  .finance-ledger td::before {
+    content: attr(data-label);
+    display: block;
+    margin-block-end: 0.375rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+  .finance-ledger td:first-child,
+  .finance-ledger--students td:nth-child(-n+3),
+  .finance-ledger--academies td:last-child {
+    grid-column: 1 / -1;
+  }
+  .finance-ledger--academies td:last-child > div {
+    justify-content: flex-start;
+  }
+}
+@container finance-page (max-width: 22rem) {
+  .finance-ledger tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

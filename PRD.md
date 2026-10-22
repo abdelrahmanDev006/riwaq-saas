@@ -548,3 +548,6 @@ Email-factor administrator login accepts only the current emailed one-time code.
 ## Administrator dashboard readability (23 October 2026)
 
 Academy usage shows English digits, human-readable binary-scaled B/KB/MB/GB units, separate file storage and observed monthly download metrics, and clear missing/incomplete measurements. Diagnostics and infrastructure caveats remain available in expandable details. No quotas, costs or guaranteed total bandwidth are inferred. Team roles have plain-language explanations; device-based sign-in setup is explained and visually secondary for accounts that have not enabled it. Existing team authorization, passkey enrollment and session-revocation semantics are preserved.
+
+
+Finance ledgers adapt to the available content width: wide layouts use wrapping, fixed-layout tables; narrower layouts show labeled records with all values and actions available without horizontal scrolling. Both student receipts and academy subscriptions follow this presentation; finance permissions and approval behavior are unchanged.

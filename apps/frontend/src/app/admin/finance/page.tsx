@@ -7,7 +7,6 @@ import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getTenantHost, getTenantUrl } from "@/lib/tenantUrl";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { DataTableShell } from "@/components/ui/DataTableShell";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import {
@@ -55,7 +54,7 @@ const PAGE_SIZE = 50;
 const fmtNumber = (n?: number) => (Number(n) || 0).toLocaleString("en-US");
 const fmtDate = (value?: string | null) =>
   value
-    ? new Date(value).toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" })
+    ? new Date(value).toLocaleDateString("ar-EG-u-nu-latn", { year: "numeric", month: "short", day: "numeric" })
     : "—";
 
 const statusLabel = (status: string) => {
@@ -303,13 +302,13 @@ export default function AdminFinancePage() {
   const maxMonth = Math.max(...(summary?.months || []).map((m) => Math.max(m.platform, m.academies)), 1);
 
   return (
-    <div className="space-y-7 pb-16 text-foreground animate-in fade-in duration-300">
+    <div className="finance-page space-y-7 pb-16 text-foreground animate-in fade-in duration-300">
       {/* Header */}
       <PageHeader
         title="المالية والتحويلات المركزية"
         description="نظرة شاملة على إيرادات اشتراكات المنصة ومبيعات الأكاديميات وسجل التحويلات الكامل."
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               onClick={exportCsv}
               disabled={exporting || rows.length === 0}
@@ -578,7 +577,7 @@ export default function AdminFinancePage() {
 
       {/* Tabs & Filters */}
       <div className="space-y-4">
-        <div className="flex items-center gap-2 bg-surface border border-border-ui/80 rounded-2xl p-1.5 w-fit shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 bg-surface border border-border-ui/80 rounded-2xl p-1.5 w-fit max-w-full shadow-xs">
           <button
             onClick={() => setActiveTab("students")}
             className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all inline-flex items-center gap-2 cursor-pointer ${
@@ -629,7 +628,7 @@ export default function AdminFinancePage() {
               <span>تصفية:</span>
             </div>
 
-            <div className="relative flex-1 min-w-[240px]">
+            <div className="relative flex-1 min-w-0 basis-64">
               <Search className="w-4 h-4 text-muted absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -679,7 +678,7 @@ export default function AdminFinancePage() {
               <ChevronDown className="w-3.5 h-3.5 text-muted pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2" />
             </div>
 
-            <div className="flex items-center gap-2 bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-1.5">
+            <div className="finance-date-filter flex flex-wrap items-center gap-2 bg-surface-hover/60 border border-border-ui rounded-xl px-3 py-1.5 max-w-full">
               <Calendar className="w-3.5 h-3.5 text-muted shrink-0" />
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] font-bold text-muted">من:</span>
@@ -725,7 +724,7 @@ export default function AdminFinancePage() {
       <section className="bg-surface border border-border-ui/80 rounded-2xl overflow-hidden shadow-xs">
         <div className="p-5 border-b border-border-ui/70 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-base font-black text-foreground">
                 {activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل اشتراكات الأكاديميات"}
               </h2>
@@ -750,7 +749,7 @@ export default function AdminFinancePage() {
           </Badge>
         </div>
 
-        <DataTableShell label={activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل اشتراكات الأكاديميات"} minWidth="min-w-[950px]">
+        <div role="region" aria-label={activeTab === "students" ? "سجل تحويلات الطلاب" : "سجل اشتراكات الأكاديميات"} className="border-y border-border-ui min-w-0">
           {rowsLoading ? (
             <div className="flex h-60 items-center justify-center">
               <div className="w-10 h-10 border-2 border-primary-500/20 border-t-primary-600 rounded-full animate-spin" />
@@ -760,16 +759,16 @@ export default function AdminFinancePage() {
               لا توجد سجلات مطابقة للفلاتر الحالية
             </div>
           ) : activeTab === "students" ? (
-            <table className="w-full text-start min-w-[950px]">
+            <table role="table" className="finance-ledger finance-ledger--students text-start">
               <thead>
-                <tr className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
-                  <th className="py-3.5 px-5 text-start">الطالب</th>
-                  <th className="py-3.5 px-5 text-start">الأكاديمية</th>
-                  <th className="py-3.5 px-5 text-start">الكورس والمبلغ</th>
-                  <th className="py-3.5 px-5 text-start">تفاصيل التحويل</th>
-                  <th className="py-3.5 px-5 text-start">التاريخ</th>
-                  <th className="py-3.5 px-5 text-center">الإيصال</th>
-                  <th className="py-3.5 px-5 text-center">الحالة</th>
+                <tr role="row" className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">الطالب</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">الأكاديمية</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">الكورس والمبلغ</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">تفاصيل التحويل</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">التاريخ</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-center">الإيصال</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-center">الحالة</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
@@ -777,36 +776,36 @@ export default function AdminFinancePage() {
                   const receiptUrl = getStorageUrl(r.receiptImageUrl || r.receiptUrl);
                   const st = statusLabel(r.status);
                   return (
-                    <tr key={r.id} className="hover:bg-surface-hover/40 transition-colors">
-                      <td className="py-4 px-5">
-                        <p className="text-foreground font-black text-sm truncate">
+                    <tr role="row" key={r.id} className="hover:bg-surface-hover/40 transition-colors">
+                      <td role="cell" data-label="الطالب" className="py-4 px-5">
+                        <p className="text-foreground font-black text-sm whitespace-normal break-words">
                           {r.student ? `${r.student.firstName || ""} ${r.student.lastName || ""}`.trim() : "طالب"}
                         </p>
-                        <p className="text-muted font-mono text-[11px] mt-0.5 truncate" dir="ltr">
+                        <p className="text-muted font-mono text-[11px] mt-0.5 whitespace-normal break-words" dir="ltr">
                           {r.student?.email || "-"}
                         </p>
                       </td>
-                      <td className="py-4 px-5">
-                        <p className="text-foreground font-black text-xs truncate">{r.tenant?.name || "أكاديمية"}</p>
+                      <td role="cell" data-label="الأكاديمية" className="py-4 px-5">
+                        <p className="text-foreground font-black text-xs whitespace-normal break-words">{r.tenant?.name || "أكاديمية"}</p>
                         <a
                           href={r.tenant?.subdomain ? getTenantUrl(r.tenant.subdomain) : "#"}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex items-center gap-1 mt-0.5"
+                          className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex min-w-0 max-w-full items-start gap-1 mt-0.5"
                           dir="ltr"
                         >
                           <span>{tenantHost(r.tenant?.subdomain)}</span>
-                          <ExternalLink className="w-3 h-3" />
+                          <ExternalLink className="w-3 h-3 shrink-0 mt-0.5" />
                         </a>
                       </td>
-                      <td className="py-4 px-5">
-                        <p className="text-foreground font-bold text-xs truncate">{r.course?.title || "دورة تعليمية"}</p>
+                      <td role="cell" data-label="الكورس والمبلغ" className="py-4 px-5">
+                        <p className="text-foreground font-bold text-xs whitespace-normal break-words">{r.course?.title || "دورة تعليمية"}</p>
                         <p className="text-primary-600 dark:text-primary-400 font-black text-sm mt-0.5">
                           <span dir="ltr" className="font-mono">{fmtNumber(Number(r.amount || 0))}</span>
                           <span className="text-[11px] font-bold text-muted ms-1">ج.م</span>
                         </p>
                       </td>
-                      <td className="py-4 px-5">
+                      <td role="cell" data-label="تفاصيل التحويل" className="py-4 px-5">
                         <p className="text-foreground font-bold text-[11px]">
                           {r.paymentMethod === "INSTAPAY"
                             ? "إنستا باي"
@@ -823,13 +822,13 @@ export default function AdminFinancePage() {
                           </p>
                         )}
                       </td>
-                      <td className="py-4 px-5">
+                      <td role="cell" data-label="التاريخ" className="py-4 px-5">
                         <p className="text-foreground font-mono text-[11px]">{fmtDate(r.createdAt)}</p>
                         {r.reviewedAt && (
                           <p className="text-muted font-mono text-[10px] mt-0.5">اعتماد: {fmtDate(r.reviewedAt)}</p>
                         )}
                       </td>
-                      <td className="py-4 px-5 text-center">
+                      <td role="cell" data-label="الإيصال" className="py-4 px-5 text-center">
                         {r.receiptImageUrl === "AUTO_APPROVED_COUPON" ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-black border border-emerald-500/20">
                             اعتماد تلقائي للكود
@@ -850,7 +849,7 @@ export default function AdminFinancePage() {
                           <span className="text-muted text-[11px] font-bold">بدون صورة</span>
                         )}
                       </td>
-                      <td className="py-4 px-5 text-center">
+                      <td role="cell" data-label="الحالة" className="py-4 px-5 text-center">
                         <Badge variant={st.variant} dot={st.dot}>
                           {st.label}
                         </Badge>
@@ -861,17 +860,17 @@ export default function AdminFinancePage() {
               </tbody>
             </table>
           ) : (
-            <table className="w-full text-start min-w-[950px]">
+            <table role="table" className="finance-ledger finance-ledger--academies text-start">
               <thead>
-                <tr className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
-                  <th className="py-3.5 px-5 text-start">الأكاديمية</th>
-                  <th className="py-3.5 px-5 text-start">الباقة</th>
-                  <th className="py-3.5 px-5 text-start">المبلغ والدفع</th>
-                  <th className="py-3.5 px-5 text-start">رقم المحول</th>
-                  <th className="py-3.5 px-5 text-start">التاريخ</th>
-                  <th className="py-3.5 px-5 text-center">الإيصال</th>
-                  <th className="py-3.5 px-5 text-center">الحالة</th>
-                  <th className="py-3.5 px-5 text-end">الإجراءات</th>
+                <tr role="row" className="text-muted text-[11px] font-black border-b border-border-ui/70 bg-surface-hover/30">
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">الأكاديمية</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">الباقة</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">المبلغ والدفع</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">رقم المحول</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-start">التاريخ</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-center">الإيصال</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-center">الحالة</th>
+                  <th scope="col" role="columnheader" className="py-3.5 px-5 text-end">الإجراءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-ui/50 text-xs font-medium">
@@ -879,23 +878,23 @@ export default function AdminFinancePage() {
                   const receiptUrl = getStorageUrl(s.receiptImageUrl);
                   const st = statusLabel(s.status);
                   return (
-                    <tr key={s.id} className="hover:bg-surface-hover/40 transition-colors">
-                      <td className="py-4 px-5">
-                        <p className="text-foreground font-black text-sm truncate">
+                    <tr role="row" key={s.id} className="hover:bg-surface-hover/40 transition-colors">
+                      <td role="cell" data-label="الأكاديمية" className="py-4 px-5">
+                        <p className="text-foreground font-black text-sm whitespace-normal break-words">
                           {s.subscription?.tenant?.name || "أكاديمية"}
                         </p>
                         <a
                           href={s.subscription?.tenant?.subdomain ? getTenantUrl(s.subscription.tenant.subdomain) : "#"}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex items-center gap-1 mt-0.5"
+                          className="text-primary-600 dark:text-primary-400 font-mono text-[11px] font-bold hover:underline inline-flex min-w-0 max-w-full items-start gap-1 mt-0.5"
                           dir="ltr"
                         >
                           <span>{tenantHost(s.subscription?.tenant?.subdomain)}</span>
-                          <ExternalLink className="w-3 h-3" />
+                          <ExternalLink className="w-3 h-3 shrink-0 mt-0.5" />
                         </a>
                       </td>
-                      <td className="py-4 px-5">
+                      <td role="cell" data-label="الباقة" className="py-4 px-5">
                         <Badge variant="primary">
                           {s.requestedPlan}
                         </Badge>
@@ -903,7 +902,7 @@ export default function AdminFinancePage() {
                           {s.billingCycle === "YEARLY" ? "سنوي" : "شهري"}
                         </p>
                       </td>
-                      <td className="py-4 px-5">
+                      <td role="cell" data-label="المبلغ والدفع" className="py-4 px-5">
                         <p className="text-primary-600 dark:text-primary-400 font-black text-sm">
                           <span dir="ltr" className="font-mono">{fmtNumber(Number(s.amount || 0))}</span>
                           <span className="text-[11px] font-bold text-muted ms-1">ج.م</span>
@@ -916,18 +915,18 @@ export default function AdminFinancePage() {
                             : "محفظة إلكترونية"}
                         </p>
                       </td>
-                      <td className="py-4 px-5">
+                      <td role="cell" data-label="رقم المحول" className="py-4 px-5">
                         <span className="font-mono font-bold text-foreground" dir="ltr">
                           {s.senderPhone || "—"}
                         </span>
                       </td>
-                      <td className="py-4 px-5">
+                      <td role="cell" data-label="التاريخ" className="py-4 px-5">
                         <p className="text-foreground font-mono text-[11px]">{fmtDate(s.createdAt)}</p>
                         {s.reviewedAt && (
                           <p className="text-muted font-mono text-[10px] mt-0.5">اعتماد: {fmtDate(s.reviewedAt)}</p>
                         )}
                       </td>
-                      <td className="py-4 px-5 text-center">
+                      <td role="cell" data-label="الإيصال" className="py-4 px-5 text-center">
                         {receiptUrl ? (
                           <button
                             onClick={() => {
@@ -944,14 +943,14 @@ export default function AdminFinancePage() {
                           <span className="text-muted text-[11px] font-bold">بدون صورة</span>
                         )}
                       </td>
-                      <td className="py-4 px-5 text-center">
+                      <td role="cell" data-label="الحالة" className="py-4 px-5 text-center">
                         <Badge variant={st.variant} dot={st.dot}>
                           {st.label}
                         </Badge>
                       </td>
-                      <td className="py-4 px-5 text-end">
+                      <td role="cell" data-label="الإجراءات" className="py-4 px-5 text-end">
                         {s.status === "PENDING" ? (
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleApproveSubscription(s.id)}
                               disabled={processingId === s.id}
@@ -984,7 +983,7 @@ export default function AdminFinancePage() {
               </tbody>
             </table>
           )}
-        </DataTableShell>
+        </div>
 
         {/* Pagination Bar */}
         {!rowsLoading && rows.length > 0 && (
