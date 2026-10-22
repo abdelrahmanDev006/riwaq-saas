@@ -56,7 +56,7 @@ for (const pin of ["739251", "Longer-PIN_987!"]) test(`admin PIN ${pin.length} c
     assert.equal(JSON.parse(window.localStorage.getItem("riwaq_user")!).role, "SUPER_ADMIN");
   });
 });
-for (const code of ["184293", "ABCD-EFGH"]) test(`admin email challenge accepts ${code.includes("-") ? "backup" : "email"} code without an early session`, async () => {
+for (const code of ["184293"]) test(`admin email challenge accepts ${code.includes("-") ? "backup" : "email"} code without an early session`, async () => {
   await flow(async (path, body) => {
     if (path === "/admin/login") return { data: emailGate };
     assert.equal(path, "/auth/2fa/verify"); assert.deepEqual(body, { challengeToken: "email-challenge", code }); return { data: session };
@@ -91,11 +91,10 @@ test("admin email resend uses replacement challenge; verification errors remain 
     assert.equal(window.localStorage.getItem("riwaq_admin_token"), session.token);
   });
 });
-test("new backup codes are shown for saving before leaving the verified email flow", async () => {
+test("verified email login opens the dashboard immediately without showing recovery codes", async () => {
   await flow(async path => ({ data: path === "/admin/login" ? emailGate : { ...session, backupCodes: ["ABCD-EFGH", "JKLM-NPQR"] } }), async (window, reloads) => {
     await fill(window, 'input[autocomplete="one-time-code"]', "184293"); await submit(window);
-    assert.match(window.document.body.textContent!, /ABCD-EFGH/); assert.equal(reloads(), 0);
-    await act(async () => button(window, "لقد حفظتها").click()); assert.equal(reloads(), 1);
+    assert.doesNotMatch(window.document.body.textContent!, /ABCD-EFGH|لقد حفظتها/); assert.equal(reloads(), 1);
   });
 });
 

@@ -115,18 +115,13 @@ describe("Privileged session rollout assurance", () => {
     assert.equal((await refreshAt("/api/v1/auth/refresh", legacy.refreshToken)).status, 401);
     assert.equal((await refreshAt("/api/v1/auth/refresh", current.refreshToken)).status, 401);
   });
-  for (const method of ["email", "backup"] as const) it(`${method}-verified sessions retain assurance at both refresh endpoints`, async () => {
+  it("email-verified sessions retain assurance at both refresh endpoints", async () => {
     await createSuperAdmin(email, password);
     env.REQUIRE_2FA_FOR_SUPER_ADMIN = true;
-    const { hashBackupCode } = await import("../utils/loginOtp");
-    if (method === "backup") await prisma.user.updateMany({ where: { email }, data: { loginOtpBackupCodes: [hashBackupCode("ABCD-EFGH")] } });
     const gate = await loginAdmin();
     assert.equal(gate.body.requires2FA, true);
-    let code = "ABCD-EFGH";
-    if (method === "email") {
-      const job = await prisma.emailJob.findFirstOrThrow({ where: { to: email }, orderBy: { createdAt: "desc" } });
-      code = job.html.match(/>(\d{6})</)![1];
-    }
+    const job = await prisma.emailJob.findFirstOrThrow({ where: { to: email }, orderBy: { createdAt: "desc" } });
+    const code = job.html.match(/>(\d{6})</)![1];
     const verified = await createAgent().post("/api/v1/auth/2fa/verify").send({ challengeToken: gate.body.challengeToken, code });
     assert.equal(verified.status, 200);
     let refreshToken = verified.body.refreshToken;

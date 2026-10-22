@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createAgent, createSuperAdmin, login, prisma, resetDatabase, seedTestData } from "./setup";
 import { env } from "../config/env";
+import {hashBackupCode} from "../utils/loginOtp";
 
 const ADMIN_EMAIL = "email-otp-admin@test.local";
 const ADMIN_PASSWORD = "EmailOtpAdmin123!";
@@ -83,12 +84,12 @@ describe("Email OTP second factor for the super admin", () => {
     assert.equal(res.status, 200, res.body?.error);
     assert.ok(res.body.token);
     assert.equal(res.body.user.role, "SUPER_ADMIN");
-    assert.equal(res.body.backupCodes.length, 8, "backup codes are issued on the first verified login");
+    assert.equal(res.body.backupCodes, undefined, "email login must not issue backup codes");
     assert.equal((await agent.get("/api/v1/admin/metrics")).status, 200);
 
     const stored = await prisma.user.findFirstOrThrow({ where: { email: ADMIN_EMAIL } });
     assert.equal(stored.loginOtpCodeHash, null, "the used code must be cleared");
-    assert.equal(stored.loginOtpBackupCodes.length, 8);
+    assert.equal(stored.loginOtpBackupCodes.length, 0);
   });
 
   it("rejects wrong codes and invalidates the code after repeated failures", async () => {
@@ -181,62 +182,26 @@ describe("Email OTP second factor for the super admin", () => {
     assert.equal((await verify(agent, challenge.challengeToken, secondCode)).status, 200);
   });
 
-  it("accepts a backup code exactly once and keeps the remaining ones", async () => {
-    const agent = createAgent();
-    const challenge = await startChallenge(agent);
-    const code = await getLatestLoginOtp(ADMIN_EMAIL);
-    const firstLogin = await verify(agent, challenge.challengeToken, code);
-    assert.equal(firstLogin.status, 200);
-    const backupCode = firstLogin.body.backupCodes[0] as string;
-
-    const backupAgent = createAgent();
-    const backupChallenge = await startChallenge(backupAgent);
-    const withBackup = await verify(backupAgent, backupChallenge.challengeToken, backupCode);
-    assert.equal(withBackup.status, 200, withBackup.body?.error);
-
-    const status = await backupAgent.get("/api/v1/admin/2fa/status");
-    assert.equal(status.body.backupCodesRemaining, 7);
-
-    const reuseAgent = createAgent();
-    const reuseChallenge = await startChallenge(reuseAgent);
-    const reuse = await verify(reuseAgent, reuseChallenge.challengeToken, backupCode);
-    assert.equal(reuse.status, 401, "a consumed backup code must not work again");
+  it("rejects existing backup codes and never issues a session with them", async () => {
+    await prisma.user.updateMany({where:{email:ADMIN_EMAIL},data:{loginOtpBackupCodes:[hashBackupCode("ABCD-EFGH")]}});
+    const agent=createAgent();const challenge=await startChallenge(agent);
+    const result=await verify(agent,challenge.challengeToken,"ABCD-EFGH");
+    assert.equal(result.status,401);assert.equal(result.body.token,undefined);
+    assert.equal((await agent.get("/api/v1/admin/metrics")).status,401);
   });
-
-  it("lets an authenticated admin generate backup codes with the password before enabling protection", async () => {
-    env.REQUIRE_2FA_FOR_SUPER_ADMIN = false;
-
-    const agent = createAgent();
-    await loginAdmin(agent, { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
-
-    const wrong = await agent.post("/api/v1/admin/2fa/backup-codes").send({ password: "WrongPassword123!" });
-    assert.equal(wrong.status, 401);
-
-    const res = await agent.post("/api/v1/admin/2fa/backup-codes").send({ password: ADMIN_PASSWORD });
-    assert.equal(res.status, 200, res.body?.error);
-    assert.equal(res.body.backupCodes.length, 8);
-
-    const stored = await prisma.user.findFirstOrThrow({ where: { email: ADMIN_EMAIL } });
-    assert.equal(stored.loginOtpBackupCodes.length, 8);
+  it("disables the backup-code generation endpoint", async () => {
+    const agent=createAgent();const challenge=await startChallenge(agent);
+    await verify(agent,challenge.challengeToken,await getLatestLoginOtp(ADMIN_EMAIL));
+    const result=await agent.post("/api/v1/admin/2fa/backup-codes").send({password:ADMIN_PASSWORD});
+    assert.equal(result.status,410);assert.equal(result.body.backupCodes,undefined);
   });
-
-  it("accepts a pre-generated backup code when the email factor is on", async () => {
-    env.REQUIRE_2FA_FOR_SUPER_ADMIN = false;
-
-    const setupAgent = createAgent();
-    await loginAdmin(setupAgent, { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
-    const generated = await setupAgent
-      .post("/api/v1/admin/2fa/backup-codes")
-      .send({ password: ADMIN_PASSWORD });
-    const backupCode = generated.body.backupCodes[0] as string;
-
-    env.REQUIRE_2FA_FOR_SUPER_ADMIN = true;
-
-    const agent = createAgent();
-    const challenge = await startChallenge(agent);
-    const verified = await verify(agent, challenge.challengeToken, backupCode);
-    assert.equal(verified.status, 200, verified.body?.error);
-    assert.equal(verified.body.user.role, "SUPER_ADMIN");
+  it("accepts only the email OTP even when historical backup hashes exist", async () => {
+    await prisma.user.updateMany({where:{email:ADMIN_EMAIL},data:{loginOtpBackupCodes:[hashBackupCode("ABCD-EFGH")]}});
+    const agent=createAgent();const challenge=await startChallenge(agent);
+    const result=await verify(agent,challenge.challengeToken,await getLatestLoginOtp(ADMIN_EMAIL));
+    assert.equal(result.status,200);assert.equal(result.body.backupCodes,undefined);
+    const user=await prisma.user.findFirstOrThrow({where:{email:ADMIN_EMAIL}});
+    assert.deepEqual(user.loginOtpBackupCodes,[]);
   });
 
   it("reports the protection status for the settings page", async () => {
@@ -250,7 +215,8 @@ describe("Email OTP second factor for the super admin", () => {
     assert.equal(status.body.enabled, true);
     assert.equal(status.body.method, "email");
     assert.equal(status.body.email, ADMIN_EMAIL);
-    assert.equal(status.body.backupCodesRemaining, 8);
+    assert.equal(status.body.backupCodesRemaining, 0);
+    assert.equal(status.body.backupCodesEnabled,false);
   });
 
   it("rejects tampered challenge tokens", async () => {

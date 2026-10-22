@@ -39,7 +39,6 @@ type AdminLoginSession = {
   token: string;
   refreshToken: string;
   user: { id: string; role: string; name?: string; platformAdminRole?: string | null };
-  backupCodes?: string[];
 };
 
 export default function SuperAdminLayout({
@@ -56,7 +55,7 @@ export default function SuperAdminLayout({
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [loginStep, setLoginStep] = useState<"credentials" | "pin" | "email" | "backup-codes">("credentials");
+  const [loginStep, setLoginStep] = useState<"credentials" | "pin" | "email">("credentials");
   const [challengeToken, setChallengeToken] = useState("");
   const [securityPin, setSecurityPin] = useState("");
   const [showPin, setShowPin] = useState(false);
@@ -64,7 +63,6 @@ export default function SuperAdminLayout({
   const [maskedEmail, setMaskedEmail] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
-  const [verifiedSession, setVerifiedSession] = useState<AdminLoginSession | null>(null);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -218,11 +216,6 @@ export default function SuperAdminLayout({
       if (!data.token || !data.refreshToken || data.user?.role !== "SUPER_ADMIN") {
         throw new Error("تعذر إتمام تسجيل الدخول. يرجى إعادة المحاولة.");
       }
-      if (data.backupCodes?.length) {
-        setVerifiedSession(data);
-        setLoginStep("backup-codes");
-        return;
-      }
       finishLogin(data);
     } catch (err: any) {
       setLoginError(err.response?.data?.error || err.message || "كود التحقق غير صحيح.");
@@ -251,7 +244,6 @@ export default function SuperAdminLayout({
     setSecurityPin("");
     setEmailCode("");
     setResendCooldown(0);
-    setVerifiedSession(null);
     setShowPin(false);
     setLoginError("");
   };
@@ -404,12 +396,12 @@ export default function SuperAdminLayout({
                   <h2 className="text-2xl font-black tracking-tight text-foreground">
                     {loginStep === "credentials"
                       ? "تسجيل دخول الإدارة العليا"
-                      : loginStep === "pin" ? "رمز أمان الإدارة السري" : loginStep === "email" ? "تأكيد الدخول بكود البريد" : "احفظ أكواد الاسترداد"}
+                      : loginStep === "pin" ? "رمز أمان الإدارة السري" : "تأكيد الدخول بكود البريد"}
                   </h2>
                   <p className="mt-1 text-xs text-muted font-medium leading-relaxed">
                     {loginStep === "credentials"
                       ? "أهلاً بك مجدداً! أدخل بياناتك للمتابعة إلى لوحة التحكم السيادية"
-                      : loginStep === "pin" ? "أدخل رمز الأمان (Security PIN) الخاص بحسابك للمتابعة" : "استخدم كود البريد أو أحد أكواد الاسترداد لإتمام التحقق"}
+                      : loginStep === "pin" ? "أدخل رمز الأمان (Security PIN) الخاص بحسابك للمتابعة" : "استخدم الكود المرسل إلى بريدك لإتمام التحقق"}
                   </p>
                 </div>
               </div>
@@ -506,9 +498,9 @@ export default function SuperAdminLayout({
               {loginStep === "email" && (
                 <form onSubmit={handleVerifyEmail} className="space-y-4">
                   <p className="text-sm text-muted text-center">أرسلنا كود التحقق إلى <span dir="ltr" className="block font-mono">{maskedEmail}</span></p>
-                  <label htmlFor="admin-email-code" className="block text-sm font-bold">كود البريد أو كود الاسترداد</label>
+                  <label htmlFor="admin-email-code" className="block text-sm font-bold">كود التحقق المرسل إلى بريدك</label>
                   <input id="admin-email-code" type="text" autoComplete="one-time-code" autoFocus required
-                    value={emailCode} onChange={e => setEmailCode(e.target.value)} maxLength={32}
+                    value={emailCode} onChange={e => setEmailCode(e.target.value)} maxLength={6} inputMode="numeric"
                     disabled={loggingIn || resending} aria-invalid={Boolean(loginError)}
                     aria-describedby={loginError ? "admin-login-error" : undefined} dir="ltr"
                     className="w-full rounded-xl border border-border-ui bg-surface-hover p-3 text-center font-mono" />
@@ -523,14 +515,6 @@ export default function SuperAdminLayout({
                   <button type="button" onClick={resetLoginFlow} disabled={loggingIn || resending} className="w-full text-xs text-muted">← العودة لتسجيل الدخول</button>
                 </form>
               )}
-              {loginStep === "backup-codes" && verifiedSession && (
-                <div className="space-y-4">
-                  <p className="text-sm text-muted">تظهر هذه الأكواد مرة واحدة. احفظها في مكان آمن لاستخدامها إذا تعذّر وصول كود البريد.</p>
-                  <div className="grid grid-cols-2 gap-2">{verifiedSession.backupCodes?.map(code => <code key={code} dir="ltr" className="rounded-xl border border-border-ui p-2 text-center font-mono">{code}</code>)}</div>
-                  <button type="button" onClick={() => finishLogin(verifiedSession)} className="w-full rounded-xl gradient-primary py-3 text-white font-bold">لقد حفظتها — متابعة</button>
-                </div>
-              )}
-
               {loginStep === "pin" && (
                 <form onSubmit={handleVerifyPin} className="space-y-4">
                   <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center animate-in fade-in">

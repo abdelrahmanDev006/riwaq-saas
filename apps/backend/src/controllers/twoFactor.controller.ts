@@ -1,5 +1,4 @@
 import { NextFunction, Request, Response } from "express";
-import bcrypt from "bcrypt";
 import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
 import { TwoFactorAudience, createSession, verifyLoginChallenge } from "../utils/authTokens";
@@ -16,14 +15,11 @@ import { sendLoginOtpEmail } from "../utils/email";
 import {
   LOGIN_OTP_RESEND_COOLDOWN_MS,
   LOGIN_OTP_TTL_MS,
-  generateBackupCodes,
   generateLoginOtp,
-  hashBackupCode,
   bindLoginOtpHash,
   matchesPendingLoginChallenge,
   maskEmail,
   recordSuperAdminLoginFailure,
-  verifyAndConsumeBackupCode,
   verifyLoginOtpHash,
 } from "../utils/loginOtp";
 
@@ -95,7 +91,7 @@ const buildLoginPayload = (
 
 /**
  * Completes a login that was paused for the email second factor. Accepts the
- * emailed 6-digit code or a saved backup code (single use).
+ * current emailed 6-digit code only. Historical backup codes are not accepted.
  */
 export const verifyTwoFactorLogin = async (
   req: Request,
@@ -138,13 +134,7 @@ export const verifyTwoFactorLogin = async (
 
     const codeOk = codeUsable && verifyLoginOtpHash(user.id, user.loginOtpCodeHash, code);
 
-    let consumedBackupCodes: string[] | null = null;
     if (!codeOk) {
-      const backup = verifyAndConsumeBackupCode(user.loginOtpBackupCodes, code);
-      if (backup.matched) consumedBackupCodes = backup.remainingHashes;
-    }
-
-    if (!codeOk && !consumedBackupCodes) {
       const failure = await recordSuperAdminLoginFailure(user.id, { hash: user.loginOtpCodeHash!, email: true });
       if (failure.status !== "recorded") {
         res.status(failure.status === "locked" ? 429 : 401).json({
@@ -165,14 +155,6 @@ export const verifyTwoFactorLogin = async (
       return;
     }
 
-    let backupCodes = consumedBackupCodes ?? user.loginOtpBackupCodes;
-    let newBackupCodes: string[] | null = null;
-
-    if (backupCodes.length === 0) {
-      newBackupCodes = generateBackupCodes();
-      backupCodes = newBackupCodes.map(hashBackupCode);
-    }
-
     const consumed = await prisma.user.updateMany({
       where: { id: user.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
         OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
@@ -180,7 +162,7 @@ export const verifyTwoFactorLogin = async (
         loginOtpCodeHash: null,
         loginOtpExpiresAt: null,
         loginOtpAttempts: 0,
-        loginOtpBackupCodes: backupCodes,
+        loginOtpBackupCodes: [],
         loginFailedAttempts: 0,
         loginLockedUntil: null,
         lastLoginAttempt: null,
@@ -192,21 +174,14 @@ export const verifyTwoFactorLogin = async (
       return;
     }
 
-    if (newBackupCodes) {
-      audit("AUTH_2FA_BACKUP_CODES_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        count: newBackupCodes.length,
-      });
-    }
-
     audit("AUTH_2FA_SUCCESS", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      method: consumedBackupCodes ? "backup_code" : "email",
+      method: "email",
     });
 
     const { accessToken, refreshToken } = await issueSession(res, user, payload.audience);
 
     res.json({
       ...buildLoginPayload(payload.audience, accessToken, refreshToken, user),
-      ...(newBackupCodes ? { backupCodes: newBackupCodes } : {}),
     });
   } catch (error) {
     next(error);
@@ -295,63 +270,9 @@ export const resendLoginOtp = async (
   }
 };
 
-/**
- * Generates a fresh set of one-time backup codes for the authenticated admin.
- * Requires the account password, so a hijacked session alone cannot replace
- * (or invalidate) the recovery codes.
- */
-export const generateBackupCodesForSession = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  try {
-    const password = typeof req.body?.password === "string" ? req.body.password : "";
-
-    if (!password) {
-      res.status(400).json({ error: "كلمة المرور مطلوبة." });
-      return;
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: req.user!.id },
-      select: { id: true, role: true, tenantId: true, passwordHash: true },
-    });
-
-    if (!user) {
-      res.status(404).json({ error: "المستخدم غير موجود." });
-      return;
-    }
-
-    const passwordOk = user.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
-
-    if (!passwordOk) {
-      audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        reason: "invalid_password_backup_codes",
-      });
-      res.status(401).json({ error: "كلمة المرور غير صحيحة." });
-      return;
-    }
-
-    const backupCodes = generateBackupCodes();
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { loginOtpBackupCodes: backupCodes.map(hashBackupCode) },
-    });
-
-    audit("AUTH_2FA_BACKUP_CODES_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-      count: backupCodes.length,
-      context: "settings",
-    });
-
-    res.json({
-      message: "تم توليد أكواد احتياطية جديدة. الأكواد السابقة لم تعد صالحة.",
-      backupCodes,
-    });
-  } catch (error) {
-    next(error);
-  }
+/** Email authentication no longer supports generating recovery codes. */
+export const generateBackupCodesForSession = async (_req: Request, res: Response): Promise<void> => {
+  res.status(410).json({code:"BACKUP_CODES_DISABLED",error:"تم إلغاء أكواد الاسترداد. استخدم كود البريد لتسجيل الدخول."});
 };
 
 export const getTwoFactorStatus = async (
@@ -374,7 +295,8 @@ export const getTwoFactorStatus = async (
       enabled: env.REQUIRE_2FA_FOR_SUPER_ADMIN,
       method: "email",
       email: user.email,
-      backupCodesRemaining: user.loginOtpBackupCodes.length,
+      backupCodesRemaining: 0,
+      backupCodesEnabled: false,
     });
   } catch (error) {
     next(error);

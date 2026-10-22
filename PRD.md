@@ -539,3 +539,7 @@ New independent sales use Module.isIndependentlyPurchasable/price and ModuleEnro
 ## Student profile completion (October 2026)
 
 Registration requires a plausible phone number (Arabic/Persian digits and formatting normalize before storage). Student sessions with missing phone, missing names or Google fallback names can sign in and edit their profile, but cannot access authenticated course content, progress, purchases or lesson streams/quizzes. Anonymous lesson streams require sign-in. Existing grants remain intact. Google sign-in itself remains available; the client routes incomplete students to account completion and returns them to a validated local destination after saving. Staff preview is exempt. Phone format validation is not phone ownership verification.
+
+## Email OTP recovery policy (23 October 2026)
+
+Email-factor administrator login accepts only the current emailed one-time code. It never issues or accepts email-login backup codes; the legacy generation endpoint returns 410. Existing loginOtpBackupCodes values are revoked by migration. A verified email code opens the dashboard directly. This policy concerns legacy email OTP login; the independent enrolled-passkey administration lifecycle is unchanged.
