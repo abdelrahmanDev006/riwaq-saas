@@ -22,3 +22,16 @@ test('support cannot request usage and provider read failure has an accessible r
   await withRenderedDom(()=> <AdminRoleContext.Provider value="OWNER"><AdminUsagePage /></AdminRoleContext.Provider>,async window=>{assert.equal(calls,1);assert.match(window.document.querySelector('[role="alert"]')?.textContent??'',/أعد المحاولة/);assert.ok(!window.document.body.textContent!.includes('private'));const button=Array.from(window.document.querySelectorAll('button')).find(button=>button.textContent==='تحديث القراءات');assert.ok(button);await act(async()=>button.click());assert.equal(calls,2);});
  }finally{api.get=original;}
 });
+
+
+test('usage presents readable English units, distinguishes missing data from zero, and keeps diagnostics collapsed', async () => {
+ const get=api.get;
+ api.get=(async()=>({data:{downloadConfigured:true,ingestionHealth:{rejectedDeliveries:'0',lastRejectedAt:null,lastRejectionReason:null},nextCursor:null,tenants:[{id:'t',name:'Academy',subdomain:'academy',plan:'PRO',status:'ACTIVE',storage:{bytes:'1610612736',objectCount:1200,measuredAt:'2026-10-23T00:00:00Z',attemptedAt:'2026-10-23T00:00:00Z',complete:true,error:null},downloads:{bytes:'0',requests:0,unknownByteRequests:0,firstReceivedAt:null,lastReceivedAt:null,complete:true}}]}})) as typeof api.get;
+ try {await withRenderedDom(()=> <AdminRoleContext.Provider value="OWNER"><AdminUsagePage/></AdminRoleContext.Provider>, async w=>{
+  const article=w.document.querySelector('article')!;
+  assert.match(article.textContent!,/1.5 GB/);assert.match(article.textContent!,/1,200/);assert.match(article.textContent!,/0 B/);
+  assert.doesNotMatch(w.document.body.textContent!,/[٠-٩]/);
+  const diagnostic=Array.from(w.document.querySelectorAll('details')).find(d=>d.textContent?.includes('محاولات التسليم المرفوضة'));
+  assert.ok(diagnostic);assert.equal(diagnostic.open,false);
+ });}finally{api.get=get;}
+});

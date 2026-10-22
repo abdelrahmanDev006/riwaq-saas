@@ -139,7 +139,7 @@ test("security shows server passkeys and sessions; last passkey cannot be remove
           (b) => b.textContent?.includes("حذف المفتاح"),
         )!;
         assert.ok(remove.disabled);
-        assert.match(w.document.body.textContent!, /٢٠٢٦/);
+        assert.match(w.document.body.textContent!, /2026/);
       },
     );
   } finally {
@@ -328,6 +328,18 @@ test('recovery code rotation shows codes before sign-in and never reloads a revo
   const before=gets;await act(async()=>Array.from(w.document.querySelectorAll('button')).find(b=>b.textContent?.includes('إنشاء رموز جديدة'))!.click());
   assert.equal(gets,before,'no authenticated request after revocation');assert.match(w.document.body.textContent!,/REPLACEMENT-ONCE/);
   await act(async()=>Array.from(w.document.querySelectorAll('button')).find(b=>b.textContent?.includes('لقد حفظتها'))!.click());
-  assert.match(w.document.body.textContent!,/تسجيل الدخول بمفتاح المرور/);assert.doesNotMatch(w.document.body.textContent!,/REPLACEMENT-ONCE/);
+  assert.match(w.document.body.textContent!,/تسجيل الدخول من جديد/);assert.doesNotMatch(w.document.body.textContent!,/REPLACEMENT-ONCE/);
  });}finally{api.get=oldGet;api.post=oldPost;}
+});
+
+
+test('password account does not present optional device setup as mandatory', async()=>{
+ const get=api.get;
+ api.get=(async(path:string)=>({data:path.endsWith('/sessions')?{sessions:[]}:{enabled:false,passkeys:[],recoveryCodesRemaining:0}})) as typeof api.get;
+ try{await withRenderedDom(()=><AdminSecurityPanel/>,async w=>{
+  const setup=Array.from(w.document.querySelectorAll('details')).find(d=>d.querySelector('input[name="name"]'));
+  assert.ok(setup);assert.equal(setup.open,false);assert.match(setup.querySelector('summary')!.textContent!,/اختياري/);
+  assert.match(w.document.body.textContent!,/بصمة|الوجه/);
+  assert.match(w.document.body.textContent!,/لا توجد جلسات/);
+ });}finally{api.get=get;}
 });
