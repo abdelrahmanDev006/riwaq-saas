@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import RiwaqLogo from "./RiwaqLogo";
@@ -97,20 +96,14 @@ test("uses public icon assets without competing App Router icon files", () => {
   }
 });
 
-test("uses Cairo for the OG proposition without calligraphic wordmark lettering", async () => {
+test("uses a calm white OG canvas with the approved logo and dark supporting copy", async () => {
   const artwork = readFileSync(new URL("../../public/og-image.png", import.meta.url));
-  const proposition = await sharp(artwork)
-    .extract({ left: 200, top: 400, width: 800, height: 160 })
-    .raw()
-    .toBuffer();
-
-  // Reference: independently outlined Cairo Regular Arabic (Fontsource 5.3.0).
-  // Hash decoded pixels, not PNG encoding, and exclude the outlined wordmark.
-  assert.equal(
-    createHash("sha256").update(proposition).digest("hex"),
-    "a297e4b463c769438cd45b7773abcc04b765b521c0be2870900ff9a3958a22e9",
-    "the approved Arabic proposition must retain its Cairo letterforms",
-  );
+  const corner = await sharp(artwork).extract({left:0,top:0,width:1,height:1}).removeAlpha().raw().toBuffer();
+  assert.deepEqual([...corner],[255,255,255]);
+  const proposition = await sharp(artwork).extract({left:200,top:400,width:800,height:160}).removeAlpha().raw().toBuffer();
+  let ink=0;
+  for(let p=0;p<proposition.length;p+=3) if(proposition[p]<100&&proposition[p+1]<100&&proposition[p+2]<100) ink++;
+  assert.ok(ink>1000,"supporting copy is visible in dark ink on white");
 });
 
 

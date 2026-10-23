@@ -134,7 +134,7 @@ export default function DesignSystemShowcasePage() {
             </div>
             <div className="flex flex-col items-center justify-center rounded-xl border border-border-ui bg-surface p-8 text-center">
               <img
-                src="/brand/riwaq-wordmark-mono.svg?v=20261023-concept-c"
+                src="/brand/riwaq-wordmark-mono.svg?v=20261023-concept-c-white"
                 alt="رِواق أحادي"
                 className="h-16 w-auto object-contain"
               />

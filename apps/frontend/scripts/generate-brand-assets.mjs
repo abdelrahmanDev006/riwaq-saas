@@ -123,9 +123,9 @@ const proposition = outline(tagline, cairoFont);
 const markScale = 320 / (mark.bounds.maxX - mark.bounds.minX);
 const propositionScale = 800 / (proposition.bounds.maxX - proposition.bounds.minX);
 const artwork = svg(1200, 630,
-  `<rect width="1200" height="630" fill="${royalBlue}"/>` +
-  placed(mark, white, 440, 100, markScale) +
-  placed(proposition, white, 200, 400, propositionScale),
+  `<rect width="1200" height="630" fill="${white}"/>` +
+  placed(mark, royalBlue, 440, 100, markScale) +
+  placed(proposition, ink, 200, 400, propositionScale),
   `رِواق — ${tagline}`);
 await write("public/og-image.png", await sharp(Buffer.from(artwork)).png().toBuffer());
 

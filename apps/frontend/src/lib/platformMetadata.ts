@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const PLATFORM_NAME = 'رواق';
 // Stable for this icon family; change only when the actual brand assets change.
-export const BRAND_ASSET_VERSION = '20261023-concept-c';
+export const BRAND_ASSET_VERSION = '20261023-concept-c-white';
 export const PLATFORM_ALTERNATE_NAMES = ['رِواق', 'منصة رواق', 'Riwaq', 'Riwaq Academy', 'Rewaq'];
 export const PLATFORM_DESCRIPTION = 'رواق (Riwaq Academy): أنشئ أكاديميتك التعليمية، وانشر الكورسات والاختبارات، وأدر الطلاب وصلاحيات المحتوى وإيصالات الدفع من مكان واحد.';
 export const PLATFORM_ICONS = {

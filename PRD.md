@@ -561,4 +561,6 @@ Administrator sign-in uses a single compact card with credentials and the requir
 
 ## Approved visual identity (23 October 2026)
 
-The approved logo is concept C, with the kasra under ر. The source outline and approved reference live under `apps/frontend/branding`; the deterministic brand generator exports the full wordmark family, white-background app/favicons, OG artwork and safe-square social avatars. Asset version `20261023-concept-c` refreshes metadata and UI references. Academy-owned custom logos are preserved.
+The approved logo is concept C, with the kasra under ر. The source outline and approved reference live under `apps/frontend/branding`; the deterministic brand generator exports the full wordmark family, white-background app/favicons, OG artwork and safe-square social avatars. Asset version `20261023-concept-c-white` refreshes metadata and UI references. Academy-owned custom logos are preserved.
+
+The default Open Graph/share artwork uses a white background, blue wordmark and dark Cairo supporting copy. The white social avatar is the recommended primary profile image; the blue avatar remains an optional alternate.

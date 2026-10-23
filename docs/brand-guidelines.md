@@ -95,4 +95,4 @@ After any intentional generator or source change, regenerate all outputs togethe
 
 ### Social profile exports
 
-Use the generated 2048×2048 white or royal-blue social avatar. Both retain the complete approved C wordmark and kasra at 65% width, inside the circular crop safe zone. Keep profile exports separate from the white-background application icon family. Asset cache version: `20261023-concept-c`.
+Use the generated 2048×2048 white or royal-blue social avatar. Both retain the complete approved C wordmark and kasra at 65% width, inside the circular crop safe zone. Keep profile exports separate from the white-background application icon family. Asset cache version: `20261023-concept-c-white`.
