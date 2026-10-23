@@ -4,7 +4,7 @@ This document is the source of truth for applying the Riwaq identity in the prod
 
 ## Wordmark
 
-The primary and only logo is the complete Arabic wordmark `رِواق`. Its architectural-Thuluth lettering uses strong verticals, controlled curves, and high legibility. There is no independent pictorial symbol, and no letter, diacritic, or portion of the wordmark may be detached for use as a mark.
+The primary and only logo is the complete Arabic wordmark `رِواق`. The approved concept-C lettering uses compact modern Arabic forms, open counters, and a visible kasra under ر. There is no independent pictorial symbol, and no letter, diacritic, or portion of the wordmark may be detached for use as a mark.
 
 - Use the complete wordmark at every size, including favicons, Apple touch icons, and PWA icons.
 - Keep clear space on every side equal to at least the wordmark cap height.
@@ -44,7 +44,7 @@ Royal Blue is functional: reserve it for active state, interaction, key informat
 
 ## Typography and RTL
 
-Cairo is the product typeface for interface text, headings, labels, forms, and body copy. The architectural-Thuluth treatment belongs only to the outlined wordmark asset; never use it as an interface heading or body font.
+Cairo is the product typeface for interface text, headings, labels, forms, and body copy. The custom concept-C lettering belongs only to the outlined wordmark asset; never use it as an interface heading or body font.
 
 - Keep prose and form text at 16px. Smaller labels are reserved for compact dashboard metadata.
 - Use a restrained type scale with clear differences between page titles, section headings, labels, and body copy.
@@ -78,7 +78,7 @@ For the logo specifically, gradients, shadows, outlines, distortion, cropping, s
 
 ## Asset generation and maintenance
 
-Generated brand files are outputs, not hand-edited source files. The deterministic source is `apps/frontend/scripts/generate-brand-assets.mjs`, with the tooling-only `apps/frontend/branding/KacstQurn.ttf` wordmark font and its license. Supporting Open Graph copy is shaped with the packaged Cairo font. Generated SVGs contain outlined paths and do not embed the tooling font at runtime.
+Generated brand files are outputs, not hand-edited source files. The deterministic source is `apps/frontend/scripts/generate-brand-assets.mjs`, from the approved `apps/frontend/branding/riwaq-c-master.svg` outlines (reference: `riwaq-c-approved.png`). Supporting Open Graph copy is shaped with the packaged Cairo font. Generated SVGs contain outlined paths and do not embed the tooling font at runtime.
 
 From the repository root, regenerate the complete family with:
 
@@ -91,3 +91,8 @@ The command writes the three public SVG wordmarks; 48, 96, 180, 192, and 512px a
 Public asset paths are the sole metadata icon source. The generator removes competing App Router `favicon.ico`, `icon.png`, and `apple-icon.png` files.
 
 After any intentional generator or source change, regenerate all outputs together, review the diff for determinism, verify file types and dimensions, and run the UI tests and production frontend build. Never patch an individual generated asset to create a one-off variant; update the generator and regenerate the family.
+
+
+### Social profile exports
+
+Use the generated 2048×2048 white or royal-blue social avatar. Both retain the complete approved C wordmark and kasra at 65% width, inside the circular crop safe zone. Keep profile exports separate from the white-background application icon family. Asset cache version: `20261023-concept-c`.

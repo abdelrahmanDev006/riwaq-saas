@@ -16,7 +16,7 @@ export const getPlatformJsonLd = (siteUrl: string) => ({
         width: 512,
         height: 512,
       },
-      image: `${siteUrl}/og-image.png`,
+      image: `${siteUrl}/og-image.png?v=${BRAND_ASSET_VERSION}`,
       description:
         PLATFORM_DESCRIPTION,
     },

@@ -41,7 +41,7 @@ test("public/manifest.json contains valid PWA icon definitions with any and mask
 test("InstallAppPrompt source code does not reference broken /logo.jpg", () => {
   const componentSource = readFileSync(path.join(root, "src/components/InstallAppPrompt.tsx"), "utf8");
   assert.doesNotMatch(componentSource, /src="\/logo\.jpg"/);
-  assert.match(componentSource, /src="\/icon-192\.png"/);
+  assert.match(componentSource, /icon-192\.png\?v=/);
   assert.match(componentSource, /riwaq-wordmark-inverse\.svg/);
 });
 

@@ -24,7 +24,7 @@ import { serverApiGet } from "../../lib/serverApi";
 import { resolveStorageUrl } from "../../lib/storage";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { getTenantHost, getRootDomain } from "@/lib/tenantUrl";
-import { academyIcons, academyTitle, academyDescription } from "@/lib/platformMetadata";
+import { academyIcons, academyTitle, academyDescription, BRAND_ASSET_VERSION } from "@/lib/platformMetadata";
 
 type PublicCourse = {
   id: string;
@@ -92,13 +92,13 @@ export async function generateMetadata({
       type: "website",
       images: avatar
         ? [{ url: avatar, alt: teacherName }]
-        : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: tenant.name }],
+        : [{ url: `https://${getRootDomain()}/og-image.png?v=${BRAND_ASSET_VERSION}`, width: 1200, height: 630, alt: tenant.name }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: avatar ? [avatar] : [`https://${getRootDomain()}/og-image.png`],
+      images: avatar ? [avatar] : [`https://${getRootDomain()}/og-image.png?v=${BRAND_ASSET_VERSION}`],
     },
   };
 }

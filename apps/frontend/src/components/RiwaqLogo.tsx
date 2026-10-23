@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { BRAND_ASSET_VERSION } from "@/lib/platformMetadata";
 
 export interface RiwaqLogoProps {
   className?: string;
@@ -9,11 +10,11 @@ export interface RiwaqLogoProps {
   inverse?: boolean;
 }
 
-// Match the generated 500×390 wordmark canvas; CSS preserves its aspect ratio.
+// Match the generated 500×300 wordmark canvas; CSS preserves its aspect ratio.
 const dimensions = {
-  sm: { width: 80, height: 62 },
-  md: { width: 104, height: 81 },
-  lg: { width: 136, height: 106 },
+  sm: { width: 80, height: 48 },
+  md: { width: 104, height: 62 },
+  lg: { width: 136, height: 82 },
 };
 
 export default function RiwaqLogo({
@@ -25,7 +26,7 @@ export default function RiwaqLogo({
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <Image
-        src={inverse ? "/brand/riwaq-wordmark-inverse.svg" : "/brand/riwaq-wordmark.svg"}
+        src={`${inverse ? "/brand/riwaq-wordmark-inverse.svg" : "/brand/riwaq-wordmark.svg"}?v=${BRAND_ASSET_VERSION}`}
         alt="رِواق"
         {...dimensions[size]}
         className="h-auto shrink-0 object-contain"

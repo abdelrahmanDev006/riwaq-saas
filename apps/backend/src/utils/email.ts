@@ -257,7 +257,7 @@ const wrap = (
                     <table cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td align="center" style="background:rgba(255,255,255,0.08);padding:6px;border-radius:18px;border:1px solid rgba(255,255,255,0.15);">
-                          <img src="https://riwaq-academy.org/logo.jpg" alt="رِواق" width="60" height="60" style="display:block;border-radius:14px;object-fit:cover;" />
+                          <img src="https://riwaq-academy.org/logo.jpg?v=20261023-concept-c" alt="رِواق" width="60" height="60" style="display:block;border-radius:14px;object-fit:cover;" />
                         </td>
                       </tr>
                     </table>

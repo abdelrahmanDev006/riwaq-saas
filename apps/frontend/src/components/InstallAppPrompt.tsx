@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { BRAND_ASSET_VERSION } from "@/lib/platformMetadata";
 
 export default function InstallAppPrompt() {
   const pathname = usePathname();
@@ -92,11 +93,11 @@ export default function InstallAppPrompt() {
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-primary-600 to-primary-700 p-1.5 shadow-lg flex-shrink-0 flex items-center justify-center overflow-hidden border border-white/10">
               <img
-                src="/icon-192.png"
+                src={`/icon-192.png?v=${BRAND_ASSET_VERSION}`}
                 alt="شعار منصة رِواق"
                 className="w-full h-full object-contain rounded-lg"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = "/brand/riwaq-wordmark-inverse.svg";
+                  (e.target as HTMLImageElement).src = `/brand/riwaq-wordmark-inverse.svg?v=${BRAND_ASSET_VERSION}`;
                 }}
               />
             </div>

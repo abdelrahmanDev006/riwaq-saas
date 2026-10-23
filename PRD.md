@@ -557,3 +557,8 @@ ULTRA list pricing is EGP 1,499/month or EGP 14,990/year (ten monthly payments; 
 
 
 Administrator sign-in uses a single compact card with credentials and the required second-factor step. Marketing panels and decorative backgrounds are removed; enrolled-device sign-in remains available under an expandable option. Application install prompts do not appear on administration routes. Authentication, recovery eligibility and rate-limit policy are unchanged.
+
+
+## Approved visual identity (23 October 2026)
+
+The approved logo is concept C, with the kasra under ر. The source outline and approved reference live under `apps/frontend/branding`; the deterministic brand generator exports the full wordmark family, white-background app/favicons, OG artwork and safe-square social avatars. Asset version `20261023-concept-c` refreshes metadata and UI references. Academy-owned custom logos are preserved.

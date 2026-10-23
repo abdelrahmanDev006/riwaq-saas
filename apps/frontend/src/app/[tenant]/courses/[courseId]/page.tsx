@@ -11,7 +11,7 @@ import { serverApiGet } from "../../../../lib/serverApi";
 import { resolveStorageUrl } from "../../../../lib/storage";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { getTenantHost, getRootDomain } from "@/lib/tenantUrl";
-import { academyIcons, plainDescription } from "@/lib/platformMetadata";
+import { academyIcons, plainDescription, BRAND_ASSET_VERSION } from "@/lib/platformMetadata";
 
 type PublicCourseResponse = {
   tenant: {
@@ -116,13 +116,13 @@ export async function generateMetadata({
       type: "website",
       images: thumbnail
         ? [{ url: thumbnail, alt: course.title }]
-        : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: course.title }],
+        : [{ url: `https://${getRootDomain()}/og-image.png?v=${BRAND_ASSET_VERSION}`, width: 1200, height: 630, alt: course.title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: thumbnail ? [thumbnail] : [`https://${getRootDomain()}/og-image.png`],
+      images: thumbnail ? [thumbnail] : [`https://${getRootDomain()}/og-image.png?v=${BRAND_ASSET_VERSION}`],
     },
   };
 }

@@ -6,7 +6,10 @@ import sharp from "sharp";
 import pngToIco from "png-to-ico";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const wordmarkFont = fontkit.openSync(path.join(root, "branding/KacstQurn.ttf"));
+// Approved concept C, including its kasra; lettering is outlined rather than re-typeset.
+const master = await fs.readFile(path.join(root, "branding/riwaq-c-master.svg"), "utf8");
+const [, masterWidth, masterHeight] = master.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+const masterPaths = master.replace(/^.*?<svg[^>]*>/s, "").replace(/<\/svg>\s*$/, "").replace('fill="currentColor"', "");
 // Packaged, version-locked Cairo keeps supporting copy independent of system fonts.
 const cairoFont = fontkit.openSync(fileURLToPath(
   import.meta.resolve("@fontsource/cairo/files/cairo-arabic-400-normal.woff2"),
@@ -30,22 +33,21 @@ function outline(text, font) {
   return { paths, bounds: run.bbox };
 }
 
-const mark = outline("رِواق", wordmarkFont);
+const mark = { paths: masterPaths, bounds: { minX: 0, minY: 0, maxX: Number(masterWidth), maxY: Number(masterHeight) } };
 
 function svg(width, height, content, label = "رِواق") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}">${content}</svg>\n`;
 }
 
 function placed(outlined, fill, x, y, scale) {
+  if (outlined === mark) return `<g fill="${fill}" transform="translate(${x} ${y}) scale(${scale})">${mark.paths}</g>`;
   const { paths, bounds } = outlined;
   return `<g fill="${fill}" transform="translate(${x - bounds.minX * scale} ${y + bounds.maxY * scale}) scale(${scale} ${-scale})">${paths}</g>`;
 }
 
 function wordmark(fill) {
-  const scale = 220 / wordmarkFont.unitsPerEm;
-  const width = Math.ceil((mark.bounds.maxX - mark.bounds.minX) * scale) + 80;
-  const height = Math.ceil((mark.bounds.maxY - mark.bounds.minY) * scale) + 80;
-  return svg(width, height, placed(mark, fill, 40, 40, scale));
+  const scale = Math.min(440 / mark.bounds.maxX, 240 / mark.bounds.maxY);
+  return svg(500, 300, placed(mark, fill, (500 - mark.bounds.maxX * scale) / 2, (300 - mark.bounds.maxY * scale) / 2, scale));
 }
 
 function appTileIcon(size, { background = white, foreground = royalBlue, paddingRatio = 0.72 } = {}) {
@@ -116,7 +118,7 @@ await write("public/logo.png", logoPng);
 const logoJpg = await sharp(logoPng).jpeg({ quality: 95 }).toBuffer();
 await write("public/logo.jpg", logoJpg);
 
-// Only the wordmark uses KacstQurn; supporting copy follows the Cairo UI identity.
+// The approved outlined master supplies the logo; supporting copy uses Cairo.
 const proposition = outline(tagline, cairoFont);
 const markScale = 320 / (mark.bounds.maxX - mark.bounds.minX);
 const propositionScale = 800 / (proposition.bounds.maxX - proposition.bounds.minX);
@@ -128,3 +130,9 @@ const artwork = svg(1200, 630,
 await write("public/og-image.png", await sharp(Buffer.from(artwork)).png().toBuffer());
 
 console.log("Generated Riwaq wordmarks, 48/96/180/192/512px icons, favicons, and 1200×630 Open Graph artwork.");
+
+// Social avatars retain the whole wordmark inside circular profile-picture crops.
+for (const [name, background, foreground] of [["white", white, royalBlue], ["blue", royalBlue, white]]) {
+  await write(`public/brand/riwaq-profile-${name}-2048.png`, await sharp(Buffer.from(appTileIcon(2048, { background, foreground, paddingRatio: 0.65 }))).png().toBuffer());
+}
+await write("public/brand/riwaq-wordmark-transparent.png", await sharp(Buffer.from(wordmark(royalBlue))).resize(2000, 1200).png().toBuffer());

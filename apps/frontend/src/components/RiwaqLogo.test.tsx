@@ -15,7 +15,7 @@ test("uses the outlined wordmark asset instead of the legacy JPEG", () => {
 
 test("renders the primary wordmark without a tagline by default", () => {
   const html = renderToStaticMarkup(<RiwaqLogo />);
-  assert.match(html, /src="\/brand\/riwaq-wordmark\.svg"/);
+  assert.match(html, /src="\/brand\/riwaq-wordmark\.svg\?v=/);
   assert.match(html, /alt="رِواق"/);
   assert.doesNotMatch(html, /نظام تشغيل الأكاديميات الذكية/);
 });
@@ -65,17 +65,29 @@ test("uses opaque white canvases and royal blue ink throughout the icon family",
 });
 
 test("preserves every letter and diacritic of the approved complete wordmark", async () => {
-  // Reference silhouettes: original white-on-blue vector generator, rasterized with current sharp.
-  // Decoded ink masks ignore PNG encoding and retain the exact approved 72% / 65% fit.
-  for (const [file, expected] of [
-    ["icon-512.png", "581d7fd71f7eb6cb97f91da2a46ec5b335b19a3c26f814ec17289b1a303b2644"],
-    ["icon-maskable-512.png", "9001b95c3e52273a8d883b742da0d160fc2ffb5636356982365d04e60b975ba6"],
-  ]) {
-    const { data, info } = await sharp(new URL(`../../public/${file}`, import.meta.url).pathname)
-      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const mask = Buffer.alloc(info.width * info.height);
-    for (let p = 0; p < mask.length; p++) mask[p] = data[p * 4] < 146 ? 1 : 0;
-    assert.equal(createHash("sha256").update(mask).digest("hex"), expected, `${file} retains the complete mark`);
+  const reference = await sharp(new URL("../../branding/riwaq-c-approved.png", import.meta.url).pathname).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let left=reference.info.width, top=reference.info.height, right=0, bottom=0;
+  const isInk=(data:Buffer,p:number)=>data[p+2]>data[p]+60 && data[p]<160;
+  for(let y=0;y<reference.info.height;y++)for(let x=0;x<reference.info.width;x++){
+    if(isInk(reference.data,(y*reference.info.width+x)*3)){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  }
+  const width=right-left+1,height=bottom-top+1;
+  const source=Buffer.alloc(width*height);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++)source[y*width+x]=isInk(reference.data,((y+top)*reference.info.width+x+left)*3)?255:0;
+  for(const [file,ratio] of [["icon-512.png",0.72],["icon-maskable-512.png",0.65]] as const){
+    // Render the approved raster at fractional coordinates, avoiding rounded pixel offsets.
+    const targetWidth=512*ratio,targetHeight=height/width*targetWidth;
+    const sourcePng=await sharp(source,{raw:{width,height,channels:1}}).png().toBuffer();
+    const referenceSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="black"/><image x="${(512-targetWidth)/2}" y="${(512-targetHeight)/2}" width="${targetWidth}" height="${targetHeight}" href="data:image/png;base64,${sourcePng.toString("base64")}"/></svg>`;
+    const expectedMask=await sharp(Buffer.from(referenceSvg)).removeAlpha().greyscale().raw().toBuffer();
+    const {data,info}=await sharp(new URL(`../../public/${file}`,import.meta.url).pathname).removeAlpha().raw().toBuffer({resolveWithObject:true});
+    let intersection=0,union=0;
+    for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+      const expected=expectedMask[y*512+x]>127;
+      const actual=isInk(data,(y*info.width+x)*3);
+      if(expected&&actual)intersection++;if(expected||actual)union++;
+    }
+    assert.ok(intersection/union>0.97,`${file} must match approved C including the kasra (overlap: ${intersection/union})`);
   }
 });
 
@@ -93,10 +105,29 @@ test("uses Cairo for the OG proposition without calligraphic wordmark lettering"
     .toBuffer();
 
   // Reference: independently outlined Cairo Regular Arabic (Fontsource 5.3.0).
-  // Hash decoded pixels, not PNG encoding, and exclude the KacstQurn wordmark.
+  // Hash decoded pixels, not PNG encoding, and exclude the outlined wordmark.
   assert.equal(
     createHash("sha256").update(proposition).digest("hex"),
     "a297e4b463c769438cd45b7773abcc04b765b521c0be2870900ff9a3958a22e9",
     "the approved Arabic proposition must retain its Cairo letterforms",
   );
+});
+
+
+test("social avatars retain the full mark inside circular crops and offer a transparent export", async () => {
+  for(const variant of ["white","blue"]){
+    const {data,info}=await sharp(new URL(`../../public/brand/riwaq-profile-${variant}-2048.png`,import.meta.url).pathname).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    assert.equal(info.width,2048);assert.equal(info.height,2048);
+    const bg=variant==="white"?[255,255,255]:[37,99,235];
+    assert.deepEqual([...data.subarray(0,3)],bg);
+    let farthest=0,ink=0;
+    for(let p=0;p<data.length;p+=4){
+      if(Math.abs(data[p]-bg[0])+Math.abs(data[p+1]-bg[1])+Math.abs(data[p+2]-bg[2])<6)continue;
+      const x=(p/4)%2048+0.5-1024,y=Math.floor(p/4/2048)+0.5-1024;
+      farthest=Math.max(farthest,Math.hypot(x,y));ink++;
+    }
+    assert.ok(ink>10000);assert.ok(farthest<2048*0.4,`${variant} preserves all lettering inside circular avatar crop`);
+  }
+  const transparent=await sharp(new URL("../../public/brand/riwaq-wordmark-transparent.png",import.meta.url).pathname).ensureAlpha().raw().toBuffer();
+  assert.equal(transparent[3],0,"the transparent export has no opaque background");
 });
