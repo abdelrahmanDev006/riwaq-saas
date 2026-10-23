@@ -554,3 +554,6 @@ Finance ledgers adapt to the available content width: wide layouts use wrapping,
 
 
 ULTRA list pricing is EGP 1,499/month or EGP 14,990/year (ten monthly payments; two months saved). New subscription submissions validate these amounts; already stored subscription payments retain their original amount.
+
+
+Administrator sign-in uses a single compact card with credentials and the required second-factor step. Marketing panels and decorative backgrounds are removed; enrolled-device sign-in remains available under an expandable option. Application install prompts do not appear on administration routes. Authentication, recovery eligibility and rate-limit policy are unchanged.

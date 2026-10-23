@@ -2,8 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 
 export default function InstallAppPrompt() {
+  const pathname = usePathname();
+  const isAdminPage = pathname?.startsWith("/admin") ?? false;
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showPrompt, setShowPrompt] = useState<boolean>(false);
   const [isIOS, setIsIOS] = useState<boolean>(false);
@@ -11,6 +14,7 @@ export default function InstallAppPrompt() {
   const [showIOSGuide, setShowIOSGuide] = useState<boolean>(false);
 
   useEffect(() => {
+    if (isAdminPage) return;
     // Check if already in standalone mode (already installed as PWA)
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone === true;
     if (isStandalone) {
@@ -54,7 +58,7 @@ export default function InstallAppPrompt() {
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     };
-  }, []);
+  }, [isAdminPage]);
 
   const handleInstallClick = async () => {
     if (isIOS) {
@@ -78,7 +82,7 @@ export default function InstallAppPrompt() {
     localStorage.setItem("riwaq_pwa_dismissed", Date.now().toString());
   };
 
-  if (!showPrompt) return null;
+  if (isAdminPage || !showPrompt) return null;
 
   return (
     <>

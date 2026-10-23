@@ -7,7 +7,6 @@ import {
   ShieldCheck,
   Wallet,
   Building2,
-  LayoutDashboard,
   BarChart3,
   CreditCard,
   Settings,
@@ -15,19 +14,10 @@ import {
   Headphones,
   Menu,
   X,
-  Mail,
-  CheckCircle2,
-  RefreshCw,
   KeyRound,
-  Shield,
   Eye,
   EyeOff,
-  Download,
   ArrowRight,
-  Sparkles,
-  Copy,
-  Lock,
-  ArrowLeft,
 } from "lucide-react";
 import api from "@/lib/api";
 import { AdminRoleContext, adminLanding, type AdminRole } from "@/lib/adminIdentity";
@@ -266,144 +256,24 @@ export default function SuperAdminLayout({
     );
   }
 
-  // If not logged in as SUPER_ADMIN, present sleek login screen
+  // Keep unauthenticated administration focused on the required login step.
   if (!user || user.role !== "SUPER_ADMIN") {
     return (
-      <div className="min-h-screen bg-background text-foreground font-sans relative selection:bg-primary-500/20 overflow-x-hidden" dir="rtl">
-        {/* Subtle Ambient Background Lighting */}
-        <div className="fixed inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-br from-primary-600/15 via-blue-600/10 to-transparent blur-[120px] dark:from-primary-500/10 dark:via-blue-500/5" />
-          <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-blue-600/10 via-primary-500/5 to-transparent blur-[100px] dark:from-blue-500/10 dark:via-primary-500/5" />
-          <div className="absolute inset-0 bg-[radial-gradient(var(--border-color)_1px,transparent_1px)] [background-size:24px_24px] opacity-35 dark:opacity-15" />
-        </div>
-
-        {/* Top Header Bar */}
-        <header className="relative z-20 w-full border-b border-border-ui/60 bg-surface/50 backdrop-blur-md">
-          <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link href="/" className="inline-flex items-center gap-3 group">
-                <RiwaqLogo showText={false} size="md" />
-              </Link>
-              <div className="h-5 w-px bg-border-ui/80 hidden sm:block" />
-              <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-bold border border-primary-500/20">
-                <Shield className="w-3.5 h-3.5" />
-                <span>بوابة الإدارة السيادية</span>
+      <div className="min-h-svh bg-background text-foreground font-sans flex flex-col" dir="rtl">
+        <div className="flex flex-1 items-center justify-center px-4 py-8">
+          <div className="w-full max-w-sm">
+            <div className="rounded-2xl bg-surface border border-border-ui p-6 sm:p-8 shadow-sm">
+              <div className="flex items-center justify-between mb-6">
+                <Link href="/" aria-label="رواق — الصفحة الرئيسية"><RiwaqLogo showText={false} size="sm" /></Link>
+                <ThemeToggle />
               </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Link
-                href="/"
-                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold text-muted hover:text-foreground hover:bg-surface border border-border-ui/80 transition-all active:scale-95"
-              >
-                <span>المنصة الرئيسية</span>
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </Link>
-              <ThemeToggle />
-            </div>
-          </div>
-        </header>
-
-        {/* Main Content Grid */}
-        <div className="relative z-10 max-w-7xl mx-auto px-6 py-8 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center min-h-[calc(100svh-5rem)]">
-          {/* Right Hero / Value Proposition Side */}
-          <div className="lg:col-span-7 hidden lg:flex flex-col justify-center space-y-8 pe-4">
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-black border border-primary-500/20 w-fit">
-                <Sparkles className="w-4 h-4 text-primary-500" />
-                <span>نظام رِواق لتشغيل وإدارة الأكاديميات</span>
-              </div>
-
-              <h1 className="text-4xl xl:text-5xl font-black leading-[1.25] tracking-tight text-foreground">
-                لوحة التحكم المركزية
-                <span className="block text-transparent bg-clip-text bg-gradient-to-l from-primary-600 via-blue-600 to-primary-700 dark:from-primary-400 dark:via-blue-400 dark:to-sky-300 mt-2">
-                  إدارة سيادية شاملة لكل الأكاديميات
-                </span>
-              </h1>
-
-              <p className="text-sm text-muted font-medium max-w-xl leading-relaxed">
-                منظومة موحدة لإدارة المستأجرين، تتبع الاشتراكات، مراقبة العمليات المالية، والتحكم الفوري في إعدادات المنصة بصلاحيات وصول وجلسات موثّقة وتحقق إضافي عند الدخول.
-              </p>
-            </div>
-
-            {/* Feature Cards */}
-            <div className="space-y-3.5 max-w-xl">
-              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-primary-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-primary-500/10 to-blue-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20 group-hover:scale-105 transition-transform">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="font-black text-sm text-foreground">إدارة الأكاديميات والمستأجرين</p>
-                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
-                    مراقبة شاملة لكافة الأكاديميات المسجلة، تفعيل وإيقاف المنصات، وإمكانية المعاينة والدخول السريع كمعلم.
-                  </p>
-                </div>
-              </div>
-
-              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-emerald-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 group-hover:scale-105 transition-transform">
-                  <Wallet className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="font-black text-sm text-foreground">الرقابة المالية والاشتراكات</p>
-                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
-                    متابعة لحظية لإيرادات باقات المعلمين والمنصة، اعتماد إيصالات التحويل البنكي، وتقارير النمو المالي.
-                  </p>
-                </div>
-              </div>
-
-              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-primary-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-primary-500/10 to-blue-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20 group-hover:scale-105 transition-transform">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="font-black text-sm text-foreground">صلاحيات الإدارة والتحقق الإضافي</p>
-                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
-                    تحقق إضافي برمز الأمان أو كود البريد حسب إعدادات المنصة، وصلاحيات وصول وسجل تدقيق للعمليات الإدارية.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Security Status Pill */}
-            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-surface/80 border border-border-ui text-xs font-semibold text-muted shadow-xs w-fit">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span>الدخول مقيّد بحساب إدارة وتحقق إضافي</span>
-            </div>
-          </div>
-
-          {/* Left Login Card Side */}
-          <div className="lg:col-span-5 w-full max-w-md mx-auto">
-            <div className="relative overflow-hidden rounded-3xl bg-surface/95 dark:bg-surface/80 border border-border-ui/90 p-8 sm:p-10 shadow-2xl shadow-primary-950/5 dark:shadow-black/40 backdrop-blur-2xl">
-              {/* Top Accent Gradient Line */}
-              <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary-600 via-blue-600 to-primary-500" />
-
-              <div className="mb-8 text-center space-y-3">
-                <div className="lg:hidden flex items-center justify-center mb-4">
-                  <RiwaqLogo showText={false} size="md" />
-                </div>
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-primary-800 shadow-xl shadow-primary-600/25 flex items-center justify-center mx-auto text-white">
-                  {loginStep === "credentials" ? (
-                    <KeyRound className="w-7 h-7" />
-                  ) : (
-                    <ShieldCheck className="w-7 h-7" />
-                  )}
-                </div>
-                <div>
-                  <h2 className="text-2xl font-black tracking-tight text-foreground">
-                    {loginStep === "credentials"
-                      ? "تسجيل دخول الإدارة العليا"
-                      : loginStep === "pin" ? "رمز أمان الإدارة السري" : "تأكيد الدخول بكود البريد"}
-                  </h2>
-                  <p className="mt-1 text-xs text-muted font-medium leading-relaxed">
-                    {loginStep === "credentials"
-                      ? "أهلاً بك مجدداً! أدخل بياناتك للمتابعة إلى لوحة التحكم السيادية"
-                      : loginStep === "pin" ? "أدخل رمز الأمان (Security PIN) الخاص بحسابك للمتابعة" : "استخدم الكود المرسل إلى بريدك لإتمام التحقق"}
-                  </p>
-                </div>
+              <div className="mb-6 space-y-2">
+                <h1 className="text-xl font-bold text-foreground">
+                  {loginStep === "credentials" ? "دخول الإدارة" : loginStep === "pin" ? "رمز الأمان" : "تأكيد الدخول"}
+                </h1>
+                <p className="text-sm text-muted leading-6">
+                  {loginStep === "credentials" ? "أدخل بيانات حساب الإدارة للمتابعة." : loginStep === "pin" ? "أدخل رمز أمان حسابك للمتابعة." : "أدخل الكود الذي أرسلناه إلى بريدك."}
+                </p>
               </div>
 
               {loginError && (
@@ -416,52 +286,47 @@ export default function SuperAdminLayout({
                 <form onSubmit={handleLogin} className="space-y-4">
                   {/* Email Field */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground/80 ms-1">
+                    <label htmlFor="admin-login-email" className="block text-sm font-medium text-foreground">
                       البريد الإلكتروني
                     </label>
                     <div className="relative">
                       <input
+                        id="admin-login-email"
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
                         autoComplete="email"
                         placeholder="name@example.com"
-                        className="w-full text-sm py-3 pr-11 pl-4 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left"
+                        className="w-full text-sm py-3 px-4 rounded-xl bg-background border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left"
                         dir="ltr"
                       />
-                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
-                        <Mail className="w-4 h-4" />
-                      </div>
                     </div>
                   </div>
 
                   {/* Password Field - Eye icon fixed with dedicated padding */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground/80 ms-1">
+                    <label htmlFor="admin-login-password" className="block text-sm font-medium text-foreground">
                       كلمة المرور
                     </label>
                     <div className="relative">
                       <input
+                        id="admin-login-password"
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
                         autoComplete="current-password"
                         placeholder="••••••••••••"
-                        className="w-full text-sm py-3 pr-11 pl-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left tracking-wider"
+                        className="w-full text-sm py-3 pr-4 pl-12 rounded-xl bg-background border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left tracking-wider"
                         dir="ltr"
                       />
-                      {/* Context icon on right (start) */}
-                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
-                        <Lock className="w-4 h-4" />
-                      </div>
                       {/* Action toggle button on left (end of LTR) with dedicated spacing */}
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
                         className="absolute left-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:scale-95 transition-all cursor-pointer"
-                        tabIndex={-1}
+                        aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                         title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -472,7 +337,7 @@ export default function SuperAdminLayout({
                   <button
                     type="submit"
                     disabled={loggingIn}
-                    className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 mt-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {loggingIn ? (
                       <>
@@ -482,18 +347,21 @@ export default function SuperAdminLayout({
                     ) : (
                       <>
                         <ShieldCheck className="w-4 h-4" />
-                        <span>تسجيل الدخول كـ Super Admin</span>
+                        <span>تسجيل الدخول</span>
                       </>
                     )}
                   </button>
                 </form>
               )}
 
-              {loginStep === "credentials" && <div className="mt-4 space-y-3">
-                <button type="button" disabled={loggingIn} onClick={handlePasskeyLogin} className="w-full rounded-xl border border-primary-500 p-3 font-bold disabled:opacity-50">الدخول بمفتاح المرور (Passkey)</button>
-                <p className="text-sm text-muted text-center">بعد تفعيل مفتاح المرور، استخدمه للدخول من جهازك أو مفتاح الأمان.</p>
-                <Link href="/admin-recover" className="block text-center text-sm text-primary-600">فقدت مفتاح المرور؟ استرداد حساب الإدارة</Link>
-              </div>}
+              {loginStep === "credentials" && <details className="mt-5 text-sm">
+                <summary className="cursor-pointer text-muted">الدخول بالبصمة أو قفل الجهاز</summary>
+                <div className="mt-3 space-y-3">
+                  <p className="text-xs text-muted leading-6">للحسابات التي فعّلت الدخول بقفل الجهاز مسبقًا.</p>
+                  <button type="button" disabled={loggingIn} onClick={handlePasskeyLogin} className="w-full rounded-xl border border-border-ui p-3 font-medium disabled:opacity-50">المتابعة بقفل الجهاز</button>
+                  <Link href="/admin-recover" className="block text-center text-xs text-primary-600">فقدت وسيلة الدخول؟ استعادة الحساب</Link>
+                </div>
+              </details>}
 
               {loginStep === "email" && (
                 <form onSubmit={handleVerifyEmail} className="space-y-4">
@@ -503,9 +371,9 @@ export default function SuperAdminLayout({
                     value={emailCode} onChange={e => setEmailCode(e.target.value)} maxLength={6} inputMode="numeric"
                     disabled={loggingIn || resending} aria-invalid={Boolean(loginError)}
                     aria-describedby={loginError ? "admin-login-error" : undefined} dir="ltr"
-                    className="w-full rounded-xl border border-border-ui bg-surface-hover p-3 text-center font-mono" />
+                    className="w-full rounded-xl border border-border-ui bg-background p-3 text-center font-mono" />
                   <button type="submit" disabled={loggingIn || resending || !emailCode.trim()}
-                    className="w-full py-3.5 gradient-primary text-white rounded-xl font-bold disabled:opacity-50">
+                    className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold disabled:opacity-50">
                     {loggingIn ? "جاري التحقق..." : "تأكيد الدخول"}
                   </button>
                   <button type="button" onClick={handleResendEmail} disabled={resending || loggingIn || resendCooldown > 0}
@@ -517,16 +385,6 @@ export default function SuperAdminLayout({
               )}
               {loginStep === "pin" && (
                 <form onSubmit={handleVerifyPin} className="space-y-4">
-                  <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center animate-in fade-in">
-                    <div className="inline-flex items-center gap-1.5 text-success-600 dark:text-success-400 font-black mb-1">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>تم التحقق من بيانات الدخول بنجاح</span>
-                    </div>
-                    <span className="block font-medium text-foreground mt-0.5">
-                      أدخل رمز أمان الإدارة السري (Security PIN) للمتابعة
-                    </span>
-                  </div>
-
                   <div className="space-y-1.5">
                     <label htmlFor="admin-security-pin" className="block text-xs font-bold text-foreground/80 ms-1">
                       رمز أمان الإدارة السري (PIN)
@@ -545,7 +403,7 @@ export default function SuperAdminLayout({
                         aria-describedby={loginError ? "admin-login-error" : undefined}
                         aria-invalid={Boolean(loginError)}
                         placeholder="••••••"
-                        className="w-full font-mono text-center text-3xl tracking-[0.5em] py-4 px-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all"
+                        className="w-full font-mono text-center text-3xl tracking-[0.5em] py-4 px-12 rounded-xl bg-background border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all"
                         dir="ltr"
                       />
                       <button
@@ -566,7 +424,7 @@ export default function SuperAdminLayout({
                   <button
                     type="submit"
                     disabled={loggingIn || securityPin.trim().length < 6 || securityPin.trim().length > 32}
-                    className="w-full py-3.5 gradient-primary hover:gradient-primary-hover active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {loggingIn ? (
                       <>
@@ -594,7 +452,7 @@ export default function SuperAdminLayout({
                 </form>
               )}
 
-              <div className="mt-8 pt-6 border-t border-border-ui/60 flex flex-col items-center gap-3">
+              <div className="mt-6 pt-4 border-t border-border-ui flex justify-center">
                 <Link
                   href="/"
                   className="inline-flex items-center gap-2 text-xs text-muted hover:text-foreground font-bold transition-colors"

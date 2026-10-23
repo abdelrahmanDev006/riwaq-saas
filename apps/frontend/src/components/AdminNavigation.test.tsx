@@ -43,7 +43,9 @@ test("passkey login starts only from click and cancellation retains credentials 
  assert.equal(ceremonies,0);assert.deepEqual(calls,[]);
  const input=window.document.querySelector<HTMLInputElement>('input[type="email"]')!;
  await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value")!.set!.call(input,"admin@test.local");input.dispatchEvent(new window.Event("input",{bubbles:true}));});
- const button=Array.from(window.document.querySelectorAll("button")).find(button=>button.textContent?.includes("الدخول بمفتاح المرور"))!;
+ const option=window.document.querySelector("details")!; assert.equal(option.open,false);
+ await act(async()=>option.querySelector("summary")!.click()); assert.equal(option.open,true);
+ const button=Array.from(window.document.querySelectorAll("button")).find(button=>button.textContent?.includes("المتابعة بقفل الجهاز"))!;
  assert.ok(button);await act(async()=>button.click());
  assert.equal(ceremonies,1);assert.deepEqual(calls,["/admin/passkeys/login/options"]);
  assert.equal(input.value,"admin@test.local");assert.ok(window.document.querySelector('input[type="password"]'));assert.ok(window.document.querySelector('[role="alert"]'));

@@ -44,3 +44,19 @@ test("InstallAppPrompt source code does not reference broken /logo.jpg", () => {
   assert.match(componentSource, /src="\/icon-192\.png"/);
   assert.match(componentSource, /riwaq-wordmark-inverse\.svg/);
 });
+
+import { act } from "react";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import InstallAppPrompt from "./InstallAppPrompt";
+import { withRenderedDom } from "./test-utils/dom";
+
+for (const route of ["/admin", "/admin/finance", "/"]) test(`installation banner respects the purpose of ${route}`, async () => {
+  function Subject() {
+    window.matchMedia = query => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } });
+    return <PathnameContext.Provider value={route}><InstallAppPrompt /></PathnameContext.Provider>;
+  }
+  await withRenderedDom(() => <Subject />, async w => {
+    await act(async () => w.dispatchEvent(new w.Event("beforeinstallprompt", { cancelable: true })));
+    assert.equal(Boolean(w.document.querySelector('[aria-label="تثبيت التطبيق"]')), route === "/");
+  });
+});
