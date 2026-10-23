@@ -84,8 +84,8 @@ const PLANS: Record<string, { name: string; tagline: string; priceMonthly: numbe
   ULTRA: {
     name: "باقة ULTRA",
     tagline: "كل مميزات المنصة لكبار المعلمين والمؤسسات",
-    priceMonthly: 1500,
-    priceYearly: 15000,
+    priceMonthly: 1499,
+    priceYearly: 14990,
     strip: "bg-primary-600",
     tile: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60",
     features: [

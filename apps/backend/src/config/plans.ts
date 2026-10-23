@@ -77,7 +77,7 @@ export const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = 
   FREE:       { monthly: 0,    yearly: 0 },
   BASIC:      { monthly: 499,  yearly: 4990 },
   PRO:        { monthly: 999,  yearly: 9990 },
-  ULTRA:      { monthly: 1500, yearly: 15000 },
+  ULTRA:      { monthly: 1499, yearly: 14990 },
 };
 
 export const TRIAL_DAYS = 7;

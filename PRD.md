@@ -123,7 +123,7 @@ Source: [plans.ts](apps/backend/src/config/plans.ts), [tenantEntitlements.ts](ap
 | `FREE` baseline | 1 | 50 | 0 | 0 | No | No | No |
 | `BASIC` | 3 | 150 | 499 | 4,990 | Yes | No | No |
 | `PRO` | 10 | 500 | 999 | 9,990 | Yes | Yes | No |
-| `ULTRA` | 20 | 1,000 | 1,500 | 15,000 | Yes | Yes | Yes |
+| `ULTRA` | 20 | 1,000 | 1,499 | 14,990 | Yes | Yes | Yes |
 
 `customDomainAllowed=false` for every shared plan in the inspected configuration. `Tenant.customDomain` exists, but automatic custom-domain onboarding/certificates/routing are not established by that field.
 
@@ -551,3 +551,6 @@ Academy usage shows English digits, human-readable binary-scaled B/KB/MB/GB unit
 
 
 Finance ledgers adapt to the available content width: wide layouts use wrapping, fixed-layout tables; narrower layouts show labeled records with all values and actions available without horizontal scrolling. Both student receipts and academy subscriptions follow this presentation; finance permissions and approval behavior are unchanged.
+
+
+ULTRA list pricing is EGP 1,499/month or EGP 14,990/year (ten monthly payments; two months saved). New subscription submissions validate these amounts; already stored subscription payments retain their original amount.

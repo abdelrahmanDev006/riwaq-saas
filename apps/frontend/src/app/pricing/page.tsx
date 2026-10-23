@@ -70,8 +70,8 @@ const plans: PlanItem[] = [
   },
   {
     name: "باقة ULTRA",
-    priceMonthly: "1,500",
-    priceYearly: "15,000",
+    priceMonthly: "1,499",
+    priceYearly: "14,990",
     desc: "كل مميزات المنصة لأكبر الأكاديميات: تحليلات متقدمة ويوتيوب وحدود قصوى.",
     features: [
       "حتى 20 كورساً تعليمياً كاملاً",

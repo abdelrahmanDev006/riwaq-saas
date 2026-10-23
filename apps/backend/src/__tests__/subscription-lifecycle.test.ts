@@ -380,4 +380,24 @@ describe("Subscription Lifecycle, Warning, Grace Period, and Freeze", () => {
     assert.equal(statsRes.body.lifecycle.isFrozen, true);
     assert.equal(statsRes.body.lifecycle.phase, "EXPIRED");
   });
+  for (const [cycle, price, previous] of [["MONTHLY", 1499, 1500], ["YEARLY", 14990, 15000]] as const) {
+    it(`charges the current ULTRA ${cycle} price and rejects a stale quote`, async () => {
+      const seed = await seedTestData();
+      const agent = createAgent();
+      await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+      const body = {
+        requestedPlan: "ULTRA", billingCycle: cycle, amount: previous,
+        paymentMethod: "VODAFONE_CASH", senderPhone: "01012345678",
+        receiptImageUrl: `tenants/${seed.tenantA.id}/receipts/ultra-price.jpg`,
+        idempotencyKey: `ultra-price-${cycle}`,
+      };
+      const stale = await agent.post("/api/v1/subscription/payment").set("x-tenant-subdomain", seed.tenantA.subdomain).send(body);
+      assert.equal(stale.status, 400);
+      const result = await agent.post("/api/v1/subscription/payment").set("x-tenant-subdomain", seed.tenantA.subdomain).send({ ...body, amount: price });
+      assert.equal(result.status, 201);
+      const saved = await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: result.body.payment.id } });
+      assert.equal(Number(saved.amount), price);
+    });
+  }
+
 });
