@@ -95,4 +95,6 @@ After any intentional generator or source change, regenerate all outputs togethe
 
 ### Social profile exports
 
-Use the generated 2048×2048 white or royal-blue social avatar. Both retain the complete approved C wordmark and kasra at 65% width, inside the circular crop safe zone. Keep profile exports separate from the white-background application icon family. Asset cache version: `20261023-concept-c-white`.
+Use the generated 2048×2048 white or royal-blue social avatar. Both retain the complete approved C wordmark and kasra at 65% width, inside the circular crop safe zone. Keep profile exports separate from the white-background application icon family. Asset cache version: `20261023-concept-c-neutral`.
+
+In-app SVG wordmarks always have transparent backgrounds; use the inverse white variant on dark brand surfaces. Link previews use a soft neutral `#F4F5F7` canvas, a 440px wide centered logo and a restrained 660px Cairo proposition. Profile pictures and app icons retain their purpose-specific opaque canvases.

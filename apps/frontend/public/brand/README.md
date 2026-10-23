@@ -30,3 +30,5 @@ The complete usage rules, semantic palette, typography guidance, no-card-wall po
 The current family is concept C approved on 23 October 2026: a compact modern Arabic wordmark with the kasra under ر. The social-avatar PNGs (`riwaq-profile-white-2048.png` and `riwaq-profile-blue-2048.png`) fit the complete mark to 65% width for circular crops. These social backgrounds do not change the white background used by application icons. A transparent 2000×1200 wordmark PNG is also exported. Source SVGs use paths; they do not embed raster images or fonts.
 
 Default share artwork uses a white canvas, blue logo and dark supporting copy. Prefer the white social avatar; blue is an optional alternate.
+
+Link previews use a soft neutral gray canvas with a larger centered logo. In-app SVGs and the transparent PNG export have no background.

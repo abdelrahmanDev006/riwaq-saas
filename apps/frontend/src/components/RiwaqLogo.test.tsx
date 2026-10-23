@@ -96,14 +96,14 @@ test("uses public icon assets without competing App Router icon files", () => {
   }
 });
 
-test("uses a calm white OG canvas with the approved logo and dark supporting copy", async () => {
+test("uses a soft neutral OG canvas with the approved logo and dark supporting copy", async () => {
   const artwork = readFileSync(new URL("../../public/og-image.png", import.meta.url));
   const corner = await sharp(artwork).extract({left:0,top:0,width:1,height:1}).removeAlpha().raw().toBuffer();
-  assert.deepEqual([...corner],[255,255,255]);
-  const proposition = await sharp(artwork).extract({left:200,top:400,width:800,height:160}).removeAlpha().raw().toBuffer();
+  assert.deepEqual([...corner],[244,245,247]);
+  const proposition = await sharp(artwork).extract({left:270,top:425,width:660,height:120}).removeAlpha().raw().toBuffer();
   let ink=0;
   for(let p=0;p<proposition.length;p+=3) if(proposition[p]<100&&proposition[p+1]<100&&proposition[p+2]<100) ink++;
-  assert.ok(ink>1000,"supporting copy is visible in dark ink on white");
+  assert.ok(ink>1000,"supporting copy is visible in dark ink on the neutral canvas");
 });
 
 
@@ -123,4 +123,15 @@ test("social avatars retain the full mark inside circular crops and offer a tran
   }
   const transparent=await sharp(new URL("../../public/brand/riwaq-wordmark-transparent.png",import.meta.url).pathname).ensureAlpha().raw().toBuffer();
   assert.equal(transparent[3],0,"the transparent export has no opaque background");
+});
+
+ test("in-app wordmarks have transparent backgrounds in primary and inverse variants", async () => {
+  for (const variant of ["riwaq-wordmark", "riwaq-wordmark-inverse"]) {
+    const {data,info}=await sharp(new URL(`../../public/brand/${variant}.svg`,import.meta.url).pathname).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    assert.equal(data[3],0);
+    let transparent=0,visible=0;
+    for(let p=3;p<data.length;p+=4) {if(data[p]===0)transparent++;if(data[p]>0)visible++;}
+    assert.ok(transparent>info.width*info.height/2);
+    assert.ok(visible>1000);
+  }
 });

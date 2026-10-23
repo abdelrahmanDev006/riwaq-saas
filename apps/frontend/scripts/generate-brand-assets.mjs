@@ -120,12 +120,12 @@ await write("public/logo.jpg", logoJpg);
 
 // The approved outlined master supplies the logo; supporting copy uses Cairo.
 const proposition = outline(tagline, cairoFont);
-const markScale = 320 / (mark.bounds.maxX - mark.bounds.minX);
-const propositionScale = 800 / (proposition.bounds.maxX - proposition.bounds.minX);
+const markScale = 440 / (mark.bounds.maxX - mark.bounds.minX);
+const propositionScale = 660 / (proposition.bounds.maxX - proposition.bounds.minX);
 const artwork = svg(1200, 630,
-  `<rect width="1200" height="630" fill="${white}"/>` +
-  placed(mark, royalBlue, 440, 100, markScale) +
-  placed(proposition, ink, 200, 400, propositionScale),
+  `<rect width="1200" height="630" fill="#F4F5F7"/>` +
+  placed(mark, royalBlue, 380, 110, markScale) +
+  placed(proposition, ink, 270, 425, propositionScale),
   `رِواق — ${tagline}`);
 await write("public/og-image.png", await sharp(Buffer.from(artwork)).png().toBuffer());
 
