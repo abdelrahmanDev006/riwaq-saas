@@ -6,7 +6,6 @@ import { useState, useEffect } from "react";
 import {
   ShieldCheck,
   Wallet,
-  Building2,
   LayoutDashboard,
   BarChart3,
   CreditCard,
@@ -17,15 +16,9 @@ import {
   X,
   Mail,
   CheckCircle2,
-  RefreshCw,
   KeyRound,
-  Shield,
   Eye,
   EyeOff,
-  Download,
-  ArrowRight,
-  Sparkles,
-  Copy,
   Lock,
   ArrowLeft,
 } from "lucide-react";
@@ -606,7 +599,7 @@ export default function SuperAdminLayout({
     return false;
   };
   const navItems = [
-    { href: "/admin", label: "الأكاديميات", icon: Building2 },
+    { href: "/admin", label: "لوحة القيادة", icon: LayoutDashboard },
     { href: "/admin/finance", label: "المالية والمبيعات", icon: Wallet },
     {
       href: "/admin/subscriptions",

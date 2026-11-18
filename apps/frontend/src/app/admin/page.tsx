@@ -8,7 +8,6 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { getTenantUrl, getTenantHost, getRootDomain } from "@/lib/tenantUrl";
 import { resolveStorageUrl } from "@/lib/storage";
 import Button from "@/components/ui/Button";
-import Badge from "@/components/ui/Badge";
 import Modal from "@/components/ui/Modal";
 import {
   Building2,
@@ -20,13 +19,12 @@ import {
   Power,
   Trash2,
   BarChart3,
-  ChevronLeft,
   X,
-  ShieldCheck,
   Sparkles,
   Headphones,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   Layers,
   Wallet,
   CreditCard,
@@ -35,8 +33,9 @@ import {
   BookOpen,
   Zap,
   Shield,
-  FileText,
   Info,
+  GraduationCap,
+  ArrowUpRight,
 } from "lucide-react";
 
 export default function SuperAdminPage() {
@@ -78,6 +77,15 @@ export default function SuperAdminPage() {
   const [planModalTenant, setPlanModalTenant] = useState<any | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<string>("PRO");
   const [updatingPlan, setUpdatingPlan] = useState(false);
+
+  // Floating Toast Feedback
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
 
   // Create Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -175,8 +183,20 @@ export default function SuperAdminPage() {
             : t
         )
       );
+      setFeedback({
+        type: "success",
+        message:
+          newStatus === "ACTIVE"
+            ? "تمت إعادة تفعيل الأكاديمية بنجاح."
+            : "تم تعليق الأكاديمية مؤقتاً بنجاح.",
+      });
+      fetchDataWithRetry(1);
     } catch (error: any) {
       console.error("Failed to toggle status", error?.response?.status || error?.message);
+      setFeedback({
+        type: "error",
+        message: error?.response?.data?.error || "تعذر تغيير حالة الأكاديمية.",
+      });
     } finally {
       setProcessingId(null);
       setSuspendModal(null);
@@ -185,15 +205,18 @@ export default function SuperAdminPage() {
 
   const executeDeleteTenant = async () => {
     if (!deleteConfirm) return;
-    const { id, name } = deleteConfirm;
+    const { id, name: tName } = deleteConfirm;
 
     setProcessingId(id);
     try {
       await api.delete(`/admin/tenants/${id}`);
       setTenants((prev) => prev.filter((t) => t.id !== id));
-      const metricsRes = await api.get("/admin/metrics");
-      setMetrics(metricsRes.data.metrics);
+      setFeedback({
+        type: "success",
+        message: `تم حذف أكاديمية "${tName}" بالكامل بنجاح.`,
+      });
       setDeleteConfirm(null);
+      fetchDataWithRetry(1);
     } catch (error: any) {
       const serverMessage =
         error?.response?.data?.error ||
@@ -201,7 +224,7 @@ export default function SuperAdminPage() {
       const target = tenants.find((t) => t.id === id);
       setDeleteConfirm(null);
       setDeleteBlockedError({
-        name,
+        name: tName,
         message: serverMessage,
         tenantId: id,
         status: target?.status || "ACTIVE",
@@ -220,9 +243,17 @@ export default function SuperAdminPage() {
       setTenants((prev) =>
         prev.map((t) => (t.id === planModalTenant.id ? { ...t, plan: selectedPlan } : t))
       );
+      setFeedback({
+        type: "success",
+        message: `تم تحديث باقة أكاديمية "${planModalTenant.name}" إلى ${selectedPlan} بنجاح.`,
+      });
       setPlanModalTenant(null);
+      fetchDataWithRetry(1);
     } catch (err: any) {
-      alert(err.response?.data?.error || "فشل تحديث باقة الأكاديمية");
+      setFeedback({
+        type: "error",
+        message: err.response?.data?.error || "فشل تحديث باقة الأكاديمية",
+      });
     } finally {
       setUpdatingPlan(false);
     }
@@ -235,8 +266,15 @@ export default function SuperAdminPage() {
       const handoffCode = res.data?.handoffCode;
       const targetUrl = tenantUrl(subdomainStr, handoffCode ? `/dashboard?handoffCode=${handoffCode}` : "/dashboard");
       window.open(targetUrl, "_blank");
+      setFeedback({
+        type: "success",
+        message: "تم توليد رمز الدخول الآمن وفتح لوحة تحكم المعلم في تبويب مستقل.",
+      });
     } catch (err: any) {
-      alert(err.response?.data?.error || "فشل الدخول لحساب المعلم");
+      setFeedback({
+        type: "error",
+        message: err.response?.data?.error || "فشل الدخول لحساب المعلم",
+      });
     } finally {
       setProcessingId(null);
     }
@@ -262,7 +300,11 @@ export default function SuperAdminPage() {
       setTeacherName("");
       setTeacherEmail("");
       setTeacherPassword("");
-      fetchDataWithRetry();
+      setFeedback({
+        type: "success",
+        message: `تم إنشاء أكاديمية "${name}" بنجاح!`,
+      });
+      fetchDataWithRetry(1);
     } catch (err: any) {
       setCreateError(err.response?.data?.error || "فشل إنشاء الأكاديمية. تأكد من البيانات.");
     } finally {
@@ -328,98 +370,257 @@ export default function SuperAdminPage() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
         <div className="w-12 h-12 rounded-2xl border-3 border-primary-500/20 border-t-primary-600 animate-spin" />
-        <p className="text-xs font-bold text-muted animate-pulse">جاري تحميل بيانات الأكاديميات...</p>
+        <p className="text-xs font-bold text-muted animate-pulse">جاري تحميل بيانات لوحة القيادة...</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6 pb-16 text-foreground animate-in fade-in duration-300 max-w-7xl mx-auto">
-      {/* 1. Clean Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border-ui/60">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-foreground">إدارة الأكاديميات</h1>
-          <p className="text-xs text-muted font-medium mt-1">
-            إدارة كافة أكاديميات المنصة، المعلمين، والدخول المباشر لحساب أي أكاديمية بضغطة زر واحدة.
-          </p>
+      {/* Toast Feedback */}
+      {feedback && (
+        <div
+          className={`fixed bottom-6 start-6 z-[99999] max-w-md p-4 rounded-2xl border shadow-xl flex items-center justify-between gap-3 text-xs font-bold transition-all animate-in slide-in-from-bottom-5 ${
+            feedback.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-950/80 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+              : "bg-rose-50 dark:bg-rose-950/80 border-rose-500/30 text-rose-800 dark:text-rose-300"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {feedback.type === "success" ? (
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+            )}
+            <p className="leading-relaxed">{feedback.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-muted hover:text-foreground transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      )}
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchDataWithRetry(1)}
-            disabled={refreshing}
-            className="shadow-2xs"
-            title="تحديث البيانات اللحظية"
-          >
-            <RefreshCw className={`w-4 h-4 text-primary-600 ${refreshing ? "animate-spin" : ""}`} />
-            <span>{refreshing ? "جاري التحديث..." : "تحديث"}</span>
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setShowCreateModal(true)}
-            className="shadow-sm shadow-primary-500/20"
-          >
-            <Plus className="w-4 h-4" />
-            <span>إضافة أكاديمية جديدة</span>
-          </Button>
+      {/* 1. Header Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-surface border border-border-ui/80 p-6 md:p-8 shadow-xs">
+        <div className="absolute top-0 end-0 w-80 h-80 bg-gradient-to-br from-primary-500/10 via-blue-500/5 to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs font-black text-primary-600 dark:text-primary-400 bg-primary-500/10 px-2.5 py-0.5 rounded-lg border border-primary-500/20">
+                OPERATIONS HUB
+              </span>
+              <span className="text-xs text-muted font-bold">لوحة العمليات والقيادة المركزية</span>
+            </div>
+            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
+              لوحة القيادة المركزية
+            </h1>
+            <p className="text-xs md:text-sm text-muted font-medium">
+              نظرة تنفيذية شاملة على نمو الأكاديميات، النشاط التدريسي، المبيعات اللحظية، وإدارة المنظومة.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fetchDataWithRetry(1)}
+              disabled={refreshing}
+              className="shadow-2xs"
+              title="تحديث البيانات اللحظية"
+            >
+              <RefreshCw className={`w-4 h-4 text-primary-600 ${refreshing ? "animate-spin" : ""}`} />
+              <span>{refreshing ? "جاري التحديث..." : "تحديث البيانات"}</span>
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setShowCreateModal(true)}
+              className="shadow-sm shadow-primary-500/20"
+            >
+              <Plus className="w-4 h-4" />
+              <span>إضافة أكاديمية جديدة</span>
+            </Button>
+          </div>
         </div>
       </div>
 
-      {/* 2. Slim Executive Metric Strip (No Clunky Cards, Correct Numbers) */}
-      <div className="bg-surface border border-border-ui/80 rounded-2xl p-4 sm:p-5 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-border-ui/60 gap-4 sm:gap-0">
-          {/* KPI 1: Academies */}
-          <div className="flex items-center gap-3.5 sm:px-5 first:pe-5 first:ps-0">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/20 shrink-0">
+      {/* 2. Executive Bento Grid (4 Master KPI Cards) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Bento 1: Academies & Growth */}
+        <div className="relative overflow-hidden bg-surface border border-border-ui/80 rounded-3xl p-5 shadow-xs hover:border-primary-500/40 hover:shadow-md transition-all flex flex-col justify-between group">
+          <div className="flex items-center justify-between">
+            <div className="w-11 h-11 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/20 shadow-xs">
               <Building2 className="w-5 h-5" />
             </div>
-            <div>
-              <span className="text-[11px] font-bold text-muted block">الأكاديميات</span>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-xl font-black text-foreground font-mono">{metrics.totalTenants}</span>
-                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{metrics.activeTenants} نشطة</span>
-                {metrics.suspendedTenants > 0 && (
-                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400">• {metrics.suspendedTenants} موقوفة</span>
-                )}
-              </div>
+            <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20">
+              الأكاديميات
+            </span>
+          </div>
+
+          <div className="mt-4">
+            <span className="text-xs font-bold text-muted block mb-1">إجمالي الأكاديميات</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-black text-foreground font-mono tracking-tight">
+                {metrics.totalTenants}
+              </span>
+              <span className="text-xs font-bold text-muted">منصة مسجلة</span>
             </div>
           </div>
 
-          {/* KPI 2: Community */}
-          <div className="flex items-center gap-3.5 sm:px-5 pt-3 sm:pt-0">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center border border-sky-500/20 shrink-0">
+          <div className="mt-4 pt-3 border-t border-border-ui/60 space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                {metrics.activeTenants} نشطة
+              </span>
+              {metrics.suspendedTenants > 0 ? (
+                <span className="text-amber-600 dark:text-amber-400">
+                  {metrics.suspendedTenants} موقوفة
+                </span>
+              ) : (
+                <span className="text-muted text-[11px]">0 موقوفة</span>
+              )}
+            </div>
+            {/* Visual Health Bar */}
+            <div className="w-full h-1.5 rounded-full bg-surface-hover overflow-hidden flex">
+              <div
+                className="h-full bg-emerald-500 transition-all duration-500"
+                style={{
+                  width: `${metrics.totalTenants > 0 ? Math.round((metrics.activeTenants / metrics.totalTenants) * 100) : 100}%`,
+                }}
+              />
+              <div
+                className="h-full bg-amber-500 transition-all duration-500"
+                style={{
+                  width: `${metrics.totalTenants > 0 ? Math.round((metrics.suspendedTenants / metrics.totalTenants) * 100) : 0}%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Bento 2: Students & Ecosystem Scale */}
+        <div className="relative overflow-hidden bg-surface border border-border-ui/80 rounded-3xl p-5 shadow-xs hover:border-primary-500/40 hover:shadow-md transition-all flex flex-col justify-between group">
+          <div className="flex items-center justify-between">
+            <div className="w-11 h-11 rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center border border-sky-500/20 shadow-xs">
               <Users className="w-5 h-5" />
             </div>
-            <div>
-              <span className="text-[11px] font-bold text-muted block">مجتمع الطلاب والمعلمين</span>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="text-xl font-black text-foreground font-mono">
-                  {(metrics.totalStudents || 0).toLocaleString("en-US")}
-                </span>
-                <span className="text-xs font-bold text-muted">طالب</span>
-                <span className="text-muted">•</span>
-                <span className="text-xs font-bold text-muted">{metrics.totalTeachers || 0} معلماً</span>
+            <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/20">
+              مجتمع المنصة
+            </span>
+          </div>
+
+          <div className="mt-4">
+            <span className="text-xs font-bold text-muted block mb-1">الطلاب المسجلين</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-black text-foreground font-mono tracking-tight">
+                {(metrics.totalStudents || 0).toLocaleString("en-US")}
+              </span>
+              <span className="text-xs font-bold text-muted">طالباً</span>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-xs font-bold text-muted">
+            <div className="flex items-center gap-1">
+              <GraduationCap className="w-3.5 h-3.5 text-primary-500" />
+              <span>{metrics.totalTeachers || 0} معلماً</span>
+            </div>
+            <span>•</span>
+            <div className="flex items-center gap-1">
+              <BookOpen className="w-3.5 h-3.5 text-sky-500" />
+              <span>{metrics.totalCourses || 0} دورة</span>
+            </div>
+            {metrics.totalLessons > 0 && (
+              <>
+                <span>•</span>
+                <span>{metrics.totalLessons} درساً</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Bento 3: Financial Volume */}
+        <div className="relative overflow-hidden bg-surface border border-border-ui/80 rounded-3xl p-5 shadow-xs hover:border-emerald-500/40 hover:shadow-md transition-all flex flex-col justify-between group">
+          <div className="flex items-center justify-between">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shadow-xs">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+            <Link
+              href="/admin/finance"
+              className="text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors inline-flex items-center gap-1"
+            >
+              <span>المالية</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          <div className="mt-4">
+            <span className="text-xs font-bold text-muted block mb-1">إجمالي المحصل بالمنصة</span>
+            <div className="flex items-baseline gap-1.5" dir="ltr">
+              <span className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
+                {(Number(metrics.totalSubscriptionRevenue || 0) + Number(metrics.totalRevenue || 0)).toLocaleString("en-US")}
+              </span>
+              <span className="text-xs font-bold text-muted" dir="rtl">ج.م</span>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-border-ui/60 flex items-center justify-between text-[11px] font-bold text-muted">
+            <span title="اشتراكات الأكاديميات الشهرية والسنوية">
+              اشتراكات: <strong className="text-foreground font-mono">{(Number(metrics.totalSubscriptionRevenue || 0)).toLocaleString("en-US")}</strong>
+            </span>
+            <span>•</span>
+            <span title="مبيعات كورسات الأكاديميات">
+              دورات: <strong className="text-foreground font-mono">{(Number(metrics.totalRevenue || 0)).toLocaleString("en-US")}</strong>
+            </span>
+          </div>
+        </div>
+
+        {/* Bento 4: Plan Distribution Matrix */}
+        <div className="relative overflow-hidden bg-surface border border-border-ui/80 rounded-3xl p-5 shadow-xs hover:border-amber-500/40 hover:shadow-md transition-all flex flex-col justify-between group">
+          <div className="flex items-center justify-between">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20 shadow-xs">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <Link
+              href="/admin/subscriptions"
+              className="text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors inline-flex items-center gap-1"
+            >
+              <span>الاشتراكات</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          <div className="mt-4">
+            <span className="text-xs font-bold text-muted block mb-1">توزيع باقات الأكاديميات</span>
+            <div className="grid grid-cols-4 gap-1.5 text-center mt-2">
+              <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-1.5" title="باقة ألترا VIP">
+                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 block">ألترا</span>
+                <span className="text-sm font-black font-mono text-foreground">{metrics.planCounts?.ULTRA || 0}</span>
+              </div>
+              <div className="bg-primary-500/10 border border-primary-500/20 rounded-xl p-1.5" title="باقة برو الاحترافية">
+                <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400 block">برو</span>
+                <span className="text-sm font-black font-mono text-foreground">{metrics.planCounts?.PRO || 0}</span>
+              </div>
+              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-1.5" title="الباقة الأساسية">
+                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">أساسي</span>
+                <span className="text-sm font-black font-mono text-foreground">{metrics.planCounts?.BASIC || 0}</span>
+              </div>
+              <div className="bg-surface-hover border border-border-ui rounded-xl p-1.5" title="الباقة المجانية التجريبية">
+                <span className="text-[10px] font-bold text-muted block">مجاني</span>
+                <span className="text-sm font-black font-mono text-foreground">{metrics.planCounts?.FREE || 0}</span>
               </div>
             </div>
           </div>
 
-          {/* KPI 3: Financial */}
-          <div className="flex items-center gap-3.5 sm:px-5 pt-3 sm:pt-0 last:pe-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold text-muted block">إجمالي الإيرادات المحصلة</span>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-sans tracking-tight" dir="ltr">
-                  {(Number(metrics.totalSubscriptionRevenue || 0) + Number(metrics.totalRevenue || 0)).toLocaleString("en-US")}
-                </span>
-                <span className="text-xs font-bold text-muted">ج.م</span>
-              </div>
-            </div>
+          <div className="mt-3 pt-2.5 border-t border-border-ui/60 text-center">
+            <span className="text-[11px] font-bold text-muted">
+              باقات مدفوعة: <strong className="text-foreground font-mono">{(metrics.planCounts?.ULTRA || 0) + (metrics.planCounts?.PRO || 0) + (metrics.planCounts?.BASIC || 0)}</strong> من {metrics.totalTenants}
+            </span>
           </div>
         </div>
       </div>
@@ -431,32 +632,32 @@ export default function SuperAdminPage() {
             <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-4 h-4" />
             </div>
-            <div className="flex items-center gap-4 flex-wrap font-bold text-foreground">
-              <span className="text-amber-800 dark:text-amber-300">يوجد عمليات تتطلب مراجعتك:</span>
+            <div className="flex items-center gap-3 flex-wrap font-bold text-foreground">
+              <span className="text-amber-800 dark:text-amber-300">عمليات تتطلب انتباهك العاجل:</span>
               {metrics.pendingSubscriptionsCount > 0 && (
                 <Link
-                  href="/admin/finance"
-                  className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 hover:underline bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20"
+                  href="/admin/subscriptions"
+                  className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 hover:underline bg-amber-500/15 px-2.5 py-1 rounded-xl border border-amber-500/30 font-black"
                 >
-                  <span>{metrics.pendingSubscriptionsCount} طلب ترقية باقة</span>
+                  <span>{metrics.pendingSubscriptionsCount} طلب ترقية باقة بحاجة للاعتماد</span>
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               )}
               {metrics.openSupportTicketsCount > 0 && (
                 <Link
                   href="/admin/support"
-                  className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline bg-blue-500/10 px-2 py-0.5 rounded-lg border border-blue-500/20"
+                  className="inline-flex items-center gap-1.5 text-blue-700 dark:text-blue-400 hover:underline bg-blue-500/15 px-2.5 py-1 rounded-xl border border-blue-500/30 font-black"
                 >
-                  <span>{metrics.openSupportTicketsCount} تذكرة دعم مفتوحة</span>
+                  <span>{metrics.openSupportTicketsCount} تذكرة دعم فني مفتوحة</span>
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               )}
               {metrics.pendingReceiptsCount > 0 && (
                 <Link
                   href="/admin/finance"
-                  className="inline-flex items-center gap-1 text-primary-700 dark:text-primary-400 hover:underline bg-primary-500/10 px-2 py-0.5 rounded-lg border border-primary-500/20"
+                  className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 hover:underline bg-emerald-500/15 px-2.5 py-1 rounded-xl border border-emerald-500/30 font-black"
                 >
-                  <span>{metrics.pendingReceiptsCount} إيصال دفع معلق</span>
+                  <span>{metrics.pendingReceiptsCount} إيصال دفع طلاب بحاجة للفحص</span>
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               )}
@@ -465,7 +666,100 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {/* 4. Academies Cards Grid (Model A) */}
+      {/* 4. Quick Operational Shortcuts */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Link
+          href="/admin/subscriptions"
+          className="bg-surface border border-border-ui/80 hover:border-primary-500/40 rounded-2xl p-3.5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+              <CreditCard className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-foreground block group-hover:text-primary-600 transition-colors">
+                طلبات الاشتراكات
+              </span>
+              <span className="text-[11px] text-muted font-medium">مراجعة التحويلات</span>
+            </div>
+          </div>
+          {metrics.pendingSubscriptionsCount > 0 ? (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white font-mono">
+              {metrics.pendingSubscriptionsCount}
+            </span>
+          ) : (
+            <ArrowUpRight className="w-4 h-4 text-muted group-hover:text-foreground transition-colors" />
+          )}
+        </Link>
+
+        <Link
+          href="/admin/finance"
+          className="bg-surface border border-border-ui/80 hover:border-primary-500/40 rounded-2xl p-3.5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-foreground block group-hover:text-primary-600 transition-colors">
+                المالية والمبيعات
+              </span>
+              <span className="text-[11px] text-muted font-medium">إيصالات ومبيعات</span>
+            </div>
+          </div>
+          {metrics.pendingReceiptsCount > 0 ? (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white font-mono">
+              {metrics.pendingReceiptsCount}
+            </span>
+          ) : (
+            <ArrowUpRight className="w-4 h-4 text-muted group-hover:text-foreground transition-colors" />
+          )}
+        </Link>
+
+        <Link
+          href="/admin/usage"
+          className="bg-surface border border-border-ui/80 hover:border-primary-500/40 rounded-2xl p-3.5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+              <BarChart3 className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-foreground block group-hover:text-primary-600 transition-colors">
+                استهلاك الأكاديميات
+              </span>
+              <span className="text-[11px] text-muted font-medium">سيرفرات وتخزين</span>
+            </div>
+          </div>
+          <ArrowUpRight className="w-4 h-4 text-muted group-hover:text-foreground transition-colors" />
+        </Link>
+
+        <Link
+          href="/admin/support"
+          className="bg-surface border border-border-ui/80 hover:border-primary-500/40 rounded-2xl p-3.5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+              <Headphones className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-foreground block group-hover:text-primary-600 transition-colors">
+                الدعم والمساعدة
+              </span>
+              <span className="text-[11px] text-muted font-medium">التذاكر والاستفسارات</span>
+            </div>
+          </div>
+          {metrics.openSupportTicketsCount > 0 ? (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white font-mono">
+              {metrics.openSupportTicketsCount}
+            </span>
+          ) : (
+            <ArrowUpRight className="w-4 h-4 text-muted group-hover:text-foreground transition-colors" />
+          )}
+        </Link>
+      </div>
+
+      {/* 5. Academies Management Section */}
       <div className="space-y-4">
         {/* Toolbar Header (Search & Filter Pills) */}
         <div className="bg-surface border border-border-ui rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -521,7 +815,7 @@ export default function SuperAdminPage() {
           <div className="space-y-3 w-full">
             {filteredTenants.map((t: any) => {
               const teacher = t.users && t.users[0];
-              const teacherName = teacher
+              const teacherNameDisplay = teacher
                 ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "غير معروف"
                 : "معلم الأكاديمية";
               const rawAvatar = teacher?.avatarUrl || t.avatarUrl || null;
@@ -541,7 +835,7 @@ export default function SuperAdminPage() {
                       {avatar && (
                         <img
                           src={avatar}
-                          alt={teacherName}
+                          alt={teacherNameDisplay}
                           className="absolute inset-0 w-full h-full object-cover"
                           onError={(e) => {
                             (e.currentTarget as HTMLElement).style.display = "none";
@@ -582,7 +876,7 @@ export default function SuperAdminPage() {
 
                       <div className="flex items-center gap-3 text-xs text-muted mt-1 flex-wrap">
                         <span className="font-medium">
-                          المعلم: <strong className="text-foreground font-bold">{teacherName}</strong>
+                          المعلم: <strong className="text-foreground font-bold">{teacherNameDisplay}</strong>
                         </span>
                         <span>•</span>
                         <a
@@ -820,7 +1114,7 @@ export default function SuperAdminPage() {
                 </div>
                 <button
                   onClick={() => setPlanModalTenant(null)}
-                  className="w-7 h-7 flex items-center justify-center text-muted hover:text-foreground rounded-full hover:bg-surface-hover transition-colors"
+                  className="w-7 h-7 flex items-center justify-center text-muted hover:text-foreground rounded-full hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
