@@ -1,2 +1,5 @@
-import AdminTeamPanel from "@/components/admin/AdminTeamPanel";
-export default function AdminTeamPage() { return <AdminTeamPanel />; }
+import { redirect } from "next/navigation";
+
+export default function TeamPage() {
+  redirect("/admin/settings?tab=team");
+}

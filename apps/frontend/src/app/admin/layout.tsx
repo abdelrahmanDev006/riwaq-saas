@@ -16,7 +16,6 @@ import {
   X,
   Mail,
   CheckCircle2,
-  KeyRound,
   Eye,
   EyeOff,
   Lock,
@@ -591,7 +590,7 @@ export default function SuperAdminLayout({
 
   const adminRole = user?.platformAdminRole || "OWNER";
   const allowedPath = (path: string) => {
-    if (path.startsWith("/admin/security")) return true;
+    if (path.startsWith("/admin/security") || path.startsWith("/admin/settings") || path.startsWith("/admin/team")) return true;
     if (adminRole === "OWNER") return true;
     if (path === "/admin" || path.startsWith("/admin/tenants")) return adminRole === "ACADEMY";
     if (path.startsWith("/admin/usage") || path.startsWith("/admin/finance") || path.startsWith("/admin/subscriptions") || path.startsWith("/admin/reports")) return adminRole === "FINANCE";
@@ -617,9 +616,7 @@ export default function SuperAdminLayout({
       badge: openTickets > 0 ? openTickets : null,
       badgeTone: "danger" as const,
     },
-    { href: "/admin/settings", label: "إعدادات النظام", icon: Settings },
-    { href: "/admin/team", label: "فريق الإدارة", icon: ShieldCheck },
-    { href: "/admin/security", label: "أمان حسابي والجلسات", icon: KeyRound },
+    { href: "/admin/settings", label: "إعدادات المنظومة والأمان", icon: Settings },
   ].filter(item => allowedPath(item.href));
 
   const sidebarNav = (

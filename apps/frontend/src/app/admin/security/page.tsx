@@ -1,4 +1,5 @@
-import AdminSecurityPanel from "../../../components/admin/AdminSecurityPanel";
-export default function Page() {
-  return <AdminSecurityPanel />;
+import { redirect } from "next/navigation";
+
+export default function SecurityPage() {
+  redirect("/admin/settings?tab=security");
 }
