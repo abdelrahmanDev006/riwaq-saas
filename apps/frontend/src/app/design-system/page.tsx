@@ -43,6 +43,20 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
+  HardDrive,
+  ArrowDownToLine,
+  Database,
+  Activity,
+  SlidersHorizontal,
+  Table as TableIcon,
+  LayoutGrid,
+  Layers,
+  Info,
+  ExternalLink,
+  RefreshCw,
+  BarChart2,
+  Calendar,
+  ChevronDown,
 } from "lucide-react";
 
 export default function DesignSystemShowcasePage() {
@@ -62,6 +76,118 @@ export default function DesignSystemShowcasePage() {
   const [loginTab, setLoginTab] = React.useState<"password" | "passkey">("password");
   const [loginFeedback, setLoginFeedback] = React.useState<string | null>(null);
   const [rememberDevice, setRememberDevice] = React.useState(true);
+
+  // 0.3 Academy Usage Dashboard Concepts State & Data
+  const [activeUsageConcept, setActiveUsageConcept] = React.useState<"bento" | "table" | "hybrid">("bento");
+  const [usageSearch, setUsageSearch] = React.useState("");
+  const [usagePlanFilter, setUsagePlanFilter] = React.useState<"ALL" | "ULTRA" | "PRO" | "TRIAL" | "FREE">("ALL");
+  const [usageSort, setUsageSort] = React.useState<"storage_desc" | "download_desc" | "name">("storage_desc");
+  const [usageMonth, setUsageMonth] = React.useState("2026-11");
+  const [showTechInfo, setShowTechInfo] = React.useState(false);
+  const [expandedTenantId, setExpandedTenantId] = React.useState<string | null>(null);
+
+  const sampleAcademiesUsage = [
+    {
+      id: "tenant-1",
+      name: "أكاديمية كيف التعليمية",
+      subdomain: "how",
+      plan: "ULTRA" as const,
+      status: "نشطة",
+      storageBytes: 18450000000,
+      storageLimitFormatted: "50 GB",
+      storageFormatted: "18.45 GB",
+      storagePercent: 37,
+      objectCount: 142,
+      downloadBytes: 64200000000,
+      downloadFormatted: "64.20 GB",
+      downloadRequests: 3420,
+      measuredAt: "منذ 40 دقيقة",
+      statusComplete: true,
+    },
+    {
+      id: "tenant-4",
+      name: "منصة نبراس للعلوم الشرعية",
+      subdomain: "nebras",
+      plan: "PRO" as const,
+      status: "نشطة",
+      storageBytes: 12600000000,
+      storageLimitFormatted: "25 GB",
+      storageFormatted: "12.60 GB",
+      storagePercent: 50,
+      objectCount: 94,
+      downloadBytes: 48900000000,
+      downloadFormatted: "48.90 GB",
+      downloadRequests: 2650,
+      measuredAt: "منذ 3 ساعات",
+      statusComplete: true,
+    },
+    {
+      id: "tenant-2",
+      name: "أكاديمية آفاق للغات والترجمة",
+      subdomain: "afaq",
+      plan: "PRO" as const,
+      status: "نشطة",
+      storageBytes: 8120000000,
+      storageLimitFormatted: "25 GB",
+      storageFormatted: "8.12 GB",
+      storagePercent: 32,
+      objectCount: 68,
+      downloadBytes: 31800000000,
+      downloadFormatted: "31.80 GB",
+      downloadRequests: 1840,
+      measuredAt: "منذ ساعة",
+      statusComplete: true,
+    },
+    {
+      id: "tenant-3",
+      name: "أكاديمية رِواق للشرح والتجربة",
+      subdomain: "guide",
+      plan: "TRIAL" as const,
+      status: "تجريبية",
+      storageBytes: 1240000000,
+      storageLimitFormatted: "10 GB",
+      storageFormatted: "1.24 GB",
+      storagePercent: 12,
+      objectCount: 14,
+      downloadBytes: 4500000000,
+      downloadFormatted: "4.50 GB",
+      downloadRequests: 290,
+      measuredAt: "منذ ساعتين",
+      statusComplete: true,
+    },
+    {
+      id: "tenant-5",
+      name: "أكاديمية إبداع للتصميم والموشن",
+      subdomain: "ebdaa",
+      plan: "FREE" as const,
+      status: "نشطة",
+      storageBytes: 380000000,
+      storageLimitFormatted: "2 GB",
+      storageFormatted: "380 MB",
+      storagePercent: 19,
+      objectCount: 6,
+      downloadBytes: 1100000000,
+      downloadFormatted: "1.10 GB",
+      downloadRequests: 85,
+      measuredAt: "منذ 5 ساعات",
+      statusComplete: true,
+    },
+  ];
+
+  const filteredAcademiesUsage = sampleAcademiesUsage
+    .filter((a) => {
+      if (usagePlanFilter !== "ALL" && a.plan !== usagePlanFilter) return false;
+      if (usageSearch.trim()) {
+        const q = usageSearch.trim().toLowerCase();
+        return a.name.toLowerCase().includes(q) || a.subdomain.toLowerCase().includes(q);
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (usageSort === "storage_desc") return b.storageBytes - a.storageBytes;
+      if (usageSort === "download_desc") return b.downloadBytes - a.downloadBytes;
+      return a.name.localeCompare(b.name, "ar");
+    });
 
   const sampleOnboardingData: OnboardingData = {
     user: {
@@ -864,6 +990,619 @@ export default function DesignSystemShowcasePage() {
                 </div>
                 <p className="text-xs text-muted leading-relaxed">
                   أصغر مساحة رأسية ممكنة مع بطاقة مركزية نظيفة وزر تسجيل دخول عريض ومباشر.
+                </p>
+                <div className="text-[11px] font-bold text-primary-600 flex items-center gap-1 pt-1">
+                  <span>انقر للمعاينة الحية</span>
+                  <ArrowLeft className="w-3 h-3 rtl:rotate-0" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 0.3 ACADEMY USAGE DASHBOARD REDESIGN (استهلاك الأكاديميات)                 */}
+        {/* ========================================================================= */}
+        <section id="academy-usage-concepts" className="space-y-6 scroll-mt-24">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <SectionHeader
+              title="0.3 إعادة تصميم وتطوير لوحة استهلاك الأكاديميات (Academy Usage Dashboard)"
+              description="بدائل معمارية وتنفيذية راقية تستبدل النصوص الهندسية الجافة والأرقام المعقدة بالبايت، بلوحة متابعة حية مدعومة بمؤشرات KPI، أشرطة بيانية، وفرز وبحث فوري."
+            />
+            <div className="flex items-center gap-1.5 bg-surface p-1.5 rounded-xl border border-border-ui text-xs">
+              <span className="font-bold text-muted ps-2">النموذج المعروض:</span>
+              <button
+                type="button"
+                onClick={() => setActiveUsageConcept("bento")}
+                className={`px-3 py-1.5 rounded-lg font-black transition-all flex items-center gap-1.5 ${
+                  activeUsageConcept === "bento"
+                    ? "bg-primary-600 text-white shadow-xs"
+                    : "text-muted hover:text-foreground hover:bg-surface-hover"
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>1. شبكة الكروت التفاعلية (Bento) ⭐</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveUsageConcept("table")}
+                className={`px-3 py-1.5 rounded-lg font-black transition-all flex items-center gap-1.5 ${
+                  activeUsageConcept === "table"
+                    ? "bg-primary-600 text-white shadow-xs"
+                    : "text-muted hover:text-foreground hover:bg-surface-hover"
+                }`}
+              >
+                <TableIcon className="w-3.5 h-3.5" />
+                <span>2. الجدول التنفيذي (Data Table)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveUsageConcept("hybrid")}
+                className={`px-3 py-1.5 rounded-lg font-black transition-all flex items-center gap-1.5 ${
+                  activeUsageConcept === "hybrid"
+                    ? "bg-primary-600 text-white shadow-xs"
+                    : "text-muted hover:text-foreground hover:bg-surface-hover"
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>3. العرض الهجين (Spotlight)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Preview Container */}
+          <div className="rounded-2xl border border-border-ui bg-surface-hover/20 p-5 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs border-b border-border-ui/60 pb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-black text-foreground">المعاينة الحية التفاعلية للوحة الاستهلاك</span>
+                <span className="text-muted">| جرب البحث، الفلترة حسب الخطة، أو التبديل بين النماذج الثلاثة</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTechInfo(!showTechInfo)}
+                className="flex items-center gap-1 text-[11px] font-bold text-primary-600 hover:text-primary-700 bg-primary-50 dark:bg-primary-950/40 px-2.5 py-1 rounded-lg border border-primary-200 dark:border-primary-800 transition-colors cursor-pointer"
+              >
+                <Info className="w-3.5 h-3.5" />
+                <span>{showTechInfo ? "إخفاء التفاصيل الفنية للمسح" : "شرح آلية القياس الهندسي"}</span>
+              </button>
+            </div>
+
+            {/* Collapsible Tech Architecture Note (Replaces the old ugly wall of text) */}
+            {showTechInfo && (
+              <div className="rounded-xl border border-primary-500/20 bg-primary-500/5 p-4 space-y-2 text-xs text-muted leading-relaxed">
+                <div className="flex items-center gap-2 text-primary-700 dark:text-primary-300 font-bold">
+                  <Database className="w-4 h-4" />
+                  <span>آلية القياس الفني لموارد السيرفر (MinIO / S3 Object Storage)</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 text-[11px]">
+                  <p>
+                    <strong className="text-foreground">التخزين:</strong> يتم مسح الحجم الفعلي للملفات الحالية عبر مجلد كل أكاديمية (ListObjectsV2) ويشمل المرفوعات المكتملة، مستثنياً النسخ القديمة وأجزاء الرفع المؤقتة.
+                  </p>
+                  <p>
+                    <strong className="text-foreground">التنزيل والباندويث:</strong> تتبع بايتات استجابات GetObject الناجحة المنقولة عبر MinIO للشهر المختار حسب توقيت UTC مع استبعاد كاش المتصفحات.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* 1. TOP GLOBAL KPIS (الملخص التنفيذي للبنية التحتية) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="p-4 rounded-xl border border-border-ui bg-surface space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-muted">إجمالي التخزين الفعلي</span>
+                  <div className="w-7 h-7 rounded-lg bg-primary-500/10 text-primary-600 flex items-center justify-center">
+                    <HardDrive className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-xl font-black text-foreground font-mono">40.79 GB</p>
+                  <p className="text-[11px] text-muted flex items-center gap-1">
+                    <span>موزعة على</span>
+                    <strong className="text-foreground font-mono">324</strong>
+                    <span>ملف ومحاضرة</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-border-ui bg-surface space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-muted">ترافيك التنزيل الشهري</span>
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                    <ArrowDownToLine className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-xl font-black text-foreground font-mono">150.50 GB</p>
+                  <p className="text-[11px] text-muted flex items-center gap-1">
+                    <strong className="text-foreground font-mono">8,285</strong>
+                    <span>طلب مشاهدة وتنزيل</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-border-ui bg-surface space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-muted">صحة المزوّد وربط MinIO</span>
+                  <div className="w-7 h-7 rounded-lg bg-violet-500/10 text-violet-600 flex items-center justify-center">
+                    <Activity className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <p className="text-lg font-black text-foreground">100% مستقر</p>
+                  </div>
+                  <p className="text-[11px] text-muted">0 محاولات تسليم مرفوضة</p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-border-ui bg-surface space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-muted">الأعلى استهلاكاً للسيرفر</span>
+                  <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                    <BarChart2 className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-sm font-black text-foreground truncate">أكاديمية كيف</p>
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-bold">
+                    تشغل 45% من حجم السيرفر
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. TOOLBAR: SEARCH, FILTERS, MONTH, SORT */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-xl border border-border-ui text-xs">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
+                {/* Search */}
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search className="w-3.5 h-3.5 absolute start-3 top-1/2 -translate-y-1/2 text-muted" />
+                  <input
+                    type="text"
+                    value={usageSearch}
+                    onChange={(e) => setUsageSearch(e.target.value)}
+                    placeholder="ابحث باسم الأكاديمية أو الدومين..."
+                    className="w-full h-9 ps-8 pe-3 rounded-lg bg-surface-hover/50 border border-border-ui text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  />
+                  {usageSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setUsageSearch("")}
+                      className="absolute end-2 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Plan Filter Pills */}
+                <div className="flex items-center gap-1 bg-surface-hover/40 p-1 rounded-lg border border-border-ui/60">
+                  {(["ALL", "ULTRA", "PRO", "TRIAL", "FREE"] as const).map((plan) => (
+                    <button
+                      key={plan}
+                      type="button"
+                      onClick={() => setUsagePlanFilter(plan)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+                        usagePlanFilter === plan
+                          ? "bg-primary-600 text-white shadow-2xs"
+                          : "text-muted hover:text-foreground"
+                      }`}
+                    >
+                      {plan === "ALL" ? "الكل" : plan}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* Month Picker */}
+                <div className="flex items-center gap-1.5 bg-surface-hover/40 px-2.5 py-1 rounded-lg border border-border-ui/60 text-xs">
+                  <Calendar className="w-3.5 h-3.5 text-muted" />
+                  <span className="font-bold text-foreground font-mono" dir="ltr">{usageMonth}</span>
+                </div>
+
+                {/* Sort Dropdown */}
+                <div className="flex items-center gap-1 text-xs">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-muted" />
+                  <select
+                    value={usageSort}
+                    onChange={(e: any) => setUsageSort(e.target.value)}
+                    className="h-8 px-2 rounded-lg bg-surface-hover/50 border border-border-ui text-xs text-foreground focus:outline-none font-bold"
+                  >
+                    <option value="storage_desc">الأعلى تخزيناً ⬇️</option>
+                    <option value="download_desc">الأعلى ترافيكاً ⬇️</option>
+                    <option value="name">الاسم أبجدياً</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* 3. CONCEPTS DISPLAY */}
+
+            {/* ========================================================================= */}
+            {/* MODEL 1: SMART BENTO CARDS GRID                                           */}
+            {/* ========================================================================= */}
+            {activeUsageConcept === "bento" && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredAcademiesUsage.map((academy) => (
+                    <div
+                      key={academy.id}
+                      className="p-5 rounded-2xl border border-border-ui bg-surface hover:border-primary-500/50 hover:shadow-md transition-all space-y-4"
+                    >
+                      {/* Card Header */}
+                      <div className="flex items-start justify-between gap-3 border-b border-border-ui/50 pb-3">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-black text-sm text-foreground truncate">{academy.name}</h3>
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                                academy.plan === "ULTRA"
+                                  ? "bg-primary-500/10 text-primary-600 border-primary-500/20"
+                                  : academy.plan === "PRO"
+                                  ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                  : academy.plan === "TRIAL"
+                                  ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                  : "bg-surface-hover text-muted border-border-ui"
+                              }`}
+                            >
+                              {academy.plan}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted font-mono" dir="ltr">
+                            {academy.subdomain}.riwaq-academy.org
+                          </p>
+                        </div>
+
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 flex items-center gap-1 shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>{academy.status}</span>
+                        </span>
+                      </div>
+
+                      {/* Gauges Grid */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                        {/* Storage Gauge */}
+                        <div className="p-3 rounded-xl bg-surface-hover/30 border border-border-ui/50 space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-muted flex items-center gap-1 text-[11px]">
+                              <HardDrive className="w-3.5 h-3.5 text-primary-600" />
+                              <span>المساحة المستهلكة</span>
+                            </span>
+                            <span className="font-black text-foreground font-mono text-xs">
+                              {academy.storageFormatted}
+                            </span>
+                          </div>
+                          {/* Progress Bar */}
+                          <div className="w-full h-2 rounded-full bg-border-ui/60 overflow-hidden">
+                            <div
+                              className="h-full bg-primary-600 rounded-full transition-all duration-500"
+                              style={{ width: `${academy.storagePercent}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-muted font-mono">
+                            <span>{academy.storagePercent}% من السعة ({academy.storageLimitFormatted})</span>
+                            <span>{academy.objectCount} ملف</span>
+                          </div>
+                        </div>
+
+                        {/* Bandwidth Gauge */}
+                        <div className="p-3 rounded-xl bg-surface-hover/30 border border-border-ui/50 space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-muted flex items-center gap-1 text-[11px]">
+                              <ArrowDownToLine className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>ترافيك التنزيل</span>
+                            </span>
+                            <span className="font-black text-foreground font-mono text-xs">
+                              {academy.downloadFormatted}
+                            </span>
+                          </div>
+                          {/* Progress Bar */}
+                          <div className="w-full h-2 rounded-full bg-border-ui/60 overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                              style={{ width: `${Math.min(100, Math.round((academy.downloadRequests / 5000) * 100))}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-muted font-mono">
+                            <span>{academy.downloadRequests.toLocaleString("ar-EG")} طلب في الشهر</span>
+                            <span className="text-emerald-600 font-bold">نشط</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Card Footer */}
+                      <div className="flex items-center justify-between text-[11px] text-muted pt-2 border-t border-border-ui/40">
+                        <span className="flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>آخر مسح: {academy.measuredAt}</span>
+                        </span>
+                        <a
+                          href={`https://${academy.subdomain}.riwaq-academy.org`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:text-primary-600 flex items-center gap-1 font-bold transition-colors"
+                        >
+                          <span>زيارة الأكاديمية</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* MODEL 2: EXECUTIVE DATA TABLE                                             */}
+            {/* ========================================================================= */}
+            {activeUsageConcept === "table" && (
+              <div className="rounded-xl border border-border-ui bg-surface overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-start">
+                    <thead>
+                      <tr className="bg-surface-hover/60 border-b border-border-ui text-muted font-bold">
+                        <th className="p-3.5 text-start">الأكاديمية والدومين</th>
+                        <th className="p-3.5 text-start">الخطة والحالة</th>
+                        <th className="p-3.5 text-start min-w-[200px]">المساحة التخزينية</th>
+                        <th className="p-3.5 text-start min-w-[180px]">ترافيك التنزيل (الشهر)</th>
+                        <th className="p-3.5 text-start">حالة القياس</th>
+                        <th className="p-3.5 text-end">الإجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-ui/50">
+                      {filteredAcademiesUsage.map((academy) => (
+                        <tr key={academy.id} className="hover:bg-surface-hover/30 transition-colors">
+                          <td className="p-3.5">
+                            <div className="space-y-0.5">
+                              <p className="font-black text-foreground text-xs">{academy.name}</p>
+                              <p className="text-[11px] text-muted font-mono" dir="ltr">
+                                {academy.subdomain}.riwaq-academy.org
+                              </p>
+                            </div>
+                          </td>
+                          <td className="p-3.5">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                                  academy.plan === "ULTRA"
+                                    ? "bg-primary-500/10 text-primary-600 border-primary-500/20"
+                                    : academy.plan === "PRO"
+                                    ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                    : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                }`}
+                              >
+                                {academy.plan}
+                              </span>
+                              <span className="text-[10px] text-emerald-600 font-bold">● نشطة</span>
+                            </div>
+                          </td>
+                          <td className="p-3.5">
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-mono">
+                                <span className="font-black text-foreground">{academy.storageFormatted}</span>
+                                <span className="text-muted">{academy.objectCount} ملف</span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-border-ui/60 overflow-hidden">
+                                <div
+                                  className="h-full bg-primary-600 rounded-full"
+                                  style={{ width: `${academy.storagePercent}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-3.5">
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-mono">
+                                <span className="font-black text-emerald-600">{academy.downloadFormatted}</span>
+                                <span className="text-muted">{academy.downloadRequests} طلب</span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-border-ui/60 overflow-hidden">
+                                <div
+                                  className="h-full bg-emerald-500 rounded-full"
+                                  style={{ width: `${Math.min(100, Math.round((academy.downloadRequests / 5000) * 100))}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-3.5">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              <span>{academy.measuredAt}</span>
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-end">
+                            <a
+                              href={`https://${academy.subdomain}.riwaq-academy.org`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1.5 rounded-lg border border-border-ui hover:bg-surface-hover text-primary-600 inline-flex items-center gap-1 text-[11px] font-bold transition-colors"
+                            >
+                              <span>فحص</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* MODEL 3: HYBRID SPOTLIGHT & RANKED ROWS                                   */}
+            {/* ========================================================================= */}
+            {activeUsageConcept === "hybrid" && (
+              <div className="space-y-5">
+                {/* Spotlight Section */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  {/* Heavy Consumers Ranking */}
+                  <div className="lg:col-span-2 p-5 rounded-2xl border border-border-ui bg-surface space-y-4">
+                    <div className="flex items-center justify-between border-b border-border-ui/50 pb-3">
+                      <div>
+                        <h3 className="font-black text-sm text-foreground">ترتيب الأكاديميات الأكثر استهلاكاً للمساحة</h3>
+                        <p className="text-[11px] text-muted">أعلى 3 أكاديميات تمثل 85% من سعة التخزين الحالية في الخادم</p>
+                      </div>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded bg-primary-50 dark:bg-primary-950/40 text-primary-600 border border-primary-200 dark:border-primary-800">
+                        مؤشر التركيز
+                      </span>
+                    </div>
+
+                    <div className="space-y-3 pt-1">
+                      {filteredAcademiesUsage.slice(0, 3).map((academy, idx) => (
+                        <div key={academy.id} className="p-3 rounded-xl bg-surface-hover/30 border border-border-ui/60 space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-primary-600 text-white font-mono text-[10px] font-black flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span className="font-black text-foreground">{academy.name}</span>
+                              <span className="text-[10px] text-muted font-mono">({academy.subdomain})</span>
+                            </div>
+                            <span className="font-black text-foreground font-mono">{academy.storageFormatted}</span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-border-ui/60 overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-primary-600 to-indigo-500 rounded-full"
+                              style={{ width: `${Math.round((academy.storageBytes / 20000000000) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Telemetry Card */}
+                  <div className="p-5 rounded-2xl border border-border-ui bg-surface space-y-4 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Activity className="w-4 h-4 text-emerald-500" />
+                        <h4 className="font-black text-xs text-foreground">بيانات التيليميتري المباشرة</h4>
+                      </div>
+                      <p className="text-[11px] text-muted leading-relaxed">
+                        نظام MinIO Audit يقوم ببث أحداث كل عملية قراءة ونقل ملفات إلى طابور المعالجة على السيرفر بانتظام.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 bg-surface-hover/40 p-3 rounded-xl border border-border-ui/60 text-[11px] font-mono">
+                      <div className="flex justify-between">
+                        <span className="text-muted">المزوّد:</span>
+                        <span className="font-bold text-foreground">MinIO Cluster</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted">فترة القياس:</span>
+                        <span className="font-bold text-foreground">UTC Monthly</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted">أحداث المرفوضة:</span>
+                        <span className="font-bold text-emerald-600">0 (سليم)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Compact List Rows with Expandable Raw Details */}
+                <div className="rounded-2xl border border-border-ui bg-surface p-4 space-y-2">
+                  <h4 className="font-black text-xs text-foreground px-2 py-1">سجل باقي الأكاديميات (انقر لعرض البايتات الخام)</h4>
+                  <div className="divide-y divide-border-ui/50">
+                    {filteredAcademiesUsage.map((academy) => (
+                      <div key={academy.id} className="py-2.5 px-2 space-y-2">
+                        <div
+                          onClick={() => setExpandedTenantId(expandedTenantId === academy.id ? null : academy.id)}
+                          className="flex items-center justify-between cursor-pointer hover:bg-surface-hover/40 p-2 rounded-xl transition-colors"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="font-black text-xs text-foreground">{academy.name}</span>
+                            <span className="text-[10px] text-muted font-mono">{academy.subdomain}</span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-surface-hover text-muted border border-border-ui">
+                              {academy.plan}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-4 text-xs font-mono">
+                            <span>تخزين: <strong className="text-foreground">{academy.storageFormatted}</strong></span>
+                            <span>تنزيل: <strong className="text-emerald-600">{academy.downloadFormatted}</strong></span>
+                            <ChevronDown className={`w-3.5 h-3.5 text-muted transition-transform ${expandedTenantId === academy.id ? "rotate-180" : ""}`} />
+                          </div>
+                        </div>
+
+                        {/* Expanded Raw Detail */}
+                        {expandedTenantId === academy.id && (
+                          <div className="p-3 bg-surface-hover/30 rounded-xl border border-border-ui/50 text-[11px] font-mono grid grid-cols-2 md:grid-cols-4 gap-2 text-muted animate-fadeIn">
+                            <div>البايتات الخام: <strong className="text-foreground">{academy.storageBytes.toLocaleString()} B</strong></div>
+                            <div>ترافيك خام: <strong className="text-foreground">{academy.downloadBytes.toLocaleString()} B</strong></div>
+                            <div>الطلبات: <strong className="text-foreground">{academy.downloadRequests}</strong></div>
+                            <div>آخر فحص: <strong className="text-foreground">{academy.measuredAt}</strong></div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Model Comparison Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-border-ui/60">
+              <div
+                onClick={() => setActiveUsageConcept("bento")}
+                className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                  activeUsageConcept === "bento"
+                    ? "border-primary-500 bg-primary-50/20 dark:bg-primary-950/20 ring-1 ring-primary-500"
+                    : "border-border-ui bg-surface hover:bg-surface-hover"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-foreground">1. شبكة الكروت التفاعلية (Bento)</span>
+                  <Badge variant="primary">الأعلى تفاعلية ⭐</Badge>
+                </div>
+                <p className="text-xs text-muted leading-relaxed">
+                  كروت بصرية فخمة مع شريط بياني لكل أكاديمية يوضح سعة التخزين والباندويث ونسبة الإشغال بنظرة سريعة.
+                </p>
+                <div className="text-[11px] font-bold text-primary-600 flex items-center gap-1 pt-1">
+                  <span>انقر للمعاينة الحية</span>
+                  <ArrowLeft className="w-3 h-3 rtl:rotate-0" />
+                </div>
+              </div>
+
+              <div
+                onClick={() => setActiveUsageConcept("table")}
+                className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                  activeUsageConcept === "table"
+                    ? "border-primary-500 bg-primary-50/20 dark:bg-primary-950/20 ring-1 ring-primary-500"
+                    : "border-border-ui bg-surface hover:bg-surface-hover"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-foreground">2. الجدول التنفيذي (Data Table)</span>
+                  <Badge variant="info">كثافة بيانات عالية</Badge>
+                </div>
+                <p className="text-xs text-muted leading-relaxed">
+                  جدول بيانات متقدم على نمط لوحات Stripe وVercel، ممتاز لمسح 50+ أكاديمية بسرعة في صفحة واحدة.
+                </p>
+                <div className="text-[11px] font-bold text-primary-600 flex items-center gap-1 pt-1">
+                  <span>انقر للمعاينة الحية</span>
+                  <ArrowLeft className="w-3 h-3 rtl:rotate-0" />
+                </div>
+              </div>
+
+              <div
+                onClick={() => setActiveUsageConcept("hybrid")}
+                className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                  activeUsageConcept === "hybrid"
+                    ? "border-primary-500 bg-primary-50/20 dark:bg-primary-950/20 ring-1 ring-primary-500"
+                    : "border-border-ui bg-surface hover:bg-surface-hover"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-foreground">3. العرض الهجين (Spotlight)</span>
+                  <Badge variant="success">تركيز ذكي</Badge>
+                </div>
+                <p className="text-xs text-muted leading-relaxed">
+                  يسلط الضوء على أعلى 3 أكاديميات استهلاكاً للموارد مع صفوف مدمجة قابلة للتوسيع لقراءة البيانات الفنية الخام.
                 </p>
                 <div className="text-[11px] font-bold text-primary-600 flex items-center gap-1 pt-1">
                   <span>انقر للمعاينة الحية</span>
