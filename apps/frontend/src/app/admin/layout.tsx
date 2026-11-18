@@ -28,11 +28,9 @@ import {
   Copy,
   Lock,
   ArrowLeft,
-  Fingerprint,
 } from "lucide-react";
 import api from "@/lib/api";
 import { AdminRoleContext, adminLanding, type AdminRole } from "@/lib/adminIdentity";
-import { passkeyLogin } from "@/lib/adminPasskeys";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
 
@@ -198,15 +196,6 @@ export default function SuperAdminLayout({
     } finally { setLoggingIn(false); }
   };
 
-  const handlePasskeyLogin = async () => {
-    if (loggingIn) return;
-    if (!email.trim()) { setLoginError("أدخل بريد حساب الإدارة أولًا."); return; }
-    setLoggingIn(true); setLoginError("");
-    try { finishLogin(await passkeyLogin(email.trim())); }
-    catch (error: any) { setLoginError(error.response?.data?.error || "تعذر التحقق بمفتاح المرور. حاول مرة أخرى أو استخدم الاسترداد."); }
-    finally { setLoggingIn(false); }
-  };
-
   const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loggingIn || loginStep !== "pin") return;
@@ -336,7 +325,7 @@ export default function SuperAdminLayout({
               </div>
             )}
 
-            {/* STEP 1: CREDENTIALS (Email & Password + Passkey Quick Button) */}
+            {/* STEP 1: CREDENTIALS (Email & Password) */}
             {loginStep === "credentials" && (
               <form onSubmit={handleLogin} className="space-y-3.5">
                 {/* Email Field */}
@@ -393,43 +382,30 @@ export default function SuperAdminLayout({
                   </div>
                 </div>
 
-                {/* Compact Action Row: 4/5 width Submit Button + 1/5 width Passkey Button */}
-                <div className="grid grid-cols-5 gap-2 pt-1">
-                  <button
-                    type="submit"
-                    disabled={loggingIn}
-                    className="col-span-4 h-10 bg-primary-600 hover:bg-primary-700 active:scale-[0.99] text-white font-black text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {loggingIn ? (
-                      <>
-                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>جاري التحقق...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-3.5 h-3.5" />
-                        <span>تسجيل الدخول</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={loggingIn}
-                    onClick={handlePasskeyLogin}
-                    title="الدخول السريع عبر مفتاح الأمان (Passkey)"
-                    className="col-span-1 h-10 bg-surface-hover hover:bg-border-ui/80 border border-border-ui text-primary-600 dark:text-primary-400 flex items-center justify-center rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Fingerprint className="w-4 h-4" />
-                  </button>
-                </div>
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={loggingIn}
+                  className="w-full h-10 mt-1 bg-primary-600 hover:bg-primary-700 active:scale-[0.99] text-white font-black text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {loggingIn ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>جاري التحقق...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>تسجيل الدخول</span>
+                    </>
+                  )}
+                </button>
 
                 {/* Subtext Link: Recovery */}
-                <div className="flex items-center justify-between text-[11px] text-muted pt-1">
+                <div className="flex items-center justify-center text-[11px] text-muted pt-1">
                   <Link href="/admin-recover" className="hover:text-primary-600 transition-colors">
                     فقدت الوصول؟ استرداد حساب الإدارة
                   </Link>
-                  <span className="text-[10px] text-muted/70">FIDO2 / WebAuthn مدعوم</span>
                 </div>
               </form>
             )}
@@ -602,7 +578,7 @@ export default function SuperAdminLayout({
             <div className="flex items-center justify-between text-[11px] text-muted pt-3 border-t border-border-ui/50">
               <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                <span>محمي بواسطة 2FA و WebAuthn</span>
+                <span>محمي بنظام التحقق الثنائي (2FA)</span>
               </span>
               <Link href="/" className="hover:text-foreground font-bold flex items-center gap-1 transition-colors">
                 <span>الرئيسية</span>

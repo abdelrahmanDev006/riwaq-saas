@@ -786,28 +786,17 @@ export default function DesignSystemShowcasePage() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-5 gap-2 pt-2">
-                        <button
-                          type="submit"
-                          className="col-span-4 h-10 bg-primary-600 hover:bg-primary-700 active:scale-[0.99] text-white font-black text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>تسجيل الدخول</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setLoginFeedback("جاري قراءة مفتاح Passkey...")}
-                          title="استخدام مفتاح أمان Passkey"
-                          className="col-span-1 h-10 bg-surface-hover hover:bg-border-ui border border-border-ui text-primary-600 flex items-center justify-center rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Fingerprint className="w-4 h-4" />
-                        </button>
-                      </div>
+                      <button
+                        type="submit"
+                        className="w-full h-10 mt-2 bg-primary-600 hover:bg-primary-700 active:scale-[0.99] text-white font-black text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>تسجيل الدخول</span>
+                      </button>
                     </form>
 
                     <div className="flex items-center justify-between text-[11px] text-muted pt-2 border-t border-border-ui/50">
-                      <span>محمي بواسطة 2FA و WebAuthn</span>
+                      <span>محمي بنظام التحقق الثنائي (2FA)</span>
                       <button type="button" className="hover:text-foreground font-bold">
                         الرئيسية
                       </button>
