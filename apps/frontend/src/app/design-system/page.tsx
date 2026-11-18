@@ -863,7 +863,7 @@ export default function DesignSystemShowcasePage() {
                   <Badge variant="success">فائق الصغر</Badge>
                 </div>
                 <p className="text-xs text-muted leading-relaxed">
-                  أصغر مساحة رأسية ممكنة مع دمج زر الـ Passkey بجانب زر تسجيل الدخول الرئيسي.
+                  أصغر مساحة رأسية ممكنة مع بطاقة مركزية نظيفة وزر تسجيل دخول عريض ومباشر.
                 </p>
                 <div className="text-[11px] font-bold text-primary-600 flex items-center gap-1 pt-1">
                   <span>انقر للمعاينة الحية</span>
