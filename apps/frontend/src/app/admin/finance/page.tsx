@@ -13,6 +13,10 @@ import Badge from "@/components/ui/Badge";
 import {
   Download,
   RotateCw,
+  ZoomIn,
+  ZoomOut,
+  Copy,
+  CheckCheck,
   Search,
   Filter,
   ExternalLink,
@@ -86,6 +90,13 @@ const statusLabel = (status: string) => {
   }
 };
 
+const QUICK_REJECTION_REASONS = [
+  "صورة الإيصال غير واضحة أو مقطوعة",
+  "المبلغ المحول غير مطابق لسعر الباقة",
+  "رقم محفظة التحويل غير مسجل أو غير مطابق",
+  "التحويل لم يصل إلى الحساب البنكي / المحفظة بعد",
+];
+
 export default function AdminFinancePage() {
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("students");
@@ -94,12 +105,23 @@ export default function AdminFinancePage() {
   const [loading, setLoading] = useState(true);
   const [rowsLoading, setRowsLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [imageRotation, setImageRotation] = useState(0);
+  const [imageZoom, setImageZoom] = useState(1);
   const [imageError, setImageError] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [rejectModalItem, setRejectModalItem] = useState<any | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [activePreviewRow, setActivePreviewRow] = useState<any | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Auto dismiss feedback toast
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
 
   // Filters
   const [status, setStatus] = useState<Status>("");
@@ -110,6 +132,14 @@ export default function AdminFinancePage() {
 
   const getStorageUrl = (key?: string) => resolveStorageUrl(key) || "";
   const tenantHost = (subdomain?: string) => (subdomain ? getTenantHost(subdomain) : "-");
+
+  const copyToClipboard = (text: string, id: string) => {
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    }
+  };
 
   const fetchSummary = useCallback(async () => {
     try {
@@ -133,8 +163,9 @@ export default function AdminFinancePage() {
       if (activePreviewRow?.id === id) {
         setActivePreviewRow((prev: any) => (prev ? { ...prev, status: "APPROVED" } : null));
       }
+      setFeedback({ type: "success", message: "تم قبول وتفعيل الباقة بنجاح! ✨" });
     } catch (error: any) {
-      alert(error.response?.data?.error || "فشل قبول الاشتراك");
+      setFeedback({ type: "error", message: error.response?.data?.error || "فشل قبول الاشتراك" });
     } finally {
       setProcessingId(null);
     }
@@ -144,7 +175,7 @@ export default function AdminFinancePage() {
     e.preventDefault();
     if (!rejectModalItem) return;
     if (!rejectionReason.trim()) {
-      alert("يرجى إدخال سبب الرفض");
+      setFeedback({ type: "error", message: "يرجى كتابة أو اختيار سبب الرفض." });
       return;
     }
     const id = rejectModalItem.id;
@@ -162,8 +193,9 @@ export default function AdminFinancePage() {
       }
       setRejectModalItem(null);
       setRejectionReason("");
+      setFeedback({ type: "success", message: "تم رفض طلب الاشتراك بنجاح." });
     } catch (error: any) {
-      alert(error.response?.data?.error || "فشل رفض الاشتراك");
+      setFeedback({ type: "error", message: error.response?.data?.error || "فشل رفض الاشتراك" });
     } finally {
       setProcessingId(null);
     }
@@ -304,6 +336,33 @@ export default function AdminFinancePage() {
 
   return (
     <div className="space-y-7 pb-16 text-foreground animate-in fade-in duration-300">
+      {/* Toast Feedback Notification */}
+      {feedback && (
+        <div
+          className={`fixed bottom-6 start-6 z-[99999] max-w-md p-4 rounded-2xl border shadow-xl flex items-center justify-between gap-3 text-xs font-bold transition-all animate-in slide-in-from-bottom-5 ${
+            feedback.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-950/80 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+              : "bg-rose-50 dark:bg-rose-950/80 border-rose-500/30 text-rose-800 dark:text-rose-300"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {feedback.type === "success" ? (
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+            )}
+            <p className="leading-relaxed">{feedback.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-muted hover:text-foreground transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <PageHeader
         title="المالية والتحويلات المركزية"
@@ -814,9 +873,26 @@ export default function AdminFinancePage() {
                             ? "تحويل بنكي"
                             : "محفظة إلكترونية"}
                         </p>
-                        <p className="text-muted font-mono text-[11px] mt-0.5" dir="ltr">
-                          {r.senderPhone || "—"}
-                        </p>
+                        {r.senderPhone ? (
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(r.senderPhone, r.id)}
+                            title="انقر لنسخ الرقم"
+                            className="inline-flex items-center gap-1 text-muted hover:text-foreground font-mono text-[11px] mt-0.5"
+                            dir="ltr"
+                          >
+                            {copiedId === r.id ? (
+                              <CheckCheck className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3 text-muted/60" />
+                            )}
+                            <span>{r.senderPhone}</span>
+                          </button>
+                        ) : (
+                          <p className="text-muted font-mono text-[11px] mt-0.5" dir="ltr">
+                            —
+                          </p>
+                        )}
                         {r.referenceNumber && (
                           <p className="text-muted font-mono text-[10px] mt-0.5" dir="ltr">
                             مرجع: {r.referenceNumber}
@@ -838,6 +914,8 @@ export default function AdminFinancePage() {
                           <button
                             onClick={() => {
                               setImageError(false);
+                              setImageRotation(0);
+                              setImageZoom(1);
                               setSelectedImage(receiptUrl);
                               setActivePreviewRow(r);
                             }}
@@ -917,9 +995,24 @@ export default function AdminFinancePage() {
                         </p>
                       </td>
                       <td className="py-4 px-5">
-                        <span className="font-mono font-bold text-foreground" dir="ltr">
-                          {s.senderPhone || "—"}
-                        </span>
+                        {s.senderPhone ? (
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(s.senderPhone, s.id)}
+                            title="انقر لنسخ الرقم"
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-hover/60 hover:bg-surface-hover border border-border-ui text-foreground font-mono text-xs transition-colors"
+                            dir="ltr"
+                          >
+                            {copiedId === s.id ? (
+                              <CheckCheck className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3 text-muted" />
+                            )}
+                            <span>{s.senderPhone}</span>
+                          </button>
+                        ) : (
+                          <span className="font-mono text-muted text-xs">—</span>
+                        )}
                       </td>
                       <td className="py-4 px-5">
                         <p className="text-foreground font-mono text-[11px]">{fmtDate(s.createdAt)}</p>
@@ -932,6 +1025,8 @@ export default function AdminFinancePage() {
                           <button
                             onClick={() => {
                               setImageError(false);
+                              setImageRotation(0);
+                              setImageZoom(1);
                               setSelectedImage(receiptUrl);
                               setActivePreviewRow(s);
                             }}
@@ -1014,38 +1109,91 @@ export default function AdminFinancePage() {
         )}
       </section>
 
-      {/* Image Preview Modal */}
+      {/* Enhanced Image Preview Modal with Rotate, Zoom & Download */}
       {selectedImage &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in"
+            className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in"
             onClick={() => {
               setSelectedImage(null);
               setActivePreviewRow(null);
+              setImageRotation(0);
+              setImageZoom(1);
             }}
           >
             <div
-              className="relative max-w-3xl w-full bg-surface border border-border-ui rounded-2xl p-5 overflow-hidden shadow-2xl space-y-4 text-foreground"
+              className="relative max-w-4xl w-full bg-surface border border-border-ui rounded-3xl p-5 overflow-hidden shadow-2xl flex flex-col max-h-[92vh] text-foreground"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex justify-between items-center pb-3 border-b border-border-ui/70">
-                <div className="flex items-center gap-2 font-black text-sm">
+              <div className="flex flex-wrap justify-between items-center pb-3 border-b border-border-ui/70 gap-3 shrink-0">
+                <div className="flex items-center gap-2 font-black text-sm text-foreground">
                   <CreditCard className="w-4 h-4 text-primary-600" />
-                  <span>معاينة إيصال التحويل</span>
+                  <span>معاينة إيصال التحويل المالي</span>
                 </div>
-                <button
-                  onClick={() => {
-                    setSelectedImage(null);
-                    setActivePreviewRow(null);
-                  }}
-                  className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover border border-border-ui rounded-full transition-all cursor-pointer"
-                  aria-label="إغلاق"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+
+                {/* Image Toolbar */}
+                <div className="flex items-center gap-2">
+                  {/* Rotate 90 deg */}
+                  <button
+                    type="button"
+                    onClick={() => setImageRotation((r) => (r + 90) % 360)}
+                    title="تدوير الصورة 90 درجة"
+                    className="p-1.5 rounded-lg bg-surface-hover hover:bg-primary-500/10 text-muted hover:text-primary-600 border border-border-ui transition-colors cursor-pointer"
+                  >
+                    <RotateCw className="w-4 h-4" />
+                  </button>
+
+                  {/* Zoom In */}
+                  <button
+                    type="button"
+                    onClick={() => setImageZoom((z) => Math.min(2.5, z + 0.25))}
+                    title="تكبير"
+                    className="p-1.5 rounded-lg bg-surface-hover hover:bg-primary-500/10 text-muted hover:text-primary-600 border border-border-ui transition-colors cursor-pointer"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+
+                  {/* Zoom Out */}
+                  <button
+                    type="button"
+                    onClick={() => setImageZoom((z) => Math.max(0.5, z - 0.25))}
+                    title="تصغير"
+                    className="p-1.5 rounded-lg bg-surface-hover hover:bg-primary-500/10 text-muted hover:text-primary-600 border border-border-ui transition-colors cursor-pointer"
+                  >
+                    <ZoomOut className="w-4 h-4" />
+                  </button>
+
+                  {/* Download Image */}
+                  <a
+                    href={selectedImage}
+                    target="_blank"
+                    rel="noreferrer"
+                    download="receipt_image"
+                    title="تحميل الإيصال بالجودة الكاملة"
+                    className="p-1.5 rounded-lg bg-surface-hover hover:bg-primary-500/10 text-muted hover:text-primary-600 border border-border-ui transition-colors inline-flex items-center"
+                  >
+                    <Download className="w-4 h-4" />
+                  </a>
+
+                  {/* Close */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedImage(null);
+                      setActivePreviewRow(null);
+                      setImageRotation(0);
+                      setImageZoom(1);
+                    }}
+                    className="w-8 h-8 flex items-center justify-center text-muted hover:text-foreground bg-surface-hover rounded-full transition-all cursor-pointer ms-1"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <div className="max-h-[70vh] overflow-y-auto flex items-center justify-center rounded-2xl bg-background/50 border border-border-ui p-4 min-h-[220px]">
+
+              {/* Viewport */}
+              <div className="flex-1 overflow-auto flex items-center justify-center rounded-2xl bg-black/40 border border-border-ui mt-3 p-4 min-h-[350px]">
                 {imageError ? (
                   <div className="flex flex-col items-center justify-center p-8 text-center space-y-2">
                     <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
@@ -1057,24 +1205,51 @@ export default function AdminFinancePage() {
                     </p>
                   </div>
                 ) : (
-                  <img
-                    src={selectedImage}
-                    alt="إيصال الدفع"
-                    onError={() => setImageError(true)}
-                    className="max-w-full h-auto rounded-xl object-contain shadow-sm"
-                  />
+                  <div
+                    className="transition-transform duration-200 flex items-center justify-center"
+                    style={{
+                      transform: `rotate(${imageRotation}deg) scale(${imageZoom})`,
+                    }}
+                  >
+                    <img
+                      src={selectedImage}
+                      alt="إيصال الدفع"
+                      onError={() => setImageError(true)}
+                      className="max-w-full max-h-[65vh] object-contain rounded-xl shadow-lg select-none"
+                    />
+                  </div>
                 )}
+              </div>
+
+              {/* Controls bar */}
+              <div className="flex items-center justify-between text-[11px] text-muted pt-2 border-t border-border-ui/50 mt-2">
+                <span className="flex items-center gap-2">
+                  <span>التكبير: {Math.round(imageZoom * 100)}%</span>
+                  <span>·</span>
+                  <span>التدوير: {imageRotation}°</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageRotation(0);
+                    setImageZoom(1);
+                  }}
+                  className="text-primary-600 hover:underline font-bold cursor-pointer"
+                >
+                  إعادة ضبط العرض
+                </button>
               </div>
 
               {/* Quick Actions Footer inside Modal for Pending Subscriptions */}
               {activePreviewRow && activePreviewRow.status === "PENDING" && activeTab === "academies" && (
-                <div className="pt-3 border-t border-border-ui/70 flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-3 border-t border-border-ui/70 flex flex-wrap items-center justify-between gap-3 mt-1">
                   <div className="text-xs font-bold text-muted">
                     طلب ترقية باقة <span className="text-foreground font-black">{activePreviewRow.requestedPlan}</span> بمبلغ{" "}
                     <span className="text-primary-600 font-mono font-black" dir="ltr">{fmtNumber(activePreviewRow.amount)}</span> ج.م
                   </div>
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => handleApproveSubscription(activePreviewRow.id)}
                       disabled={processingId === activePreviewRow.id}
                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
@@ -1083,6 +1258,7 @@ export default function AdminFinancePage() {
                       <span>{processingId === activePreviewRow.id ? "جاري الاعتماد..." : "قبول وتفعيل الباقة"}</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         setRejectModalItem(activePreviewRow);
                         setRejectionReason("");
@@ -1101,7 +1277,7 @@ export default function AdminFinancePage() {
           document.body
         )}
 
-      {/* Reject Reason Modal */}
+      {/* Reject Reason Modal with Quick Suggestions */}
       {rejectModalItem &&
         typeof document !== "undefined" &&
         createPortal(
@@ -1115,41 +1291,75 @@ export default function AdminFinancePage() {
             >
               <div className="flex items-center justify-between border-b border-border-ui pb-3">
                 <div className="flex items-center gap-2 font-black text-sm text-rose-600 dark:text-rose-400">
-                  <X className="w-4 h-4" />
+                  <AlertCircle className="w-4 h-4" />
                   <span>رفض طلب الاشتراك</span>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setRejectModalItem(null)}
-                  className="w-7 h-7 flex items-center justify-center text-muted hover:text-foreground rounded-full hover:bg-surface-hover transition-colors"
+                  className="w-7 h-7 flex items-center justify-center text-muted hover:text-foreground rounded-full hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs text-muted font-medium leading-relaxed">
-                أكاديمية: <strong className="text-foreground">{rejectModalItem.subscription?.tenant?.name || "المعلم"}</strong>
-                <br />
-                يرجى توضيح سبب الرفض ليظهر للمعلم:
-              </p>
+
+              <div className="text-xs space-y-1">
+                <p className="font-black text-foreground">
+                  أكاديمية: {rejectModalItem.subscription?.tenant?.name || "المعلم"}
+                </p>
+                <p className="text-muted">
+                  الباقة: {rejectModalItem.requestedPlan} · المبلغ: {fmtNumber(rejectModalItem.amount)} ج.م
+                </p>
+              </div>
+
+              {/* Quick Reason Suggestions */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-bold text-muted">أسباب شائعة (انقر للاختيار):</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_REJECTION_REASONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setRejectionReason(r)}
+                      className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all text-start cursor-pointer ${
+                        rejectionReason === r
+                          ? "bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300 font-bold"
+                          : "bg-surface-hover border-border-ui text-muted hover:text-foreground"
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <form onSubmit={handleRejectSubscription} className="space-y-4">
-                <textarea
-                  value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="مثال: رقم المحول غير مطابق، الصورة غير واضحة، المبلغ ناقص..."
-                  required
-                  rows={3}
-                  className="w-full text-xs p-3.5 rounded-2xl bg-surface-hover/70 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-medium resize-none"
-                />
+                <div className="space-y-1">
+                  <label htmlFor="finance-rejection-reason" className="block text-xs font-bold text-muted">
+                    سبب الرفض (يظهر للمعلم):
+                  </label>
+                  <textarea
+                    id="finance-rejection-reason"
+                    value={rejectionReason}
+                    onChange={(e) => setRejectionReason(e.target.value)}
+                    placeholder="مثال: رقم المحول غير مطابق، الصورة غير واضحة، المبلغ ناقص..."
+                    required
+                    rows={3}
+                    className="w-full text-xs p-3.5 rounded-2xl bg-surface-hover/70 border border-border-ui focus:border-primary-500 focus:bg-surface focus:outline-none transition-all font-medium resize-none"
+                  />
+                </div>
+
                 <div className="flex items-center justify-end gap-2.5">
                   <button
                     type="button"
                     onClick={() => setRejectModalItem(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold border border-border-ui hover:bg-surface-hover transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-bold border border-border-ui hover:bg-surface-hover transition-colors cursor-pointer"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
-                    disabled={processingId === rejectModalItem.id}
+                    disabled={processingId === rejectModalItem.id || !rejectionReason.trim()}
                     className="px-4 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer disabled:opacity-50"
                   >
                     {processingId === rejectModalItem.id ? "جاري الحفظ..." : "تأكيد الرفض"}
