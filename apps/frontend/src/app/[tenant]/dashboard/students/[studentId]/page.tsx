@@ -500,7 +500,7 @@ export default function StudentProfilePage() {
                                   : p.paymentMethod === "BANK_TRANSFER"
                                   ? "تحويل بنكي"
                                   : p.paymentMethod === "PAYMOB"
-                                  ? "Paymob"
+                                  ? "دفع إلكتروني"
                                   : "محفظة إلكترونية"}
                               </p>
                               <p className="text-[11px] font-bold text-muted mt-0.5" dir="ltr">

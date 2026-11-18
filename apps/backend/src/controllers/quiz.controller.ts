@@ -5,6 +5,8 @@ import { audit } from "../utils/audit";
 import { getPlanLimits } from "../config/plans";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { isValidQuizImageUrl } from "../utils/storage";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { hasLessonAccess } from "../utils/lessonAccess";
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
 
@@ -54,26 +56,16 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
         },
       });
 
-      if (!lessonAccess || lessonAccess.module?.course?.deletedAt) {
+      if (!lessonAccess || (lessonAccess.module?.course?.deletedAt && !(await hasLessonAccess(req.user.id, lessonId, tenantId)))) {
         res.status(404).json({ error: "Quiz not found." });
         return;
       }
 
       const courseId = lessonAccess.module?.courseId;
-      const isCourseFree = Number(lessonAccess.module?.course?.price) === 0;
+      const isCourseFree = Number(lessonAccess.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
       let hasActiveEnrollment = false;
       if (!lessonAccess.isFreePreview && !isCourseFree && courseId) {
-        const [enrollment, lessonEnrollment] = await Promise.all([
-          prisma.enrollment.findFirst({
-            where: { studentId: req.user.id, courseId, tenantId, status: "ACTIVE" },
-            select: { id: true },
-          }),
-          prisma.lessonEnrollment.findFirst({
-            where: { studentId: req.user.id, lessonId, tenantId, status: "ACTIVE" },
-            select: { id: true },
-          }),
-        ]);
-        hasActiveEnrollment = Boolean(enrollment || lessonEnrollment);
+        hasActiveEnrollment = await hasLessonAccess(req.user.id, lessonId, tenantId);
       }
 
       if (!lessonAccess.isFreePreview && !isCourseFree && !hasActiveEnrollment) {
@@ -522,7 +514,11 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       },
     });
 
-    if (!quiz || quiz.lesson?.module?.course?.deletedAt) {
+    if (
+      !quiz ||
+      (quiz.lesson?.module?.course?.deletedAt &&
+        (req.user?.role !== "STUDENT" || !(await hasLessonAccess(userId, quiz.lessonId, tenantId))))
+    ) {
       res.status(404).json({ error: "Quiz not found." });
       return;
     }
@@ -530,31 +526,11 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
     // Students may only submit quizzes for lessons of courses they are
     // enrolled in (free-preview lessons and free courses are open to all students).
     if (req.user?.role === "STUDENT") {
-      const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0;
+      const isCourseFree = Number(quiz.lesson?.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
       const courseId = quiz.lesson?.module?.courseId ?? "";
       let isEnrolled = Boolean(quiz.lesson?.isFreePreview || isCourseFree);
       if (!isEnrolled && courseId) {
-        const [enrollment, lessonEnrollment] = await Promise.all([
-          prisma.enrollment.findFirst({
-            where: {
-              studentId: userId,
-              courseId,
-              tenantId,
-              status: "ACTIVE",
-            },
-            select: { id: true },
-          }),
-          prisma.lessonEnrollment.findFirst({
-            where: {
-              studentId: userId,
-              lessonId: quiz.lessonId,
-              tenantId,
-              status: "ACTIVE",
-            },
-            select: { id: true },
-          }),
-        ]);
-        isEnrolled = Boolean(enrollment || lessonEnrollment);
+        isEnrolled = await hasLessonAccess(userId, quiz.lessonId, tenantId);
       }
       if (!isEnrolled) {
         res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتقديم الاختبار." });
@@ -562,18 +538,22 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       }
     }
 
-    // Enforce single attempt: students can only submit each quiz once
-    const existingSubmission = await prisma.quizResult.findFirst({
-      where: {
-        quizId: quiz.id,
-        studentId: userId,
-        tenantId,
-      },
-    });
+    const isStaff = req.user?.role !== "STUDENT";
 
-    if (existingSubmission) {
-      res.status(400).json({ error: "لقد قمت بتقديم هذا الاختبار مسبقاً، ولا يُسمح بإعادة المحاولة." });
-      return;
+    // Enforce single attempt: students can only submit each quiz once
+    if (!isStaff) {
+      const existingSubmission = await prisma.quizResult.findFirst({
+        where: {
+          quizId: quiz.id,
+          studentId: userId,
+          tenantId,
+        },
+      });
+
+      if (existingSubmission) {
+        res.status(400).json({ error: "لقد قمت بتقديم هذا الاختبار مسبقاً، ولا يُسمح بإعادة المحاولة." });
+        return;
+      }
     }
 
     let totalPoints = 0;
@@ -615,43 +595,61 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
     const scorePercentage = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
     const passed = scorePercentage >= quiz.passingScore;
 
-    const result = await prisma.quizResult.create({
-      data: {
-        quizId: quiz.id,
-        studentId: userId,
-        tenantId,
-        score: scorePercentage,
-        passed,
-        totalPoints,
-        earnedPoints,
-        answers: answers || {},
-        needsGrading: hasPendingEssay,
-      },
-    });
-
-    audit("QUIZ_SUBMIT", { req, actorId: userId, tenantId }, { quizId: quiz.id, scorePercentage, passed });
-
-    (async () => {
-      try {
-        const courseId = quiz.lesson?.module?.courseId;
-        const link = courseId ? `/courses/${courseId}` : undefined;
-        await createNotification({
-          userId,
+    // For staff (Teacher / Tenant Admin / Instructor), do NOT persist test submissions
+    // to the database, ensuring zero pollution of student records, gradebooks, or metrics.
+    const result = isStaff
+      ? {
+          id: `preview-${Date.now()}`,
+          quizId: quiz.id,
+          studentId: userId,
           tenantId,
-          type: "QUIZ_GRADED",
-          title: passed ? "تهانينا! اجتزت الاختبار بنجاح" : "نتيجة الاختبار",
-          message: `حصلت على ${scorePercentage}% في اختبار "${quiz.title || "الاختبار"}".`,
-          link,
+          score: scorePercentage,
+          passed,
+          totalPoints,
+          earnedPoints,
+          answers: answers || {},
+          needsGrading: hasPendingEssay,
+          createdAt: new Date(),
+        }
+      : await prisma.quizResult.create({
+          data: {
+            quizId: quiz.id,
+            studentId: userId,
+            tenantId,
+            score: scorePercentage,
+            passed,
+            totalPoints,
+            earnedPoints,
+            answers: answers || {},
+            needsGrading: hasPendingEssay,
+          },
         });
 
-        await notifyTenantStaff(tenantId, {
-          type: "QUIZ_GRADED",
-          title: "تسليم اختبار جديد",
-          message: `قام طالب بتسليم اختبار "${quiz.title || "الاختبار"}" بنتيجة ${scorePercentage}%.`,
-          link: "/dashboard/students",
-        });
-      } catch {}
-    })().catch(() => {});
+    if (!isStaff) {
+      audit("QUIZ_SUBMIT", { req, actorId: userId, tenantId }, { quizId: quiz.id, scorePercentage, passed });
+
+      (async () => {
+        try {
+          const courseId = quiz.lesson?.module?.courseId;
+          const link = courseId ? `/courses/${courseId}` : undefined;
+          await createNotification({
+            userId,
+            tenantId,
+            type: "QUIZ_GRADED",
+            title: passed ? "تهانينا! اجتزت الاختبار بنجاح" : "نتيجة الاختبار",
+            message: `حصلت على ${scorePercentage}% في اختبار "${quiz.title || "الاختبار"}".`,
+            link,
+          });
+
+          await notifyTenantStaff(tenantId, {
+            type: "QUIZ_GRADED",
+            title: "تسليم اختبار جديد",
+            message: `قام طالب بتسليم اختبار "${quiz.title || "الاختبار"}" بنتيجة ${scorePercentage}%.`,
+            link: "/dashboard/students",
+          });
+        } catch {}
+      })().catch(() => {});
+    }
 
     res.json({
       message: passed ? "تهانينا! لقد اجتزت الاختبار بنجاح 🎉" : "للأسف لم تتجاوز نسبة النجاح المطلوبة. حاول مرة أخرى 🔄",
@@ -679,7 +677,7 @@ export const getQuizSubmissions = async (req: Request, res: Response, next: Next
 
     const [submissions, total] = await Promise.all([
       prisma.quizResult.findMany({
-        where: { tenantId },
+        where: { tenantId, student: { role: "STUDENT" } },
         include: {
           student: {
             select: { id: true, firstName: true, lastName: true, email: true, phone: true },
@@ -702,7 +700,7 @@ export const getQuizSubmissions = async (req: Request, res: Response, next: Next
         skip: offset,
         take: limit,
       }),
-      prisma.quizResult.count({ where: { tenantId } }),
+      prisma.quizResult.count({ where: { tenantId, student: { role: "STUDENT" } } }),
     ]);
 
     res.json({ submissions, meta: paginationMeta(page, limit, total) });

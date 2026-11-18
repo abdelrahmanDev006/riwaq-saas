@@ -32,6 +32,6 @@ router.get("/:lessonId/quiz", getQuizForStudent);
 router.get("/:lessonId/quiz/admin", requireStaffWithPermission("manage_quizzes"), getQuizForAdmin);
 router.post("/:lessonId/quiz", requireStaffWithPermission("manage_quizzes"), saveQuiz);
 router.delete("/:lessonId/quiz", requireStaffWithPermission("manage_quizzes"), deleteQuiz);
-router.post("/:lessonId/quiz/submit", requireRoles("STUDENT"), submitQuiz);
+router.post("/:lessonId/quiz/submit", requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), submitQuiz);
 
 export default router;

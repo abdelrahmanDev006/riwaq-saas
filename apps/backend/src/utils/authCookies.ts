@@ -20,6 +20,7 @@ const parseAccessTokenMaxAge = (): number => {
 };
 
 const ACCESS_TOKEN_MAX_AGE_MS = parseAccessTokenMaxAge();
+const ADMIN_ACCESS_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours for admin sessions
 
 const cookieOptions = (maxAge?: number): CookieOptions => ({
   httpOnly: true,
@@ -45,9 +46,10 @@ export const getRequestToken = (req: Request): string | undefined => {
   const authHeader = req.headers.authorization;
   const bearer = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
 
-  // Credential selection is based purely on the route: the client-controlled
-  // `x-admin-context` header no longer influences which cookie is trusted.
-  const isAdminRoute = req.baseUrl.includes("/admin");
+  // Credential selection: admin route or explicit admin context uses admin token
+  const isAdminRoute = req.baseUrl.includes("/admin") ||
+                       req.path.startsWith("/admin") ||
+                       req.headers["x-admin-context"] === "true";
   if (isAdminRoute) {
     if (req.path.includes("/login")) return bearer;
     return bearer || getCookie(req, ADMIN_AUTH_COOKIE_NAME);
@@ -73,7 +75,7 @@ export const setAuthCookie = (res: Response, token: string): void => {
 };
 
 export const setAdminAuthCookie = (res: Response, token: string): void => {
-  res.cookie(ADMIN_AUTH_COOKIE_NAME, token, cookieOptions(ACCESS_TOKEN_MAX_AGE_MS));
+  res.cookie(ADMIN_AUTH_COOKIE_NAME, token, cookieOptions(ADMIN_ACCESS_TOKEN_MAX_AGE_MS));
 };
 
 export const setImpersonationCookie = (res: Response, token: string): void => {

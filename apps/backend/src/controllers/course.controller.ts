@@ -5,7 +5,7 @@ import { getPlanLimits } from "../config/plans";
 import { isValidThumbnailUrl, validateVideoUrl, isYouTubeUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { logger } from "../utils/logger";
-import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 
 type ModuleWithPublicLessons = Omit<Prisma.ModuleGetPayload<{}>, "lessons"> & {
   lessons: (Omit<Prisma.LessonGetPayload<{}>, "videoUrl" | "tenantId"> & {
@@ -192,7 +192,7 @@ export const getCourses = async (req: Request, res: Response, next: NextFunction
 export const createModule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const courseId = getParam(req, "courseId");
-    const { title, order } = req.body;
+    const { title, order, isIndependentlyPurchasable, price } = req.body;
     const tenantId = getTenantId(req);
 
     if (!tenantId || !courseId || !isNonEmptyString(title)) {
@@ -277,28 +277,9 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
       }
     }
 
-    let parsedPrice: number | null = null;
     if (isAvailableIndividually === true || (price !== undefined && price !== null && Number(price) > 0)) {
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { plan: true },
-      });
-      if (!tenant || !getPlanLimits(tenant.plan).allowPerLessonSales) {
-        res.status(403).json({
-          error: "ميزة بيع الكورس بالحصة متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
-          code: "PLAN_UPGRADE_REQUIRED",
-          requiredPlan: "ULTRA",
-        });
-        return;
-      }
-      if (price !== undefined && price !== null) {
-        const num = Number(price);
-        if (isNaN(num) || num < 0) {
-          res.status(400).json({ error: "يرجى تحديد سعر صالح للحصة." });
-          return;
-        }
-        parsedPrice = num;
-      }
+      res.status(400).json({ error: "بيع الدروس المنفردة لم يعد متاحاً؛ حدد سعر الوحدة كاملة بدلاً من ذلك." });
+      return;
     }
 
     const lesson = await prisma.lesson.create({
@@ -307,8 +288,8 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
         description: isNonEmptyString(description) ? description.trim() : null,
         videoUrl: isNonEmptyString(videoUrl) ? videoUrl.trim() : null,
         isFreePreview: isFreePreview === true,
-        price: parsedPrice !== null ? parsedPrice : null,
-        isAvailableIndividually: isAvailableIndividually === true,
+        price: null,
+        isAvailableIndividually: false,
         order: Number.isInteger(Number(order)) ? Number(order) : 0,
         moduleId,
         tenantId,
@@ -526,7 +507,7 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
 export const updateModule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const moduleId = getParam(req, "moduleId");
-    const { title, order } = req.body;
+    const { title, order, isIndependentlyPurchasable, price } = req.body;
     const tenantId = getTenantId(req);
 
     if (!tenantId || !moduleId) {
@@ -537,6 +518,22 @@ export const updateModule = async (req: Request, res: Response, next: NextFuncti
     if (title !== undefined && isNonEmptyString(title) && !isWithinMaxLength(title, LENGTH_LIMITS.title)) {
       res.status(400).json({ error: "Input exceeds the maximum allowed length." });
       return;
+    }
+
+    if (isIndependentlyPurchasable === true && (!Number.isFinite(Number(price)) || Number(price) <= 0)) {
+      res.status(400).json({ error: "A positive module price is required to enable module sales" });
+      return;
+    }
+    if (price !== undefined && price !== null && (!Number.isFinite(Number(price)) || Number(price) <= 0)) {
+      res.status(400).json({ error: "Module price must be a positive number or empty" });
+      return;
+    }
+    if (isIndependentlyPurchasable === true) {
+      const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+      if (!tenant || !getPlanLimits(tenant.plan).allowModuleSales) {
+        res.status(403).json({ error: "بيع الوحدات غير متاح في باقة هذه الأكاديمية." });
+        return;
+      }
     }
 
     // Atomic update that verifies ownership and mutates inside the same transaction.
@@ -552,6 +549,8 @@ export const updateModule = async (req: Request, res: Response, next: NextFuncti
         data: {
           ...(isNonEmptyString(title) && { title: title.trim() }),
           ...(order !== undefined && Number.isInteger(Number(order)) && { order: Number(order) }),
+          ...(typeof isIndependentlyPurchasable === "boolean" && { isIndependentlyPurchasable }),
+          ...(price !== undefined && { price: price === null ? null : Number(price) }),
         },
       });
     });
@@ -607,18 +606,8 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
     }
 
     if (isAvailableIndividually === true || (price !== undefined && price !== null && Number(price) > 0)) {
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { plan: true },
-      });
-      if (!tenant || !getPlanLimits(tenant.plan).allowPerLessonSales) {
-        res.status(403).json({
-          error: "ميزة بيع الكورس بالحصة متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
-          code: "PLAN_UPGRADE_REQUIRED",
-          requiredPlan: "ULTRA",
-        });
-        return;
-      }
+      res.status(400).json({ error: "بيع الدروس المنفردة لم يعد متاحاً؛ حدد سعر الوحدة كاملة بدلاً من ذلك." });
+      return;
     }
 
     // Atomic update that verifies ownership and mutates inside the same transaction.
@@ -706,6 +695,11 @@ export const deleteModule = async (req: Request, res: Response, next: NextFuncti
       });
       if (count === 0) return false;
 
+      const hasPaidStudents = (await tx.moduleEnrollment.count({
+        where: { moduleId, tenantId, status: "ACTIVE" },
+      })) > 0;
+      if (hasPaidStudents) return true;
+
       await tx.lesson.updateMany({
         where: { moduleId, tenantId, deletedAt: null },
         data: { deletedAt: new Date() },
@@ -756,7 +750,7 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
 
     // All queries are independent of each other — run them concurrently
     // instead of serially to cut this hot path from sequential round trips to 1.
-    const [student, enrollment, pendingReceipt, course, lessonEnrollments] = await Promise.all([
+    const [student, enrollment, pendingReceipt, course, lessonEnrollments, moduleEnrollments] = await Promise.all([
       prisma.user.findFirst({
         where: { id: studentId, tenantId },
         select: { isSuspended: true },
@@ -789,6 +783,10 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
         },
         select: { lessonId: true },
       }),
+      prisma.moduleEnrollment.findMany({
+        where: { studentId, tenantId, module: { courseId } },
+        select: { moduleId: true },
+      }),
     ]);
 
     if (student?.isSuspended) {
@@ -796,9 +794,11 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       return;
     }
 
-    // Free courses (price = 0) are open to all non-suspended students
-    if (enrollment || (course && Number(course.price) === 0)) {
-      if (!enrollment && course && Number(course.price) === 0 && userRole === "STUDENT") {
+    const enrollmentOpen = acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
+    const isFreeCourse = Boolean(course && Number(course.price) === 0);
+    const freeEnrollmentOpen = isFreeCourse && enrollmentOpen;
+    if (enrollment || freeEnrollmentOpen) {
+      if (!enrollment && freeEnrollmentOpen && userRole === "STUDENT") {
         await prisma.enrollment.upsert({
           where: { studentId_courseId: { studentId, courseId } },
           create: { studentId, courseId, tenantId, status: "ACTIVE" },
@@ -810,7 +810,9 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
         isSuspended: false,
         isPending: false,
         isFreeCourse: Number(course?.price) === 0,
+        enrollmentClosed: !enrollmentOpen,
         enrolledLessonIds: [],
+        enrolledModuleIds: moduleEnrollments.map((me) => me.moduleId),
       });
       return;
     }
@@ -819,7 +821,9 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       isEnrolled: false,
       isSuspended: false,
       isPending: !!pendingReceipt,
+      enrollmentClosed: !enrollmentOpen,
       enrolledLessonIds: lessonEnrollments.map((le) => le.lessonId),
+      enrolledModuleIds: moduleEnrollments.map((me) => me.moduleId),
     });
   } catch (error) {
     logger.error("Error checking enrollment status:", { error: error instanceof Error ? error.message : String(error) });

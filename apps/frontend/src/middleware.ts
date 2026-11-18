@@ -3,21 +3,31 @@ import type { NextRequest } from "next/server";
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:jpg|jpeg|gif|png|svg|ico|webp|woff2?|css|js)$).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:jpg|jpeg|gif|png|svg|ico|webp|woff2?|css|js|mp4|webm|ogg|m4v|mp3|wav|pdf)$).*)",
   ],
 };
 
 const ROOT_PATHS = new Set([
   "",
   "admin",
+  "admin-invite",
+  "admin-recover",
   "dashboard",
   "login",
   "register",
   "pricing",
+  "privacy",
+  "terms",
+  "refund",
   "forgot-password",
   "reset-password",
   "payment-result",
   "design-system",
+  "videos",
+  "features",
+  "how-it-works",
+  "faq",
+  "top-teachers",
 ]);
 
 export default function middleware(req: NextRequest) {
@@ -83,6 +93,22 @@ export default function middleware(req: NextRequest) {
       response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     }
     return response;
+  }
+
+  // Handle marketing anchor shortcuts on root domain
+  if (!subdomain) {
+    if (url.pathname === "/how-it-works") {
+      return NextResponse.redirect(new URL("/#how-it-works", req.url), 302);
+    }
+    if (url.pathname === "/features") {
+      return NextResponse.redirect(new URL("/#features", req.url), 302);
+    }
+    if (url.pathname === "/faq") {
+      return NextResponse.redirect(new URL("/#faq", req.url), 302);
+    }
+    if (url.pathname === "/top-teachers") {
+      return NextResponse.redirect(new URL("/#top-teachers", req.url), 302);
+    }
   }
 
   // If on a tenant subdomain, rewrite internally to /[subdomain]/...

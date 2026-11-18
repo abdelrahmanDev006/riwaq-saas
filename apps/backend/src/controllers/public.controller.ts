@@ -87,6 +87,17 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
     });
 
     if (!tenant) {
+      const suspended = await prisma.tenant.findUnique({
+        where: { subdomain },
+        select: { id: true, name: true, status: true },
+      });
+      if (suspended?.status === "SUSPENDED") {
+        res.status(403).json({
+          error: "هذه الأكاديمية متوقفة حالياً.",
+          isSuspended: true,
+        });
+        return;
+      }
       res.status(404).json({ error: "Tenant not found" });
       return;
     }
@@ -170,12 +181,22 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         ((req.user.role === "TENANT_ADMIN" || req.user.role === "INSTRUCTOR") &&
           req.user.tenantId === tenant.id));
 
+    const isTenantStudent = req.user?.role === "STUDENT" && req.user.tenantId === tenant.id;
+    const [existingCourseEntitlement, ownedModules] = isTenantStudent
+      ? await Promise.all([
+          prisma.enrollment.findFirst({ where: { studentId: req.user!.id, courseId, tenantId: tenant.id, status: "ACTIVE" }, select: { id: true } }),
+          prisma.moduleEnrollment.findMany({ where: { studentId: req.user!.id, tenantId: tenant.id, status: "ACTIVE", module: { courseId } }, select: { moduleId: true } }),
+        ])
+      : [null, [] as Array<{ moduleId: string }>];
+    const hasExistingAccess = Boolean(existingCourseEntitlement || ownedModules.length);
+    const ownedModuleIds = ownedModules.map((row) => row.moduleId);
+
     const course = await prisma.course.findFirst({
       where: {
         id: courseId,
         tenantId: tenant.id,
-        deletedAt: null,
-        ...(isStaff ? {} : { isPublished: true }),
+        ...(hasExistingAccess ? {} : { deletedAt: null }),
+        ...(isStaff || hasExistingAccess ? {} : { isPublished: true }),
       },
       select: {
         id: true,
@@ -189,12 +210,16 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         ratingAvg: true,
         ratingCount: true,
         modules: {
-          where: { deletedAt: null },
+          where: hasExistingAccess && !existingCourseEntitlement
+            ? { OR: [{ deletedAt: null }, { id: { in: ownedModuleIds } }] }
+            : { deletedAt: null },
           orderBy: { order: "asc" },
           select: {
             id: true,
             title: true,
             order: true,
+            isIndependentlyPurchasable: true,
+            price: true,
             lessons: {
               where: { deletedAt: null },
               orderBy: { order: "asc" },
@@ -450,7 +475,11 @@ export const getTopRatedTeachers = async (_req: Request, res: Response, next: Ne
       return b.totalCourses - a.totalCourses;
     });
 
-    const result = { teachers: teachersList.slice(0, 8) };
+    const validTeachers = teachersList.filter(
+      (t) => !t.subdomain.startsWith("http") && t.subdomain.length >= 2
+    );
+
+    const result = { teachers: validTeachers.slice(0, 50) };
     cacheSet(cacheKey, result, 120_000);
     res.json(result);
   } catch (error) {

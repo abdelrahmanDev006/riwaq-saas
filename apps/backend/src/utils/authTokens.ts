@@ -26,8 +26,9 @@ type InternalTokenPayload = {
 };
 
 export const signAccessToken = (payload: AccessTokenPayload): string => {
+  const expiresIn = payload.role === "SUPER_ADMIN" ? "24h" : (env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions["expiresIn"]);
   return jwt.sign(payload, env.JWT_SECRET, {
-    expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions["expiresIn"],
+    expiresIn,
     algorithm: "HS256",
   });
 };

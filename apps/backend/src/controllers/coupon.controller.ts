@@ -28,6 +28,7 @@ export const getCoupons = async (req: Request, res: Response, next: NextFunction
         where: { tenantId },
         include: {
           course: { select: { id: true, title: true } },
+          module: { select: { id: true, title: true } },
           lesson: { select: { id: true, title: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -46,7 +47,7 @@ export const getCoupons = async (req: Request, res: Response, next: NextFunction
 export const createCoupon = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = getTenantId(req);
-    const { code, discountType, discountValue, maxUses, expiresAt, courseId, lessonId } = req.body;
+    const { code, discountType, discountValue, maxUses, expiresAt, courseId, lessonId, moduleId } = req.body;
 
     if (!tenantId) {
       res.status(400).json({ error: "Tenant context missing." });
@@ -89,14 +90,15 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    // A coupon may only be bound to a course/lesson of the SAME tenant.
+    // A coupon may only be bound to a course/module/lesson of the SAME tenant.
     let targetLessonId: string | null = null;
+    let targetModuleId: string | null = null;
     let targetCourseId: string | null = courseId || null;
 
     if (lessonId && isNonEmptyString(lessonId)) {
       const ownedLesson = await prisma.lesson.findFirst({
         where: { id: lessonId.trim(), tenantId, deletedAt: null },
-        include: { module: { select: { courseId: true } } },
+        include: { module: { select: { id: true, courseId: true } } },
       });
       if (!ownedLesson) {
         res.status(404).json({ error: "الحصة المرتبطة بالكوبون غير موجودة في أكاديميتك." });
@@ -108,6 +110,25 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
         return;
       }
       targetCourseId = ownedLesson.module.courseId;
+      if (moduleId && isNonEmptyString(moduleId) && moduleId.trim() !== ownedLesson.module.id) {
+        res.status(400).json({ error: "الحصة المحددة لا تنتمي إلى الوحدة المختارة." });
+        return;
+      }
+    } else if (moduleId && isNonEmptyString(moduleId)) {
+      const ownedModule = await prisma.module.findFirst({
+        where: { id: moduleId.trim(), tenantId, deletedAt: null },
+        select: { id: true, courseId: true },
+      });
+      if (!ownedModule) {
+        res.status(404).json({ error: "الوحدة المرتبطة بالكوبون غير موجودة في أكاديميتك." });
+        return;
+      }
+      targetModuleId = ownedModule.id;
+      if (targetCourseId && targetCourseId !== ownedModule.courseId) {
+        res.status(400).json({ error: "الوحدة المحددة لا تنتمي إلى الكورس المختار." });
+        return;
+      }
+      targetCourseId = ownedModule.courseId;
     } else if (targetCourseId) {
       const ownedCourse = await prisma.course.findFirst({
         where: { id: targetCourseId, tenantId, deletedAt: null },
@@ -127,16 +148,18 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
         maxUses: Number(maxUses) > 0 ? Number(maxUses) : 100,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
         courseId: targetCourseId,
+        moduleId: targetModuleId,
         lessonId: targetLessonId,
         tenantId,
       },
       include: {
         course: { select: { id: true, title: true } },
+        module: { select: { id: true, title: true } },
         lesson: { select: { id: true, title: true } },
       },
     });
 
-    audit("COUPON_CREATE", { req, actorId: req.user?.id, tenantId }, { couponId: coupon.id, code: cleanCode, lessonId: targetLessonId });
+    audit("COUPON_CREATE", { req, actorId: req.user?.id, tenantId }, { couponId: coupon.id, code: cleanCode, lessonId: targetLessonId, moduleId: targetModuleId });
 
     res.status(201).json({ message: "تم إنشاء كود الخصم بنجاح 🎉", coupon });
   } catch (error) {
@@ -222,9 +245,9 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
   try {
     const tenantId = getTenantId(req);
     // Ignore originalPrice from client for security
-    const { code, courseId, lessonId } = req.body;
+    const { code, courseId, lessonId, moduleId } = req.body;
 
-    if (!tenantId || !code || (!courseId && !lessonId)) {
+    if (!tenantId || !code || (!courseId && !lessonId && !moduleId)) {
       res.status(400).json({ error: "كود الخصم وسياق الأكاديمية والكورس أو الحصة مطلوبان." });
       return;
     }
@@ -232,7 +255,18 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
     let originalPrice = 0;
     let targetCourseId = courseId;
 
-    if (lessonId && isNonEmptyString(lessonId)) {
+    if (moduleId && isNonEmptyString(moduleId)) {
+      const module = await prisma.module.findFirst({
+        where: { id: moduleId.trim(), tenantId, courseId, deletedAt: null, isIndependentlyPurchasable: true },
+        select: { id: true, price: true, courseId: true },
+      });
+      if (!module || module.price === null) {
+        res.status(404).json({ error: "الوحدة غير متاحة للشراء." });
+        return;
+      }
+      originalPrice = Number(module.price);
+      targetCourseId = module.courseId;
+    } else if (lessonId && isNonEmptyString(lessonId)) {
       const lesson = await prisma.lesson.findFirst({
         where: { id: lessonId.trim(), tenantId, deletedAt: null },
         include: { module: { select: { courseId: true } } },
@@ -270,7 +304,8 @@ export const validateCoupon = async (req: Request, res: Response, next: NextFunc
       tenantId,
       targetCourseId,
       originalPrice,
-      lessonId
+      lessonId,
+      moduleId
     );
 
     if (!validation.valid) {
@@ -319,6 +354,7 @@ export const getCouponUsages = async (req: Request, res: Response, next: NextFun
         maxUses: true,
         usedCount: true,
         course: { select: { id: true, title: true } },
+        module: { select: { id: true, title: true } },
         lesson: { select: { id: true, title: true } },
       },
     });
@@ -351,6 +387,12 @@ export const getCouponUsages = async (req: Request, res: Response, next: NextFun
           },
         },
         course: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+        module: {
           select: {
             id: true,
             title: true,

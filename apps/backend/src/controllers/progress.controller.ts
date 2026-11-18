@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { hasLessonAccess } from "../utils/lessonAccess";
 
 export const markLessonComplete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -27,25 +29,20 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
       select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
     }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
 
-    if (!lesson?.module?.courseId || lesson.module.course?.deletedAt) {
+    if (!lesson?.module?.courseId) {
+      res.status(404).json({ error: "Lesson not found for this tenant." });
+      return;
+    }
+
+    if (lesson.module.course?.deletedAt && !(await hasLessonAccess(sid, lessonId, tenantId))) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
 
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-    if (!lesson.isFreePreview && !isCourseFree) {
-      const [enrollment, lessonEnrollment] = await Promise.all([
-        prisma.enrollment.findFirst({
-          where: { studentId: sid, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-        prisma.lessonEnrollment.findFirst({
-          where: { studentId: sid, lessonId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-      ]);
-      if (!enrollment && !lessonEnrollment) {
+    if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
+      if (!(await hasLessonAccess(sid, lessonId, tenantId))) {
         res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتسجيل تقدمك." });
         return;
       }
@@ -116,7 +113,12 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
       },
     }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
 
-    if (!lesson?.module?.courseId || lesson.module.course?.deletedAt) {
+    if (!lesson?.module?.courseId) {
+      res.status(404).json({ error: "Lesson not found for this tenant." });
+      return;
+    }
+
+    if (lesson.module.course?.deletedAt && !(await hasLessonAccess(studentId, lessonId, tenantId))) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
@@ -125,18 +127,8 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
     // tenant, so watch-time tracking must accept them too.
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-    if (!lesson.isFreePreview && !isCourseFree) {
-      const [enrollment, lessonEnrollment] = await Promise.all([
-        prisma.enrollment.findFirst({
-          where: { studentId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-        prisma.lessonEnrollment.findFirst({
-          where: { studentId, lessonId, tenantId, status: "ACTIVE" },
-          select: { id: true },
-        }),
-      ]);
-      if (!enrollment && !lessonEnrollment) {
+    if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
+      if (!(await hasLessonAccess(studentId, lessonId, tenantId))) {
         res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لتسجيل تقدمك." });
         return;
       }

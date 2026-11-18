@@ -43,15 +43,6 @@ export default function TeacherSettingsPage() {
   const [metaTitle, setMetaTitle] = useState("");
   const [metaDescription, setMetaDescription] = useState("");
 
-  // Paymob Payment Gateway State
-  const [paymobEnabled, setPaymobEnabled] = useState(false);
-  const [paymobApiKey, setPaymobApiKey] = useState("");
-  const [paymobSecretKey, setPaymobSecretKey] = useState("");
-  const [paymobPublicKey, setPaymobPublicKey] = useState("");
-  const [paymobCardIntegrationId, setPaymobCardIntegrationId] = useState("");
-  const [paymobWalletIntegrationId, setPaymobWalletIntegrationId] = useState("");
-  const [paymobHmacSecret, setPaymobHmacSecret] = useState("");
-
   // Profile Form State
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -94,13 +85,6 @@ export default function TeacherSettingsPage() {
         setVodafoneCashNumber(res.data.tenant.vodafoneCashNumber || "");
         setInstaPayId(res.data.tenant.instaPayId || "");
         setPaymentInstructions(res.data.tenant.paymentInstructions || "");
-        setPaymobEnabled(!!res.data.tenant.paymobEnabled);
-        setPaymobApiKey(res.data.tenant.paymobApiKey || "");
-        setPaymobSecretKey(res.data.tenant.paymobSecretKey || "");
-        setPaymobPublicKey(res.data.tenant.paymobPublicKey || "");
-        setPaymobCardIntegrationId(res.data.tenant.paymobCardIntegrationId || "");
-        setPaymobWalletIntegrationId(res.data.tenant.paymobWalletIntegrationId || "");
-        setPaymobHmacSecret(res.data.tenant.paymobHmacSecret || "");
         setMetaTitle(res.data.tenant.metaTitle || "");
         setMetaDescription(res.data.tenant.metaDescription || "");
       }
@@ -216,13 +200,6 @@ export default function TeacherSettingsPage() {
         vodafoneCashNumber,
         instaPayId,
         paymentInstructions,
-        paymobEnabled,
-        paymobApiKey,
-        paymobSecretKey,
-        paymobPublicKey,
-        paymobCardIntegrationId,
-        paymobWalletIntegrationId,
-        paymobHmacSecret,
         metaTitle,
         metaDescription,
         firstName,
@@ -477,43 +454,7 @@ export default function TeacherSettingsPage() {
           </div>
         </fieldset>
 
-        {/* Section 2: Paymob Gateway Coming Soon Card */}
-        <fieldset className="bg-surface border border-border-ui rounded-xl p-6 md:p-8 space-y-5">
-          <legend className="sr-only">بوابة الدفع الإلكتروني المباشر (Paymob)</legend>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-ui pb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
-                <CreditCard className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-black text-foreground">بوابة الدفع الإلكتروني المباشر (Paymob)</h2>
-                  <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                    فيزا / ماستركارد ومحافظ
-                  </span>
-                </div>
-                <p className="text-xs text-muted font-medium mt-0.5">
-                  استقبال مدفوعات الطلاب وتفعيل اشتراكاتهم تلقائياً فور نجاح العملية.
-                </p>
-              </div>
-            </div>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs font-black self-start sm:self-center">
-              <Lock className="w-3.5 h-3.5" />
-              <span>قيد الاعتماد النهائي</span>
-            </span>
-          </div>
-
-          <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs text-muted leading-relaxed flex items-start gap-3">
-            <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-black text-foreground">بوابة الدفع التلقائي قادمة قريباً</p>
-              <p>
-                جاري العمل على إنهاء الاعتماد التجاري والتكامل المباشر مع سيرفرات Paymob. حالياً يدعم النظام نظام الإيصالات الموثقة والمحافظ والتحويل البنكي بكفاءة تامة.
-              </p>
-            </div>
-          </div>
-        </fieldset>
 
         {/* Section 3: Personal Information & Avatar */}
         <fieldset className="bg-surface border border-border-ui rounded-xl p-6 md:p-8 space-y-6">

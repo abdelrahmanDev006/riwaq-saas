@@ -13,12 +13,16 @@ export const validateAndCalculateCoupon = async (
   tenantId: string,
   courseId: string,
   originalPrice: number,
-  lessonId?: string
+  lessonId?: string,
+  moduleId?: string
 ): Promise<CouponValidationResult> => {
   const cleanCode = String(code).trim().toUpperCase();
   const coupon = await prisma.coupon.findUnique({
     where: { tenantId_code: { tenantId, code: cleanCode } },
-    include: { lesson: { select: { id: true, title: true } } },
+    include: {
+      lesson: { select: { id: true, title: true } },
+      module: { select: { id: true, title: true } },
+    },
   });
 
   if (!coupon || !coupon.isActive) {
@@ -39,6 +43,15 @@ export const validateAndCalculateCoupon = async (
         error: coupon.lesson?.title
           ? `كود الخصم هذا مخصص لحصة "${coupon.lesson.title}" فقط.`
           : "كود الخصم هذا مخصص لحصة محددة فقط.",
+      };
+    }
+  } else if (coupon.moduleId) {
+    if (!moduleId || coupon.moduleId !== moduleId) {
+      return {
+        valid: false,
+        error: coupon.module?.title
+          ? `كود الخصم هذا مخصص لوحدة "${coupon.module.title}" فقط.`
+          : "كود الخصم هذا مخصص لوحدة محددة فقط.",
       };
     }
   } else if (coupon.courseId && coupon.courseId !== courseId) {

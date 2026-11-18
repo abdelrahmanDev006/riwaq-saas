@@ -9,7 +9,7 @@ import api from "@/lib/api";
 import StudentLessonInteractions from "./StudentLessonInteractions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import SecureVideoPlayer from "@/components/SecureVideoPlayer";
-import LessonCheckoutModal from "@/components/LessonCheckoutModal";
+import EnrollmentCheckout from "@/components/EnrollmentCheckout";
 
 type StreamState = "LOADING" | "AUTHORIZED" | "DENIED" | "QUIZ_REQUIRED" | "NO_VIDEO" | "SUSPENDED" | "ACADEMY_EXPIRED" | "ERROR";
 
@@ -34,8 +34,10 @@ export default function LessonViewerPage() {
 
   // Paywall & Modular lesson checkout state
   const [paywallData, setPaywallData] = useState<{
-    isAvailableIndividually?: boolean;
-    lessonPrice?: number | null;
+    isModulePurchasable?: boolean;
+    moduleId?: string;
+    moduleTitle?: string;
+    modulePrice?: number | null;
     coursePrice?: number | null;
     courseId?: string;
     lessonTitle?: string;
@@ -319,9 +321,6 @@ export default function LessonViewerPage() {
 
   return (
     <div className="flex flex-col lg:flex-row-reverse min-h-screen lg:h-screen w-full max-w-full bg-background lg:overflow-hidden text-foreground font-sans relative selection:bg-primary-500/30">
-      {/* Background Mesh */}
-      <div className="absolute inset-0 bg-mesh opacity-20 dark:opacity-5 pointer-events-none z-0"></div>
-
       {/* Main Video Area */}
       <main className="flex-1 min-w-0 flex flex-col relative z-10 overflow-y-auto">
 
@@ -354,14 +353,14 @@ export default function LessonViewerPage() {
         <div className="p-3 sm:p-6 md:p-8 relative">
 
           {streamState === "LOADING" && (
-             <div className="flex flex-col items-center justify-center animate-pulse glass-card p-12 rounded-[3rem] max-w-xl mx-auto my-8">
+             <div className="flex flex-col items-center justify-center animate-pulse bg-surface border border-border-ui p-12 rounded-[3rem] max-w-xl mx-auto my-8 shadow-sm">
                <div className="w-16 h-16 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin mb-6 shadow-lg shadow-primary-500/20"></div>
                <p className="text-primary-600 dark:text-primary-400 font-bold tracking-widest text-sm">جاري التوثيق وتأمين البث...</p>
              </div>
           )}
 
           {streamState === "DENIED" && (
-            <div className="w-full max-w-2xl glass-card rounded-[2.5rem] p-8 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8 border border-border-ui/60">
+            <div className="w-full max-w-2xl bg-surface rounded-[2.5rem] p-8 md:p-12 text-center shadow-xl flex flex-col items-center relative overflow-hidden group mx-auto my-8 border border-border-ui/60">
               <div className="absolute inset-0 bg-primary-500/5 mix-blend-overlay pointer-events-none"></div>
               <div className="w-20 h-20 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-3xl flex items-center justify-center mb-6 border border-amber-500/20 shadow-inner group-hover:scale-105 transition-transform duration-500">
                 <Lock className="w-10 h-10" />
@@ -370,31 +369,31 @@ export default function LessonViewerPage() {
                 هذا المحتوى مقفل يتطلب الاشتراك
               </h2>
               <p className="text-muted font-medium mt-3 max-w-lg leading-relaxed text-sm relative z-10">
-                {paywallData?.isAvailableIndividually && paywallData?.lessonPrice
-                  ? "يمكنك الآن إما شراء هذه الحصة بشكل منفرد لمشاهدتها فوراً، أو الاشتراك في الكورس بالكامل للوصول لكافة المحاضرات والميزات."
+                {paywallData?.isModulePurchasable && paywallData?.modulePrice
+                  ? "يمكنك الآن إما شراء الوحدة كاملة للوصول إلى كل دروسها واختباراتها، أو الاشتراك في الكورس بالكامل."
                   : "عذراً، يتطلب فتح هذا الدرس الاشتراك في الكورس الكامل. انضم الآن للوصول لكافة المحاضرات والمواد التعليمية."}
               </p>
 
               {/* Paywall Options */}
-              {paywallData?.isAvailableIndividually && paywallData?.lessonPrice ? (
+              {paywallData?.isModulePurchasable && paywallData?.modulePrice ? (
                 <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8 relative z-10">
                   {/* Option 1: Buy this lesson */}
                   <div className="flex flex-col justify-between p-5 rounded-2xl bg-surface border-2 border-primary-500/30 hover:border-primary-500 transition-all text-start relative group/card">
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20">
-                          حصة منفردة
+                          وحدة كاملة
                         </span>
                         <ShoppingBag className="w-4 h-4 text-primary-600 dark:text-primary-400" />
                       </div>
                       <h3 className="text-base font-bold text-foreground">
-                        {paywallData.lessonTitle || "هذه الحصة"}
+                        {paywallData.lessonTitle || "هذه الوحدة"}
                       </h3>
                       <p className="text-xs text-muted leading-relaxed">
-                        وصول كامل وفوري ومباشر لهذه الحصة فقط بكافة مرفقاتها.
+                        وصول إلى جميع دروس واختبارات الوحدة ومرفقاتها.
                       </p>
                       <div className="text-2xl font-black text-primary-600 dark:text-primary-400 pt-2" dir="ltr">
-                        {paywallData.lessonPrice.toLocaleString("en-US")} <span className="text-xs font-bold">EGP</span>
+                        {paywallData.modulePrice.toLocaleString("en-US")} <span className="text-xs font-bold">EGP</span>
                       </div>
                     </div>
 
@@ -404,7 +403,7 @@ export default function LessonViewerPage() {
                       className="mt-5 w-full py-3 px-4 rounded-xl gradient-primary text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <ShoppingBag className="w-4 h-4" />
-                      <span>شراء الحصة الآن</span>
+                      <span>شراء الوحدة الآن</span>
                     </button>
                   </div>
 
@@ -461,7 +460,7 @@ export default function LessonViewerPage() {
           )}
 
           {streamState === "QUIZ_REQUIRED" && (
-            <div className={`w-full max-w-2xl glass-card rounded-[2.5rem] p-8 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8 border ${
+            <div className={`w-full max-w-2xl bg-surface rounded-[2.5rem] p-8 md:p-12 text-center shadow-xl flex flex-col items-center relative overflow-hidden group mx-auto my-8 border ${
               quizRequiredData?.code === "CURRENT_QUIZ_REQUIRED" ? "border-primary-500/30" : "border-amber-500/30"
             }`}>
               <div className={`absolute inset-0 mix-blend-overlay pointer-events-none ${
@@ -541,7 +540,7 @@ export default function LessonViewerPage() {
           )}
 
           {streamState === "SUSPENDED" && (
-             <div className="w-full max-w-2xl glass-card rounded-[3rem] p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden mx-auto my-8">
+             <div className="w-full max-w-2xl bg-surface border border-border-ui rounded-[3rem] p-12 text-center shadow-xl flex flex-col items-center relative overflow-hidden mx-auto my-8">
                 <div className="absolute inset-0 bg-danger-500/5 mix-blend-overlay pointer-events-none"></div>
                 <div className="w-24 h-24 bg-danger-500/10 text-danger-500 rounded-full flex items-center justify-center mb-8 border border-danger-500/20 shadow-inner animate-pulse">
                   <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
@@ -557,25 +556,25 @@ export default function LessonViewerPage() {
           )}
 
           {streamState === "ACADEMY_EXPIRED" && (
-             <div className="w-full max-w-2xl glass-card rounded-[3rem] p-10 md:p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden mx-auto my-8 border border-amber-500/30">
+             <div className="w-full max-w-2xl bg-surface rounded-[3rem] p-10 md:p-12 text-center shadow-xl flex flex-col items-center relative overflow-hidden mx-auto my-8 border border-amber-500/30">
                 <div className="absolute inset-0 bg-amber-500/5 mix-blend-overlay pointer-events-none"></div>
                 <div className="w-20 h-20 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-full flex items-center justify-center mb-6 border border-amber-500/20 shadow-inner">
                   <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                   </svg>
                 </div>
-                <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight relative z-10">خدمة المشاهدة متوقفة مؤقتاً</h2>
+                <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight relative z-10">تعذر تشغيل الفيديو مؤقتاً</h2>
                 <p className="text-muted font-medium mt-3 max-w-md leading-relaxed text-sm relative z-10">
-                  خدمة بث وتشغيل الفيديوهات في هذه الأكاديمية متوقفة مؤقتاً للتحديث والصيانة الدورية.
+                  يرجى إعادة المحاولة. إذا استمرت المشكلة، تواصل مع دعم المنصة ومعك اسم الدرس.
                 </p>
                 <div className="mt-6 p-3.5 bg-amber-500/10 rounded-xl border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-black relative z-10">
-                  يرجى التواصل مع إدارة الأكاديمية أو المعلم لإعادة التفعيل في أقرب وقت.
+                  اشتراك المدرّس لا يوقف وصول الطلاب إلى المحتوى المسجلين فيه.
                 </div>
              </div>
           )}
 
           {streamState === "NO_VIDEO" && (
-             <div className="w-full max-w-xl glass-card rounded-[3rem] p-12 text-center shadow-2xl flex flex-col items-center relative overflow-hidden group mx-auto my-8">
+             <div className="w-full max-w-xl bg-surface border border-border-ui rounded-[3rem] p-12 text-center shadow-xl flex flex-col items-center relative overflow-hidden group mx-auto my-8">
                 <div className="absolute inset-0 bg-warning-500/5 mix-blend-overlay pointer-events-none"></div>
                 <div className="w-20 h-20 bg-warning-500/10 text-warning-500 rounded-full flex items-center justify-center mb-6 border border-warning-500/20 shadow-inner group-hover:scale-110 transition-transform duration-500">
                   <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
@@ -668,8 +667,7 @@ export default function LessonViewerPage() {
       </main>
 
       {/* Curriculum Sidebar */}
-      <aside className="w-full lg:w-96 shrink-0 glass-panel border-e border-border-ui/50 flex flex-col z-20 shadow-2xl shadow-primary-500/5 overflow-hidden h-auto lg:h-full">
-         <div className="absolute inset-0 bg-mesh opacity-10 mix-blend-overlay pointer-events-none"></div>
+      <aside aria-label="محتوى الدورة" className="w-full lg:w-96 shrink-0 bg-surface border-e border-border-ui/50 flex flex-col z-20 shadow-2xl shadow-primary-500/5 overflow-hidden h-auto lg:h-full">
          
          {/* Dynamic Real Progress Header */}
          <div className="p-8 border-b border-border-ui/50 bg-surface-hover/30 relative z-10">
@@ -794,7 +792,7 @@ export default function LessonViewerPage() {
                    {isModuleExpanded && (
                      <div className="p-2 sm:p-2.5 space-y-2 bg-surface-hover/20 animate-in fade-in slide-in-from-top-1 duration-150">
                        {modLessons.length > 0 ? (
-                         modLessons.map((lesson: any, lIndex: number) => {
+                         modLessons.map((lesson: any) => {
                            const isActive = lesson.id === currentLessonId;
                            const isCompleted = completedLessonIds.includes(lesson.id);
                            const hasQuiz = Boolean(lesson.quiz);
@@ -1045,21 +1043,13 @@ export default function LessonViewerPage() {
         </div>
       )}
 
-      {/* Modular Lesson Checkout Modal */}
-      {isLessonCheckoutOpen && paywallData?.lessonPrice && (
-        <LessonCheckoutModal
-          isOpen={isLessonCheckoutOpen}
-          onClose={() => setIsLessonCheckoutOpen(false)}
-          courseId={courseId}
-          courseTitle={course?.title || ""}
-          lessonId={currentLessonId}
-          lessonTitle={paywallData.lessonTitle || allLessons.find((l: any) => l.id === currentLessonId)?.title || "هذه الحصة"}
-          lessonPrice={paywallData.lessonPrice}
-          onSuccess={() => {
-            setIsLessonCheckoutOpen(false);
-            initViewer();
-          }}
-        />
+      {isLessonCheckoutOpen && paywallData?.modulePrice && paywallData.moduleId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-xl">
+            <button type="button" onClick={() => setIsLessonCheckoutOpen(false)} className="mb-2 rounded-lg bg-surface px-3 py-2 text-sm font-bold">إغلاق</button>
+            <EnrollmentCheckout courseId={courseId} coursePrice={Number(paywallData.coursePrice ?? course?.price ?? 0)} moduleId={paywallData.moduleId} moduleTitle={paywallData.moduleTitle} modulePrice={paywallData.modulePrice} tenantSubdomain={String(params.tenant || "")} />
+          </div>
+        </div>
       )}
     </div>
   );

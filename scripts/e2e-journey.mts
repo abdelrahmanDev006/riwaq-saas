@@ -14,6 +14,12 @@
  * Env:  E2E_DATABASE_URL, E2E_TLS_CERT, E2E_TLS_KEY (optional overrides)
  */
 
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import https from "node:https";
+import { execSync } from "node:child_process";
+
 process.env.NODE_ENV = "production";
 process.env.DATABASE_URL =
   process.env.E2E_DATABASE_URL ||
@@ -22,7 +28,47 @@ process.env.JWT_SECRET =
   process.env.E2E_JWT_SECRET || "e2e-jwt-secret-0123456789abcdef0123456789abcdef";
 process.env.COOKIE_SECURE = "true";
 process.env.COOKIE_SAME_SITE = "lax";
-process.env.REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
+
+// Check Redis availability: in production mode, Redis is strictly required.
+// Memory rate-limiting is permitted ONLY when explicitly requested via ALLOW_MEMORY_RATE_LIMIT=true or --memory.
+const allowMemoryMode =
+  process.env.ALLOW_MEMORY_RATE_LIMIT === "true" ||
+  process.argv.includes("--memory") ||
+  process.argv.includes("--allow-memory-rate-limit");
+
+const redisTarget = process.env.REDIS_URL || "redis://localhost:6379";
+let redisHost = "127.0.0.1";
+let redisPort = 6379;
+try {
+  const parsed = new URL(redisTarget);
+  redisHost = parsed.hostname || "127.0.0.1";
+  redisPort = parseInt(parsed.port || "6379", 10);
+} catch {
+  // fallback to defaults
+}
+
+let redisAvailable = false;
+try {
+  execSync(`nc -z ${redisHost} ${redisPort}`, { timeout: 500, stdio: "ignore" });
+  redisAvailable = true;
+} catch {
+  redisAvailable = false;
+}
+
+if (redisAvailable) {
+  process.env.REDIS_URL = redisTarget;
+  console.log(`[E2E] Verified Redis connection at ${redisTarget}`);
+} else if (allowMemoryMode) {
+  delete process.env.REDIS_URL;
+  process.env.ALLOW_MEMORY_RATE_LIMIT = "true";
+  console.log("ℹ [E2E] Running in separate explicit in-memory rate-limiting mode (ALLOW_MEMORY_RATE_LIMIT=true).");
+} else {
+  console.error("\n❌ [E2E ERROR] Redis is absent or unreachable at " + redisTarget + ".");
+  console.error("   Production-mode E2E journeys enforce Redis-backed rate limiting by default.");
+  console.error("   To explicitly run in memory-only rate limiting mode, pass ALLOW_MEMORY_RATE_LIMIT=true or --memory.\n");
+  process.exit(1);
+}
+
 process.env.CORS_ORIGIN = process.env.CORS_ORIGIN || "http://localhost:3000";
 process.env.ROOT_DOMAIN = process.env.ROOT_DOMAIN || "localhost:3000";
 process.env.AWS_ENDPOINT = process.env.AWS_ENDPOINT || "http://localhost:9000";
@@ -34,11 +80,7 @@ process.env.AWS_FORCE_PATH_STYLE = "true";
 process.env.REQUIRE_EMAIL_VERIFICATION = "false";
 process.env.ALLOW_SUPER_ADMIN_BOOTSTRAP = "false";
 process.env.ALLOW_EXTERNAL_VIDEO_URLS = "false";
-
-import assert from "node:assert/strict";
-import fs from "node:fs";
-import https from "node:https";
-import { execSync } from "node:child_process";
+process.env.ADMIN_SECURITY_PIN = process.env.ADMIN_SECURITY_PIN || "123456";
 
 const { app } = await import("../apps/backend/src/app");
 const { prisma } = await import("@riwaq/database");
@@ -53,6 +95,8 @@ const KEY_PATH = process.env.E2E_TLS_KEY || "/tmp/opencode/e2e-key.pem";
 function ensureCertificates(): void {
   if (fs.existsSync(CERT_PATH) && fs.existsSync(KEY_PATH)) return;
   console.log("Generating self-signed certificate for the e2e HTTPS server...");
+  const dir = path.dirname(CERT_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   execSync(
     `openssl req -x509 -newkey rsa:2048 -nodes -keyout ${KEY_PATH} -out ${CERT_PATH} -days 3 ` +
       `-subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"`,
@@ -367,11 +411,20 @@ async function main(): Promise<void> {
         firstName: "Super",
         lastName: "Admin",
         role: "SUPER_ADMIN",
+        adminSecurityPinHash: await bcrypt.hash("123456", 4),
       },
     });
     const admin = request.agent(baseUrl);
-    const adminLogin = await post(admin, "/api/v1/admin/login", { email: adminEmail, password });
-    check(adminLogin.status === 200 && adminLogin.body.user.role === "SUPER_ADMIN", "super admin logged in");
+    const adminLoginChallenge = await post(admin, "/api/v1/admin/login", { email: adminEmail, password });
+    check(
+      adminLoginChallenge.status === 200 && adminLoginChallenge.body.requiresPin === true,
+      "super admin login demands security PIN challenge"
+    );
+    const adminLogin = await post(admin, "/api/v1/admin/verify-pin", {
+      challengeToken: adminLoginChallenge.body.challengeToken,
+      pin: "123456",
+    });
+    check(adminLogin.status === 200 && adminLogin.body.user.role === "SUPER_ADMIN", "super admin logged in with PIN");
     const metrics = await admin.get("/api/v1/admin/metrics");
     check(metrics.status === 200, "super admin can read platform metrics");
 

@@ -153,8 +153,10 @@ export function MarketingHeader({
 
                     <a
                       href={academyUrl}
-                      onClick={onToggleUser}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover hover:text-primary-600 transition-colors group"
+                      onClick={() => {
+                        window.location.href = academyUrl;
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover hover:text-primary-600 transition-colors group cursor-pointer"
                     >
                       <div className="w-7 h-7 rounded-lg bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
                         <Globe className="w-4 h-4" />
@@ -167,8 +169,10 @@ export function MarketingHeader({
 
                     <a
                       href={dashboardUrl}
-                      onClick={onToggleUser}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover hover:text-primary-600 transition-colors group"
+                      onClick={() => {
+                        window.location.href = dashboardUrl;
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-foreground hover:bg-surface-hover hover:text-primary-600 transition-colors group cursor-pointer"
                     >
                       <div className="w-7 h-7 rounded-lg bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
                         <LayoutDashboard className="w-4 h-4" />
@@ -256,16 +260,20 @@ export function MarketingHeader({
 
               <a
                 href={academyUrl}
-                onClick={onToggleMobile}
-                className="flex items-center gap-2 py-1.5 px-2 rounded-lg text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+                onClick={() => {
+                  window.location.href = academyUrl;
+                }}
+                className="flex items-center gap-2 py-1.5 px-2 rounded-lg text-xs font-bold text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
               >
                 <Globe className="w-3.5 h-3.5 text-primary-600" />
                 <span>الأكاديمية</span>
               </a>
               <a
                 href={dashboardUrl}
-                onClick={onToggleMobile}
-                className="flex items-center gap-2 py-1.5 px-2 rounded-lg text-xs font-bold text-foreground hover:bg-surface-hover transition-colors"
+                onClick={() => {
+                  window.location.href = dashboardUrl;
+                }}
+                className="flex items-center gap-2 py-1.5 px-2 rounded-lg text-xs font-bold text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
               >
                 <LayoutDashboard className="w-3.5 h-3.5 text-primary-600" />
                 <span>لوحة التحكم</span>

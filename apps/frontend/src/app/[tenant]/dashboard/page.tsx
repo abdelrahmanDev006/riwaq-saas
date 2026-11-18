@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import TeacherOnboarding from "@/components/TeacherOnboarding";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -113,6 +114,7 @@ export default function TeacherDashboardPage() {
   const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [academySubdomain, setAcademySubdomain] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [isFrozen, setIsFrozen] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [modalState, setModalState] = useState<{ title: string; message: string; type: "success" | "error" | "info" } | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<PendingEnrollment | null>(null);
@@ -141,6 +143,7 @@ export default function TeacherDashboardPage() {
       ]);
 
       if (statsRes.data?.stats) setStats(statsRes.data.stats);
+      setIsFrozen(Boolean(statsRes.data?.lifecycle?.isFrozen));
       if (statsRes.data?.usage) setUsage(statsRes.data.usage);
       if (statsRes.data?.tenant?.subdomain) setAcademySubdomain(statsRes.data.tenant.subdomain);
 
@@ -367,7 +370,7 @@ export default function TeacherDashboardPage() {
               </h1>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60 text-xs font-black">
                 <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-                الأكاديمية متصلة ومباشرة
+                {isFrozen ? "التسجيل والمبيعات الجديدة متوقفة" : "الأكاديمية متصلة ومباشرة"}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-xl leading-relaxed">
@@ -377,7 +380,7 @@ export default function TeacherDashboardPage() {
 
           {/* Quick Blue CTAs */}
           <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-            {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")) && (
+            {!isFrozen && (userRole !== "INSTRUCTOR" || userPermissions.includes("manage_courses")) && (
               <Link
                 href="/dashboard/courses"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-98 text-white text-xs font-black shadow-sm shadow-blue-600/25 transition-all duration-150"
@@ -387,7 +390,7 @@ export default function TeacherDashboardPage() {
               </Link>
             )}
 
-            {(userRole !== "INSTRUCTOR" || userPermissions.includes("manage_coupons")) && (
+            {!isFrozen && (userRole !== "INSTRUCTOR" || userPermissions.includes("manage_coupons")) && (
               <Link
                 href="/dashboard/coupons"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all border border-border-ui hover:border-blue-300 dark:hover:border-blue-900 active:scale-98"
@@ -413,6 +416,7 @@ export default function TeacherDashboardPage() {
       </section>
 
       {/* ===== 2. 4 UNIFIED RIWAQ BLUE KPI CARDS ===== */}
+      <TeacherOnboarding tenant={academySubdomain || tenant} role={userRole} frozen={isFrozen} />
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((card, i) => {
           const IconComp = card.icon;

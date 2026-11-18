@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createAgent, resetDatabase, seedTestData, SeedResult, TestAgent, prisma } from "./setup";
 import { sanitizeRedirectTo } from "../controllers/google-oauth.controller";
 import { resolveGoogleUser } from "../controllers/google.controller";
+import { SubscriptionPlan, SubscriptionStatus } from "@riwaq/database";
 
 const reqStub = { headers: {} } as any;
 
@@ -123,6 +124,26 @@ describe("resolveGoogleUser", () => {
 
     const user = await prisma.user.findUnique({ where: { id: result.user.id } });
     assert.equal(user?.googleId, "google-222");
+  });
+
+  it("blocks a new Google student after subscription expiry but lets an existing student sign in", async () => {
+    await prisma.tenantSubscription.create({
+      data: { tenantId: data.tenantA.id, plan: SubscriptionPlan.PRO, status: SubscriptionStatus.ACTIVE,
+        currentPeriodEnd: new Date(Date.now() - 60_000) },
+    });
+    const newcomer = await resolveGoogleUser(
+      { email: "new.student@gmail.com", googleId: "google-new" }, reqStub,
+      { tenantSubdomain: data.tenantA.subdomain },
+    );
+    assert.equal(newcomer.ok, false);
+    if (!newcomer.ok && "status" in newcomer) assert.equal(newcomer.status, 403);
+    assert.equal(await prisma.user.count({ where: { email: "new.student@gmail.com" } }), 0);
+
+    const existing = await resolveGoogleUser(
+      { email: data.studentA.email, googleId: "google-existing" }, reqStub,
+      { tenantSubdomain: data.tenantA.subdomain },
+    );
+    assert.equal(existing.ok, true);
   });
 
   it("links googleId to an existing student account", async () => {

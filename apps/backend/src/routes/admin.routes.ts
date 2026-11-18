@@ -62,6 +62,7 @@ router.get("/subscriptions", getPendingSubscriptions);
 router.get("/settings", getPlatformSettings);
 router.put("/settings", strictApiRateLimiter, updatePlatformSettings);
 router.get("/profile", getSuperAdminProfile);
+router.get("/me", getSuperAdminProfile);
 router.put("/profile", strictApiRateLimiter, updateSuperAdminProfile);
 router.put("/password", strictApiRateLimiter, updateSuperAdminPassword);
 

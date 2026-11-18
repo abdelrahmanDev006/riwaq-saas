@@ -121,8 +121,8 @@ export const env = {
   ALLOW_SUPER_ADMIN_BOOTSTRAP: allowSuperAdminBootstrap,
   // When true, SUPER_ADMIN logins require a 6-digit code sent to the account email.
   REQUIRE_2FA_FOR_SUPER_ADMIN: parseBooleanEnv(process.env.REQUIRE_2FA_FOR_SUPER_ADMIN),
-  // Fixed Security PIN for Super Admin login (defaults to 123456 if not set in DB or env)
-  ADMIN_SECURITY_PIN: process.env.ADMIN_SECURITY_PIN || "123456",
+  // Security PIN for Super Admin login (optional fallback if not set in DB; empty if unset)
+  ADMIN_SECURITY_PIN: process.env.ADMIN_SECURITY_PIN || "",
   SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase(),
   SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD,
   SUPER_ADMIN_FIRST_NAME: process.env.SUPER_ADMIN_FIRST_NAME || "Platform",

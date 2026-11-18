@@ -9,8 +9,8 @@ router.use(resolveTenant);
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);
 
-router.post("/lessons/:lessonId/complete", requireRoles("STUDENT"), markLessonComplete);
-router.post("/lessons/:lessonId/watch", requireRoles("STUDENT"), updateLessonWatched);
+router.post("/lessons/:lessonId/complete", requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), markLessonComplete);
+router.post("/lessons/:lessonId/watch", requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), updateLessonWatched);
 router.get("/courses/:courseId", getLessonProgress);
 router.get("/dashboard", requireRoles("STUDENT"), getStudentDashboard);
 

@@ -8,6 +8,8 @@ const sampleModules = [
     id: "mod-1",
     title: "الوحدة الأولى: مدخل إلى الإحصاء",
     order: 1,
+    isIndependentlyPurchasable: true,
+    price: 75,
     lessons: [
       {
         id: "lesson-1",
@@ -49,20 +51,18 @@ const sampleModules = [
   },
 ];
 
-test("CourseCurriculum renders folder-like view of modules initially", () => {
+test("CourseCurriculum renders accordion view of modules", () => {
   const html = renderToStaticMarkup(
     <CourseCurriculum
       courseId="course-123"
-      courseTitle="مقدمة في الإحصاء"
       modules={sampleModules}
       coursePrice={150}
     />
   );
 
-  // In initial folder view:
   // 1. Should show the modules header
   assert.match(html, /وحدات المنهج التعليمي/);
-  assert.match(html, /2 وحدات متكاملة/);
+  assert.match(html, /2 وحدات/);
   assert.match(html, /3 دروس/);
   assert.match(html, /2 اختبارات/);
 
@@ -70,47 +70,38 @@ test("CourseCurriculum renders folder-like view of modules initially", () => {
   assert.match(html, /الوحدة الأولى: مدخل إلى الإحصاء/);
   assert.match(html, /الوحدة الثانية: الانحدار الخطي/);
 
-  // 3. Should show folder open hints
-  assert.match(html, /فتح محتوى الوحدة/);
+  // 3. Should show folder / accordion toggle hints
+  assert.match(html, /محتوى الوحدة/);
 
-  // 4. In initial folder view, lesson titles should NOT be visible yet
-  assert.doesNotMatch(html, /الدرس الأول: مفهوم الارتباط/);
-  assert.doesNotMatch(html, /الدرس الثاني: معامل ارتباط بيرسون/);
-
-  // 5. Does not contain deprecated tokens
+  // 4. Does not contain deprecated tokens
   assert.doesNotMatch(html, /glass-panel|glass-card|bg-mesh|animate-float/);
 });
 
-test("CourseCurriculum renders drilled-down unit view with lessons and quiz button", () => {
+test("CourseCurriculum renders expanded unit with lessons and quiz actions", () => {
   const html = renderToStaticMarkup(
     <CourseCurriculum
       courseId="course-123"
-      courseTitle="مقدمة في الإحصاء"
       modules={sampleModules}
       coursePrice={0}
       initialModuleId="mod-1"
     />
   );
 
-  // 1. Should show back button to return to all units
-  assert.match(html, /العودة إلى جميع الوحدات/);
-
-  // 2. Should show current module title and lessons from mod-1
+  // 1. Should show current module title and lessons from mod-1
   assert.match(html, /الوحدة الأولى: مدخل إلى الإحصاء/);
   assert.match(html, /الدرس الأول: مفهوم الارتباط/);
   assert.match(html, /الدرس الثاني: معامل ارتباط بيرسون/);
 
-  // 3. Should NOT show lessons from mod-2
+  // 2. Should NOT show lessons from unexpanded mod-2
   assert.doesNotMatch(html, /الدرس الثالث: معادلة خط الانحدار/);
 
-  // 4. Should show "شاهد الدرس" button for accessible lessons
+  // 3. Should show "شاهد الدرس" button for accessible lessons
   assert.match(html, /شاهد الدرس/);
 
-  // 5. Should show "الاختبارات" button for lesson-1 (has quiz)
+  // 4. Should show "الاختبارات" button for lesson-1 (has quiz)
   assert.match(html, /الاختبارات/);
-  assert.match(html, /href="\/courses\/course-123\/lessons\/lesson-1\?tab=quiz#lesson-quiz-section"/);
 
-  // 6. Should have link to watch lesson-1
+  // 5. Should have link to watch lesson-1
   assert.match(html, /href="\/courses\/course-123\/lessons\/lesson-1"/);
 });
 
@@ -118,7 +109,6 @@ test("CourseCurriculum renders empty state when no modules exist", () => {
   const html = renderToStaticMarkup(
     <CourseCurriculum
       courseId="course-empty"
-      courseTitle="دورة فارغة"
       modules={[]}
       coursePrice={0}
     />
@@ -126,4 +116,13 @@ test("CourseCurriculum renders empty state when no modules exist", () => {
 
   assert.match(html, /جاري إعداد المنهج/);
   assert.match(html, /المعلم يقوم بإعداد الدروس حالياً/);
+});
+
+test("CourseCurriculum offers the complete module and never offers a single lesson", () => {
+  const html = renderToStaticMarkup(
+    <CourseCurriculum courseId="course-123" modules={sampleModules} coursePrice={150} initialModuleId="mod-1" />
+  );
+  assert.match(html, /شراء الوحدة كاملة/);
+  assert.match(html, /75 ج\.م/);
+  assert.doesNotMatch(html, /شراء الحصة/);
 });

@@ -17,7 +17,8 @@ const siteUrl = `https://${(process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academ
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 5,
+  maximumScale: 10,
+  userScalable: true,
   themeColor: "#F8FAFC",
 };
 
@@ -81,15 +82,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "32x32" },
-      { url: "/icon.png", type: "image/png", sizes: "48x48" },
-      { url: "/icon-96.png", type: "image/png", sizes: "96x96" },
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+      { url: "/brand/riwaq-wordmark.svg", type: "image/svg+xml" },
     ],
-    shortcut: "/favicon.ico",
+    shortcut: "/brand/riwaq-wordmark.svg",
     apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/brand/riwaq-wordmark.svg", type: "image/svg+xml" },
     ],
   },
   openGraph: {
@@ -138,20 +135,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <head>
-        <link rel="icon" href="/favicon.ico" sizes="32x32" />
-        <link rel="icon" type="image/png" sizes="48x48" href="/icon.png" />
-        <link rel="icon" type="image/png" sizes="96x96" href="/icon-96.png" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-        <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+      <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("riwaq_theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}`,
           }}
         />
-      </head>
-      <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
         <ThemeProvider defaultTheme="light">
           <ServiceWorkerRegister />
           {children}

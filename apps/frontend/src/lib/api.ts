@@ -56,6 +56,7 @@ export const clearLocalSession = (admin = false): void => {
   localStorage.removeItem("riwaq_refresh_token");
   if (admin) {
     localStorage.removeItem("riwaq_admin_role");
+    localStorage.removeItem("riwaq_admin_user");
     localStorage.removeItem("riwaq_admin_token");
     localStorage.removeItem("riwaq_admin_refresh_token");
   }
@@ -196,6 +197,9 @@ api.interceptors.request.use(async (config) => {
     }
 
     const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
+    if (isAdminPath) {
+      config.headers['x-admin-context'] = 'true';
+    }
 
     // Attach Authorization header fallback from localStorage if present
     const token = isAdminPath
@@ -263,14 +267,17 @@ api.interceptors.request.use(async (config) => {
 
 // --- Silent token refresh interceptor (cookies-only) ---
 let isRefreshing = false;
-let failedQueue: { resolve: (value?: unknown) => void; reject: (reason?: unknown) => void }[] = [];
+let failedQueue: { resolve: (value?: unknown) => void; reject: (reason?: unknown) => void; config: InternalAxiosRequestConfig }[] = [];
 
-const processQueue = (error: Error | null) => {
-  failedQueue.forEach((prom) => {
+const processQueue = (error: Error | null, newToken?: string) => {
+  failedQueue.forEach(({ resolve, reject, config }) => {
     if (error) {
-      prom.reject(error);
+      reject(error);
     } else {
-      prom.resolve(undefined);
+      if (newToken && config?.headers) {
+        config.headers.Authorization = `Bearer ${newToken}`;
+      }
+      resolve(undefined);
     }
   });
   failedQueue = [];
@@ -338,7 +345,7 @@ api.interceptors.response.use(
       if (isRefreshing) {
         try {
           await new Promise((resolve, reject) => {
-            failedQueue.push({ resolve, reject });
+            failedQueue.push({ resolve, reject, config: originalRequest });
           });
           return api(originalRequest);
         } catch (err) {
@@ -348,8 +355,11 @@ api.interceptors.response.use(
 
       isRefreshing = true;
 
-      const refreshUrl = url.startsWith('/admin') ? '/admin/refresh' : '/auth/refresh';
-      const storedRefreshToken = url.startsWith('/admin')
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+      const isAdminContext = url.startsWith('/admin') || currentPath.startsWith('/admin') || currentPath.startsWith('/login/admin');
+
+      const refreshUrl = isAdminContext ? '/admin/refresh' : '/auth/refresh';
+      const storedRefreshToken = isAdminContext
         ? (localStorage.getItem('riwaq_admin_refresh_token') || localStorage.getItem('riwaq_refresh_token'))
         : (localStorage.getItem('riwaq_refresh_token') || localStorage.getItem('riwaq_admin_refresh_token'));
 
@@ -375,7 +385,7 @@ api.interceptors.response.use(
           await navigator.locks.request('riwaq_refresh_lock', async () => {
             const lastRefresh = Number(localStorage.getItem('riwaq_last_refresh_time') || 0);
             if (Date.now() - lastRefresh < 5000) {
-              refreshedToken = (url.startsWith('/admin')
+              refreshedToken = (isAdminContext
                 ? localStorage.getItem('riwaq_admin_token')
                 : localStorage.getItem('riwaq_token')) || undefined;
               return;
@@ -391,7 +401,7 @@ api.interceptors.response.use(
         }
 
         if (refreshedToken && typeof localStorage !== 'undefined') {
-          if (url.startsWith('/admin')) {
+          if (isAdminContext) {
             localStorage.setItem('riwaq_admin_token', refreshedToken);
             if (newRefreshToken) localStorage.setItem('riwaq_admin_refresh_token', newRefreshToken);
           } else {
@@ -400,7 +410,7 @@ api.interceptors.response.use(
           }
           originalRequest.headers.Authorization = `Bearer ${refreshedToken}`;
         }
-        processQueue(null);
+        processQueue(null, refreshedToken);
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError instanceof Error ? refreshError : new Error(String(refreshError)));
@@ -408,9 +418,11 @@ api.interceptors.response.use(
         // If refresh fails, it means the session is truly dead.
         // Clean up non-sensitive UI state to prevent loops.
         if (typeof window !== 'undefined') {
-          if (url.startsWith('/admin')) {
-            clearLocalSession(true);
-            window.location.href = '/admin';
+          if (isAdminContext) {
+            if (!url.includes('/profile') && !url.includes('/me')) {
+              clearLocalSession(true);
+              window.location.href = '/admin';
+            }
           } else {
             clearLocalSession();
             if (!url.includes('/me')) {

@@ -28,8 +28,7 @@ interface LessonCheckoutModalProps {
   onSuccess?: () => void;
 }
 
-type UploadStatus = "IDLE" | "UPLOADING" | "SUBMITTING" | "PAYMOB_INITIATING" | "SUCCESS" | "ERROR";
-type CheckoutMode = "MANUAL" | "PAYMOB";
+type UploadStatus = "IDLE" | "UPLOADING" | "SUBMITTING" | "SUCCESS" | "ERROR";
 
 export default function LessonCheckoutModal({
   courseId,
@@ -48,12 +47,10 @@ export default function LessonCheckoutModal({
   const [errorMessage, setErrorMessage] = useState("");
   const [isApprovedFree, setIsApprovedFree] = useState(false);
 
-  const [checkoutMode, setCheckoutMode] = useState<CheckoutMode>("MANUAL");
   const [paymentSettings, setPaymentSettings] = useState<{
     vodafoneCashNumber?: string;
     instaPayId?: string;
     paymentInstructions?: string;
-    paymobEnabled?: boolean;
   } | null>(null);
 
   const [paymentMethod, setPaymentMethod] = useState("VODAFONE_CASH");
@@ -90,11 +87,6 @@ export default function LessonCheckoutModal({
       .then((res) => {
         if (res.data?.settings) {
           setPaymentSettings(res.data.settings);
-          if (res.data.settings.paymobEnabled) {
-            setCheckoutMode("PAYMOB");
-          } else {
-            setCheckoutMode("MANUAL");
-          }
         }
       })
       .catch(() => {});
@@ -180,37 +172,6 @@ export default function LessonCheckoutModal({
     } catch (err: any) {
       setStatus("ERROR");
       setErrorMessage(err.response?.data?.error || "حدث خطأ أثناء تفعيل الحصة. يرجى المحاولة مرة أخرى.");
-    }
-  };
-
-  const handlePaymobInitiate = async () => {
-    setStatus("PAYMOB_INITIATING");
-    setErrorMessage("");
-
-    try {
-      const idempotencyKey = `PAYMOB_LESSON_${lessonId}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-      const res = await api.post("/payments/paymob/initiate", {
-        courseId,
-        lessonId,
-        couponCode: appliedCoupon ? couponCode.trim() : undefined,
-        idempotencyKey,
-      });
-
-      if (res.data.autoApproved) {
-        setIsApprovedFree(true);
-        setStatus("SUCCESS");
-        if (onSuccess) onSuccess();
-        return;
-      }
-
-      if (res.data.checkoutUrl) {
-        window.location.href = res.data.checkoutUrl;
-      } else {
-        throw new Error("Missing checkout URL");
-      }
-    } catch (err: any) {
-      setStatus("ERROR");
-      setErrorMessage(err.response?.data?.error || "تعذر بدء عملية الدفع الإلكتروني. يرجى استخدام التحويل اليدوي.");
     }
   };
 
@@ -375,33 +336,7 @@ export default function LessonCheckoutModal({
             </div>
           ) : (
             <div className="space-y-5">
-              {/* Payment Mode Selector */}
-              {paymentSettings?.paymobEnabled && (
-                <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover rounded-2xl border border-border-ui">
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutMode("PAYMOB")}
-                    className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                      checkoutMode === "PAYMOB"
-                        ? "bg-surface text-primary-600 shadow-xs border border-border-ui"
-                        : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    دفع إلكتروني (فوري)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutMode("MANUAL")}
-                    className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                      checkoutMode === "MANUAL"
-                        ? "bg-surface text-primary-600 shadow-xs border border-border-ui"
-                        : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    تحويل يدوي (محفظة / إنستا باي)
-                  </button>
-                </div>
-              )}
+
 
               {/* Coupon Section */}
               <div className="p-3.5 bg-surface-hover/30 rounded-2xl border border-border-ui space-y-2">
@@ -447,22 +382,6 @@ export default function LessonCheckoutModal({
                   <Sparkles className="w-4 h-4" />
                   <span>{status === "SUBMITTING" ? "جاري التفعيل..." : "تفعيل الحصة مجاناً فوراً"}</span>
                 </button>
-              ) : checkoutMode === "PAYMOB" ? (
-                /* Paymob Flow */
-                <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 text-xs text-muted leading-relaxed">
-                    الدفع الإلكتروني الفوري يتيح لك فتح الحصة مباشرة عبر البطاقات البنكية أو المحافظ الإلكترونية.
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handlePaymobInitiate}
-                    disabled={status === "PAYMOB_INITIATING"}
-                    className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Wallet className="w-4 h-4" />
-                    <span>{status === "PAYMOB_INITIATING" ? "جاري تجهيز بوابة الدفع..." : `الدفع الآن (${amount} ج.م)`}</span>
-                  </button>
-                </div>
               ) : (
                 /* Manual Receipt Flow */
                 <form onSubmit={handleSubmitManualReceipt} className="space-y-4">

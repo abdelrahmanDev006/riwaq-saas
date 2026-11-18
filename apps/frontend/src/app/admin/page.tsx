@@ -9,6 +9,7 @@ import { getTenantUrl, getTenantHost, getRootDomain } from "@/lib/tenantUrl";
 import { resolveStorageUrl } from "@/lib/storage";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
+import Modal from "@/components/ui/Modal";
 import {
   Building2,
   Plus,
@@ -35,6 +36,7 @@ import {
   Zap,
   Shield,
   FileText,
+  Info,
 } from "lucide-react";
 
 export default function SuperAdminPage() {
@@ -66,6 +68,13 @@ export default function SuperAdminPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED">("ALL");
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [deleteBlockedError, setDeleteBlockedError] = useState<{
+    name: string;
+    message: string;
+    tenantId: string;
+    status: string;
+  } | null>(null);
+  const [suspendModal, setSuspendModal] = useState<{ id: string; name: string; reason: string } | null>(null);
   const [planModalTenant, setPlanModalTenant] = useState<any | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<string>("PRO");
   const [updatingPlan, setUpdatingPlan] = useState(false);
@@ -143,23 +152,40 @@ export default function SuperAdminPage() {
     }
   };
 
-  const toggleStatus = async (id: string, currentStatus: string) => {
+  const toggleStatus = async (id: string, currentStatus: string, reason?: string) => {
     const newStatus = currentStatus === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
     setProcessingId(id);
 
     try {
-      await api.post(`/admin/tenants/${id}/toggle-status`, { status: newStatus });
-      setTenants((prev) => prev.map((t) => (t.id === id ? { ...t, status: newStatus } : t)));
+      const res = await api.post(`/admin/tenants/${id}/toggle-status`, {
+        status: newStatus,
+        ...(newStatus === "SUSPENDED" && reason ? { reason } : {}),
+      });
+      const updated = res.data?.tenant;
+      setTenants((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                status: newStatus,
+                suspensionReason:
+                  updated?.suspensionReason ??
+                  (newStatus === "SUSPENDED" ? (reason?.trim() || null) : null),
+              }
+            : t
+        )
+      );
     } catch (error: any) {
       console.error("Failed to toggle status", error?.response?.status || error?.message);
     } finally {
       setProcessingId(null);
+      setSuspendModal(null);
     }
   };
 
   const executeDeleteTenant = async () => {
     if (!deleteConfirm) return;
-    const { id } = deleteConfirm;
+    const { id, name } = deleteConfirm;
 
     setProcessingId(id);
     try {
@@ -169,7 +195,17 @@ export default function SuperAdminPage() {
       setMetrics(metricsRes.data.metrics);
       setDeleteConfirm(null);
     } catch (error: any) {
-      console.error("Failed to delete tenant", error?.response?.status || error?.message);
+      const serverMessage =
+        error?.response?.data?.error ||
+        "تعذر حذف الأكاديمية. قد يكون للأكاديمية سجل مالي معتمد يمنع حذفها.";
+      const target = tenants.find((t) => t.id === id);
+      setDeleteConfirm(null);
+      setDeleteBlockedError({
+        name,
+        message: serverMessage,
+        tenantId: id,
+        status: target?.status || "ACTIVE",
+      });
     } finally {
       setProcessingId(null);
     }
@@ -523,8 +559,12 @@ export default function SuperAdminPage() {
                             ● نشطة
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full inline-block">
-                            ● موقوفة
+                          <span
+                            className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 cursor-default"
+                            title={t.suspensionReason ? `سبب الإيقاف: ${t.suspensionReason}` : "تم إيقاف الأكاديمية بدون إبداء سبب مخصص"}
+                          >
+                            <span>● موقوفة</span>
+                            {t.suspensionReason && <Info className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />}
                           </span>
                         )}
                         {renderPlanBadge(t.plan)}
@@ -557,6 +597,13 @@ export default function SuperAdminPage() {
                           <ExternalLink className="w-3 h-3 shrink-0" />
                         </a>
                       </div>
+
+                      {t.status === "SUSPENDED" && t.suspensionReason && (
+                        <div className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg flex items-center gap-1.5 w-fit">
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                          <span>سبب الإيقاف: {t.suspensionReason}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -587,7 +634,13 @@ export default function SuperAdminPage() {
                     </button>
 
                     <button
-                      onClick={() => toggleStatus(t.id, t.status)}
+                      onClick={() => {
+                        if (t.status === "ACTIVE") {
+                          setSuspendModal({ id: t.id, name: t.name, reason: "" });
+                        } else {
+                          toggleStatus(t.id, t.status);
+                        }
+                      }}
                       disabled={processingId === t.id}
                       title={t.status === "ACTIVE" ? "إيقاف الأكاديمية مؤقتاً" : "إعادة تفعيل الأكاديمية"}
                       className={`p-2.5 rounded-xl border transition-all active:scale-95 disabled:opacity-50 cursor-pointer ${
@@ -857,6 +910,123 @@ export default function SuperAdminPage() {
         onConfirm={executeDeleteTenant}
         onClose={() => setDeleteConfirm(null)}
       />
+
+      {/* Delete Blocked (Financial Records Safeguard) Modal */}
+      {deleteBlockedError && (
+        <Modal
+          open={!!deleteBlockedError}
+          onClose={() => setDeleteBlockedError(null)}
+          title="تعذر حذف الأكاديمية ⚠️"
+          size="md"
+          footer={
+            <div className="flex items-center justify-end gap-2.5 w-full">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDeleteBlockedError(null)}
+              >
+                إغلاق
+              </Button>
+              {deleteBlockedError.status === "ACTIVE" && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
+                  onClick={() => {
+                    const tId = deleteBlockedError.tenantId;
+                    const tName = deleteBlockedError.name;
+                    setDeleteBlockedError(null);
+                    setSuspendModal({ id: tId, name: tName, reason: "" });
+                  }}
+                >
+                  <Power className="w-4 h-4 me-1.5" />
+                  تعليق الأكاديمية الآن (Suspend)
+                </Button>
+              )}
+            </div>
+          }
+        >
+          <div className="space-y-3 py-2 text-right">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs leading-relaxed flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-black text-sm">
+                  أكاديمية &quot;{deleteBlockedError.name}&quot;
+                </p>
+                <p className="font-medium text-foreground/90">
+                  {deleteBlockedError.message}
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] text-muted leading-relaxed">
+              لحماية السجلات المالية والمحاسبية يمنع النظام حذف أي أكاديمية تمت فيها عمليات شراء أو اشتراك معتمدة. يمكنك تعليق الأكاديمية لإيقاف نشاطها فوراً مع صيانة فواتير الطلاب.
+            </p>
+          </div>
+        </Modal>
+      )}
+
+      {/* Suspend Academy Modal with Optional Reason */}
+      {suspendModal && (
+        <Modal
+          open={!!suspendModal}
+          onClose={() => setSuspendModal(null)}
+          title="تعليق الأكاديمية مؤقتاً ⚠️"
+          size="md"
+          footer={
+            <div className="flex items-center justify-end gap-2.5 w-full">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSuspendModal(null)}
+                disabled={processingId === suspendModal.id}
+              >
+                إلغاء
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="bg-amber-600 hover:bg-amber-700 text-white font-bold border-amber-600 hover:border-amber-700"
+                disabled={processingId === suspendModal.id}
+                onClick={() => toggleStatus(suspendModal.id, "ACTIVE", suspendModal.reason)}
+              >
+                <Power className="w-4 h-4 me-1.5" />
+                {processingId === suspendModal.id ? "جاري الإيقاف..." : "تأكيد تعليق الأكاديمية"}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4 py-2 text-right">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs leading-relaxed flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-black text-sm">
+                  أنت على وشك إيقاف أكاديمية &quot;{suspendModal.name}&quot;
+                </p>
+                <p className="font-medium text-foreground/80">
+                  عند التعليق، لن يتمكن الطلاب والزوار من تصفح الدورات، وسيظهر سبب الإيقاف للمعلم عند تسجيل الدخول ليتمكن من معالجة المشكلة.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-foreground">
+                سبب الإيقاف (اختياري - سيظهر للمعلم حصراً):
+              </label>
+              <textarea
+                rows={3}
+                value={suspendModal.reason}
+                onChange={(e) => setSuspendModal({ ...suspendModal, reason: e.target.value })}
+                placeholder="مثال: يرجى التواصل مع إدارة رواق لمراجعة خطة الاشتراك وسداد الرسوم المستحقة..."
+                className="field-input w-full text-xs font-medium resize-none p-3 rounded-xl border border-border-ui bg-surface text-foreground"
+                dir="rtl"
+              />
+              <p className="text-[11px] text-muted leading-relaxed">
+                إذا تركت هذا الحقل فارغاً، سيتم تعليق الأكاديمية مع إشعار افتراضي مهذب يطلب من المعلم التواصل مع الدعم الفني دون ذكر أسباب خاصة.
+              </p>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

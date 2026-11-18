@@ -6,6 +6,7 @@ import api, { clearLocalSession, getApiBaseUrl } from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { validateRegisterForm, validateLoginForm } from "@/lib/validation";
 import { getTenantUrl, getRootDomain } from "@/lib/tenantUrl";
+import { AlertTriangle, MessageCircle, ArrowRight } from "lucide-react";
 
 type AuthMode = "LOGIN" | "REGISTER";
 
@@ -34,6 +35,10 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [suspensionDetails, setSuspensionDetails] = useState<{
+    isSuspended: boolean;
+    reason: string | null;
+  } | null>(null);
 
   // Email verification (OTP) step
   const [verifyStep, setVerifyStep] = useState(false);
@@ -334,6 +339,12 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         setVerifyEmail(err.response.data.email || formData.email);
         setError(err.response.data.error || "");
         setVerifyStep(true);
+      } else if (err.response?.data?.isSuspendedTenant) {
+        setSuspensionDetails({
+          isSuspended: true,
+          reason: err.response.data.suspensionReason || null,
+        });
+        setError("");
       } else {
         const message =
           err.response?.data?.error ||
@@ -426,6 +437,60 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
         >
           لقد حفظتها — متابعة
         </button>
+      </AuthShell>
+    );
+  }
+
+  if (suspensionDetails) {
+    return (
+      <AuthShell
+        title="الأكاديمية معلقة مؤقتاً ⚠️"
+        subtitle="تم إيقاف نشاط هذه الأكاديمية مؤقتاً من قبل الإدارة"
+      >
+        <div className="space-y-4 py-1 text-right">
+          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs leading-relaxed space-y-3">
+            <div className="flex items-center gap-2 font-black text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <span>إشعار إداري هام لصاحب الأكاديمية</span>
+            </div>
+            {suspensionDetails.reason ? (
+              <div className="space-y-1.5 pt-1">
+                <span className="block text-[11px] font-bold text-muted">سبب الإيقاف الموضح من الإدارة:</span>
+                <p className="p-3 bg-surface rounded-xl border border-amber-500/20 text-foreground font-medium text-xs leading-relaxed whitespace-pre-wrap">
+                  {suspensionDetails.reason}
+                </p>
+              </div>
+            ) : (
+              <p className="font-medium text-foreground/90">
+                تم تعليق حساب الأكاديمية مؤقتاً من قبل إدارة منصة رِواق. يرجى التواصل مع فريق الدعم الفني للاستفسار ومعالجة سبب الإيقاف واستئناف العمل فوراً.
+              </p>
+            )}
+          </div>
+
+          <div className="pt-2 flex flex-col gap-2.5">
+            <a
+              href="https://wa.me/201017799101?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%AA%D9%85%20%D8%AA%D8%B9%D9%84%D9%8A%D9%82%20%D8%A3%D9%83%D8%A7%D8%AF%D9%8A%D9%85%D9%8A%D8%AA%D9%8A%20%D9%88%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D9%88%D8%A5%D8%B9%D8%A7%D8%AF%D8%A9%20%D8%A7%D9%84%D8%AA%D9%81%D8%B9%D9%8A%D9%84"
+              target="_blank"
+              rel="noreferrer"
+              className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 transition-all shadow-sm active:scale-98"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>تواصل مع الدعم الفني عبر واتساب</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSuspensionDetails(null);
+                setError("");
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-surface-hover hover:bg-surface-active text-muted hover:text-foreground font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              <span>العودة لصفحة الدخول</span>
+            </button>
+          </div>
+        </div>
       </AuthShell>
     );
   }

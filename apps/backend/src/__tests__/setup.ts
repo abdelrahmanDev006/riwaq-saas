@@ -32,7 +32,7 @@ export const resetDatabase = async (): Promise<void> => {
   // TRUNCATE ... CASCADE keeps working when new models are added — no more
   // hand-maintained deletion order that silently misses tables.
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "AuditLog", "PlatformSettings", "Notification", "SupportMessage", "SupportTicket", "RefreshToken", "PasswordResetToken", "EmailJob", "QuizResult", "QuizOption", "QuizQuestion", "Quiz", "LessonProgress", "LessonLike", "LessonComment", "CourseReview", "Enrollment", "RefundRequest", "PaymentReceipt", "SubscriptionPayment", "TenantSubscription", "Coupon", "Attachment", "Lesson", "Module", "Course", "User", "Tenant" RESTART IDENTITY CASCADE`
+    `TRUNCATE TABLE "AuditLog", "PlatformSettings", "Notification", "SupportMessage", "SupportTicket", "RefreshToken", "PasswordResetToken", "EmailJob", "QuizResult", "QuizOption", "QuizQuestion", "Quiz", "LessonProgress", "LessonLike", "LessonComment", "CourseReview", "ModuleEnrollment", "Enrollment", "RefundRequest", "PaymentReceipt", "SubscriptionPayment", "TenantSubscription", "Coupon", "Attachment", "Lesson", "Module", "Course", "User", "Tenant" RESTART IDENTITY CASCADE`
   );
 };
 

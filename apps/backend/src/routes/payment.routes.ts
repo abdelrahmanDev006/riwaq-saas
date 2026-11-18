@@ -38,10 +38,11 @@ router.post("/receipts", receiptSubmissionRateLimiter, requireRoles("STUDENT", "
 router.post("/paymob/initiate", paymentRateLimiter, requireRoles("STUDENT"), initiatePaymobCheckout);
 router.get("/paymob/verify/:receiptId", paymentRateLimiter, requireRoles("STUDENT"), verifyPaymobPayment);
 
-router.post("/:id/approve", paymentRateLimiter, canManagePayments, enforceActiveSubscription, approvePayment);
-router.post("/:id/reject", paymentRateLimiter, canManagePayments, enforceActiveSubscription, rejectPayment);
+// Previously submitted payments must be resolvable even after the academy freezes.
+router.post("/:id/approve", paymentRateLimiter, canManagePayments, approvePayment);
+router.post("/:id/reject", paymentRateLimiter, canManagePayments, rejectPayment);
 router.post("/:id/refund", paymentRateLimiter, requireRoles("STUDENT"), requestRefund);
-router.post("/refunds/:id/approve", paymentRateLimiter, canManagePayments, enforceActiveSubscription, approveRefund);
-router.post("/refunds/:id/reject", paymentRateLimiter, canManagePayments, enforceActiveSubscription, rejectRefund);
+router.post("/refunds/:id/approve", paymentRateLimiter, canManagePayments, approveRefund);
+router.post("/refunds/:id/reject", paymentRateLimiter, canManagePayments, rejectRefund);
 
 export default router;

@@ -28,10 +28,20 @@ import {
   Copy,
   Lock,
   ArrowLeft,
+  Fingerprint,
 } from "lucide-react";
 import api from "@/lib/api";
+import { AdminRoleContext, adminLanding, type AdminRole } from "@/lib/adminIdentity";
+import { passkeyLogin } from "@/lib/adminPasskeys";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import RiwaqLogo from "@/components/RiwaqLogo";
+
+type AdminLoginSession = {
+  token: string;
+  refreshToken: string;
+  user: { id: string; role: string; name?: string; platformAdminRole?: string | null };
+  backupCodes?: string[];
+};
 
 export default function SuperAdminLayout({
   children,
@@ -47,10 +57,21 @@ export default function SuperAdminLayout({
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [loginStep, setLoginStep] = useState<"credentials" | "pin">("credentials");
+  const [loginStep, setLoginStep] = useState<"credentials" | "pin" | "email" | "backup-codes">("credentials");
   const [challengeToken, setChallengeToken] = useState("");
   const [securityPin, setSecurityPin] = useState("");
   const [showPin, setShowPin] = useState(false);
+  const [emailCode, setEmailCode] = useState("");
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [verifiedSession, setVerifiedSession] = useState<AdminLoginSession | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timeout = setTimeout(() => setResendCooldown(value => Math.max(0, value - 1)), 1000);
+    return () => clearTimeout(timeout);
+  }, [resendCooldown]);
   const [pendingSubscriptions, setPendingSubscriptions] = useState(0);
   const [openTickets, setOpenTickets] = useState(0);
 
@@ -68,7 +89,7 @@ export default function SuperAdminLayout({
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || (user.platformAdminRole && user.platformAdminRole !== "OWNER")) return;
     const interval = setInterval(async () => {
       try {
         const res = await api.get("/admin/metrics");
@@ -85,24 +106,44 @@ export default function SuperAdminLayout({
 
   const checkAuth = async () => {
     try {
-      const storedUser = localStorage.getItem("riwaq_user");
-      if (storedUser) {
-        const parsed = JSON.parse(storedUser);
-        setUser(parsed);
+      // 1. Try validating existing session via dedicated /admin/profile endpoint
+      try {
+        const meRes = await api.get("/admin/profile");
+        if (meRes.data?.user && meRes.data.user.role === "SUPER_ADMIN") {
+          setUser(meRes.data.user);
+          localStorage.setItem("riwaq_admin_user", JSON.stringify(meRes.data.user));
+          try {
+            if (meRes.data.user.platformAdminRole && meRes.data.user.platformAdminRole !== "OWNER") return;
+            const res = await api.get("/admin/metrics");
+            if (res.data?.metrics) {
+              setPendingSubscriptions(res.data.metrics.pendingSubscriptionsCount || 0);
+              setOpenTickets(res.data.metrics.openSupportTicketsCount || 0);
+            }
+          } catch {
+            // silent
+          }
+          return;
+        }
+      } catch {
+        // Fallback to local state check
+      }
+
+      // 2. Check stored admin user fallback before dropping session
+      const stored = localStorage.getItem("riwaq_admin_user") || localStorage.getItem("riwaq_user");
+      if (stored) {
         try {
-          const res = await api.get("/admin/metrics");
-          if (res.data?.metrics) {
-            setPendingSubscriptions(res.data.metrics.pendingSubscriptionsCount || 0);
-            setOpenTickets(res.data.metrics.openSupportTicketsCount || 0);
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.role === "SUPER_ADMIN") {
+            setUser(parsed);
+            return;
           }
-        } catch (e: any) {
-          if (e?.response?.status === 401 || e?.response?.status === 403) {
-            localStorage.removeItem("riwaq_user");
-            localStorage.removeItem("riwaq_admin_token");
-            setUser(null);
-          }
+        } catch {
+          // silent
         }
       }
+
+      setUser(null);
+
     } catch (e) {
       console.error("Auth check failed", e);
     } finally {
@@ -110,93 +151,131 @@ export default function SuperAdminLayout({
     }
   };
 
-  const handleLogin = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setLoggingIn(true);
+  const finishLogin = (data: AdminLoginSession) => {
+    if (!data.token || !data.refreshToken || data.user?.role !== "SUPER_ADMIN") {
+      throw new Error("تعذر إتمام تسجيل الدخول. يرجى إعادة المحاولة.");
+    }
+    localStorage.setItem("riwaq_admin_token", data.token);
+    localStorage.setItem("riwaq_admin_refresh_token", data.refreshToken);
+    localStorage.setItem("riwaq_admin_user", JSON.stringify(data.user));
+    localStorage.setItem("riwaq_user", JSON.stringify(data.user));
+    setUser(data.user);
+    if (data.user.platformAdminRole === "SUPPORT" || data.user.platformAdminRole === "FINANCE") {
+      // A fresh document validates the new session and opens its permitted section.
+      window.location.href = adminLanding(data.user.platformAdminRole);
+    } else window.location.reload();
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loggingIn) return;
     setLoginError("");
-
-    const loginEmail = email.trim();
-    const loginPassword = password;
-
-    if (!loginEmail || !loginPassword) {
+    if (!email.trim() || !password) {
       setLoginError("البريد الإلكتروني وكلمة المرور مطلوبان.");
-      setLoggingIn(false);
       return;
     }
-
+    setLoggingIn(true);
     try {
-      const res = await api.post("/admin/login", { email: loginEmail, password: loginPassword });
-
-      if (res.data.requiresPin) {
-        setChallengeToken(res.data.challengeToken);
+      const { data } = await api.post("/admin/login", { email: email.trim(), password });
+      if (data.requires2FA && data.method === "email" && data.challengeToken) {
+        setChallengeToken(data.challengeToken);
+        setMaskedEmail(data.emailMasked || "");
+        setResendCooldown(data.cooldownSeconds ?? 60);
+        setEmailCode("");
+        setLoginStep("email");
+        return;
+      }
+      if (data.requiresPin && data.challengeToken) {
+        setChallengeToken(data.challengeToken);
         setSecurityPin("");
         setShowPin(false);
         setLoginStep("pin");
         return;
       }
-
-      if (res.data.token) {
-        localStorage.setItem("riwaq_admin_token", res.data.token);
-      }
-      if (res.data.refreshToken) {
-        localStorage.setItem("riwaq_admin_refresh_token", res.data.refreshToken);
-      }
-      localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
-      setUser(res.data.user);
-      window.location.reload();
+      finishLogin(data);
     } catch (err: any) {
-      setLoginError(err.response?.data?.error || "فشل تسجيل الدخول. تأكد من صحة البيانات.");
-    } finally {
-      setLoggingIn(false);
-    }
+      setLoginError(err.response?.data?.error || err.message || "فشل تسجيل الدخول. تأكد من صحة البيانات.");
+    } finally { setLoggingIn(false); }
   };
 
-  const handleVerifyPin = async (e?: React.FormEvent, overridePin?: string) => {
-    if (e) e.preventDefault();
-    const pin = (overridePin ?? securityPin).trim();
-    if (!pin) {
-      setLoginError("يرجى إدخال رمز أمان الإدارة السري.");
+  const handlePasskeyLogin = async () => {
+    if (loggingIn) return;
+    if (!email.trim()) { setLoginError("أدخل بريد حساب الإدارة أولًا."); return; }
+    setLoggingIn(true); setLoginError("");
+    try { finishLogin(await passkeyLogin(email.trim())); }
+    catch (error: any) { setLoginError(error.response?.data?.error || "تعذر التحقق بمفتاح المرور. حاول مرة أخرى أو استخدم الاسترداد."); }
+    finally { setLoggingIn(false); }
+  };
+
+  const handleVerifyPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loggingIn || loginStep !== "pin") return;
+    const pin = securityPin.trim();
+    if (pin.length < 6 || pin.length > 32) {
+      setLoginError("أدخل رمز الأمان كاملاً من 6 إلى 32 حرفاً.");
       return;
     }
-
     setLoggingIn(true);
     setLoginError("");
     try {
-      const res = await api.post("/admin/verify-pin", { challengeToken, pin });
-
-      if (res.data.token) {
-        localStorage.setItem("riwaq_admin_token", res.data.token);
-      }
-      if (res.data.refreshToken) {
-        localStorage.setItem("riwaq_admin_refresh_token", res.data.refreshToken);
-      }
-      localStorage.setItem("riwaq_user", JSON.stringify(res.data.user));
-      setUser(res.data.user);
-      window.location.reload();
+      const { data } = await api.post("/admin/verify-pin", { challengeToken, pin });
+      finishLogin(data);
     } catch (err: any) {
-      setLoginError(err.response?.data?.error || "رمز أمان الإدارة السري غير صحيح.");
-    } finally {
-      setLoggingIn(false);
-    }
+      setLoginError(err.response?.data?.error || err.message || "رمز أمان الإدارة السري غير صحيح.");
+    } finally { setLoggingIn(false); }
   };
 
-  const handlePinChange = (val: string) => {
-    setSecurityPin(val);
-    if (val.trim().length === 6 && !loggingIn) {
-      handleVerifyPin(undefined, val.trim());
-    }
+  const handleVerifyEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loggingIn || resending || !emailCode.trim() || loginStep !== "email") return;
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const { data } = await api.post("/auth/2fa/verify", { challengeToken, code: emailCode.trim() });
+      if (!data.token || !data.refreshToken || data.user?.role !== "SUPER_ADMIN") {
+        throw new Error("تعذر إتمام تسجيل الدخول. يرجى إعادة المحاولة.");
+      }
+      if (data.backupCodes?.length) {
+        setVerifiedSession(data);
+        setLoginStep("backup-codes");
+        return;
+      }
+      finishLogin(data);
+    } catch (err: any) {
+      setLoginError(err.response?.data?.error || err.message || "كود التحقق غير صحيح.");
+    } finally { setLoggingIn(false); }
+  };
+
+  const handleResendEmail = async () => {
+    if (resendCooldown > 0 || resending || loggingIn || loginStep !== "email") return;
+    setResending(true);
+    setLoginError("");
+    try {
+      const { data } = await api.post("/auth/2fa/resend", { challengeToken });
+      if (data.challengeToken) setChallengeToken(data.challengeToken);
+      if (data.emailMasked) setMaskedEmail(data.emailMasked);
+      setResendCooldown(data.cooldownSeconds ?? 60);
+      setEmailCode("");
+    } catch (err: any) {
+      if (err.response?.data?.retryAfterSeconds) setResendCooldown(err.response.data.retryAfterSeconds);
+      setLoginError(err.response?.data?.error || "تعذر إرسال الكود. حاول مرة أخرى.");
+    } finally { setResending(false); }
   };
 
   const resetLoginFlow = () => {
     setLoginStep("credentials");
     setChallengeToken("");
     setSecurityPin("");
+    setEmailCode("");
+    setResendCooldown(0);
+    setVerifiedSession(null);
     setShowPin(false);
     setLoginError("");
   };
 
   const handleLogout = () => {
     localStorage.removeItem("riwaq_user");
+    localStorage.removeItem("riwaq_admin_user");
     localStorage.removeItem("riwaq_admin_token");
     localStorage.removeItem("riwaq_admin_refresh_token");
     api.post("/admin/logout").finally(() => {
@@ -213,318 +292,343 @@ export default function SuperAdminLayout({
     );
   }
 
-  // If not logged in as SUPER_ADMIN, present sleek login screen
+  // If not logged in as SUPER_ADMIN, present sleek, ultra-clean login screen (Model 3: Compact Glass)
   if (!user || user.role !== "SUPER_ADMIN") {
     return (
-      <div className="min-h-screen bg-background text-foreground font-sans relative selection:bg-primary-500/20 overflow-x-hidden" dir="rtl">
+      <div className="min-h-screen bg-background text-foreground font-sans relative selection:bg-primary-500/20 flex flex-col justify-between p-4 sm:p-6 overflow-x-hidden" dir="rtl">
         {/* Subtle Ambient Background Lighting */}
-        <div className="fixed inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-br from-primary-600/15 via-blue-600/10 to-transparent blur-[120px] dark:from-primary-500/10 dark:via-blue-500/5" />
-          <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-blue-600/10 via-primary-500/5 to-transparent blur-[100px] dark:from-blue-500/10 dark:via-primary-500/5" />
-          <div className="absolute inset-0 bg-[radial-gradient(var(--border-color)_1px,transparent_1px)] [background-size:24px_24px] opacity-35 dark:opacity-15" />
+        <div className="fixed inset-0 pointer-events-none overflow-hidden -z-0">
+          <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-primary-600/10 via-blue-600/5 to-transparent blur-[120px] dark:from-primary-500/10 dark:via-blue-500/5" />
+          <div className="absolute bottom-[-10%] left-[-5%] w-[450px] h-[450px] rounded-full bg-gradient-to-tr from-blue-600/10 via-primary-500/5 to-transparent blur-[100px] dark:from-blue-500/10 dark:via-primary-500/5" />
+          <div className="absolute inset-0 bg-[radial-gradient(var(--border-color)_1px,transparent_1px)] [background-size:24px_24px] opacity-25 dark:opacity-10" />
         </div>
 
-        {/* Top Header Bar */}
-        <header className="relative z-20 w-full border-b border-border-ui/60 bg-surface/50 backdrop-blur-md">
-          <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link href="/" className="inline-flex items-center gap-3 group">
-                <RiwaqLogo showText={false} size="md" />
-              </Link>
-              <div className="h-5 w-px bg-border-ui/80 hidden sm:block" />
-              <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-bold border border-primary-500/20">
-                <Shield className="w-3.5 h-3.5" />
-                <span>بوابة الإدارة السيادية</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Link
-                href="/"
-                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold text-muted hover:text-foreground hover:bg-surface border border-border-ui/80 transition-all active:scale-95"
-              >
-                <span>المنصة الرئيسية</span>
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </Link>
-              <ThemeToggle />
-            </div>
+        {/* Minimal Corner Header */}
+        <header className="relative z-10 w-full max-w-5xl mx-auto flex items-center justify-between py-2">
+          <Link href="/" className="inline-flex items-center gap-2 text-xs font-bold text-muted hover:text-foreground transition-colors group">
+            <RiwaqLogo showText={false} size="sm" />
+            <span className="hidden sm:inline text-muted/60">|</span>
+            <span className="hidden sm:inline text-muted/80 group-hover:text-foreground">الرئيسية</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
           </div>
         </header>
 
-        {/* Main Content Grid */}
-        <div className="relative z-10 max-w-7xl mx-auto px-6 py-8 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center min-h-[calc(100svh-5rem)]">
-          {/* Right Hero / Value Proposition Side */}
-          <div className="lg:col-span-7 hidden lg:flex flex-col justify-center space-y-8 pe-4">
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 text-xs font-black border border-primary-500/20 w-fit">
-                <Sparkles className="w-4 h-4 text-primary-500" />
-                <span>نظام رِواق لتشغيل وإدارة الأكاديميات</span>
-              </div>
-
-              <h1 className="text-4xl xl:text-5xl font-black leading-[1.25] tracking-tight text-foreground">
-                لوحة التحكم المركزية
-                <span className="block text-transparent bg-clip-text bg-gradient-to-l from-primary-600 via-blue-600 to-primary-700 dark:from-primary-400 dark:via-blue-400 dark:to-sky-300 mt-2">
-                  إدارة سيادية شاملة لكل الأكاديميات
-                </span>
-              </h1>
-
-              <p className="text-sm text-muted font-medium max-w-xl leading-relaxed">
-                منظومة موحدة لإدارة المستأجرين، تتبع الاشتراكات، مراقبة العمليات المالية، والتحكم الفوري في إعدادات المنصة بأعلى معايير الأمان والتشفير.
-              </p>
+        {/* Centered Compact Card */}
+        <main className="relative z-10 w-full my-auto flex items-center justify-center py-6">
+          <div className="w-full max-w-[460px] rounded-2xl border border-border-ui/80 bg-surface/95 dark:bg-surface/90 backdrop-blur-2xl p-6 sm:p-7 shadow-2xl shadow-primary-950/5 dark:shadow-black/40 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            {/* Header: Logo, Divider & Title */}
+            <div className="flex items-center gap-3 border-b border-border-ui/60 pb-4">
+              <RiwaqLogo size="sm" />
+              <div className="h-4 w-px bg-border-ui" />
+              <span className="text-xs font-black text-foreground">إدارة النظام</span>
             </div>
 
-            {/* Feature Cards */}
-            <div className="space-y-3.5 max-w-xl">
-              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-primary-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-primary-500/10 to-blue-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20 group-hover:scale-105 transition-transform">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="font-black text-sm text-foreground">إدارة الأكاديميات والمستأجرين</p>
-                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
-                    مراقبة شاملة لكافة الأكاديميات المسجلة، تفعيل وإيقاف المنصات، وإمكانية المعاينة والدخول السريع كمعلم.
-                  </p>
-                </div>
+            {/* Error Message */}
+            {loginError && (
+              <div
+                id="admin-login-error"
+                role="alert"
+                className="p-3 bg-danger-500/10 border border-danger-500/25 rounded-xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center leading-relaxed animate-in fade-in flex items-center justify-center gap-2"
+              >
+                <span>{loginError}</span>
               </div>
+            )}
 
-              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-emerald-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 group-hover:scale-105 transition-transform">
-                  <Wallet className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="font-black text-sm text-foreground">الرقابة المالية والاشتراكات</p>
-                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
-                    متابعة لحظية لإيرادات باقات المعلمين والمنصة، اعتماد إيصالات التحويل البنكي، وتقارير النمو المالي.
-                  </p>
-                </div>
-              </div>
-
-              <div className="group flex items-start gap-4 p-4.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border-ui/80 hover:border-primary-500/30 backdrop-blur-md shadow-xs transition-all duration-200">
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-primary-500/10 to-blue-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center border border-primary-500/20 group-hover:scale-105 transition-transform">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="font-black text-sm text-foreground">حماية سيادية ورمز أمان سري (PIN)</p>
-                  <p className="text-xs text-muted font-medium mt-1 leading-relaxed">
-                    طبقة حماية إضافية برمز الأمان السري، عزل تام لبيانات المستأجرين، وسجل تدقيق حي لكافة العمليات الحساسة.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Security Status Pill */}
-            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-surface/80 border border-border-ui text-xs font-semibold text-muted shadow-xs w-fit">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span>نظام الحماية والتشفير السيادي نشط • منصة رِواق v2.4</span>
-            </div>
-          </div>
-
-          {/* Left Login Card Side */}
-          <div className="lg:col-span-5 w-full max-w-md mx-auto">
-            <div className="relative overflow-hidden rounded-3xl bg-surface/95 dark:bg-surface/80 border border-border-ui/90 p-8 sm:p-10 shadow-2xl shadow-primary-950/5 dark:shadow-black/40 backdrop-blur-2xl">
-              {/* Top Accent Gradient Line */}
-              <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary-600 via-blue-600 to-primary-500" />
-
-              <div className="mb-8 text-center space-y-3">
-                <div className="lg:hidden flex items-center justify-center mb-4">
-                  <RiwaqLogo showText={false} size="md" />
-                </div>
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-primary-800 shadow-xl shadow-primary-600/25 flex items-center justify-center mx-auto text-white">
-                  {loginStep === "credentials" ? (
-                    <KeyRound className="w-7 h-7" />
-                  ) : (
-                    <ShieldCheck className="w-7 h-7" />
-                  )}
-                </div>
-                <div>
-                  <h2 className="text-2xl font-black tracking-tight text-foreground">
-                    {loginStep === "credentials"
-                      ? "تسجيل دخول الإدارة العليا"
-                      : "رمز أمان الإدارة السري"}
-                  </h2>
-                  <p className="mt-1 text-xs text-muted font-medium leading-relaxed">
-                    {loginStep === "credentials"
-                      ? "أهلاً بك مجدداً! أدخل بياناتك للمتابعة إلى لوحة التحكم السيادية"
-                      : "أدخل رمز الأمان (Security PIN) الخاص بحسابك للمتابعة"}
-                  </p>
-                </div>
-              </div>
-
-              {loginError && (
-                <div className="mb-6 p-4 bg-danger-500/10 border border-danger-500/25 rounded-2xl text-danger-600 dark:text-danger-400 font-bold text-xs text-center leading-relaxed animate-in fade-in flex items-center justify-center gap-2">
-                  <span>{loginError}</span>
-                </div>
-              )}
-
-              {loginStep === "credentials" && (
-                <form onSubmit={handleLogin} className="space-y-4">
-                  {/* Email Field */}
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground/80 ms-1">
-                      البريد الإلكتروني
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        autoComplete="email"
-                        placeholder="name@example.com"
-                        className="w-full text-sm py-3 pr-11 pl-4 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left"
-                        dir="ltr"
-                      />
-                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
-                        <Mail className="w-4 h-4" />
-                      </div>
+            {/* STEP 1: CREDENTIALS (Email & Password + Passkey Quick Button) */}
+            {loginStep === "credentials" && (
+              <form onSubmit={handleLogin} className="space-y-3.5">
+                {/* Email Field */}
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-muted ms-0.5">
+                    البريد الإلكتروني
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      autoComplete="email"
+                      className="w-full h-10 text-xs px-3 pr-9 pl-3 rounded-lg bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:bg-surface focus:outline-none transition-all font-mono text-left"
+                      dir="ltr"
+                    />
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
+                      <Mail className="w-3.5 h-3.5" />
                     </div>
                   </div>
+                </div>
 
-                  {/* Password Field - Eye icon fixed with dedicated padding */}
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground/80 ms-1">
-                      كلمة المرور
+                {/* Password Field */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-[11px] font-bold text-muted ms-0.5">
+                      رمز المرور السري
                     </label>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        autoComplete="current-password"
-                        placeholder="••••••••••••"
-                        className="w-full text-sm py-3 pr-11 pl-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all font-mono text-left tracking-wider"
-                        dir="ltr"
-                      />
-                      {/* Context icon on right (start) */}
-                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
-                        <Lock className="w-4 h-4" />
-                      </div>
-                      {/* Action toggle button on left (end of LTR) with dedicated spacing */}
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:scale-95 transition-all cursor-pointer"
-                        tabIndex={-1}
-                        title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
+                    <span className="text-[10px] text-muted/70">مشفر بأمان</span>
                   </div>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                      className="w-full h-10 text-xs px-3 pr-9 pl-9 rounded-lg bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 focus:bg-surface focus:outline-none transition-all font-mono text-left tracking-wider"
+                      dir="ltr"
+                    />
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
+                      <Lock className="w-3.5 h-3.5" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-foreground rounded transition-colors cursor-pointer"
+                      tabIndex={-1}
+                      title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                    >
+                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
 
+                {/* Compact Action Row: 4/5 width Submit Button + 1/5 width Passkey Button */}
+                <div className="grid grid-cols-5 gap-2 pt-1">
                   <button
                     type="submit"
                     disabled={loggingIn}
-                    className="w-full py-3.5 mt-2 gradient-primary hover:gradient-primary-hover active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                    className="col-span-4 h-10 bg-primary-600 hover:bg-primary-700 active:scale-[0.99] text-white font-black text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {loggingIn ? (
                       <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>جاري التحقق والدخول...</span>
+                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>جاري التحقق...</span>
                       </>
                     ) : (
                       <>
-                        <ShieldCheck className="w-4 h-4" />
-                        <span>تسجيل الدخول كـ Super Admin</span>
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>تسجيل الدخول</span>
                       </>
                     )}
                   </button>
-                </form>
-              )}
-
-              {loginStep === "pin" && (
-                <form onSubmit={handleVerifyPin} className="space-y-4">
-                  <div className="p-4 bg-primary-500/10 border border-primary-500/25 rounded-2xl text-xs font-bold text-primary-600 dark:text-primary-300 leading-relaxed text-center animate-in fade-in">
-                    <div className="inline-flex items-center gap-1.5 text-success-600 dark:text-success-400 font-black mb-1">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>تم التحقق من بيانات الدخول بنجاح</span>
-                    </div>
-                    <span className="block font-medium text-foreground mt-0.5">
-                      أدخل رمز أمان الإدارة السري (Security PIN) للمتابعة
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-foreground/80 ms-1">
-                      رمز أمان الإدارة السري (PIN)
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showPin ? "text" : "password"}
-                        value={securityPin}
-                        onChange={(e) => handlePinChange(e.target.value)}
-                        required
-                        autoFocus
-                        maxLength={6}
-                        placeholder="••••••"
-                        className="w-full font-mono text-center text-3xl tracking-[0.5em] py-4 px-12 rounded-xl bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 focus:bg-surface focus:outline-none transition-all"
-                        dir="ltr"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPin(!showPin)}
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-hover active:scale-95 transition-all cursor-pointer"
-                        tabIndex={-1}
-                        title={showPin ? "إخفاء الرمز" : "إظهار الرمز"}
-                      >
-                        {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    <p className="text-xs text-muted text-center mt-1.5">
-                      أدخل رمز أمان الإدارة السري لتأكيد الهوية والمتابعة
-                    </p>
-                  </div>
 
                   <button
-                    type="submit"
-                    disabled={loggingIn || !securityPin.trim()}
-                    className="w-full py-3.5 gradient-primary hover:gradient-primary-hover active:scale-[0.99] text-white rounded-xl font-bold text-sm shadow-lg shadow-primary-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                    type="button"
+                    disabled={loggingIn}
+                    onClick={handlePasskeyLogin}
+                    title="الدخول السريع عبر مفتاح الأمان (Passkey)"
+                    className="col-span-1 h-10 bg-surface-hover hover:bg-border-ui/80 border border-border-ui text-primary-600 dark:text-primary-400 flex items-center justify-center rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    {loggingIn ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>جاري التحقق والدخول...</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck className="w-4 h-4" />
-                        <span>دخول لوحة التحكم</span>
-                      </>
-                    )}
+                    <Fingerprint className="w-4 h-4" />
                   </button>
+                </div>
 
-                  <div className="flex items-center justify-center pt-2">
+                {/* Subtext Link: Recovery */}
+                <div className="flex items-center justify-between text-[11px] text-muted pt-1">
+                  <Link href="/admin-recover" className="hover:text-primary-600 transition-colors">
+                    فقدت الوصول؟ استرداد حساب الإدارة
+                  </Link>
+                  <span className="text-[10px] text-muted/70">FIDO2 / WebAuthn مدعوم</span>
+                </div>
+              </form>
+            )}
+
+            {/* STEP 2: EMAIL 2FA OTP */}
+            {loginStep === "email" && (
+              <form onSubmit={handleVerifyEmail} className="space-y-3.5">
+                <div className="text-center space-y-1">
+                  <p className="text-xs font-bold text-foreground">تأكيد الدخول بكود التحقق</p>
+                  <p className="text-[11px] text-muted">
+                    أرسلنا رمز التحقق إلى: <span dir="ltr" className="font-mono text-foreground font-bold">{maskedEmail}</span>
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="admin-email-code" className="block text-[11px] font-bold text-muted ms-0.5">
+                    كود البريد أو كود الاسترداد
+                  </label>
+                  <input
+                    id="admin-email-code"
+                    type="text"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    required
+                    value={emailCode}
+                    onChange={(e) => setEmailCode(e.target.value)}
+                    maxLength={32}
+                    disabled={loggingIn || resending}
+                    aria-invalid={Boolean(loginError)}
+                    aria-describedby={loginError ? "admin-login-error" : undefined}
+                    dir="ltr"
+                    className="w-full h-11 text-center font-mono text-base tracking-[0.25em] rounded-lg border border-border-ui bg-surface-hover/50 p-2 focus:border-primary-500 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loggingIn || resending || !emailCode.trim()}
+                  className="w-full h-10 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {loggingIn ? "جاري التحقق..." : "تأكيد الدخول"}
+                </button>
+
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <button
+                    type="button"
+                    onClick={handleResendEmail}
+                    disabled={resending || loggingIn || resendCooldown > 0}
+                    className="text-[11px] text-primary-600 hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {resending ? "جاري الإرسال..." : `إعادة إرسال الكود${resendCooldown > 0 ? ` (${resendCooldown})` : ""}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetLoginFlow}
+                    disabled={loggingIn || resending}
+                    className="text-[11px] text-muted hover:text-foreground cursor-pointer"
+                  >
+                    ← إلغاء والعودة
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* STEP 3: BACKUP CODES DISPLAY */}
+            {loginStep === "backup-codes" && verifiedSession && (
+              <div className="space-y-3.5">
+                <div className="text-center space-y-1">
+                  <p className="text-xs font-bold text-foreground">احفظ أكواد الاسترداد الاحتياطية</p>
+                  <p className="text-[11px] text-muted leading-relaxed">
+                    تظهر هذه الأكواد مرة واحدة فقط. احفظها في مكان آمن لاستخدامها في حال تعذر وصول كود البريد.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 p-2 bg-surface-hover/30 rounded-xl border border-border-ui">
+                  {verifiedSession.backupCodes?.map((code) => (
+                    <code key={code} dir="ltr" className="rounded-lg border border-border-ui bg-canvas p-1.5 text-center font-mono text-[11px] font-bold">
+                      {code}
+                    </code>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => finishLogin(verifiedSession)}
+                  className="w-full h-10 bg-primary-600 hover:bg-primary-700 text-white font-black text-xs rounded-lg transition-all cursor-pointer"
+                >
+                  لقد حفظت الأكواد — متابعة الدخول
+                </button>
+              </div>
+            )}
+
+            {/* STEP 4: SECURITY PIN */}
+            {loginStep === "pin" && (
+              <form onSubmit={handleVerifyPin} className="space-y-3.5">
+                <div className="p-3 bg-primary-500/10 border border-primary-500/25 rounded-xl text-xs text-center leading-relaxed">
+                  <div className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-black mb-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>تم التحقق من الحساب</span>
+                  </div>
+                  <span className="block text-[11px] text-muted mt-0.5">
+                    أدخل رمز أمان الإدارة السري (Security PIN) للمتابعة
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="admin-security-pin" className="block text-[11px] font-bold text-muted ms-0.5">
+                    رمز أمان الإدارة (PIN)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPin ? "text" : "password"}
+                      value={securityPin}
+                      onChange={(e) => setSecurityPin(e.target.value)}
+                      required
+                      autoFocus
+                      minLength={6}
+                      maxLength={32}
+                      id="admin-security-pin"
+                      autoComplete="current-password"
+                      aria-describedby={loginError ? "admin-login-error" : undefined}
+                      aria-invalid={Boolean(loginError)}
+                      className="w-full font-mono text-center text-2xl tracking-[0.4em] h-12 px-10 rounded-lg bg-surface-hover/40 dark:bg-surface-hover/30 border border-border-ui focus:border-primary-500 focus:outline-none transition-all"
+                      dir="ltr"
+                    />
                     <button
                       type="button"
-                      onClick={resetLoginFlow}
-                      className="text-xs font-bold text-muted hover:text-foreground transition-colors cursor-pointer"
+                      onClick={() => setShowPin(!showPin)}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-foreground rounded transition-colors cursor-pointer"
+                      tabIndex={-1}
+                      title={showPin ? "إخفاء الرمز" : "إظهار الرمز"}
                     >
-                      ← العودة لتسجيل الدخول
+                      {showPin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
-                </form>
-              )}
+                </div>
 
-              <div className="mt-8 pt-6 border-t border-border-ui/60 flex flex-col items-center gap-3">
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-2 text-xs text-muted hover:text-foreground font-bold transition-colors"
+                <button
+                  type="submit"
+                  disabled={loggingIn || securityPin.trim().length < 6 || securityPin.trim().length > 32}
+                  className="w-full h-10 bg-primary-600 hover:bg-primary-700 active:scale-[0.99] text-white font-black text-xs rounded-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <ArrowRight className="w-3.5 h-3.5" />
-                  <span>العودة إلى الصفحة الرئيسية</span>
-                </Link>
-              </div>
+                  {loggingIn ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>جاري التحقق...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>دخول لوحة التحكم</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={resetLoginFlow}
+                    disabled={loggingIn || resending}
+                    className="text-[11px] font-bold text-muted hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    ← العودة لتسجيل الدخول
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Footer */}
+            <div className="flex items-center justify-between text-[11px] text-muted pt-3 border-t border-border-ui/50">
+              <span className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                <span>محمي بواسطة 2FA و WebAuthn</span>
+              </span>
+              <Link href="/" className="hover:text-foreground font-bold flex items-center gap-1 transition-colors">
+                <span>الرئيسية</span>
+                <ArrowLeft className="w-3 h-3 rtl:rotate-0" />
+              </Link>
             </div>
           </div>
-        </div>
+        </main>
+
+        {/* Minimal Footer Info */}
+        <footer className="relative z-10 w-full text-center py-2 text-[11px] text-muted/60 select-none">
+          منظومة رِواق للتشغيل السيادي للأكاديميات © {new Date().getFullYear()}
+        </footer>
       </div>
     );
   }
 
+  const adminRole = user?.platformAdminRole || "OWNER";
+  const allowedPath = (path: string) => {
+    if (path.startsWith("/admin/security")) return true;
+    if (adminRole === "OWNER") return true;
+    if (path === "/admin" || path.startsWith("/admin/tenants")) return adminRole === "ACADEMY";
+    if (path.startsWith("/admin/usage") || path.startsWith("/admin/finance") || path.startsWith("/admin/subscriptions") || path.startsWith("/admin/reports")) return adminRole === "FINANCE";
+    if (path.startsWith("/admin/support")) return adminRole === "SUPPORT";
+    return false;
+  };
   const navItems = [
     { href: "/admin", label: "الأكاديميات", icon: Building2 },
     { href: "/admin/finance", label: "المالية والمبيعات", icon: Wallet },
@@ -535,6 +639,7 @@ export default function SuperAdminLayout({
       badge: pendingSubscriptions > 0 ? pendingSubscriptions : null,
       badgeTone: "warning" as const,
     },
+    { href: "/admin/usage", label: "استهلاك الأكاديميات", icon: BarChart3 },
     { href: "/admin/reports", label: "التقارير والإحصائيات", icon: BarChart3 },
     {
       href: "/admin/support",
@@ -544,7 +649,9 @@ export default function SuperAdminLayout({
       badgeTone: "danger" as const,
     },
     { href: "/admin/settings", label: "إعدادات النظام", icon: Settings },
-  ];
+    { href: "/admin/team", label: "فريق الإدارة", icon: ShieldCheck },
+    { href: "/admin/security", label: "أمان حسابي والجلسات", icon: KeyRound },
+  ].filter(item => allowedPath(item.href));
 
   const sidebarNav = (
     <div className="flex flex-col h-full bg-surface">
@@ -678,7 +785,7 @@ export default function SuperAdminLayout({
       {/* Main Content Area */}
       <main className="flex-1 relative overflow-y-auto overflow-x-hidden pt-16 lg:pt-0 bg-background/50">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-hidden">
-          {children}
+          {allowedPath(pathname) ? <AdminRoleContext.Provider value={adminRole as AdminRole}>{children}</AdminRoleContext.Provider> : <div className="rounded-2xl border p-6"><p>حسابك لا يملك صلاحية هذا القسم.</p><Link href={adminRole === "SUPPORT" ? "/admin/support" : adminRole === "FINANCE" ? "/admin/finance" : "/admin/security"} className="text-primary-600 block mt-3">فتح القسم المتاح لحسابك</Link></div>}
         </div>
       </main>
     </div>

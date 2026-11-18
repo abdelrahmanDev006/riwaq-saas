@@ -11,6 +11,7 @@ import { audit } from "../utils/audit";
 import { createHandoffCode } from "../utils/handoff";
 import { notifyTeacherNewStudent } from "../utils/email";
 import { generateStudentCode } from "../utils/studentCode";
+import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -45,6 +46,19 @@ async function verifyGoogleToken(idToken: string): Promise<GooglePayload | null>
     return null;
   }
 }
+
+export const formatGoogleAvatar = (url?: string | null): string | null => {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes("googleusercontent.com")) {
+    if (/=s\d+(-c)?/.test(trimmed)) {
+      return trimmed.replace(/=s\d+(-c)?/, "=s500-c");
+    }
+    return `${trimmed}=s500-c`;
+  }
+  return trimmed;
+};
 
 export type GoogleProfile = {
   email: string;
@@ -102,10 +116,21 @@ export const resolveGoogleUser = async (
     });
 
     if (user) {
-      if (!user.googleId) {
+      const highResPicture = formatGoogleAvatar(profile.picture);
+      const shouldUpdateAvatar =
+        highResPicture &&
+        (!user.avatarUrl || user.avatarUrl.includes("googleusercontent.com"));
+      const shouldUpdateGoogleId = !user.googleId;
+      const shouldVerifyEmail = !user.emailVerifiedAt;
+
+      if (shouldUpdateGoogleId || shouldUpdateAvatar || shouldVerifyEmail) {
         user = await prisma.user.update({
           where: { id: user.id },
-          data: { googleId: profile.googleId, avatarUrl: profile.picture || user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+          data: {
+            ...(shouldUpdateGoogleId ? { googleId: profile.googleId } : {}),
+            ...(shouldUpdateAvatar ? { avatarUrl: highResPicture } : {}),
+            ...(shouldVerifyEmail ? { emailVerifiedAt: new Date() } : {}),
+          },
           include: { tenant: true },
         });
       }
@@ -117,6 +142,10 @@ export const resolveGoogleUser = async (
       try {
         user = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
+          const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: tenant.id } });
+          if (!acceptsNewEnrollments(calculateSubscriptionLifecycle(subscription, tenant.createdAt))) {
+            throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
+          }
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT" },
           });
@@ -130,7 +159,7 @@ export const resolveGoogleUser = async (
               firstName: profile.givenName || "مستخدم",
               lastName: profile.familyName || "جوجل",
               googleId: profile.googleId,
-              avatarUrl: profile.picture,
+              avatarUrl: formatGoogleAvatar(profile.picture),
               role: "STUDENT",
               tenantId: tenant.id,
               studentCode,
@@ -140,6 +169,9 @@ export const resolveGoogleUser = async (
           });
         }, { isolationLevel: "Serializable" });
       } catch (error: any) {
+        if (error?.message === "ACADEMY_SUBSCRIPTION_EXPIRED") {
+          return { ok: false, status: 403, error: "انتهى اشتراك الأكاديمية وتوقف تسجيل الطلاب الجدد مؤقتاً." };
+        }
         if (error?.message === "PLAN_LIMIT_REACHED" || error?.code === "P2034") {
           return {
             ok: false,
@@ -188,10 +220,21 @@ export const resolveGoogleUser = async (
     if (user.isSuspended) {
       return { ok: false, status: 403, error: "حسابك موقوف مؤقتاً." };
     }
-    if (!user.googleId) {
+    const highResPicture = formatGoogleAvatar(profile.picture);
+    const shouldUpdateAvatar =
+      highResPicture &&
+      (!user.avatarUrl || user.avatarUrl.includes("googleusercontent.com"));
+    const shouldUpdateGoogleId = !user.googleId;
+    const shouldVerifyEmail = !user.emailVerifiedAt;
+
+    if (shouldUpdateGoogleId || shouldUpdateAvatar || shouldVerifyEmail) {
       user = await prisma.user.update({
         where: { id: user.id },
-        data: { googleId: profile.googleId, avatarUrl: profile.picture || user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+        data: {
+          ...(shouldUpdateGoogleId ? { googleId: profile.googleId } : {}),
+          ...(shouldUpdateAvatar ? { avatarUrl: highResPicture } : {}),
+          ...(shouldVerifyEmail ? { emailVerifiedAt: new Date() } : {}),
+        },
         include: { tenant: true },
       });
     }
@@ -252,7 +295,7 @@ export const resolveGoogleUser = async (
         firstName: (profile.givenName || "مستخدم").trim(),
         lastName: (profile.familyName || "جوجل").trim(),
         googleId: profile.googleId,
-        avatarUrl: profile.picture,
+        avatarUrl: formatGoogleAvatar(profile.picture),
         role: "TENANT_ADMIN",
         tenantId: newTenant.id,
         emailVerifiedAt: new Date(),

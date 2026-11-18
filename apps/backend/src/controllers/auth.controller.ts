@@ -25,6 +25,7 @@ import { audit } from "../utils/audit";
 import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
+import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
 
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO", "ULTRA"]);
 const MIN_PASSWORD_LENGTH = 12;
@@ -138,6 +139,11 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           // Lock the tenant row to prevent concurrent limit race conditions
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
 
+          const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: tenant.id } });
+          if (!acceptsNewEnrollments(calculateSubscriptionLifecycle(subscription, tenant.createdAt))) {
+            throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
+          }
+
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT", deletedAt: null },
           });
@@ -161,6 +167,10 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           });
         }, { isolationLevel: "Serializable" });
       } catch (error: any) {
+        if (error?.message === "ACADEMY_SUBSCRIPTION_EXPIRED") {
+          res.status(403).json({ error: "انتهى اشتراك الأكاديمية وتوقف تسجيل الطلاب الجدد مؤقتاً.", code: "ACADEMY_SUBSCRIPTION_EXPIRED" });
+          return;
+        }
         if (error?.message === "STUDENT_EXISTS" || error?.code === "P2002") {
           res.status(400).json({ error: "هذا البريد الإلكتروني مسجل بالفعل في هذه الأكاديمية. يرجى تسجيل الدخول بدلاً من ذلك." });
           return;
@@ -318,7 +328,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
 
     const user = tenantSubdomain
       ? await prisma.user.findFirst({
-          where: { email, tenant: { subdomain: tenantSubdomain, status: "ACTIVE" } },
+          where: { email, tenant: { subdomain: tenantSubdomain } },
           include: { tenant: true },
         })
       : // Root-domain login allows SUPER_ADMIN and teachers (TENANT_ADMIN / INSTRUCTOR) to sign in.
@@ -327,7 +337,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
             email,
             OR: [
               { role: "SUPER_ADMIN" },
-              { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] }, tenant: { status: "ACTIVE" } },
+              { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } },
             ],
           },
           include: { tenant: true },
@@ -336,14 +346,6 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     if (!user) {
       audit("AUTH_LOGIN_FAILURE", { req }, { reason: "user_not_found", email: email ?? null, tenantSubdomain });
       res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
-      return;
-    }
-
-    if (user.tenant && user.tenant.status !== "ACTIVE") {
-      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        reason: "tenant_inactive",
-      });
-      res.status(403).json({ error: "هذه الأكاديمية غير نشطة حالياً." });
       return;
     }
 
@@ -443,6 +445,29 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
         res.json(gate);
         return;
       }
+    }
+
+    // Check if the user's academy/tenant is inactive or suspended
+    if (user.tenant && user.tenant.status !== "ACTIVE") {
+      audit("AUTH_LOGIN_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
+        reason: "tenant_inactive",
+        status: user.tenant.status,
+      });
+
+      if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
+        res.status(403).json({
+          error: "تم تعليق هذه الأكاديمية مؤقتاً من قبل الإدارة.",
+          isSuspendedTenant: true,
+          suspensionReason: user.tenant.suspensionReason || null,
+        });
+        return;
+      }
+
+      res.status(403).json({
+        error: "هذه الأكاديمية غير نشطة حالياً. يرجى التواصل مع إدارة الأكاديمية.",
+        isSuspendedTenant: true,
+      });
+      return;
     }
 
     const { accessToken, refreshToken } = await createSession(user);
@@ -823,7 +848,7 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
         isSuspended: true,
         tenantId: true,
         passwordHash: true,
-        tenant: { select: { subdomain: true } },
+        tenant: { select: { subdomain: true, status: true, suspensionReason: true } },
       },
     });
 
@@ -848,6 +873,11 @@ export const getMe = async (req: Request, res: Response, next: NextFunction): Pr
         permissions: user.permissions ?? [],
         hasPassword: !!passwordHash,
         subdomain: user.tenant?.subdomain ?? null,
+        tenantStatus: user.tenant?.status ?? null,
+        suspensionReason:
+          user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR"
+            ? (user.tenant?.suspensionReason ?? null)
+            : null,
       },
     });
   } catch (error) {

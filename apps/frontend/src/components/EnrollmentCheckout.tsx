@@ -12,12 +12,15 @@ interface EnrollmentCheckoutProps {
   tenantSubdomain: string;
   tenantName?: string;
   firstLessonId?: string;
+  moduleId?: string;
+  moduleTitle?: string;
+  modulePrice?: number;
 }
 
-type UploadStatus = "IDLE" | "UPLOADING" | "SUBMITTING" | "PAYMOB_INITIATING" | "SUCCESS" | "ERROR";
-type CheckoutMode = "PAYMOB" | "MANUAL";
+type UploadStatus = "IDLE" | "UPLOADING" | "SUBMITTING" | "SUCCESS" | "ERROR";
 
-export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonId }: EnrollmentCheckoutProps) {
+export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonId, moduleId, moduleTitle, modulePrice }: EnrollmentCheckoutProps) {
+  const itemPrice = modulePrice ?? coursePrice;
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<UploadStatus>("IDLE");
   const [progress, setProgress] = useState<number>(0);
@@ -27,21 +30,18 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
   const [isPending, setIsPending] = useState<boolean>(false);
   const [isSuspended, setIsSuspended] = useState<boolean>(false);
   const [isGuest, setIsGuest] = useState<boolean>(false);
-
-  // Checkout Mode: Paymob (Online) vs Manual (Vodafone / InstaPay)
-  const [checkoutMode, setCheckoutMode] = useState<CheckoutMode>("MANUAL");
+  const [enrollmentClosed, setEnrollmentClosed] = useState<boolean>(false);
 
   // Payment Form & Details
   const [paymentSettings, setPaymentSettings] = useState<{
     vodafoneCashNumber?: string;
     instaPayId?: string;
     paymentInstructions?: string;
-    paymobEnabled?: boolean;
   } | null>(null);
 
   const [paymentMethod, setPaymentMethod] = useState<string>("VODAFONE_CASH");
   const [senderPhone, setSenderPhone] = useState<string>("");
-  const [amount, setAmount] = useState<number>(coursePrice);
+  const [amount, setAmount] = useState<number>(itemPrice);
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
   // Coupon state
@@ -68,7 +68,11 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           return;
         }
 
-        if (enrollRes.data.isEnrolled) {
+        setEnrollmentClosed(Boolean(enrollRes.data.enrollmentClosed));
+
+        if (moduleId && enrollRes.data.enrolledModuleIds?.includes(moduleId)) {
+          setIsEnrolled(true);
+        } else if (enrollRes.data.isEnrolled) {
           setIsEnrolled(true);
         } else if (enrollRes.data.isPending) {
           setIsPending(true);
@@ -76,10 +80,6 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
 
         if (settingsRes.data.settings) {
           setPaymentSettings(settingsRes.data.settings);
-          // If Paymob is disabled, default to manual
-          if (!settingsRes.data.settings.paymobEnabled) {
-            setCheckoutMode("MANUAL");
-          }
         }
       } catch (err: any) {
         console.error("Error initializing enrollment checkout", err);
@@ -93,7 +93,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
     };
 
     initCheckout();
-  }, [courseId]);
+  }, [courseId, moduleId]);
 
   const copyToClipboard = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -110,6 +110,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       const idempotencyKey = `FREE_${courseId}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       await api.post("/payments/receipts", {
         courseId,
+        ...(moduleId ? { moduleId } : {}),
         amount: 0,
         paymentMethod: "VODAFONE_CASH",
         couponCode: activeCode,
@@ -141,6 +142,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       const res = await api.post("/coupons/validate", {
         code: couponCode.trim(),
         courseId,
+        ...(moduleId ? { moduleId } : {}),
       });
 
       if (res.data.valid) {
@@ -149,7 +151,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
             ? res.data.finalAmount
             : typeof res.data.finalPrice === "number"
             ? res.data.finalPrice
-            : coursePrice;
+            : itemPrice;
 
         const couponObj = res.data.coupon || {
           code: res.data.code,
@@ -173,7 +175,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       }
     } catch (err: any) {
       setAppliedCoupon(null);
-      setAmount(coursePrice);
+      setAmount(itemPrice);
       setCouponMsg({
         text: err.response?.data?.error || "كود الخصم غير صالح أو منتهي الصلاحية",
         type: "error",
@@ -192,6 +194,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       const res = await api.post("/coupons/validate", {
         code: couponCode.trim(),
         courseId,
+        ...(moduleId ? { moduleId } : {}),
       });
 
       if (res.data.valid) {
@@ -200,7 +203,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
             ? res.data.finalAmount
             : typeof res.data.finalPrice === "number"
             ? res.data.finalPrice
-            : coursePrice;
+            : itemPrice;
 
         if (finalAmt === 0) {
           await handleFreeEnrollment(couponCode.trim());
@@ -218,36 +221,6 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       });
     } finally {
       setValidatingCoupon(false);
-    }
-  };
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _handlePaymobInitiate = async () => {
-    setStatus("PAYMOB_INITIATING");
-    setErrorMessage("");
-
-    try {
-      const idempotencyKey = `PAYMOB_${courseId}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-      const res = await api.post("/payments/paymob/initiate", {
-        courseId,
-        couponCode: appliedCoupon ? couponCode.trim() : undefined,
-        idempotencyKey,
-      });
-
-      if (res.data.autoApproved) {
-        setIsEnrolled(true);
-        setStatus("SUCCESS");
-        return;
-      }
-
-      if (res.data.checkoutUrl) {
-        window.location.href = res.data.checkoutUrl;
-      } else {
-        throw new Error("لم يتم استلام رابط الدفع من بوابة Paymob.");
-      }
-    } catch (err: any) {
-      setStatus("ERROR");
-      setErrorMessage(err.response?.data?.error || err.message || "حدث خطأ أثناء الاتصال ببوابة Paymob");
     }
   };
 
@@ -309,6 +282,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       const idempotencyKey = `MANUAL_${courseId}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       await api.post("/payments/receipts", {
         courseId,
+        ...(moduleId ? { moduleId } : {}),
         amount,
         receiptImageUrl: key,
         senderPhone: senderPhone.trim(),
@@ -365,7 +339,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
         </div>
         <div>
           <h3 className="text-lg font-bold text-foreground">
-            {coursePrice === 0 ? "أنت مشترك في هذه المحاضرة المجانية! 🎉" : "أنت مشترك بالفعل في هذا الكورس!"}
+            {moduleId ? `تم شراء الوحدة: ${moduleTitle}` : itemPrice === 0 ? "أنت مشترك في هذه المحاضرة المجانية! 🎉" : "أنت مشترك بالفعل في هذا الكورس!"}
           </h3>
           <p className="text-xs text-muted font-medium mt-1">يمكنك الوصول لجميع الدروس والمحتوى التعليمي فوراً.</p>
         </div>
@@ -397,7 +371,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           </div>
         </div>
 
-        <div className="bg-surface-hover/40 p-4 rounded-xl border border-border-ui text-start space-y-2.5">
+        {!enrollmentClosed && <div className="bg-surface-hover/40 p-4 rounded-xl border border-border-ui text-start space-y-2.5">
           <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-primary-600" />
             <span>معك كود تفعيل فوري لهذه المحاضرة؟</span>
@@ -434,13 +408,22 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
               {couponMsg.text}
             </p>
           )}
-        </div>
+        </div>}
+      </div>
+    );
+  }
+
+  if (enrollmentClosed) {
+    return (
+      <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 p-6 rounded-xl text-center space-y-2">
+        <h3 className="text-base font-bold text-foreground">التسجيل في الكورسات متوقف مؤقتاً</h3>
+        <p className="text-xs text-muted">انتهى اشتراك الأكاديمية. الطلاب المشتركون بالفعل يواصلون الدراسة، والطلبات السابقة قيد المراجعة.</p>
       </div>
     );
   }
 
   if (isGuest) {
-    const isFree = Number(coursePrice) === 0;
+    const isFree = Number(itemPrice) === 0;
     return (
       <div className="bg-surface border border-border-ui p-6 rounded-xl text-center space-y-4 shadow-xs">
         <div className="w-12 h-12 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 rounded-full flex items-center justify-center mx-auto">
@@ -472,10 +455,10 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       <div className="flex items-center justify-between border-b border-border-ui pb-5">
         <div>
           <h3 className="text-lg font-bold text-foreground">
-            {coursePrice === 0 ? "تفعيل المحاضرة المجانية" : "الاشتراك في الكورس"}
+            {itemPrice === 0 ? "تفعيل المحاضرة المجانية" : moduleId ? `شراء الوحدة: ${moduleTitle}` : "الاشتراك في الكورس"}
           </h3>
           <p className="text-xs text-muted mt-0.5 font-medium">
-            {coursePrice === 0
+            {itemPrice === 0
               ? "محاضرة مجانية بالكامل ومتاحة لجميع الطلاب مباشرة"
               : "اختر وسيلة الدفع المناسبة لك لتفعيل اشتراكك"}
           </p>
@@ -483,20 +466,20 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
         <div className="text-end">
           <span className="text-xs text-muted block font-medium">السعر المطلوب</span>
           <div className="flex items-baseline justify-end gap-1.5">
-            {coursePrice === 0 ? (
+            {itemPrice === 0 ? (
               <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                 مجاناً
               </span>
             ) : (
               <>
-                {appliedCoupon && amount < coursePrice && (
+                {appliedCoupon && amount < itemPrice && (
                   <span className="text-sm font-medium text-muted line-through">
-                    {coursePrice} ج.م
+                    {itemPrice} ج.م
                   </span>
                 )}
                 <span
                   className={`text-2xl font-bold ${
-                    appliedCoupon && amount < coursePrice
+                    appliedCoupon && amount < itemPrice
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-primary-600 dark:text-primary-400"
                   }`}
@@ -511,7 +494,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       </div>
 
       {/* Coupon Box - ONLY FOR PAID COURSES */}
-      {coursePrice > 0 && (
+      {itemPrice > 0 && (
         <div className="bg-surface-hover/40 p-4 rounded-xl border border-border-ui space-y-2.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
@@ -523,7 +506,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
                 type="button"
                 onClick={() => {
                   setAppliedCoupon(null);
-                  setAmount(coursePrice);
+                  setAmount(itemPrice);
                   setCouponCode("");
                   setCouponMsg(null);
                 }}
@@ -609,60 +592,8 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
         </div>
       ) : (
         <>
-          {/* Payment Method Selector Tabs */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover rounded-xl border border-border-ui">
-            <button
-              type="button"
-              disabled
-              className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg font-bold text-xs transition-colors opacity-60 cursor-not-allowed bg-surface/40 text-muted border border-border-ui/40 min-h-[44px]"
-              title="خدمة الدفع عبر Paymob ستتوفر قريباً"
-            >
-              <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>دفع أونلاين (Paymob)</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                قريباً
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCheckoutMode("MANUAL")}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-lg font-bold text-xs transition-colors min-h-[44px] ${
-                checkoutMode === "MANUAL"
-                  ? "bg-surface text-primary-600 dark:text-primary-400 border border-border-ui"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              <Wallet className="w-4 h-4" />
-              <span>تحويل يدوي وإيصال</span>
-            </button>
-          </div>
-
-          {/* ONLINE PAYMOB PAYMENT OPTION - LOCKED / COMING SOON */}
-          {checkoutMode === "PAYMOB" && (
-            <div className="space-y-3 bg-amber-50 dark:bg-amber-500/10 p-5 rounded-xl border border-amber-200 dark:border-amber-500/20 text-center">
-              <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
-                <Lock className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-foreground">خدمة الدفع الفوري (Paymob) ستتوفر قريباً 🔒</h4>
-                <p className="text-xs text-muted mt-1 leading-relaxed max-w-md mx-auto font-medium">
-                  نقوم حالياً بالتجهيزات التقنية لتوفير الدفع المباشر بالبطاقات والمحافظ الإلكترونية. يمكنك استخدام التحويل اليدوي لإتمام اشتراكك فوراً.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCheckoutMode("MANUAL")}
-                className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-xs transition-colors min-h-[44px]"
-              >
-                الانتقال للتحويل اليدوي
-              </button>
-            </div>
-          )}
-
           {/* MANUAL PAYMENT WITH RECEIPT UPLOAD */}
-          {checkoutMode === "MANUAL" && (
-            <form onSubmit={handleSubmitManualReceipt} className="space-y-5">
+          <form onSubmit={handleSubmitManualReceipt} className="space-y-5">
               {/* Payment Instructions & Numbers */}
               <div className="space-y-3">
                 <label className="text-xs font-semibold text-muted block">بيانات التحويل الخاصة بالأكاديمية:</label>
@@ -793,7 +724,6 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
                 )}
               </button>
             </form>
-          )}
         </>
       )}
     </div>

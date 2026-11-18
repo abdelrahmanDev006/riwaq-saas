@@ -49,6 +49,9 @@ export const resolveTenant = async (req: Request, res: Response, next: NextFunct
       if (found && found.status === "ACTIVE") {
         tenant = { id: found.id, subdomain: found.subdomain, status: found.status };
         cacheSet(cacheKey, tenant, TENANT_CACHE_TTL_MS);
+      } else if (found && found.status === "SUSPENDED") {
+        res.status(403).json({ error: "هذه الأكاديمية معلقة حالياً.", isSuspended: true });
+        return;
       }
     }
 
@@ -114,7 +117,7 @@ export const enforceActiveSubscription = async (req: Request, res: Response, nex
 export const requireRoles = (...roles: UserRole[]) => {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user || !roles.includes(req.user.role)) {
-      res.status(403).json({ error: "Insufficient permissions" });
+      res.status(403).json({ error: "عفواً، لا تملك الصلاحية الكافية لتنفيذ هذا الإجراء." });
       return;
     }
 
@@ -151,6 +154,15 @@ export const requireStaffWithPermission = (permission: string) => {
       return;
     }
 
-    res.status(403).json({ error: "Insufficient permissions" });
+    res.status(403).json({ error: "عفواً، لا تملك الصلاحية الكافية لتنفيذ هذا الإجراء." });
   };
+};
+
+/** Student learning and own-account actions remain available when staff edits freeze. */
+export const enforceActiveStaffSubscription = (req: Request, res: Response, next: NextFunction): void => {
+  if (req.user?.role === "STUDENT") {
+    next();
+    return;
+  }
+  void enforceActiveSubscription(req, res, next);
 };

@@ -8,6 +8,8 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isDevMockStorage } from "../utils/storage";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
+import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+import { hasLessonAccess } from "../utils/lessonAccess";
 
 export const getLessonInteractions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -29,23 +31,15 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
           module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } }
         }
       });
-      if (!lesson || !lesson.module || lesson.module.course?.deletedAt) {
+      if (!lesson || !lesson.module || (lesson.module.course?.deletedAt && !(await hasLessonAccess(userId!, lessonId, tenantId)))) {
          res.status(404).json({ error: "Lesson not found." });
          return;
       }
       
       const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-      if (!lesson.isFreePreview && !isCourseFree) {
-        const [enrollment, lessonEnrollment] = await Promise.all([
-          prisma.enrollment.findFirst({
-            where: { studentId: userId!, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" }
-          }),
-          prisma.lessonEnrollment.findFirst({
-            where: { studentId: userId!, lessonId, tenantId, status: "ACTIVE" }
-          }),
-        ]);
-        if (!enrollment && !lessonEnrollment) {
+      if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId)))) {
+        if (!(await hasLessonAccess(userId!, lessonId, tenantId))) {
           res.status(403).json({ error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس لمشاهدة المرفقات والتفاعل معه." });
           return;
         }
@@ -139,18 +133,15 @@ const canStudentInteract = async (
       module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
     },
   });
-  if (!lesson || lesson.module?.course?.deletedAt) {
+  if (!lesson || (lesson.module?.course?.deletedAt && !(await hasLessonAccess(userId, lessonId, tenantId)))) {
     return { allowed: false, status: 404, error: "Lesson not found." };
   }
   if (lesson.isFreePreview) return { allowed: true };
   // Free courses (price = 0) are open to any non-suspended student of the
   // tenant — mirror the stream/interactions gates, not just free previews.
-  if (Number(lesson.module?.course?.price) === 0) return { allowed: true };
+  if (Number(lesson.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId))) return { allowed: true };
 
-  const enrollment = await prisma.enrollment.findFirst({
-    where: { studentId: userId, courseId: lesson.module?.courseId ?? "", tenantId },
-  });
-  if (!enrollment || enrollment.status !== "ACTIVE") {
+  if (!(await hasLessonAccess(userId, lessonId, tenantId))) {
     return { allowed: false, status: 403, error: "عذراً، يجب أن تكون مشتركاً في الكورس للتفاعل مع الدرس." };
   }
   return { allowed: true };

@@ -46,6 +46,7 @@ interface Coupon {
   expiresAt: string | null;
   isActive: boolean;
   course?: { id: string; title: string } | null;
+  module?: { id: string; title: string } | null;
   lesson?: { id: string; title: string } | null;
   createdAt: string;
 }
@@ -83,7 +84,9 @@ export default function CouponsPage() {
   const [maxUses, setMaxUses] = useState("100");
   const [expiresAt, setExpiresAt] = useState("");
   const [courseId, setCourseId] = useState("");
+  const [moduleId, setModuleId] = useState("");
   const [lessonId, setLessonId] = useState("");
+  const [courseModules, setCourseModules] = useState<{ id: string; title: string; price?: number | null; isIndependentlyPurchasable?: boolean }[]>([]);
   const [courseLessons, setCourseLessons] = useState<{ id: string; title: string; price?: number | null }[]>([]);
   const [loadingLessons, setLoadingLessons] = useState(false);
 
@@ -93,7 +96,9 @@ export default function CouponsPage() {
 
   const handleCourseChange = async (selectedCourseId: string) => {
     setCourseId(selectedCourseId);
+    setModuleId("");
     setLessonId("");
+    setCourseModules([]);
     setCourseLessons([]);
 
     if (!selectedCourseId) return;
@@ -103,6 +108,14 @@ export default function CouponsPage() {
       const res = await api.get(`/courses/${selectedCourseId}`);
       const fetchedCourse = res.data.course;
       if (fetchedCourse?.modules) {
+        setCourseModules(
+          fetchedCourse.modules.map((mod: any) => ({
+            id: mod.id,
+            title: mod.title,
+            price: mod.price !== null && mod.price !== undefined ? Number(mod.price) : null,
+            isIndependentlyPurchasable: mod.isIndependentlyPurchasable,
+          }))
+        );
         const extractedLessons: { id: string; title: string; price?: number | null }[] = [];
         for (const mod of fetchedCourse.modules) {
           if (mod.lessons) {
@@ -142,7 +155,9 @@ export default function CouponsPage() {
     setCode(generateRandomCouponCode());
     setCopiedCode(false);
     setCourseId("");
+    setModuleId("");
     setLessonId("");
+    setCourseModules([]);
     setCourseLessons([]);
     setIsModalOpen(true);
   };
@@ -197,6 +212,7 @@ export default function CouponsPage() {
         maxUses: Number(maxUses) || 100,
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
         courseId: courseId || null,
+        moduleId: moduleId || null,
         lessonId: lessonId || null,
       });
 
@@ -206,7 +222,9 @@ export default function CouponsPage() {
       setMaxUses("100");
       setExpiresAt("");
       setCourseId("");
+      setModuleId("");
       setLessonId("");
+      setCourseModules([]);
       setCourseLessons([]);
       setIsModalOpen(false);
       fetchData();
@@ -388,6 +406,18 @@ export default function CouponsPage() {
                             </div>
                           )}
                         </div>
+                      ) : coupon.module ? (
+                        <div className="space-y-1 max-w-[220px]">
+                          <div className="flex items-center gap-1.5 text-xs text-foreground font-bold truncate" title={coupon.module.title}>
+                            <BookOpen className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                            <span className="truncate">وحدة: {coupon.module.title}</span>
+                          </div>
+                          {coupon.course && (
+                            <div className="text-[11px] text-muted truncate" title={coupon.course.title}>
+                              من كورس: {coupon.course.title}
+                            </div>
+                          )}
+                        </div>
                       ) : coupon.course ? (
                         <div className="flex items-center gap-1.5 text-xs text-foreground max-w-[200px] truncate" title={coupon.course.title}>
                           <BookOpen className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
@@ -396,7 +426,7 @@ export default function CouponsPage() {
                       ) : (
                         <div className="flex items-center gap-1.5 text-xs text-muted">
                           <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span>جميع الكورسات والحصص</span>
+                          <span>جميع الكورسات والوحدات والحصص</span>
                         </div>
                       )}
                     </td>
@@ -630,19 +660,51 @@ export default function CouponsPage() {
                   </div>
 
                   {/* Specific Course */}
-                  <div className="space-y-1">
+                  <div className="space-y-1 sm:col-span-2">
                     <label className="text-[11px] font-black text-foreground ms-1">تخصيص لكورس معين (اختياري)</label>
                     <select
                       value={courseId}
                       onChange={(e) => handleCourseChange(e.target.value)}
                       className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
                     >
-                      <option value="">جميع الكورسات والحصص في الأكاديمية</option>
+                      <option value="">جميع الكورسات والوحدات والحصص في الأكاديمية</option>
                       {courses.map((c: any) => (
                         <option key={c.id} value={c.id}>
                           {c.title}
                         </option>
                       ))}
+                    </select>
+                  </div>
+
+                  {/* Specific Module within Course */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-black text-foreground ms-1 flex items-center justify-between">
+                      <span>تخصيص لوحدة معينة (اختياري)</span>
+                      {loadingLessons && (
+                        <span className="text-[10px] text-muted font-normal animate-pulse">جاري التحميل...</span>
+                      )}
+                    </label>
+                    <select
+                      value={moduleId}
+                      onChange={(e) => {
+                        setModuleId(e.target.value);
+                        if (e.target.value) setLessonId("");
+                      }}
+                      disabled={!courseId || loadingLessons || !!lessonId}
+                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 disabled:opacity-50 disabled:bg-surface-hover/50"
+                    >
+                      {!courseId ? (
+                        <option value="">اختر كورساً أولاً للتخصيص</option>
+                      ) : (
+                        <>
+                          <option value="">كامل الكورس (بدون تخصيص لوحدة)</option>
+                          {courseModules.map((mod) => (
+                            <option key={mod.id} value={mod.id}>
+                              {mod.title} {mod.price !== null ? `(${mod.price} ج.م)` : ""}
+                            </option>
+                          ))}
+                        </>
+                      )}
                     </select>
                   </div>
 
@@ -656,8 +718,11 @@ export default function CouponsPage() {
                     </label>
                     <select
                       value={lessonId}
-                      onChange={(e) => setLessonId(e.target.value)}
-                      disabled={!courseId || loadingLessons}
+                      onChange={(e) => {
+                        setLessonId(e.target.value);
+                        if (e.target.value) setModuleId("");
+                      }}
+                      disabled={!courseId || loadingLessons || !!moduleId}
                       className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 disabled:opacity-50 disabled:bg-surface-hover/50"
                     >
                       {!courseId ? (
@@ -791,7 +856,7 @@ export default function CouponsPage() {
                         <div className="flex items-center justify-between sm:justify-end gap-3 text-xs">
                           <div className="text-right sm:text-left">
                             <p className="font-bold text-foreground text-[11px]">
-                              {usage.lesson ? `حصة: ${usage.lesson.title}` : (usage.course?.title || "كورس عام")}
+                              {usage.lesson ? `حصة: ${usage.lesson.title}` : usage.module ? `وحدة: ${usage.module.title}` : (usage.course?.title || "كورس عام")}
                             </p>
                             <p className="text-[10px] text-muted font-mono">
                               {new Date(usage.createdAt).toLocaleDateString("ar-EG")}

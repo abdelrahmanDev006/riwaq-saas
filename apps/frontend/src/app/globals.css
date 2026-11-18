@@ -276,6 +276,28 @@
     }
   }
 
+  @keyframes marquee-ltr {
+    0% {
+      transform: translateX(-50%);
+    }
+    100% {
+      transform: translateX(0%);
+    }
+  }
+
+  .animate-marquee-ltr {
+    display: flex;
+    width: max-content;
+    animation: marquee-ltr var(--marquee-duration, 45s) linear infinite;
+    will-change: transform;
+  }
+
+  .animate-marquee-ltr:hover,
+  .group:hover .animate-marquee-ltr,
+  .group:active .animate-marquee-ltr {
+    animation-play-state: paused;
+  }
+
   .reveal,
   .reveal-left,
   .reveal-right,

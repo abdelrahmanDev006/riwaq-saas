@@ -147,7 +147,7 @@ export default function StudentRequestsPage({
         };
       case "PAYMOB":
         return {
-          label: "دفع إلكتروني (Paymob)",
+          label: "دفع إلكتروني",
           icon: <CreditCard className="w-3.5 h-3.5" />,
           classes:
             "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20",
@@ -165,9 +165,9 @@ export default function StudentRequestsPage({
 
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground pb-24 overflow-x-hidden selection:bg-primary-500/30">
-      {/* Background Glow Mesh */}
+      {/* Background Glow */}
       <div
-        className="absolute inset-0 z-0 bg-mesh opacity-25 dark:opacity-10 pointer-events-none"
+        className="absolute inset-0 z-0 opacity-25 dark:opacity-10 pointer-events-none"
         style={{
           backgroundImage:
             "radial-gradient(at 0% 0%, rgba(var(--color-primary-500-rgb), 0.12) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(var(--color-secondary-500-rgb), 0.1) 0px, transparent 50%)",

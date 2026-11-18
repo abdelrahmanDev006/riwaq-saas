@@ -11,6 +11,12 @@ export const resolveStorageUrl = (url?: string | null): string | null => {
 
   // Already a full HTTP(S) or data URL (e.g. Google avatar, external CDN)
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+    if (trimmed.includes("googleusercontent.com")) {
+      if (/=s\d+(-c)?/.test(trimmed)) {
+        return trimmed.replace(/=s\d+(-c)?/, "=s500-c");
+      }
+      return `${trimmed}=s500-c`;
+    }
     return trimmed;
   }
 

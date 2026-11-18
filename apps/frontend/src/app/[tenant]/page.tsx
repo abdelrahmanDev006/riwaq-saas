@@ -51,8 +51,10 @@ type PublicTenantResponse = {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenant: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { tenant: subdomain } = await params;
   const data = await serverApiGet<PublicTenantResponse>(`/public/tenants/${subdomain}`);
@@ -67,6 +69,32 @@ export async function generateMetadata({
   const description = tenant.metaDescription?.trim() || defaultDescription;
   const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
   const canonicalUrl = `https://${getTenantHost(subdomain)}`;
+
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  let ogUrl = canonicalUrl;
+  if (resolvedSearchParams && Object.keys(resolvedSearchParams).length > 0) {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(resolvedSearchParams)) {
+      if (Array.isArray(v)) {
+        v.forEach((val) => sp.append(k, val));
+      } else if (typeof v === "string") {
+        sp.append(k, v);
+      }
+    }
+    const q = sp.toString();
+    if (q) {
+      ogUrl = `${canonicalUrl}?${q}`;
+    }
+  }
+
+  const isPng = avatar?.toLowerCase().includes(".png");
+  const avatarType = isPng ? "image/png" : "image/jpeg";
+  const avatarVersion = encodeURIComponent(
+    tenant.teacher?.avatarUrl ? tenant.teacher.avatarUrl.slice(-12) : "1"
+  );
+  const avatarProxyUrl = avatar
+    ? `${canonicalUrl}/api/avatar/${subdomain}?v=${avatarVersion}`
+    : null;
 
   const dynamicKeywords = Array.from(
     new Set([
@@ -93,11 +121,11 @@ export async function generateMetadata({
       ...tenant.courses.map((c) => c.title),
       ...tenant.courses.map((c) => `كورس ${c.title}`),
       ...tenant.courses.map((c) => `شرح ${c.title}`),
-    ])
+    ].filter(Boolean))
   );
 
   return {
-    title,
+    title: { absolute: title },
     description,
     keywords: dynamicKeywords,
     alternates: {
@@ -110,26 +138,53 @@ export async function generateMetadata({
     },
     icons: avatar
       ? {
-          icon: avatar,
-          apple: avatar,
+          icon: [{ url: avatar }],
+          shortcut: avatar,
+          apple: [{ url: avatar }],
         }
       : undefined,
     openGraph: {
       title,
       description,
-      url: canonicalUrl,
+      url: ogUrl,
       siteName: `أكاديمية ${tenant.name}`,
       locale: "ar_EG",
       type: "website",
       images: avatar
-        ? [{ url: avatar, width: 800, height: 800, alt: teacherName }]
-        : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: tenant.name }],
+        ? [
+            {
+              url: avatarProxyUrl || avatar,
+              secureUrl: avatarProxyUrl || avatar,
+              width: 500,
+              height: 500,
+              alt: teacherName,
+              type: avatarType,
+            },
+            {
+              url: avatar,
+              secureUrl: avatar,
+              width: 500,
+              height: 500,
+              alt: teacherName,
+              type: avatarType,
+            },
+          ]
+        : [
+            {
+              url: `https://${getRootDomain()}/og-image.png`,
+              secureUrl: `https://${getRootDomain()}/og-image.png`,
+              width: 1200,
+              height: 630,
+              alt: tenant.name,
+              type: "image/png",
+            },
+          ],
     },
     twitter: {
-      card: "summary_large_image",
+      card: avatar ? "summary" : "summary_large_image",
       title,
       description,
-      images: avatar ? [avatar] : [`https://${getRootDomain()}/og-image.png`],
+      images: avatar ? [avatarProxyUrl || avatar] : [`https://${getRootDomain()}/og-image.png`],
     },
   };
 }

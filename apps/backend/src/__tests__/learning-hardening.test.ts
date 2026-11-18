@@ -121,7 +121,7 @@ describeLearning("Learning Domain Hardening", () => {
     });
     assert.ok(enrollment, "enrollment history must be preserved");
 
-    // Students no longer see or stream the deleted course.
+    // Archived courses disappear from discovery, while entitled students keep access.
     const listRes = await studentAgent
       .get("/api/v1/courses")
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
@@ -131,7 +131,7 @@ describeLearning("Learning Domain Hardening", () => {
     const afterStream = await studentAgent
       .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
-    assert.equal(afterStream.status, 404);
+    assert.equal(afterStream.status, 200);
   });
 
   it("REGRESSION: analytics demand the view_students permission", async () => {

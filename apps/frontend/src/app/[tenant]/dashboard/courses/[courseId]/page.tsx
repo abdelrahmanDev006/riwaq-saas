@@ -5,9 +5,9 @@ import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import { getRootDomain } from "@/lib/tenantUrl";
-import Link from "next/link";
 import { createPortal } from "react-dom";
 import PageHeader from "@/components/ui/PageHeader";
+import ModuleSalesControls from "@/components/ModuleSalesControls";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import LessonAttachments from "./LessonAttachments";
@@ -114,7 +114,7 @@ export default function CourseBuilderPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [previewModal.isOpen]);
 
-  const [allowPerLessonSales, setAllowPerLessonSales] = useState<boolean>(false);
+  const [allowModuleSales, setAllowModuleSales] = useState<boolean>(false);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<"CONTENT" | "ANALYTICS">("CONTENT");
   
@@ -138,8 +138,8 @@ export default function CourseBuilderPage() {
         setCourse(res.data.course);
         setModules(res.data.course.modules || []);
       }
-      if (statsRes?.data?.planLimits?.allowPerLessonSales) {
-        setAllowPerLessonSales(true);
+      if (statsRes?.data?.planLimits?.allowModuleSales) {
+        setAllowModuleSales(true);
       }
     } catch (error) {
       console.error("Failed to fetch course", error);
@@ -463,14 +463,12 @@ export default function CourseBuilderPage() {
       });
 
       for (const mod of modules) {
-        await api.put(`/courses/modules/${mod.id}`, { title: mod.title });
+        await api.put(`/courses/modules/${mod.id}`, { title: mod.title, isIndependentlyPurchasable: !!mod.isIndependentlyPurchasable, price: mod.price == null || mod.price === "" ? null : Number(mod.price) });
         for (const lesson of (mod.lessons || [])) {
           await api.put(`/courses/modules/lessons/${lesson.id}`, { 
             title: lesson.title,
             description: lesson.description || "",
             isFreePreview: !!lesson.isFreePreview,
-            price: lesson.price !== undefined && lesson.price !== null && lesson.price !== "" ? Number(lesson.price) : null,
-            isAvailableIndividually: !!lesson.isAvailableIndividually,
           });
         }
       }
@@ -936,6 +934,18 @@ export default function CourseBuilderPage() {
                   </div>
                 </div>
 
+                {allowModuleSales ? (
+                  <ModuleSalesControls
+                    isIndependentlyPurchasable={!!mod.isIndependentlyPurchasable}
+                    price={mod.price ?? null}
+                    onChange={(next) => setModules((current) => current.map((item) => item.id === mod.id ? { ...item, ...next } : item))}
+                  />
+                ) : (
+                  <div className="rounded-xl border border-border-ui bg-surface-hover px-4 py-3 text-xs font-semibold text-muted">
+                    بيع الوحدات متاح في باقة Ultra.
+                  </div>
+                )}
+
                 {/* Lessons List inside Module */}
                 <div className="space-y-5">
                   {(mod.lessons || []).map((lesson: any, lIndex: number) => {
@@ -992,72 +1002,6 @@ export default function CourseBuilderPage() {
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
-                        </div>
-
-                        {/* Per-Lesson Sale (ULTRA Feature) */}
-                        <div className="flex flex-wrap items-center gap-3 pt-1">
-                          {allowPerLessonSales ? (
-                            <div className="flex flex-wrap items-center gap-3 bg-primary-500/5 dark:bg-primary-950/20 border border-primary-500/20 px-3.5 py-1.5 rounded-xl">
-                              <label className="flex items-center gap-2 cursor-pointer text-xs font-black text-foreground select-none">
-                                <input
-                                  type="checkbox"
-                                  checked={!!lesson.isAvailableIndividually}
-                                  onChange={(e) => {
-                                    const newModules = [...modules];
-                                    newModules[index].lessons[lIndex].isAvailableIndividually = e.target.checked;
-                                    if (!e.target.checked) {
-                                      newModules[index].lessons[lIndex].price = null;
-                                    } else if (!newModules[index].lessons[lIndex].price) {
-                                      newModules[index].lessons[lIndex].price = 50;
-                                    }
-                                    setModules(newModules);
-                                  }}
-                                  className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer accent-primary-600"
-                                />
-                                <span className={lesson.isAvailableIndividually ? "text-primary-700 dark:text-primary-300 font-black" : "text-muted"}>
-                                  إتاحة بيع الحصة بشكل منفصل
-                                </span>
-                              </label>
-
-                              {lesson.isAvailableIndividually && (
-                                <div className="flex items-center gap-1.5 ms-auto sm:ms-0">
-                                  <span className="text-[11px] font-bold text-muted">سعر الحصة:</span>
-                                  <div className="relative flex items-center">
-                                    <input
-                                      type="number"
-                                      min="1"
-                                      step="1"
-                                      dir="ltr"
-                                      value={lesson.price ?? ""}
-                                      onChange={(e) => {
-                                        const newModules = [...modules];
-                                        const val = e.target.value === "" ? null : Number(e.target.value);
-                                        newModules[index].lessons[lIndex].price = val;
-                                        setModules(newModules);
-                                      }}
-                                      className="w-20 px-2 py-1 text-xs font-black font-mono text-foreground bg-surface border border-border-ui rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                                      placeholder="0"
-                                    />
-                                    <span className="text-[10px] font-black text-muted me-1.5 ms-1">ج.م</span>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary-500/5 dark:bg-primary-950/20 border border-primary-500/15 text-[11px] text-muted">
-                              <Sparkles className="w-3.5 h-3.5 text-primary-500 shrink-0" />
-                              <span>بيع الحصة بشكل منفصل</span>
-                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20">
-                                باقة Ultra
-                              </span>
-                              <Link
-                                href={`/${tenant}/dashboard/subscription#plans`}
-                                className="text-[10px] font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 underline ms-0.5"
-                              >
-                                ترقية
-                              </Link>
-                            </div>
-                          )}
                         </div>
 
                         {/* Middle Row: Description */}

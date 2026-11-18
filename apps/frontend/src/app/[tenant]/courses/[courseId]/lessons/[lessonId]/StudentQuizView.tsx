@@ -16,7 +16,9 @@ import {
   FileQuestion,
   HelpCircle,
   Image as ImageIcon,
+  Minus,
   Play,
+  Plus,
   Send,
   ShieldCheck,
   Sparkles,
@@ -86,6 +88,7 @@ export default function StudentQuizView({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [questionTextScale, setQuestionTextScale] = useState(1);
 
   useEffect(() => {
     setMounted(true);
@@ -272,7 +275,10 @@ export default function StudentQuizView({
         // Notify parent lesson viewer that quiz is completed
         onQuizSubmitted?.(res.data.result);
       } catch (err: any) {
-        const errMsg = err.response?.data?.error || "فشل إرسال نتائج الاختبار. يرجى المحاولة لاحقاً.";
+        let errMsg = err.response?.data?.error || "فشل إرسال نتائج الاختبار. يرجى المحاولة لاحقاً.";
+        if (errMsg === "Insufficient permissions") {
+          errMsg = "عفواً، لا تملك الصلاحية الكافية لتنفيذ هذا الإجراء.";
+        }
         setErrorMessage(errMsg);
       } finally {
         setSubmitting(false);
@@ -441,7 +447,7 @@ export default function StudentQuizView({
 
       {/* ===== IMMERSIVE FULLSCREEN EXAM MODAL (FOCUS MODE) ===== */}
       {mounted && isModalOpen && createPortal(
-        <div className="fixed inset-0 z-[999999] bg-background/95 backdrop-blur-xl flex flex-col font-sans animate-in fade-in duration-200 overflow-hidden" dir="rtl">
+        <div className="fixed inset-0 z-[999999] bg-background/95 backdrop-blur-xl flex flex-col font-sans animate-in fade-in duration-200 overflow-hidden" dir="rtl" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
           {/* Top Focus App Bar */}
           <header className="border-b border-border-ui bg-surface/80 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4 shrink-0 shadow-xs">
             <div className="flex items-center gap-3">
@@ -537,7 +543,7 @@ export default function StudentQuizView({
           )}
 
           {/* Main Modal Stage */}
-          <main className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar flex flex-col items-center">
+          <main className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar flex flex-col items-center" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
             <div className="w-full max-w-2xl mx-auto my-auto py-6 space-y-6">
               {/* ===== RESULT SCREEN ===== */}
               {result ? (
@@ -629,6 +635,31 @@ export default function StudentQuizView({
                 <div className="space-y-8 animate-in fade-in duration-300">
                   {currentQ && (
                     <div className="bg-surface rounded-3xl border border-border-ui p-6 sm:p-10 shadow-2xl space-y-6">
+                      <div className="flex items-center justify-start gap-2" aria-label="تكبير نص السؤال والإجابات">
+                        <span className="text-xs font-bold text-muted">حجم النص</span>
+                        <button
+                          type="button"
+                          onClick={() => setQuestionTextScale((scale) => Math.max(1, Number((scale - 0.1).toFixed(1))))}
+                          disabled={questionTextScale <= 1}
+                          aria-label="تصغير نص السؤال والإجابات"
+                          className="w-9 h-9 rounded-xl border border-border-ui bg-surface-hover text-foreground disabled:opacity-40 flex items-center justify-center"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
+                        <span className="min-w-12 text-center text-xs font-bold text-muted" aria-live="polite">
+                          {Math.round(questionTextScale * 100)}٪
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setQuestionTextScale((scale) => Math.min(1.6, Number((scale + 0.1).toFixed(1))))}
+                          disabled={questionTextScale >= 1.6}
+                          aria-label="تكبير نص السؤال والإجابات"
+                          className="w-9 h-9 rounded-xl border border-border-ui bg-surface-hover text-foreground disabled:opacity-40 flex items-center justify-center"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+
                       {/* Question Top Tag */}
                       <div className="flex items-center justify-between gap-3 pb-3 border-b border-border-ui/60">
                         <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-primary-600 text-white font-black text-xs shadow-xs">
@@ -647,7 +678,7 @@ export default function StudentQuizView({
                       </div>
 
                       {/* Question Text */}
-                      <h3 className="text-lg sm:text-xl font-black text-foreground leading-relaxed">
+                      <h3 className="text-lg sm:text-xl font-black text-foreground leading-relaxed" style={{ fontSize: `calc(clamp(1.125rem, 1.5vw, 1.25rem) * ${questionTextScale})` }}>
                         {currentQ.questionText}
                       </h3>
 
@@ -708,7 +739,7 @@ export default function StudentQuizView({
                                   {optionLetters[optIdx] || optIdx + 1}
                                 </span>
 
-                                <span className="flex-1 font-bold text-sm leading-snug">{opt.optionText}</span>
+                                <span className="flex-1 font-bold text-sm leading-snug" style={{ fontSize: `calc(0.875rem * ${questionTextScale})` }}>{opt.optionText}</span>
 
                                 <div
                                   className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
@@ -755,7 +786,7 @@ export default function StudentQuizView({
                                   {isTrue ? <CheckCircle2 className="w-6 h-6" /> : <XCircle className="w-6 h-6" />}
                                 </div>
 
-                                <span className="font-black text-base">{opt.optionText}</span>
+                                <span className="font-black text-base" style={{ fontSize: `calc(1rem * ${questionTextScale})` }}>{opt.optionText}</span>
                               </button>
                             );
                           })}
@@ -772,6 +803,7 @@ export default function StudentQuizView({
                             onChange={(e) => handleSelectOption(currentQ.id, e.target.value)}
                             placeholder="اكتب إجابتك هنا..."
                             className="w-full bg-surface-hover/50 border border-border-ui rounded-2xl p-4 text-sm font-medium text-foreground placeholder:text-muted/60 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 shadow-xs resize-y"
+                            style={{ fontSize: `calc(0.875rem * ${questionTextScale})` }}
                           ></textarea>
                         </div>
                       )}
