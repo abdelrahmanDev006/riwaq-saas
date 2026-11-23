@@ -148,8 +148,10 @@ export async function generateMetadata({
 
 export default async function CourseDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenant: string; courseId: string }>;
+  searchParams: Promise<{ module?: string | string[] }>;
 }) {
   const { tenant: subdomain, courseId } = await params;
   const data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
@@ -159,6 +161,7 @@ export default async function CourseDetailsPage({
   }
 
   const { tenant, course } = data;
+  const { module: requestedModule } = await searchParams;
   const firstLessonId = course.modules[0]?.lessons[0]?.id;
   const totalLessons = course.modules.reduce((acc, moduleItem) => acc + (moduleItem.lessons?.length || 0), 0);
   const totalModules = course.modules.length;
@@ -246,7 +249,7 @@ export default async function CourseDetailsPage({
       {course.isPublished === false && (
         <div className="bg-amber-500/10 border-b border-amber-500/20 text-amber-800 dark:text-amber-300 py-2.5 px-4 text-center text-xs font-bold flex items-center justify-center gap-2 relative z-20">
           <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
-          <span>وضع المعاينة الخاصة (طاقم التدريس) — هذا الكورس مسودة قيد الإعداد وغير منشور للطلاب حتى الآن.</span>
+          <span>الكورس غير متاح للتسجيل حاليًا. المحتوى المشترى متاح لأصحاب الاشتراكات.</span>
         </div>
       )}
 
@@ -277,7 +280,7 @@ export default async function CourseDetailsPage({
           </p>
         </div>
 
-        <div>
+        {course.isPublished !== false && <div>
           <EnrollmentCheckout
             courseId={course.id}
             coursePrice={Number(course.price)}
@@ -285,7 +288,7 @@ export default async function CourseDetailsPage({
             tenantName={tenant.name}
             firstLessonId={firstLessonId}
           />
-        </div>
+        </div>}
 
         <div className="pt-8 border-t border-border-ui">
           <div className="mb-6">
@@ -295,6 +298,7 @@ export default async function CourseDetailsPage({
           <CourseCurriculum
             courseId={course.id}
             modules={course.modules}
+            initialModuleId={typeof requestedModule === "string" ? requestedModule : null}
             coursePrice={Number(course.price)}
           />
         </div>

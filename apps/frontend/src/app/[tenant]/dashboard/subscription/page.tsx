@@ -1,11 +1,13 @@
 "use client";
 
+import PLAN_PRICES from "@riwaq/database/plan-prices.json";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { PricingMatrix } from "@/components/marketing/PricingMatrix";
 import { 
   CreditCard, 
   Sparkles, 
@@ -26,82 +28,12 @@ import {
   AlertTriangle
 } from "lucide-react";
 
-const PLANS: Record<string, { name: string; tagline: string; priceMonthly: number; priceYearly: number; strip: string; tile: string; ribbon?: string; features: string[] }> = {
-  FREE: {
-    name: "التجربة المجانية",
-    tagline: "انطلق مجاناً وجرب المنصة بكافة إمكانياتها",
-    priceMonthly: 0,
-    priceYearly: 0,
-    strip: "bg-border-ui",
-    tile: "bg-surface-hover text-muted",
-    features: [
-      "كورس تعليمي واحد بجميع وحداته ودروسه",
-      "حتى 50 طالباً مسجلاً",
-      "نطاق فرعي رسمي لأكاديميتك (subdomain)",
-      "مشغل فيديو محمي بعلامة مائية باسم ورقم الطالب",
-      "استقبال وتأكيد إيصالات التحويل (محفظة إلكترونية وإنستا باي)",
-      "كود تعريفي تلقائي لكل طالب (STU-XXXX)",
-      "نظام التعليقات والأسئلة المباشرة على الدروس",
-    ],
-  },
-  BASIC: {
-    name: "الباقة الأساسية",
-    tagline: "الانطلاقة المثالية لبناء مكتبة دوراتك",
-    priceMonthly: 499,
-    priceYearly: 4990,
-    strip: "bg-sky-500",
-    tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20",
-    features: [
-      "حتى 3 كورسات تعليمية كاملة",
-      "حتى 150 طالباً نشط",
-      "إدارة مدرسين مساعدين بصلاحيات محددة",
-      "نظام كوبونات خصم ترويجية بنسب وحدود مخصصة",
-      "إدارة واعتماد أو رفض إيصالات الدفع وطلبات الانضمام",
-      "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
-      "تخصيص كامل لبيانات وهوية الأكاديمية وأرقام التحويل",
-      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
-    ],
-  },
-  PRO: {
-    name: "الباقة الاحترافية (PRO)",
-    tagline: "النمو الأسرع للأكاديميات النشطة والمدرسين",
-    priceMonthly: 999,
-    priceYearly: 9990,
-    strip: "bg-primary-600",
-    tile: "bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20",
-    ribbon: "موصى بها",
-    features: [
-      "حتى 10 كورسات تعليمية كاملة",
-      "حتى 500 طالب نشط",
-      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
-      "إدارة مدرسين مساعدين بصلاحيات محددة",
-      "كوبونات خصم وقسائم شراء غير محدودة",
-      "إدارة واعتماد إيصالات الدفع وطلبات الانضمام",
-      "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
-      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
-    ],
-  },
-  ULTRA: {
-    name: "باقة ULTRA",
-    tagline: "كل مميزات المنصة لكبار المعلمين والمؤسسات",
-    priceMonthly: 1500,
-    priceYearly: 15000,
-    strip: "bg-primary-600",
-    tile: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60",
-    features: [
-      "حتى 20 كورساً تعليمياً كاملاً",
-      "حتى 1,000 طالب نشط",
-      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
-      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",
-      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
-      "كوبونات خصم وقسائم شراء غير محدودة",
-      "إدارة مدرسين مساعدين بصلاحيات محددة",
-      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
-    ],
-  },
+const PLANS: Record<string, { name: string; tagline: string }> = {
+  FREE: { name: "التجربة المجانية", tagline: "انطلق مجاناً وجرب المنصة بكافة إمكانياتها" },
+  BASIC: { name: "الباقة الأساسية", tagline: "بيع كورساتك وراجع الإيصالات من حسابك" },
+  PRO: { name: "الباقة الاحترافية (PRO)", tagline: "النمو الأسرع للأكاديميات النشطة والمدرسين" },
+  ULTRA: { name: "باقة ULTRA", tagline: "كل مميزات المنصة لكبار المعلمين والمؤسسات" },
 };
-
-const PLAN_ORDER = ["BASIC", "PRO", "ULTRA"];
 
 const METHOD_META: Record<string, { label: string; icon: string }> = {
   VODAFONE_CASH: {
@@ -206,8 +138,8 @@ export default function SubscriptionPage() {
 
   const calculateAmount = () => {
     if (!selectedPlan || selectedPlan === "FREE") return 0;
-    const planDetails = PLANS[selectedPlan as keyof typeof PLANS];
-    return billingCycle === "MONTHLY" ? planDetails.priceMonthly : planDetails.priceYearly;
+    const planPrice = PLAN_PRICES[selectedPlan as keyof typeof PLAN_PRICES];
+    return billingCycle === "MONTHLY" ? planPrice.monthly : planPrice.yearly;
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -266,7 +198,7 @@ export default function SubscriptionPage() {
         idempotencyKey
       });
 
-      setSubmitSuccess("تم إرسال إيصال الدفع بنجاح! سيتم مراجعته واعتماد ترقية باقتك فوراً.");
+      setSubmitSuccess("تم إرسال إيصال الدفع. الباقة بتتفعّل بعد مراجعة الإدارة واعتماد الإيصال.");
       setSelectedPlan("");
       setReceiptImage(null);
       setSenderPhone("");
@@ -419,119 +351,16 @@ export default function SubscriptionPage() {
         )}
       </div>
 
-      {/* Plans Section */}
-      <div id="plans" className="bg-surface border border-border-ui rounded-xl p-6 md:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-ui pb-6">
-          <div>
-            <h2 className="text-xl font-black text-foreground">باقات الاشتراك المتاحة</h2>
-            <p className="text-xs text-muted font-medium mt-1">اختر الباقة المناسبة لحجم أكاديميتك ومستوى طلابك.</p>
-          </div>
-
-          {/* Billing Switcher */}
-          <div className="flex items-center gap-1 p-1 bg-background border border-border-ui rounded-2xl self-start sm:self-center">
-            <button
-              type="button"
-              onClick={() => setBillingCycle("MONTHLY")}
-              className={`px-5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                billingCycle === "MONTHLY"
-                  ? "bg-surface text-foreground shadow-xs border border-border-ui"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              شهري
-            </button>
-            <button
-              type="button"
-              onClick={() => setBillingCycle("YEARLY")}
-              className={`px-5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
-                billingCycle === "YEARLY"
-                  ? "bg-primary-600 text-white shadow-xs"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              <span>سنوي</span>
-              <span className="text-[10px] px-1.5 py-0.2 bg-white/20 rounded-md font-bold">خصم 20%</span>
-            </button>
-          </div>
+      <section id="plans" aria-labelledby="academy-pricing-title" className="space-y-6">
+        <div>
+          <h2 id="academy-pricing-title" className="text-xl font-black text-foreground">باقات الاشتراك المتاحة</h2>
+          <p className="mt-1 text-sm text-muted">اختار باقتك ومدة الاشتراك، وبعدها راجع تفاصيل الدفع.</p>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {PLAN_ORDER.map((planKey) => {
-            const plan = PLANS[planKey];
-            const price = billingCycle === "MONTHLY" ? plan.priceMonthly : plan.priceYearly;
-            const effectiveMonthly = billingCycle === "YEARLY" ? Math.round(plan.priceYearly / 12) : null;
-            const isCurrent = currentPlan === planKey;
-            const isSelected = selectedPlan === planKey;
-
-            return (
-              <div
-                key={planKey}
-                onClick={() => setSelectedPlan(planKey)}
-                className={`relative flex flex-col bg-background border rounded-xl overflow-hidden transition-all cursor-pointer p-6 space-y-5 ${
-                  isSelected
-                    ? "border-primary-600 ring-2 ring-primary-600/20 bg-primary-50/10 dark:bg-primary-950/20"
-                    : isCurrent
-                    ? "border-emerald-500/50 hover:border-emerald-500"
-                    : "border-border-ui hover:border-primary-400"
-                }`}
-              >
-                {plan.ribbon && (
-                  <Badge variant="primary" className="absolute top-4 left-4">
-                    {plan.ribbon}
-                  </Badge>
-                )}
-
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-black text-foreground">{plan.name}</h3>
-                    {isCurrent && (
-                      <Badge variant="success">
-                        باقتك الحالية
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted font-medium">{plan.tagline}</p>
-                </div>
-
-                <div className="py-2">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-3xl font-mono font-black text-foreground">{price.toLocaleString()}</span>
-                    <span className="text-xs font-bold text-muted">ج.م / {billingCycle === "MONTHLY" ? "شهرياً" : "سنوياً"}</span>
-                  </div>
-                  {effectiveMonthly && (
-                    <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                      (ما يعادل {effectiveMonthly.toLocaleString()} ج.م شهرياً)
-                    </p>
-                  )}
-                </div>
-
-                <ul className="space-y-2.5 flex-1 border-t border-border-ui/60 pt-4">
-                  {plan.features.map((feature, i) => (
-                    <li key={i} className="flex items-start gap-2 text-xs font-bold text-foreground leading-relaxed">
-                      <div className="w-4 h-4 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                        <Check className="w-2.5 h-2.5" />
-                      </div>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <button
-                  type="button"
-                  className={`w-full py-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                    isSelected
-                      ? "bg-primary-600 text-white shadow-xs"
-                      : isCurrent
-                      ? "bg-surface text-foreground border border-border-ui hover:bg-surface-hover"
-                      : "bg-surface hover:bg-surface-hover text-foreground border border-border-ui"
-                  }`}
-                >
-                  {isSelected ? "تم اختيار هذه الباقة" : isCurrent ? "تمديد / تجديد الباقة" : "ترقية والاشتراك"}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+        <PricingMatrix
+          billingCycle={billingCycle === "MONTHLY" ? "monthly" : "yearly"}
+          onBillingCycleChange={(cycle) => setBillingCycle(cycle === "monthly" ? "MONTHLY" : "YEARLY")}
+          selection={{ currentPlan, selectedPlan, onSelectPlan: setSelectedPlan }}
+        />
 
         {/* Payment Confirmation Drawer */}
         {selectedPlan && (
@@ -682,7 +511,7 @@ export default function SubscriptionPage() {
             )}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Dedicated Independent Platform Banner */}
       <div className="relative overflow-hidden rounded-xl border border-amber-500/30 bg-amber-50/10 dark:bg-amber-950/10 p-6 md:p-8">

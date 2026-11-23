@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رِواق - نظام الكوبونات والخصومات الذكي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #F8FAFC;
+  background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  font-family: 'Cairo', sans-serif;
+  color: #0F172A;
+  padding: 80px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cross {
+  position: absolute;
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+.cross-tl { top: 30px; right: 30px; }
+.cross-tr { top: 30px; left: 30px; }
+.cross-bl { bottom: 30px; right: 30px; }
+.cross-br { bottom: 30px; left: 30px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #E2E8F0;
+  padding-bottom: 24px;
+}
+.brand {
+  font-size: 32px;
+  font-weight: 900;
+  color: #2563EB;
+}
+.meta-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: #7C3AED;
+  background: #F5F3FF;
+  border: 1px solid #DDD6FE;
+  padding: 6px 16px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.headline-section {
+  margin-top: 10px;
+}
+.headline-section h1 {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.headline-section h1 span {
+  color: #2563EB;
+}
+.headline-section p {
+  font-size: 21px;
+  color: #475569;
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+/* Coupon UI Panel */
+.coupon-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.04);
+}
+.c-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: #64748B;
+}
+.coupon-ticket {
+  background: #FAF5FF;
+  border: 2px dashed #A855F7;
+  border-radius: 14px;
+  padding: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.c-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 24px;
+  font-weight: 800;
+  color: #6B21A8;
+  letter-spacing: 2px;
+}
+.c-val {
+  background: #7C3AED;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 800;
+  padding: 8px 18px;
+  border-radius: 8px;
+}
+.c-meta {
+  font-size: 13px;
+  color: #6B21A8;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+/* Feature 3-Grid */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.f-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.f-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #2563EB;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.f-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.f-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.footer {
+  border-top: 1.5px solid #E2E8F0;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cta-button {
+  background: #2563EB;
+  color: #FFFFFF;
+  padding: 16px 36px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
+}
+.footer-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #64748B;
+}
+</style>
+</head>
+<body>
+<span class="cross cross-tl">+</span>
+<span class="cross cross-tr">+</span>
+<span class="cross cross-bl">+</span>
+<span class="cross cross-br">+</span>
+
+<div class="top-bar">
+  <div class="brand">رِواق</div>
+  <div class="meta-tag">PROMOTIONAL ENGINE // COUPONS & DISCOUNTS</div>
+</div>
+
+<div class="headline-section">
+  <h1>شغّل عروضك التسويقية بنفسك..<br><span>نظام كوبونات وخصومات متكامل.</span></h1>
+  <p>عايز تعمل عرض للأوائل أو كود خصم خاص بجروب معين؟ في رِواق، نظام الكوبونات بيتيح لك إنشاء أكواد خصم بنسبة مئوية أو بمبلغ ثابت، وتحديد حد أقصى لعدد الاستخدامات وتاريخ انتهاء بدقة تامة.</p>
+</div>
+
+<div class="coupon-panel">
+  <div class="c-head">
+    <span>ACTIVE CAMPAIGN DISPATCH</span>
+    <span style="color:#7C3AED; font-weight:800;">خصم مخصص للطلاب المتفوقين</span>
+  </div>
+  <div class="coupon-ticket">
+    <div>
+      <div class="c-code">TOP-STUDENT-50</div>
+      <div class="c-meta">متاح لـ 50 طالب فقط • صالح حتى نهاية الشهر</div>
+    </div>
+    <div class="c-val">خصم 50 ج.م فوري</div>
+  </div>
+</div>
+
+<div class="features-grid">
+  <div class="f-card">
+    <div class="f-code">[PERCENT-OR-FIXED // 01]</div>
+    <div class="f-title">نسبة مئوية أو مبلغ ثابت</div>
+    <div class="f-desc">اختر خصم 20% أو خصم 100 ج.م حسب خطتك التسويقية للكورس.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[USAGE-LIMIT // 02]</div>
+    <div class="f-title">تحكم في عدد الاستخدامات</div>
+    <div class="f-desc">حدد الكوبون لأول 100 طالب فقط لخلق حافز الشراء السريع والتسجيل المبكر.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[COURSE-SPECIFIC // 03]</div>
+    <div class="f-title">ربط بكورس أو وحدة</div>
+    <div class="f-desc">خصص الكود لكورس المراجعة النهائية فقط أو افتحه لجميع كورسات الأكاديمية.</div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="cta-button" href="https://riwaq-academy.org">أنشئ أول كود خصم لطلابك</a>
+  <div class="footer-text">riwaq-academy.org • أدوات تسويق حقيقية تحت تصرفك</div>
+</div>
+</body>
+</html>

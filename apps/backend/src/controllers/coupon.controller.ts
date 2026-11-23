@@ -1,9 +1,9 @@
+import { getTenantPlanLimits } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { audit } from "../utils/audit";
 import { validateAndCalculateCoupon } from "../utils/coupon";
 import { getTenantId, getParam, isNonEmptyString, getPagination, paginationMeta } from "../utils/request";
-import { getPlanLimits } from "../config/plans";
 
 const COUPON_PLAN_GATE = "ميزة كوبونات الخصم غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الأساسية على الأقل لتفعيلها.";
 
@@ -15,17 +15,19 @@ export const getCoupons = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+    if (!(await getTenantPlanLimits(tenantId))?.allowCoupons) {
       res.status(403).json({ error: COUPON_PLAN_GATE });
       return;
     }
 
     const { page, limit, offset } = getPagination(req, 20, 50);
 
+    const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100).toUpperCase() : "";
+    const where = { tenantId, ...(query ? { code: { contains: query.replace(/[\\%_]/g, "\\$&") } } : {}) };
+
     const [coupons, total] = await Promise.all([
       prisma.coupon.findMany({
-        where: { tenantId },
+        where,
         include: {
           course: { select: { id: true, title: true } },
           module: { select: { id: true, title: true } },
@@ -35,7 +37,7 @@ export const getCoupons = async (req: Request, res: Response, next: NextFunction
         skip: offset,
         take: limit,
       }),
-      prisma.coupon.count({ where: { tenantId } }),
+      prisma.coupon.count({ where }),
     ]);
 
     res.json({ coupons, meta: paginationMeta(page, limit, total) });
@@ -54,8 +56,7 @@ export const createCoupon = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+    if (!(await getTenantPlanLimits(tenantId))?.allowCoupons) {
       res.status(403).json({ error: COUPON_PLAN_GATE });
       return;
     }
@@ -177,8 +178,7 @@ export const toggleCouponStatus = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+    if (!(await getTenantPlanLimits(tenantId))?.allowCoupons) {
       res.status(403).json({ error: COUPON_PLAN_GATE });
       return;
     }
@@ -216,8 +216,7 @@ export const deleteCoupon = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-    if (!tenant || !getPlanLimits(tenant.plan).allowCoupons) {
+    if (!(await getTenantPlanLimits(tenantId))?.allowCoupons) {
       res.status(403).json({ error: COUPON_PLAN_GATE });
       return;
     }

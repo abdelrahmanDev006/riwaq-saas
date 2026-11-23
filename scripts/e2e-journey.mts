@@ -8,7 +8,7 @@
  * It exercises the full critical journey end to end:
  *   health → CSRF enforcement → academy registration → course/module/lesson →
  *   student registration → paid receipt → approval → streaming → quiz →
- *   refund → support ticket → super-admin → cookie security attributes.
+ *   retired refunds → support ticket → super-admin → cookie security attributes.
  *
  * Run:  npm run test:e2e
  * Env:  E2E_DATABASE_URL, E2E_TLS_CERT, E2E_TLS_KEY (optional overrides)
@@ -86,6 +86,22 @@ const { app } = await import("../apps/backend/src/app");
 const { prisma } = await import("@riwaq/database");
 const request = (await import("supertest")).default;
 const { getRedisClient } = await import("../apps/backend/src/config/redis");
+const { s3Client } = await import("../apps/backend/src/config/s3");
+
+// This journey exercises receipt approval without requiring object storage in CI.
+let receiptFixtureKey: string | undefined;
+let receiptFixtureMetadata: Record<string, string> | undefined;
+s3Client.middlewareStack.add(
+  (next, context) => async (args) => {
+    const input = args.input as { Key?: string };
+    if (context.commandName === "HeadObjectCommand" && receiptFixtureKey && input.Key === receiptFixtureKey) {
+      return { response: {}, output: { $metadata: {}, ContentType: "application/pdf", ContentLength: 100, Metadata: receiptFixtureMetadata } };
+    }
+    return next(args);
+  },
+  { name: "e2eReceiptFixture", step: "initialize" },
+);
+
 
 // Self-signed TLS is required because production cookies are Secure-only and
 // will not be sent over plain HTTP.
@@ -272,13 +288,15 @@ async function main(): Promise<void> {
       select: { id: true },
     });
 
+    receiptFixtureKey = `tenants/${tenant.id}/receipts/e2e.pdf`;
+    receiptFixtureMetadata = { tenantid: tenant.id, uploadedby: studentUser.id, purpose: "payment-receipt" };
     const receiptRes = await post(
       student,
       "/api/v1/payments/receipts",
       {
         courseId,
         amount: 100,
-        receiptImageUrl: `tenants/${tenant.id}/receipts/e2e.pdf`,
+        receiptImageUrl: receiptFixtureKey,
         paymentMethod: "VODAFONE_CASH",
         idempotencyKey: `e2e-receipt-${stamp}`,
       },
@@ -348,21 +366,14 @@ async function main(): Promise<void> {
     );
     check(quizSubmit.status === 200 && quizSubmit.body.result.totalPoints === 2, "quiz submission is graded");
 
-    console.log("\n[6] Refund lifecycle");
-    const refundReq = await post(student, `/api/v1/payments/${receiptId}/refund`, { reason: "E2E refund" }, tenantHeader);
-    check(refundReq.status === 201, "student requested a refund");
-    const refundId = refundReq.body.refund.id as string;
-
-    const refundApprove = await post(teacher, `/api/v1/payments/refunds/${refundId}/approve`, {}, tenantHeader);
-    const refundedReceipt = await prisma.paymentReceipt.findUnique({ where: { id: receiptId } });
-    const refundedEnrollment = await prisma.enrollment.findFirst({
+    console.log("\n[6] Retired refund route and purchase continuity");
+    const retired = await post(student, `/api/v1/payments/${receiptId}/refund`, {}, tenantHeader);
+    check(retired.status === 410 && retired.body.code === "REFUND_WORKFLOW_RETIRED", "old refund route is retired");
+    const unchangedReceipt = await prisma.paymentReceipt.findUnique({ where: { id: receiptId } });
+    const unchangedEnrollment = await prisma.enrollment.findFirst({
       where: { studentId: studentUser.id, courseId },
     });
-    check(
-      refundApprove.status === 200 && refundedReceipt?.status === "REFUNDED",
-      "refund approval marks the receipt REFUNDED"
-    );
-    check(refundedEnrollment?.status === "SUSPENDED", "refund suspends the enrollment");
+    check(unchangedReceipt?.status === "APPROVED" && unchangedEnrollment?.status === "ACTIVE", "retired route leaves payment and access intact");
 
     console.log("\n[7] Support workflow");
     const ticketRes = await post(

@@ -18,6 +18,10 @@ WORKDIR /app/apps/backend
 RUN npx tsc
 
 FROM node:22-alpine
+ARG RIWAQ_RELEASE_COMMIT=unknown
+ARG RIWAQ_RELEASE_BUILD=unknown
+ENV RIWAQ_RELEASE_COMMIT=$RIWAQ_RELEASE_COMMIT RIWAQ_RELEASE_BUILD=$RIWAQ_RELEASE_BUILD
+LABEL org.opencontainers.image.revision=$RIWAQ_RELEASE_COMMIT org.opencontainers.image.version=$RIWAQ_RELEASE_BUILD
 WORKDIR /app
 
 COPY package*.json ./

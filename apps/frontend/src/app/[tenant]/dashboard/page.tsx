@@ -68,6 +68,7 @@ interface PendingEnrollment {
     price: number;
   };
   lessonId?: string | null;
+  module?: { id: string; title: string } | null;
   lesson?: {
     id: string;
     title: string;
@@ -571,9 +572,9 @@ export default function TeacherDashboardPage() {
                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-border-ui space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] text-slate-500">نوع الطلب:</span>
-                        {item.lesson ? (
+                        {item.lesson || item.module ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/60">
-                            حصة منفردة
+                            {item.lesson ? "حصة منفردة" : "وحدة مستقلة"}
                           </span>
                         ) : (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60">
@@ -582,15 +583,15 @@ export default function TeacherDashboardPage() {
                         )}
                       </div>
 
-                      {item.lesson && (
+                      {(item.lesson || item.module) && (
                         <div>
-                          <p className="text-[11px] text-sky-600 dark:text-sky-400 font-bold">الحصة المطلوبة:</p>
-                          <p className="text-xs font-black text-foreground line-clamp-1">{item.lesson.title}</p>
+                          <p className="text-[11px] text-sky-600 dark:text-sky-400 font-bold">{item.lesson ? "الحصة المطلوبة:" : "الوحدة المطلوبة:"}</p>
+                          <p className="text-xs font-black text-foreground line-clamp-1">{item.lesson?.title ?? item.module?.title}</p>
                         </div>
                       )}
 
                       <div>
-                        <p className="text-[11px] text-slate-500">{item.lesson ? "من كورس:" : "الكورس المطلوب:"}</p>
+                        <p className="text-[11px] text-slate-500">{item.lesson || item.module ? "من كورس:" : "الكورس المطلوب:"}</p>
                         <p className="text-xs font-black text-foreground line-clamp-1">{item.course?.title}</p>
                       </div>
 

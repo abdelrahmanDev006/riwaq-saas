@@ -1,8 +1,8 @@
+import { getTenantPlanLimits } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
-import { getPlanLimits } from "../config/plans";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { isValidQuizImageUrl } from "../utils/storage";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
@@ -25,8 +25,7 @@ const QUIZ_LIMITS = {
 const QUESTION_TYPES = new Set(["MCQ", "TRUE_FALSE", "ESSAY"]);
 
 const assertQuizAllowed = async (tenantId: string): Promise<boolean> => {
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-  return !!tenant && getPlanLimits(tenant.plan).allowQuizzes;
+  return Boolean((await getTenantPlanLimits(tenantId))?.allowQuizzes);
 };
 
 export const getQuizForStudent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -39,7 +38,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       return;
     }
 
-    if (!(await assertQuizAllowed(tenantId))) {
+    if (req.user?.role !== "STUDENT" && !(await assertQuizAllowed(tenantId))) {
       res.status(403).json({ error: QUIZ_PLAN_GATE });
       return;
     }
@@ -52,11 +51,11 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
         where: { id: lessonId, tenantId, deletedAt: null },
         select: {
           isFreePreview: true,
-          module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
+          module: { select: { courseId: true, deletedAt: true, course: { select: { price: true, deletedAt: true, isPublished: true } } } },
         },
       });
 
-      if (!lessonAccess || (lessonAccess.module?.course?.deletedAt && !(await hasLessonAccess(req.user.id, lessonId, tenantId)))) {
+      if (!lessonAccess || ((lessonAccess.module?.deletedAt || lessonAccess.module?.course?.deletedAt || !lessonAccess.module?.course?.isPublished) && !(await hasLessonAccess(req.user.id, lessonId, tenantId)))) {
         res.status(404).json({ error: "Quiz not found." });
         return;
       }
@@ -274,6 +273,12 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
     }
 
     const quiz = await prisma.$transaction(async (tx) => {
+      const lesson = await tx.lesson.findFirst({
+        where: { id: lessonId, tenantId, deletedAt: null, module: { tenantId, deletedAt: null, course: { tenantId, deletedAt: null } } },
+        select: { id: true },
+      });
+      if (!lesson) return null;
+
       let currentQuizId: string;
       const currentQuiz = await tx.quiz.findFirst({ 
         where: { lessonId, tenantId },
@@ -416,6 +421,11 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
       });
     });
 
+    if (!quiz) {
+      res.status(404).json({ error: "Lesson not found." });
+      return;
+    }
+
     audit("QUIZ_SAVE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz!.id });
 
     res.status(200).json({ message: "تم حفظ الاختبار بنجاح", quiz });
@@ -497,16 +507,16 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    if (!(await assertQuizAllowed(tenantId))) {
+    if (req.user?.role !== "STUDENT" && !(await assertQuizAllowed(tenantId))) {
       res.status(403).json({ error: QUIZ_PLAN_GATE });
       return;
     }
 
     const quiz = await prisma.quiz.findFirst({
-      where: { lessonId, tenantId, deletedAt: null },
+      where: { lessonId, tenantId, deletedAt: null, lesson: { tenantId, deletedAt: null } },
       include: {
         lesson: {
-          select: { isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
+          select: { isFreePreview: true, module: { select: { courseId: true, deletedAt: true, course: { select: { price: true, deletedAt: true, isPublished: true } } } } },
         },
         questions: {
           include: { options: true },

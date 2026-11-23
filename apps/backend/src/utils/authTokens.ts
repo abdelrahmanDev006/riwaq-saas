@@ -5,7 +5,7 @@ import { prisma, UserRole } from "@riwaq/database";
 import { env } from "../config/env";
 
 /**
- * Bcrypt cost factor for password and refresh-token hashing.
+ * Bcrypt cost factor for password hashing.
  * OWASP recommends ≥ 12 for production systems.
  * Changing this only affects newly hashed values; existing hashes remain
  * verifiable since bcrypt encodes the cost factor inside the hash itself.
@@ -54,6 +54,8 @@ export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
 
 export type TwoFactorAudience = "admin" | "app";
 
+type LoginChallengeMethod = "email" | "pin";
+
 export interface LoginChallengePayload {
   userId: string;
   audience: TwoFactorAudience;
@@ -66,13 +68,13 @@ const LOGIN_CHALLENGE_TTL = "10m";
  * factor is enforced. It can only be used to verify/resend the login code —
  * never as a session.
  */
-export const signLoginChallenge = (userId: string, audience: TwoFactorAudience): string =>
-  jwt.sign({ sub: userId, aud: `2fa:${audience}` }, env.JWT_SECRET, {
+export const signLoginChallenge = (userId: string, audience: TwoFactorAudience, method: LoginChallengeMethod): string =>
+  jwt.sign({ sub: userId, aud: `2fa:${audience}`, method }, env.JWT_SECRET, {
     expiresIn: LOGIN_CHALLENGE_TTL,
     algorithm: "HS256",
   });
 
-export const verifyLoginChallenge = (token: string): LoginChallengePayload | null => {
+export const verifyLoginChallenge = (token: string, method: LoginChallengeMethod): LoginChallengePayload | null => {
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] }) as jwt.JwtPayload;
     const audience =
@@ -80,7 +82,7 @@ export const verifyLoginChallenge = (token: string): LoginChallengePayload | nul
         ? (decoded.aud.slice(4) as TwoFactorAudience)
         : null;
 
-    if (!decoded.sub || !audience || (audience !== "admin" && audience !== "app")) return null;
+    if (decoded.method !== method || !decoded.sub || !audience || (audience !== "admin" && audience !== "app")) return null;
 
     return { userId: decoded.sub, audience };
   } catch {
@@ -111,12 +113,21 @@ export const parseRefreshToken = (token: string): RefreshTokenParts | null => {
   return { jti, secret, token };
 };
 
-export const hashRefreshToken = async (secret: string): Promise<string> => {
-  return bcrypt.hash(secret, BCRYPT_ROUNDS);
-};
+// Refresh secrets are 64 random bytes. A SHA-256 digest covers the whole
+// secret and avoids running the password work factor again on every login.
+const digestRefreshSecret = (secret: string): string =>
+  crypto.createHash("sha256").update(secret).digest("hex");
+
+export const hashRefreshToken = async (secret: string): Promise<string> =>
+  `sha256:${digestRefreshSecret(secret)}`;
 
 export const compareRefreshToken = async (secret: string, hash: string): Promise<boolean> => {
-  return bcrypt.compare(secret, hash);
+  if (hash.startsWith("$2")) return bcrypt.compare(secret, hash);
+  if (!/^sha256:[a-f0-9]{64}$/.test(hash)) return false;
+  return crypto.timingSafeEqual(
+    Buffer.from(digestRefreshSecret(secret), "hex"),
+    Buffer.from(hash.slice("sha256:".length), "hex"),
+  );
 };
 
 export const getRefreshTokenExpiryDate = (): Date => {

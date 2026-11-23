@@ -4,7 +4,7 @@ import { googleAuth } from "../controllers/google.controller";
 import { googleOAuthStart, googleOAuthCallback } from "../controllers/google-oauth.controller";
 import { resendLoginOtp, verifyTwoFactorLogin } from "../controllers/twoFactor.controller";
 import { authenticateJWT, optionalAuthenticateJWT } from "../middlewares/auth.middleware";
-import { authRateLimiter, registerRateLimiter, conditionalTenantCreationRateLimiter, oauthRateLimiter, refreshRateLimiter, tenantCreationRateLimiter, otpVerificationRateLimiter, twoFactorRateLimiter, loginOtpSendRateLimiter } from "../middlewares/rateLimit.middleware";
+import { authRateLimiter, passwordLoginRateLimiter, registerRateLimiter, conditionalTenantCreationRateLimiter, oauthRateLimiter, refreshRateLimiter, tenantCreationRateLimiter, otpVerificationRateLimiter, twoFactorRateLimiter, loginOtpSendRateLimiter } from "../middlewares/rateLimit.middleware";
 
 const router = Router();
 
@@ -14,7 +14,7 @@ const router = Router();
 // IPs don't get locked out. conditionalTenantCreationRateLimiter enforces the academy creation limit
 // only when creating a new academy (bypassed for student signups under an existing academy).
 router.post("/register", registerRateLimiter, conditionalTenantCreationRateLimiter, register);
-router.post("/login", authRateLimiter, login);
+router.post("/login", passwordLoginRateLimiter, login);
 // SEC-05: OTP routes have dedicated limiters (fail-closed).
 router.post("/verify-email", otpVerificationRateLimiter, verifyEmail);
 router.post("/resend-verification", loginOtpSendRateLimiter, resendEmailVerification);

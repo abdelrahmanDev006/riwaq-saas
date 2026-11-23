@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent, resetDatabase, seedTestData, login, SeedResult, TestAgent } from "./setup";
+import { createAgent, resetDatabase, seedTestData, login, prisma, SeedResult } from "./setup";
 
 describe("Authentication", () => {
   let data: SeedResult;
@@ -30,6 +30,33 @@ describe("Authentication", () => {
       .send({ email: data.studentA.email, password: "wrong-password" });
 
     assert.equal(res.status, 401);
+  });
+
+  it("allows separate students on one network to log in together", async () => {
+    const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: data.studentA.id } });
+    const emails = Array.from({ length: 12 }, (_, i) => `classroom-${i}@tenant-a.test`);
+    await prisma.user.createMany({
+      data: emails.map((email) => ({
+        tenantId: data.tenantA.id, role: "STUDENT", email, passwordHash,
+        firstName: "Classroom", lastName: "Student",
+      })),
+    });
+    const responses = await Promise.all(emails.map((email) =>
+      createAgent().post("/api/v1/auth/login")
+        .set("x-test-client-id", "classroom-shared-network")
+        .set("x-tenant-subdomain", data.tenantA.subdomain)
+        .send({ email, password: data.studentA.password }),
+    ));
+    assert.deepEqual(responses.map(({ status }) => status), emails.map(() => 200));
+  });
+
+  it("limits repeated attempts for one academy login across networks", async () => {
+    for (let attempt = 0; attempt < 11; attempt++) {
+      const response = await createAgent().post("/api/v1/auth/login")
+        .set("x-tenant-subdomain", data.tenantA.subdomain)
+        .send({ email: "classroom-missing@tenant-a.test", password: "local-test-password" });
+      assert.equal(response.status, attempt < 10 ? 401 : 429);
+    }
   });
 
   it("rejects non-existent user", async () => {

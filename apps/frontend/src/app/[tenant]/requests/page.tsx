@@ -41,13 +41,15 @@ interface RequestItem {
   id: string;
   amount: number | string;
   currency?: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "REFUNDED";
   notes?: string | null;
   rejectionReason?: string | null;
   createdAt: string;
   receiptImageUrl?: string | null;
   courseId?: string | null;
   course?: CourseInfo | null;
+  module?: { id: string; title: string } | null;
+  lesson?: { id: string; title: string } | null;
   paymentMethod?: "VODAFONE_CASH" | "INSTAPAY" | "BANK_TRANSFER" | "PAYMOB" | string;
   senderPhone?: string | null;
   referenceNumber?: string | null;
@@ -340,6 +342,10 @@ export default function StudentRequestsPage({
             {filteredRequests.map((request) => {
               const courseTitle = request.course?.title || "كورس تعليمي";
               const targetCourseId = request.courseId || request.course?.id;
+              const coursePath = `/courses/${targetCourseId}`;
+              const purchasePath = request.lesson
+                ? `${coursePath}/lessons/${request.lesson.id}`
+                : request.module ? `${coursePath}?module=${encodeURIComponent(request.module.id)}` : coursePath;
               const rawThumb = request.course?.thumbnailUrl;
               const resolvedThumb = rawThumb ? resolveStorageUrl(rawThumb) : null;
               const hasFailedThumb = failedThumbnails[request.id];
@@ -389,7 +395,7 @@ export default function StudentRequestsPage({
                       <div>
                         {targetCourseId ? (
                           <Link
-                            href={`/courses/${targetCourseId}`}
+                            href={purchasePath}
                             className="text-base sm:text-lg font-black text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors line-clamp-2 leading-snug flex items-center gap-1.5"
                           >
                             <span>{courseTitle}</span>
@@ -399,6 +405,9 @@ export default function StudentRequestsPage({
                           <h3 className="text-base sm:text-lg font-black text-foreground line-clamp-2 leading-snug">
                             {courseTitle}
                           </h3>
+                        )}
+                        {(request.module || request.lesson) && (
+                          <p className="mt-1 text-xs font-bold text-muted">{request.module?.title ?? request.lesson?.title}</p>
                         )}
                         {request.course?.description && (
                           <p className="text-xs text-muted font-medium line-clamp-1 mt-1">
@@ -423,6 +432,11 @@ export default function StudentRequestsPage({
                           </span>
                         )}
 
+                        {request.status === "REFUNDED" && (
+                          <span className="rounded-xl border border-border-ui bg-surface-hover px-3 py-1.5 text-xs font-bold text-muted">
+                            تم اعتماد الاسترداد
+                          </span>
+                        )}
                         {request.status === "REJECTED" && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/30 rounded-xl text-xs font-black shadow-sm">
                             <XCircle className="w-3.5 h-3.5 text-rose-500" />
@@ -497,11 +511,11 @@ export default function StudentRequestsPage({
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-ui/60">
                       {request.status === "APPROVED" && targetCourseId && (
                         <Link
-                          href={`/courses/${targetCourseId}`}
+                          href={purchasePath}
                           className="px-5 py-2.5 gradient-primary hover:gradient-primary-hover text-white text-xs font-black rounded-xl shadow-md shadow-primary-500/20 transition-all hover:scale-105 inline-flex items-center gap-2"
                         >
                           <BookOpen className="w-4 h-4" />
-                          <span>دخول الكورس ومشاهدة الدروس</span>
+                          <span>مشاهدة المحتوى</span>
                           <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
                         </Link>
                       )}
@@ -509,13 +523,13 @@ export default function StudentRequestsPage({
                       {request.status === "PENDING" && (
                         <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 shrink-0" />
-                          <span>يقوم فريق الأكاديمية بمراجعة طلبك وتفعيل حسابك خلال دقائق.</span>
+                          <span>فريق الأكاديمية بيراجع الإيصال. هيتفعّل المحتوى بعد الموافقة.</span>
                         </p>
                       )}
 
                       {request.status === "REJECTED" && targetCourseId && (
                         <Link
-                          href={`/courses/${targetCourseId}`}
+                          href={purchasePath}
                           className="px-4 py-2 bg-surface-hover hover:bg-surface border border-border-ui text-xs font-black text-foreground rounded-xl transition-all inline-flex items-center gap-1.5"
                         >
                           <span>إعادة المحاولة والاشتراك</span>

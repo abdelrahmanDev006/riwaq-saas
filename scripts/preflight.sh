@@ -223,12 +223,14 @@ else
             bad "TLS certificate trust chain verification failed for '$ROOT_DOMAIN': $VERIFY_OUTPUT"
           fi
 
-          # 4. Check wildcard hostname coverage via OpenSSL (RFC 6125 hostname verification)
-          HOST_VERIFY_OUTPUT=$(openssl verify "${CA_OPTS[@]}" -untrusted "$WILDCARD_CERT" -verify_hostname "*.${ROOT_DOMAIN}" "$WILDCARD_CERT" 2>&1 || true)
-          if echo "$HOST_VERIFY_OUTPUT" | grep -q ': OK$'; then
-            ok "Certificate covers *.${ROOT_DOMAIN} (verified hostname via OpenSSL)"
+          # Exercise hostname matching against a newly provisioned academy name.
+          PROBE_HOST="riwaq-preflight-probe.${ROOT_DOMAIN}"
+          HOST_VERIFY_OUTPUT=$(openssl verify "${CA_OPTS[@]}" -untrusted "$WILDCARD_CERT" -verify_hostname "$PROBE_HOST" "$WILDCARD_CERT" 2>&1 || true)
+          SAN_ENTRIES=$(openssl x509 -in "$WILDCARD_CERT" -noout -ext subjectAltName 2>/dev/null | tr ',' '\n' | sed 's/^[[:space:]]*//' || true)
+          if echo "$HOST_VERIFY_OUTPUT" | grep -q ': OK$' && echo "$SAN_ENTRIES" | grep -Fxq "DNS:*.${ROOT_DOMAIN}"; then
+            ok "Certificate covers new academy subdomains under $ROOT_DOMAIN"
           else
-            bad "Certificate does NOT cover *.${ROOT_DOMAIN} — OpenSSL hostname verification failed: $HOST_VERIFY_OUTPUT"
+            bad "Certificate needs a DNS wildcard SAN for new academies under $ROOT_DOMAIN: $HOST_VERIFY_OUTPUT"
           fi
         fi
       else

@@ -81,20 +81,13 @@ export async function GET(req: NextRequest) {
     const targetRoot = isLocal ? host : rootHostname;
     const nowIso = new Date().toISOString();
 
-    urls.push(
-      {
-        loc: `${protocol}://${targetRoot}`,
-        lastmod: nowIso,
-        changefreq: "daily",
-        priority: "1.0",
-      },
-      {
-        loc: `${protocol}://${targetRoot}/pricing`,
-        lastmod: nowIso,
-        changefreq: "weekly",
-        priority: "0.8",
-      }
-    );
+    urls.push({
+      loc: `${protocol}://${targetRoot}`,
+      lastmod: nowIso,
+      changefreq: "daily",
+      priority: "1.0",
+    });
+    urls.push({ loc: `${protocol}://${targetRoot}/payment-policy`, lastmod: "2026-11-23T00:00:00.000Z", changefreq: "weekly", priority: "0.8" });
 
     // Root platform sitemap strictly contains root domain public URLs
     // Teacher academies have their own isolated sitemaps at https://[subdomain].riwaq-academy.org/sitemap.xml

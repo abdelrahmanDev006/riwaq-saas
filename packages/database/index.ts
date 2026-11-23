@@ -1,4 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 /**
  * PrismaClient singleton for the Riwaq monorepo.
@@ -50,10 +51,39 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClientSingleton | undefined;
 };
 
-export const prisma = globalForPrisma.prisma ?? prismaClientSingleton();
+const rootPrisma = globalForPrisma.prisma ?? prismaClientSingleton();
+const tenantReaders = new AsyncLocalStorage<{ tenantId: string; client: Prisma.TransactionClient }>();
+
+export const isTenantReaderActive = (): boolean => tenantReaders.getStore() !== undefined;
+
+export async function withTenantReader<T>(tenantId: string, read: () => Promise<T>): Promise<T> {
+  if (!tenantId.trim()) throw new Error("Missing database tenant scope");
+  const active = tenantReaders.getStore();
+  if (active) {
+    if (active.tenantId !== tenantId) throw new Error("Cannot change an active database tenant scope");
+    return read();
+  }
+  return rootPrisma.$transaction(async (client) => {
+    await client.$executeRaw`SET TRANSACTION READ ONLY`;
+    await client.$executeRaw`SET LOCAL ROLE riwaq_tenant_reader`;
+    await client.$queryRaw`SELECT set_config('riwaq.tenant_id', ${tenantId}, true)`;
+    return tenantReaders.run({ tenantId, client }, read);
+  }, { maxWait: 3000, timeout: 10000 });
+}
+
+export const prisma = new Proxy(rootPrisma, {
+  get(target, property) {
+    const client = tenantReaders.getStore()?.client ?? target;
+    if (client !== target && !(property in client)) {
+      throw new Error("Database operation is unavailable in a tenant read scope");
+    }
+    const value = Reflect.get(client, property, client);
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+  globalForPrisma.prisma = rootPrisma;
 }
 
 // Lifecycle note: this package intentionally registers NO process signal

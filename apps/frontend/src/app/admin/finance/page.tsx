@@ -277,6 +277,7 @@ export default function AdminFinancePage() {
               البريد: r.student?.email || "",
               الأكاديمية: r.tenant?.name || "",
               الكورس: r.course?.title || "",
+              المحتوى: r.module?.title || r.lesson?.title || "",
               المبلغ: Number(r.amount || 0),
               "طريقة الدفع": r.paymentMethod || "",
               "رقم المحول": r.senderPhone || "",
@@ -860,6 +861,7 @@ export default function AdminFinancePage() {
                       </td>
                       <td className="py-4 px-5">
                         <p className="text-foreground font-bold text-xs truncate">{r.course?.title || "دورة تعليمية"}</p>
+                        {(r.module || r.lesson) && <p className="text-muted text-xs truncate">{r.module?.title ?? r.lesson?.title}</p>}
                         <p className="text-primary-600 dark:text-primary-400 font-black text-sm mt-0.5">
                           <span dir="ltr" className="font-mono">{fmtNumber(Number(r.amount || 0))}</span>
                           <span className="text-[11px] font-bold text-muted ms-1">ج.م</span>

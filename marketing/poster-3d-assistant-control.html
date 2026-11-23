@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رِواق - صلاحيات فريق المساعدين والكنترول</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #F8FAFC;
+  background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  font-family: 'Cairo', sans-serif;
+  color: #0F172A;
+  padding: 80px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cross {
+  position: absolute;
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+.cross-tl { top: 30px; right: 30px; }
+.cross-tr { top: 30px; left: 30px; }
+.cross-bl { bottom: 30px; right: 30px; }
+.cross-br { bottom: 30px; left: 30px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #E2E8F0;
+  padding-bottom: 24px;
+}
+.brand {
+  font-size: 32px;
+  font-weight: 900;
+  color: #2563EB;
+}
+.meta-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: #2563EB;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 6px 16px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.headline-section {
+  margin-top: 10px;
+}
+.headline-section h1 {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.headline-section h1 span {
+  color: #2563EB;
+}
+.headline-section p {
+  font-size: 21px;
+  color: #475569;
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+/* RBAC Table */
+.matrix-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.04);
+}
+.matrix-head {
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 16px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+}
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.matrix-table th {
+  background: #F1F5F9;
+  padding: 14px 24px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 800;
+  color: #475569;
+  border-bottom: 1px solid #E2E8F0;
+}
+.matrix-table td {
+  padding: 16px 24px;
+  border-bottom: 1px solid #E2E8F0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1E293B;
+}
+.matrix-table tr:last-child td {
+  border-bottom: none;
+}
+.badge-grant {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ECFDF5;
+  color: #059669;
+  border: 1px solid #A7F3D0;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-family: 'Space Mono', monospace;
+}
+.badge-deny {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-family: 'Space Mono', monospace;
+}
+
+/* Feature 3-Grid */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.f-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.f-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #2563EB;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.f-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.f-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.footer {
+  border-top: 1.5px solid #E2E8F0;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cta-button {
+  background: #2563EB;
+  color: #FFFFFF;
+  padding: 16px 36px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
+}
+.footer-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #64748B;
+}
+</style>
+</head>
+<body>
+<span class="cross cross-tl">+</span>
+<span class="cross cross-tr">+</span>
+<span class="cross cross-bl">+</span>
+<span class="cross cross-br">+</span>
+
+<div class="top-bar">
+  <div class="brand">رِواق</div>
+  <div class="meta-tag">ASSISTANT ROLES // PERMISSION GUARDS</div>
+</div>
+
+<div class="headline-section">
+  <h1>فريق مساعدين متكامل..<br><span>بصلاحيات مقفولة ومحددة بالملي.</span></h1>
+  <p>شغلك بيكبر ومحتاج مساعدين يراجعوا إيصالات الطلاب ويجاوبوا على استفساراتهم؟ في رِواق، المساعد بيقوم بدوره كاملاً دون أن يملك صلاحية تغيير إعدادات المنصة أو الاطلاع على بياناتك الحساسة.</p>
+</div>
+
+<div class="matrix-panel">
+  <div class="matrix-head">
+    <span>ACADEMY STAFF ACCESS CONTROL</span>
+    <span>ROLE: INSTRUCTOR (ASSISTANT)</span>
+  </div>
+  <table class="matrix-table">
+    <thead>
+      <tr>
+        <th>المسؤولية</th>
+        <th>مراجعة إيصالات الطلاب</th>
+        <th>إدارة الكويزات والأسئلة</th>
+        <th>إعدادات المنصة واشتراكها</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>المعلم الأساسي (المالك)</td>
+        <td><span class="badge-grant">✓ إشراف وموافقة</span></td>
+        <td><span class="badge-grant">✓ تحكم كامل</span></td>
+        <td><span class="badge-grant">✓ صلاحية مطلقة</span></td>
+      </tr>
+      <tr>
+        <td>المساعد الأكاديمي (Assistant)</td>
+        <td><span class="badge-grant">✓ مراجعة وقبول</span></td>
+        <td><span class="badge-grant">✓ متابعة وتصحيح</span></td>
+        <td><span class="badge-deny">✗ محظور تماماً</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="features-grid">
+  <div class="f-card">
+    <div class="f-code">[STAFF-MANAGEMENT // 01]</div>
+    <div class="f-title">إضافة مساعدين بسهولة</div>
+    <div class="f-desc">أنشئ حسابات لفريق عملك بإيميل وكلمة سر خاصة بهم لتوزيع الأعباء.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[RECEIPT-REVIEW // 02]</div>
+    <div class="f-title">تفويض فحص الإيصالات</div>
+    <div class="f-desc">يقوم المساعد بمطابقة تحويلات الطلاب وتفعيل الحصص لهم في ثوانٍ.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[SECURITY // 03]</div>
+    <div class="f-title">عزل تام للإعدادات</div>
+    <div class="f-desc">إعدادات الدفع وبيانات الاشتراك ملك خالص للمالك ولا تظهر للمساعدين.</div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="cta-button" href="https://riwaq-academy.org">نظم فريق مساعديك الآن</a>
+  <div class="footer-text">riwaq-academy.org • إدارة احترافية للأكاديميات التعليمية</div>
+</div>
+</body>
+</html>

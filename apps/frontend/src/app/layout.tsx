@@ -1,16 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import "@fontsource/cairo/400.css";
+import "@fontsource/cairo/500.css";
+import "@fontsource/cairo/600.css";
+import "@fontsource/cairo/700.css";
+import "@fontsource/cairo/800.css";
+import "@fontsource/cairo/900.css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import InstallAppPrompt from "@/components/InstallAppPrompt";
-
-const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 const siteUrl = `https://${(process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").split(":")[0]}`;
 
@@ -29,7 +27,7 @@ export const metadata: Metadata = {
     template: "%s | أكاديمية رِواق التعليمية (Riwaq Academy)",
   },
   description:
-    "أكاديمية رِواق التعليمية (Riwaq Academy) - المنصة السحابية الرائدة لبناء وإدارة الأكاديميات الذكية للمعلمين والمحاضرين. حماية كاملة للمحاضرات بعلامة مائية ذكية، بنوك أسئلة واختبارات MCQ، وتحصيل 100% من أرباحك مباشرة عبر المحافظ الإلكترونية وإنستاباي دون عمولات.",
+    "أكاديمية رِواق التعليمية (Riwaq Academy) - المنصة السحابية الرائدة لبناء وإدارة الأكاديميات الذكية للمعلمين والمحاضرين. تحكم في الوصول للمحاضرات وعلامة مائية، بنوك أسئلة واختبارات MCQ، وتحصيل 100% من أرباحك مباشرة عبر المحافظ الإلكترونية وإنستاباي دون عمولات.",
   applicationName: "أكاديمية رِواق التعليمية",
   keywords: [
     // الكلمات المفتاحية باللغة العربية بجميع الأشكال الإملائية:
@@ -97,7 +95,7 @@ export const metadata: Metadata = {
     siteName: "أكاديمية رِواق التعليمية | Riwaq Academy",
     title: "أكاديمية رِواق | منصة رِواق التعليمية الذكية (Riwaq Academy)",
     description:
-      "أكاديمية رِواق التعليمية - أنشئ أكاديميتك الذكية المستقلة في دقائق مع حماية كاملة للفيديوهات واستقبال 100% من أرباحك مباشرة دون أي عمولات.",
+      "أكاديمية رِواق التعليمية - أنشئ أكاديميتك الذكية المستقلة في دقائق مع تحكم في الوصول للفيديوهات واستقبال 100% من أرباحك مباشرة دون أي عمولات.",
     images: [
       {
         url: "/og-image.png",
@@ -111,7 +109,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "أكاديمية رِواق | منصة رِواق التعليمية - Riwaq Academy",
     description:
-      "أكاديمية رِواق التعليمية - أنشئ أكاديميتك الذكية المستقلة في دقائق مع حماية كاملة للفيديوهات ودفع مباشر دون أي عمولات.",
+      "أكاديمية رِواق التعليمية - أنشئ أكاديميتك الذكية المستقلة في دقائق مع تحكم في الوصول للفيديوهات ودفع مباشر دون أي عمولات.",
     images: ["/og-image.png"],
   },
   manifest: "/manifest.webmanifest",
@@ -135,7 +133,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
+      <body className="antialiased min-h-screen flex flex-col">
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("riwaq_theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}`,

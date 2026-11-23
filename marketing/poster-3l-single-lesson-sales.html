@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رِواق - بيع الحصص المنفردة لطلاب الغياب</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #F8FAFC;
+  background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  font-family: 'Cairo', sans-serif;
+  color: #0F172A;
+  padding: 80px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cross {
+  position: absolute;
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+.cross-tl { top: 30px; right: 30px; }
+.cross-tr { top: 30px; left: 30px; }
+.cross-bl { bottom: 30px; right: 30px; }
+.cross-br { bottom: 30px; left: 30px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #E2E8F0;
+  padding-bottom: 24px;
+}
+.brand {
+  font-size: 32px;
+  font-weight: 900;
+  color: #2563EB;
+}
+.meta-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: #2563EB;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 6px 16px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.headline-section {
+  margin-top: 10px;
+}
+.headline-section h1 {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.headline-section h1 span {
+  color: #2563EB;
+}
+.headline-section p {
+  font-size: 21px;
+  color: #475569;
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+/* Single Lesson Purchase Widget */
+.single-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.04);
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: #64748B;
+}
+.panel-head span:last-child {
+  font-family: 'Cairo', sans-serif;
+  font-weight: 800;
+}
+.ticket-row {
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lesson-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.badge-single {
+  background: #2563EB;
+  color: #FFFFFF;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 8px;
+}
+.lesson-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+}
+.lesson-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  margin-top: 2px;
+}
+.price-action-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.price-tag {
+  font-size: 22px;
+  font-weight: 900;
+  color: #059669;
+  font-family: 'Cairo', sans-serif;
+}
+.price-tag .curr {
+  font-size: 14px;
+  font-weight: 700;
+  color: #64748B;
+}
+.btn-buy-single {
+  background: #2563EB;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 8px 18px;
+  border-radius: 8px;
+}
+
+/* Feature 3-Grid */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.f-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.f-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #2563EB;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.f-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.f-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.footer {
+  border-top: 1.5px solid #E2E8F0;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cta-button {
+  background: #2563EB;
+  color: #FFFFFF;
+  padding: 16px 36px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
+}
+.footer-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #64748B;
+}
+</style>
+</head>
+<body>
+<span class="cross cross-tl">+</span>
+<span class="cross cross-tr">+</span>
+<span class="cross cross-bl">+</span>
+<span class="cross cross-br">+</span>
+
+<div class="top-bar">
+  <div class="brand">رِواق</div>
+  <div class="meta-tag">INDIVIDUAL LESSON SALES // RECOVERY PASS</div>
+</div>
+
+<div class="headline-section">
+  <h1>طالب غاب حصة في السنتر؟<br><span>يشتريها لوحدها أونلاين ويعوضها فوراً!</span></h1>
+  <p>بدل ما الطالب يفقد حلقة في المنهج أو يطلب الحصة مجاناً على الواتساب؛ في رِواق تقدر تسعّر أي محاضرة كحصة منفردة مستقلة. الطالب يدفع ثمن الحصة التي فاتته، ويفتح له الفيديو والمذكرة والكويز في ثوانٍ.</p>
+</div>
+
+<div class="single-panel">
+  <div class="panel-head">
+    <span>STANDALONE LESSON CHECKOUT // ON-DEMAND ACCESS</span>
+    <span style="color:#059669; font-weight:800;">حل عملي للغياب والتعويض</span>
+  </div>
+  <div class="ticket-row">
+    <div class="lesson-info">
+      <div class="badge-single">حصة منفصلة</div>
+      <div>
+        <div class="lesson-name">محاضرة المعايرة والمسائل الكيميائية المعقدة</div>
+        <div class="lesson-desc">تشمل: فيديو الشرح HD + ملزمة المسائل PDF + كويز التدريب الفوري</div>
+      </div>
+    </div>
+    <div class="price-action-wrap">
+      <div class="price-tag">60 <span class="curr">ج.م فقط</span></div>
+      <div class="btn-buy-single">شراء فوري ✓</div>
+    </div>
+  </div>
+</div>
+
+<div class="features-grid">
+  <div class="f-card">
+    <div class="f-code">[ABSENCE-RECOVERY // 01]</div>
+    <div class="f-title">تعويض حصص الغياب</div>
+    <div class="f-desc">حل مثالي لطلاب السنتر الذين تمنعهم الظروف من الحضور لتعويض الحصة أونلاين.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[TARGETED-PRICING // 02]</div>
+    <div class="f-title">تسعير مخصص لكل درس</div>
+    <div class="f-desc">حدد سعراً مستقلاً لكل محاضرة مهمة أو ورشة عمل دون إجبار الطالب على شراء الكورس كاملاً.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[NEW-REVENUE // 03]</div>
+    <div class="f-title">مصدر دخل إضافي</div>
+    <div class="f-desc">تحويل الغياب والاعتذارات من خسارة إلى مبيعات أونلاين مباشرة تضاف لأرباحك.</div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="cta-button" href="https://riwaq-academy.org">فعّل بيع الحصص المنفردة</a>
+  <div class="footer-text">riwaq-academy.org • مرونة تسعير تخدم كل طالب</div>
+</div>
+</body>
+</html>

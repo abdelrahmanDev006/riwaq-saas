@@ -13,7 +13,7 @@ import Button from "@/components/ui/Button";
 import LessonAttachments from "./LessonAttachments";
 import LessonCommentsModal from "./LessonCommentsModal";
 import QuizBuilderModal from "./QuizBuilderModal";
-import CourseEngagementAnalytics from "./CourseEngagementAnalytics";
+import CourseProgressSummary from "./CourseProgressSummary";
 import { uploadVideoMultipart } from "@/lib/multipartUpload";
 import SecureVideoPlayer, { extractYouTubeVideoId } from "@/components/SecureVideoPlayer";
 import {
@@ -594,17 +594,12 @@ export default function CourseBuilderPage() {
           }`}
         >
           <BarChart3 className="w-4 h-4" />
-          <span>إحصائيات المشاهدة والطلاب</span>
-          <span className={`px-2 py-0.5 text-[10px] rounded-full font-black ${
-            activeTab === "ANALYTICS" ? "bg-amber-400 text-amber-950" : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-          }`}>
-            ألترا
-          </span>
+          <span>تقدّم الطلاب</span>
         </button>
       </div>
 
       {activeTab === "ANALYTICS" ? (
-        <CourseEngagementAnalytics courseId={course?.id || (typeof params.courseId === "string" ? params.courseId : "")} />
+        <CourseProgressSummary key={course.id} courseId={course.id} />
       ) : (
         <div className="space-y-8">
           {/* Course Details Card (Title, Price, Description, Cover Image) */}
@@ -1181,8 +1176,8 @@ export default function CourseBuilderPage() {
                                   <div className="w-8 h-8 rounded-xl bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center group-hover/yt:scale-110 transition-transform mb-1.5">
                                     <YouTubeIcon className="w-4 h-4" />
                                   </div>
-                                  <span className="text-xs font-black text-foreground">رابط يوتيوب محمي</span>
-                                  <span className="text-[10px] text-muted font-medium mt-0.5">درع حظر المشاركة ️</span>
+                                  <span className="text-xs font-black text-foreground">فيديو من يوتيوب</span>
+                                  <span className="text-[10px] text-muted font-medium mt-0.5">عرض داخل الدرس بعلامة مائية</span>
                                 </button>
                               </div>
                             )}
@@ -1400,7 +1395,7 @@ export default function CourseBuilderPage() {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5 text-xs font-black text-red-700 dark:text-red-300">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                          <span>رابط صالح ومطابق لمعايير الحماية</span>
+                          <span>رابط يوتيوب صالح</span>
                         </div>
                         <p className="text-[11px] text-muted font-mono" dir="ltr">Video ID: {ytid}</p>
                       </div>
@@ -1420,13 +1415,11 @@ export default function CourseBuilderPage() {
               <div className="p-4 bg-primary-50/50 dark:bg-primary-950/20 border border-primary-200/60 dark:border-primary-800/40 rounded-2xl text-xs space-y-2">
                 <span className="font-black text-primary-700 dark:text-primary-300 block flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>مميزات درع حماية رِواق لليوتيوب:</span>
+                  <span>إزاي الفيديو هيظهر للطالب؟</span>
                 </span>
-                <ul className="text-muted space-y-1 text-[11px] list-disc list-inside">
-                  <li>حظر الضغط على عنوان الفيديو وشعار يوتيوب لمنع فتح الفيديو خارج المنصة.</li>
-                  <li>إخفاء الفيديوهات المقترحة وأزرار المشاركة.</li>
-                  <li>حظر كليك يمين لنسخ الرابط + عرض علامة مائية متحركة باسم ورقم الطالب.</li>
-                </ul>
+                <p className="text-muted leading-relaxed">
+                  الفيديو بيتعرض جوّه الدرس بعلامة مائية. اختار «غير مدرج» في يوتيوب لو حابب الفيديو ما يظهرش في البحث هناك. أي حد معاه رابط يوتيوب المباشر يقدر يشوفه حسب إعداداته.
+                </p>
               </div>
             </div>
 

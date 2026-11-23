@@ -401,10 +401,6 @@ export const toggleStudentStatus = async (req: Request, res: Response, next: Nex
         where: { id: student.id },
         data: { isSuspended: newIsSuspended },
       });
-      await tx.enrollment.updateMany({
-        where: { studentId, tenantId },
-        data: { status: newIsSuspended ? "SUSPENDED" : "ACTIVE" },
-      });
 
       return { newIsSuspended };
     });
@@ -556,6 +552,8 @@ export const getMyRequests = async (req: Request, res: Response, next: NextFunct
           studentId,
         },
         include: {
+          module: { select: { id: true, title: true } },
+          lesson: { select: { id: true, title: true } },
           course: {
             select: {
               id: true,

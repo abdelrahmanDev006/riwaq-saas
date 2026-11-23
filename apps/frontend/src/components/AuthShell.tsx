@@ -111,7 +111,7 @@ export default function AuthShell({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>دعم فني 24/7</span>
+                  <span>تذاكر دعم من داخل الحساب</span>
                 </span>
               </>
             )}

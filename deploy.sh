@@ -455,6 +455,20 @@ fi
 
 # Build the new images while the old stack keeps serving traffic, then swap
 # containers. Avoids the multi-minute full-site outage of `down` + build.
+RIWAQ_RELEASE_COMMIT="${RIWAQ_RELEASE_COMMIT:-$(git rev-parse HEAD 2>/dev/null || true)}"
+if [[ ! "$RIWAQ_RELEASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Set RIWAQ_RELEASE_COMMIT to the source revision before building an exported release." >&2
+  exit 1
+fi
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if [ "$(git rev-parse HEAD)" != "$RIWAQ_RELEASE_COMMIT" ] || [ -n "$(git status --porcelain --untracked-files=normal -- apps packages package.json package-lock.json docker-compose.yml)" ]; then
+    echo "Release revision must match a clean checkout of the application sources." >&2
+    exit 1
+  fi
+fi
+RIWAQ_RELEASE_BUILD="${RIWAQ_RELEASE_BUILD:-prod-$(date -u +%Y%m%dT%H%M%SZ)-${RIWAQ_RELEASE_COMMIT:0:7}}"
+export RIWAQ_RELEASE_COMMIT RIWAQ_RELEASE_BUILD
+
 docker compose build --no-cache
 docker compose up -d --remove-orphans
 

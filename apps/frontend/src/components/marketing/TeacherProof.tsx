@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { BookOpen, Star, Users, ExternalLink, Sparkles, CheckCircle2 } from "lucide-react";
 import { getTenantUrl } from "@/lib/tenantUrl";
 import { resolveStorageUrl } from "@/lib/storage";
@@ -28,27 +27,6 @@ export interface TeacherProofProps {
 }
 
 export function TeacherProof({ teachers, loading }: TeacherProofProps) {
-  // Ensure we have at least 8 items in the base array so the track is richly populated
-  const baseList = useMemo(() => {
-    if (!teachers || teachers.length === 0) return [];
-    let list = [...teachers];
-    while (list.length < 8) {
-      list = [...list, ...teachers];
-    }
-    return list;
-  }, [teachers]);
-
-  // Duplicate baseList exactly twice (Half 1 + Half 2) for a seamless 100% gapless infinite loop
-  const marqueeItems = useMemo(() => {
-    if (baseList.length === 0) return [];
-    return [...baseList, ...baseList];
-  }, [baseList]);
-
-  // Dynamic animation duration: ~4.2 seconds per card so movement is calm, slow, and readable
-  const durationSec = useMemo(() => {
-    return Math.max(35, Math.round(baseList.length * 4.2));
-  }, [baseList]);
-
   if (loading) {
     return (
       <section id="top-teachers" className="py-12 border-b border-border-ui bg-surface">
@@ -82,31 +60,14 @@ export function TeacherProof({ teachers, loading }: TeacherProofProps) {
         </h2>
       </div>
 
-      {/* Infinite Horizontal Marquee moving from Left to Right */}
-      <div 
-        className="relative w-full overflow-hidden py-2 group select-none"
-        dir="ltr"
-      >
-        {/* Left Edge Gradient Fade */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-28 bg-gradient-to-r from-surface via-surface/80 to-transparent z-10" />
-
-        {/* Right Edge Gradient Fade */}
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-28 bg-gradient-to-l from-surface via-surface/80 to-transparent z-10" />
-
-        {/* Scrolling Track */}
-        <div 
-          className="animate-marquee-ltr"
-          style={{ "--marquee-duration": `${durationSec}s` } as React.CSSProperties}
-        >
-          {marqueeItems.map((t, idx) => {
+      <div className="mx-auto max-w-7xl px-5">
+        <ul className="flex gap-4 overflow-x-auto py-2">
+          {teachers.map((t) => {
             const avatarSrc = resolveStorageUrl(t.teacher.avatarUrl);
             const tenantHref = getTenantUrl(t.subdomain);
 
             return (
-              <div 
-                key={`${t.tenantId}-${idx}`} 
-                className="shrink-0 pl-3.5 sm:pl-4"
-              >
+              <li key={t.tenantId} className="shrink-0">
                 <a
                   href={tenantHref}
                   target="_blank"
@@ -193,10 +154,10 @@ export function TeacherProof({ teachers, loading }: TeacherProofProps) {
                     )}
                   </div>
                 </a>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </section>
   );

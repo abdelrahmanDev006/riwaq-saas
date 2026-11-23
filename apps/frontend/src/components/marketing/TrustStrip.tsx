@@ -1,63 +1,48 @@
-import { ShieldCheck, Users, GraduationCap, Star } from "lucide-react";
+import { ArrowLeft, BadgeCheck, BookOpen, CalendarDays, ReceiptText, Users, Wallet, type LucideIcon } from "lucide-react";
+import { MetricStrip } from "@/components/ui/MetricStrip";
 
 export const defaultTrustStats = [
-  { value: "+350", label: "أكاديمية تعليمية نشطة", icon: GraduationCap },
-  { value: "+25,000", label: "طالب مسجل بالمنصة", icon: Users },
-  { value: "0%", label: "عمولة مستقطعة من مبيعاتك", icon: ShieldCheck },
-  { value: "4.9/5", label: "تقييم رضا المعلمين", icon: Star },
+  { value: "7 أيام", label: "تجربة مجانية بمزايا أعلى باقة", icon: CalendarDays },
+  { value: "20 دورة", label: "تقدر تعرضها للبيع في التجربة", icon: BookOpen },
+  { value: "1,000 طالب", label: "الحد الأقصى للتسجيل في التجربة", icon: Users },
+  { value: "0%", label: "عمولة رواق على تحويلات الطلاب ليك", icon: Wallet },
+];
+
+const paymentSteps = [
+  { label: "الطالب يحوّل لك على إنستا باي أو المحفظة", icon: Wallet },
+  { label: "الطالب يرفع الإيصال وتراجعه", icon: ReceiptText },
+  { label: "الطالب يشوف اللي اشتراه بعد موافقتك", icon: BadgeCheck },
 ];
 
 export interface TrustStripProps {
-  stats?: { value: string; label: string; icon?: any }[];
+  stats?: { value: string; label: string; icon?: LucideIcon }[];
 }
 
 export function TrustStrip({ stats = defaultTrustStats }: TrustStripProps) {
   return (
-    <section className="border-b border-border-ui bg-surface py-10">
-      <div className="max-w-7xl mx-auto px-5 space-y-8">
-        {/* Metric Cards Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {stats.map((stat, idx) => {
-            const Icon = stat.icon || Star;
-            return (
-              <div
-                key={idx}
-                className="p-4 sm:p-5 rounded-2xl bg-surface-hover/30 border border-border-ui flex items-center gap-3.5 shadow-2xs hover:border-primary-300 transition-colors"
-              >
-                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800/60 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xl sm:text-2xl font-black text-foreground font-mono">
-                    {stat.value}
-                  </p>
-                  <p className="text-xs font-bold text-muted mt-0.5">{stat.label}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+    <section aria-label="التجربة والتحصيل" className="border-b border-border-ui bg-surface py-8 sm:py-10">
+      <div className="mx-auto max-w-7xl px-5 sm:px-6">
+        <MetricStrip
+          ariaLabel="مزايا التجربة والتحصيل"
+          className="grid-cols-2 gap-x-4 divide-y-0 sm:divide-x-0 lg:grid-cols-4 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-border-ui lg:[&>*:nth-child(n+3)]:border-t-0 lg:[&>*+*]:border-s lg:[&>*+*]:border-border-ui"
+          items={stats.map(({ value, label, icon: Icon }) => ({
+            value: <bdi>{value}</bdi>,
+            label,
+            icon: Icon && <Icon aria-hidden="true" className="size-4 shrink-0 text-primary-600 dark:text-primary-400" />,
+          }))}
+        />
 
-        {/* Direct Payout Channels Bar */}
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-border-ui text-xs font-bold text-muted">
-          <span className="flex items-center gap-2 text-foreground font-bold">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            استقبال أرباحك مباشرة وبنسبة 100% عبر:
-          </span>
-          <div className="flex flex-wrap items-center gap-3 text-xs font-mono font-bold">
-            <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
-              إنستا باي (InstaPay)
-            </span>
-            <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
-              محافظ إلكترونية وهاتف
-            </span>
-            <span className="px-3 py-1 rounded-lg bg-surface border border-border-ui text-foreground">
-              كروت ميزة والبطاقات البنكية
-            </span>
-            <span className="px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300">
-              بدون وسيط مالي
-            </span>
-          </div>
+        <div className="flex flex-col gap-3 pt-5 lg:flex-row lg:items-baseline lg:gap-x-7">
+          <h2 className="shrink-0 text-sm font-extrabold text-foreground">إزاي بتستلم فلوسك؟</h2>
+          <ol className="flex flex-col gap-2.5 text-sm leading-relaxed text-muted sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+            {paymentSteps.map(({ label, icon: Icon }, index) => (
+              <li key={label} className="flex items-center gap-2">
+                {index > 0 && <ArrowLeft aria-hidden="true" className="me-1 hidden size-3.5 shrink-0 sm:block" />}
+                <Icon aria-hidden="true" className="size-4 shrink-0 text-primary-600 dark:text-primary-400" />
+                <span>{label}</span>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </section>

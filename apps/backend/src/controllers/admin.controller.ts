@@ -1,3 +1,4 @@
+import { approvePendingReceipt } from "../utils/paymentEntitlements";
 import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
@@ -74,7 +75,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     let admin = await prisma.user.findFirst({
-      where: { email, role: "SUPER_ADMIN" },
+      where: { email, role: "SUPER_ADMIN", deletedAt: null },
     });
 
     const bootstrapEmail = env.SUPER_ADMIN_EMAIL ? normalizeEmail(env.SUPER_ADMIN_EMAIL) : null;
@@ -97,7 +98,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       env.ALLOW_SUPER_ADMIN_BOOTSTRAP = false;
     }
 
-    if (!admin) {
+    if (!admin || admin.isSuspended) {
       audit("ADMIN_LOGIN", { req }, { success: false, reason: "admin_not_found" });
       res.status(401).json({ error: "بيانات الدخول غير صحيحة أو ليس لديك صلاحية مدير النظام" });
       return;
@@ -152,32 +153,29 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     // SEC-05: Reset lockout counter on successful login.
-    if (admin.loginFailedAttempts > 0 || admin.loginLockedUntil) {
-      await prisma.user.update({
-        where: { id: admin.id },
-        data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
-      });
-    }
-
     // Privileged accounts must clear the email second factor before a session exists.
     if (env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       const gate = await issueSuperAdminLoginChallenge(admin, "admin");
-      if (gate) {
-        audit("AUTH_2FA_CODE_SENT", { req, actorId: admin.id, actorRole: admin.role }, {
-          method: "email",
-        });
-        res.json(gate);
+      if (!gate) {
+        res.status(503).json({ error: "التحقق الإضافي غير متاح حاليًا." });
         return;
       }
+      audit("AUTH_2FA_CODE_SENT", { req, actorId: admin.id, actorRole: admin.role }, { method: "email" });
+      res.json(gate);
+      return;
     }
 
     // Check if a PIN was passed directly in the login body
     const providedPin = typeof req.body.pin === "string" ? req.body.pin.trim() : null;
     const isTest = env.NODE_ENV === "test";
+    if (!isTest && !admin.adminSecurityPinHash && !env.ADMIN_SECURITY_PIN) {
+      res.status(503).json({ error: "التحقق الإضافي لحساب الإدارة غير مُعد." });
+      return;
+    }
 
     if (!providedPin && (!isTest || Boolean(admin.adminSecurityPinHash))) {
       // Issue challenge token and require PIN as step 2
-      const challengeToken = signLoginChallenge(admin.id, "admin");
+      const challengeToken = signLoginChallenge(admin.id, "admin", "pin");
       res.json({
         requiresPin: true,
         challengeToken,
@@ -194,7 +192,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     } else if (providedPin && admin.adminSecurityPinHash) {
       isPinValid = await bcrypt.compare(providedPin, admin.adminSecurityPinHash);
     } else if (providedPin) {
-      isPinValid = providedPin === (env.ADMIN_SECURITY_PIN || "123456");
+      isPinValid = Boolean(env.ADMIN_SECURITY_PIN) && timingSafeStringCompare(providedPin, env.ADMIN_SECURITY_PIN);
     }
 
     if (!isPinValid) {
@@ -215,6 +213,13 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
       });
       res.status(401).json({ error: "رمز أمان الإدارة السري (Security PIN) غير صحيح." });
       return;
+    }
+
+    if (admin.loginFailedAttempts > 0 || admin.loginLockedUntil) {
+      await prisma.user.update({
+        where: { id: admin.id },
+        data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
+      });
     }
 
     const { accessToken, refreshToken } = await createSession(admin);
@@ -247,8 +252,8 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const payload = verifyLoginChallenge(challengeToken);
-    if (!payload || payload.audience !== "admin") {
+    const payload = verifyLoginChallenge(challengeToken, "pin");
+    if (env.REQUIRE_2FA_FOR_SUPER_ADMIN || !payload || payload.audience !== "admin") {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى إعادة تسجيل الدخول." });
       return;
     }
@@ -257,7 +262,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
       where: { id: payload.userId },
     });
 
-    if (!admin || admin.role !== "SUPER_ADMIN" || admin.isSuspended) {
+    if (!admin || admin.role !== "SUPER_ADMIN" || admin.deletedAt || admin.isSuspended) {
       res.status(403).json({ error: "غير مصرح لك بالوصول." });
       return;
     }
@@ -276,7 +281,7 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
     if (admin.adminSecurityPinHash) {
       isPinValid = await bcrypt.compare(cleanPin, admin.adminSecurityPinHash);
     } else {
-      isPinValid = cleanPin === (env.ADMIN_SECURITY_PIN || "123456");
+      isPinValid = Boolean(cleanPin && env.ADMIN_SECURITY_PIN) && timingSafeStringCompare(cleanPin, env.ADMIN_SECURITY_PIN);
     }
 
     if (!isPinValid) {
@@ -534,7 +539,7 @@ export const logoutSuperAdmin = async (req: Request, res: Response, next: NextFu
 
     audit("AUTH_LOGOUT", { req, actorId: userId, actorRole: userRole });
     clearAdminAuthCookie(res);
-    clearImpersonationCookies(res);
+    clearImpersonationCookies(req, res);
     res.json({ message: "تم تسجيل خروج مدير النظام بنجاح" });
   } catch (error) {
     next(error);
@@ -1309,6 +1314,7 @@ export const getAllPlatformPayments = async (req: Request, res: Response, next: 
         { tenant: { name: { contains: q, mode: "insensitive" } } },
         { tenant: { subdomain: { contains: q, mode: "insensitive" } } },
         { course: { title: { contains: q, mode: "insensitive" } } },
+        { module: { title: { contains: q, mode: "insensitive" } } },
         { senderPhone: { contains: q } },
         { referenceNumber: { contains: q } },
       ];
@@ -1325,6 +1331,7 @@ export const getAllPlatformPayments = async (req: Request, res: Response, next: 
           student: { select: { id: true, firstName: true, lastName: true, email: true } },
           course: { select: { id: true, title: true, price: true } },
           lesson: { select: { id: true, title: true, price: true } },
+          module: { select: { id: true, title: true } },
           tenant: { select: { id: true, name: true, subdomain: true } },
         },
       }),
@@ -1349,89 +1356,21 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      // Only allow a single transition from PENDING to APPROVED/REJECTED.
+      if (status === "APPROVED") {
+        const approved = await approvePendingReceipt(tx, id, req.user?.id ?? null);
+        if (!approved) return null;
+        const { updatedReceipt: receipt, enrollment, lessonEnrollment, moduleEnrollment } = approved;
+        return { receipt, enrollment, lessonEnrollment, moduleEnrollment };
+      }
+
       const { count } = await tx.paymentReceipt.updateMany({
         where: { id, status: "PENDING" },
-        data: { status, reviewedBy: req.user?.id || null, reviewedAt: new Date() },
+        data: { status, reviewedBy: req.user?.id ?? null, reviewedAt: new Date() },
       });
-      if (count === 0) {
-        return null;
-      }
-
+      if (!count) return null;
       const receipt = await tx.paymentReceipt.findUniqueOrThrow({ where: { id } });
-
-      // Coupon usage is consumed on approval and restored on refund — never on
-      // rejection, otherwise submit -> reject loops reset an exhausted coupon.
-      if (status === "APPROVED" && receipt.couponId) {
-        await tx.coupon.updateMany({
-          where: { id: receipt.couponId, tenantId: receipt.tenantId },
-          data: { usedCount: { increment: 1 } },
-        });
-      }
-
-      if (status !== "APPROVED") {
-        return { receipt, enrollment: null, lessonEnrollment: null };
-      }
-
-      if (receipt.lessonId) {
-        const lesson = await tx.lesson.findFirst({
-          where: { id: receipt.lessonId, tenantId: receipt.tenantId },
-          select: { id: true },
-        });
-
-        if (!lesson) {
-          throw new Error("Lesson not found or does not belong to the receipt tenant");
-        }
-
-        const lessonEnrollment = await tx.lessonEnrollment.upsert({
-          where: {
-            studentId_lessonId: {
-              studentId: receipt.studentId,
-              lessonId: receipt.lessonId,
-            },
-          },
-          update: {},
-          create: {
-            studentId: receipt.studentId,
-            lessonId: receipt.lessonId,
-            tenantId: receipt.tenantId,
-          },
-        });
-
-        return { receipt, enrollment: null, lessonEnrollment };
-      }
-
-      if (!receipt.courseId) {
-        return { receipt, enrollment: null, lessonEnrollment: null };
-      }
-
-      const course = await tx.course.findFirst({
-        where: { id: receipt.courseId, tenantId: receipt.tenantId, isPublished: true },
-        select: { id: true },
-      });
-
-      if (!course) {
-        throw new Error("Course is not published or does not belong to the receipt tenant");
-      }
-
-      const enrollment = await tx.enrollment.upsert({
-        where: {
-          studentId_courseId: {
-            studentId: receipt.studentId,
-            courseId: receipt.courseId,
-          },
-        },
-        update: { status: "ACTIVE" },
-        create: {
-          studentId: receipt.studentId,
-          courseId: receipt.courseId,
-          tenantId: receipt.tenantId,
-          status: "ACTIVE",
-        },
-      });
-
-      return { receipt, enrollment, lessonEnrollment: null };
-    });
+      return { receipt, enrollment: null, lessonEnrollment: null, moduleEnrollment: null };
+    }, { isolationLevel: "Serializable" });
 
     if (!result) {
       res.status(404).json({ error: "Pending receipt not found" });
@@ -1445,7 +1384,8 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       lessonId: result.receipt.lessonId,
       newStatus: status,
       enrollmentId: result.enrollment?.id ?? null,
-      lessonEnrollmentId: (result as any).lessonEnrollment?.id ?? null,
+      lessonEnrollmentId: result.lessonEnrollment?.id ?? null,
+      moduleEnrollmentId: result.moduleEnrollment?.id ?? null,
     });
 
     res.json({
@@ -1453,10 +1393,17 @@ export const updatePlatformPaymentStatus = async (req: Request, res: Response, n
       ...result,
     });
   } catch (error: any) {
-    if (
-      error.message === "Course is not published or does not belong to the receipt tenant" ||
-      error.message === "Lesson not found or does not belong to the receipt tenant"
-    ) {
+    if (error.code === "P2034" || error.message === "Pending receipt is no longer available") {
+      res.status(409).json({ error: "Receipt changed during review. Refresh and try again." });
+      return;
+    }
+    if ([
+      "Pending receipt not found or invalid course",
+      "Receipt student does not belong to this tenant or is suspended",
+      "Course is not published or does not belong to this tenant",
+      "Lesson not found or does not belong to this tenant",
+      "Module not found or does not belong to this tenant and course",
+    ].includes(error.message) || error.message?.startsWith("سعر ")) {
       res.status(400).json({ error: error.message });
       return;
     }

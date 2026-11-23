@@ -1,9 +1,9 @@
+import { getTenantPlanLimits } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength, normalizeEmail, LENGTH_LIMITS } from "../utils/request";
 import { audit } from "../utils/audit";
-import { getPlanLimits } from "../config/plans";
 import { cacheDelete } from "../utils/cache";
 
 const BCRYPT_ROUNDS = 12;
@@ -19,11 +19,7 @@ export const VALID_INSTRUCTOR_PERMISSIONS = [
 ];
 
 export const assertInstructorsAllowed = async (tenantId: string): Promise<boolean> => {
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    select: { plan: true },
-  });
-  return !!tenant && getPlanLimits(tenant.plan).allowInstructors;
+  return Boolean((await getTenantPlanLimits(tenantId))?.allowInstructors);
 };
 
 export const getTenantInstructors = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

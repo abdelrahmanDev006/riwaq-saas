@@ -263,102 +263,36 @@ describe("Payment Workflow", () => {
     assert.equal(res.status, 400);
   });
 
-  it("refund approval marks the receipt REFUNDED, suspends enrollment, and restores the coupon", async () => {
+  it("retires refund requests and decisions without changing receipts or access", async () => {
     const { prisma } = await import("./setup");
-    const coupon = await prisma.coupon.create({
-      data: {
-        code: "REFUND10",
-        discountType: "FIXED",
-        discountValue: 10,
-        maxUses: 5,
-        usedCount: 0,
-        tenantId: data.tenantA.id,
-      },
-    });
-
-    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
-
-    const submitRes = await studentAgent
-      .post("/api/v1/payments/receipts")
-      .set("x-tenant-subdomain", data.tenantA.subdomain)
-      .send({
-        courseId: data.courseA.id,
-        amount: 90,
-        couponCode: "REFUND10",
-        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/refund.pdf`,
-        idempotencyKey: "refund-flow-1",
-      });
-    assert.equal(submitRes.status, 201);
-    const receiptId = submitRes.body.receipt.id as string;
-
-    const adminAgent = await asAdmin();
-    const approveRes = await adminAgent
-      .post(`/api/v1/payments/${receiptId}/approve`)
-      .set("x-tenant-subdomain", data.tenantA.subdomain);
-    assert.equal(approveRes.status, 200);
-
-    const couponAfterApprove = await prisma.coupon.findUnique({ where: { id: coupon.id } });
-    assert.equal(couponAfterApprove?.usedCount, 1);
-
-    const refundReqRes = await studentAgent
-      .post(`/api/v1/payments/${receiptId}/refund`)
-      .set("x-tenant-subdomain", data.tenantA.subdomain)
-      .send({ reason: "لم يعجبني الكورس" });
-    assert.equal(refundReqRes.status, 201);
-    const refundId = refundReqRes.body.refund.id as string;
-
-    const approveRefundRes = await adminAgent
-      .post(`/api/v1/payments/refunds/${refundId}/approve`)
-      .set("x-tenant-subdomain", data.tenantA.subdomain);
-    assert.equal(approveRefundRes.status, 200);
-
-    const finalReceipt = await prisma.paymentReceipt.findUnique({ where: { id: receiptId } });
-    assert.equal(finalReceipt?.status, "REFUNDED");
-
-    const enrollment = await prisma.enrollment.findFirst({
-      where: { studentId: data.studentA.id, courseId: data.courseA.id },
-    });
-    assert.equal(enrollment?.status, "SUSPENDED");
-
-    const couponAfterRefund = await prisma.coupon.findUnique({ where: { id: coupon.id } });
-    assert.equal(couponAfterRefund?.usedCount, 0);
-  });
-
-  it("allows a rejected refund request to be re-opened by the student", async () => {
-    const { prisma } = await import("./setup");
+    const { id: tenantId, subdomain } = data.tenantA;
+    const studentId = data.studentA.id;
+    const courseId = data.courseA.id;
     const receipt = await prisma.paymentReceipt.create({
-      data: {
-        studentId: data.studentA.id,
-        courseId: data.courseA.id,
-        amount: 100,
-        receiptImageUrl: `tenants/${data.tenantA.id}/receipts/test.pdf`,
-        tenantId: data.tenantA.id,
-        status: "APPROVED",
-      },
+      data: { tenantId, studentId, courseId, amount: 100, status: "APPROVED",
+        receiptImageUrl: `tenants/${tenantId}/receipts/historical.pdf` },
     });
+    const historical = await prisma.refundRequest.create({
+      data: { tenantId, receiptId: receipt.id, amount: 100, status: "PENDING" },
+    });
+    await prisma.enrollment.create({ data: { tenantId, studentId, courseId, status: "ACTIVE" } });
 
-    const studentAgent = await asStudent(data.studentA.email, data.studentA.password, data.tenantA.subdomain);
-    const adminAgent = await asAdmin();
-
-    const first = await studentAgent
-      .post(`/api/v1/payments/${receipt.id}/refund`)
-      .set("x-tenant-subdomain", data.tenantA.subdomain)
-      .send({ reason: "first" });
-    assert.equal(first.status, 201);
-
-    const rejectRes = await adminAgent
-      .post(`/api/v1/payments/refunds/${first.body.refund.id}/reject`)
-      .set("x-tenant-subdomain", data.tenantA.subdomain);
-    assert.equal(rejectRes.status, 200);
-
-    const second = await studentAgent
-      .post(`/api/v1/payments/${receipt.id}/refund`)
-      .set("x-tenant-subdomain", data.tenantA.subdomain)
-      .send({ reason: "second" });
-    assert.equal(second.status, 201);
-
-    const refund = await prisma.refundRequest.findUnique({ where: { receiptId: receipt.id } });
-    assert.equal(refund?.status, "PENDING");
+    const student = await asStudent(data.studentA.email, data.studentA.password, subdomain);
+    const teacher = await asAdmin();
+    const responses = await Promise.all([
+      student.post(`/api/v1/payments/${receipt.id}/refund`).set("x-tenant-subdomain", subdomain).send({}),
+      teacher.post(`/api/v1/payments/refunds/${historical.id}/approve`).set("x-tenant-subdomain", subdomain).send({}),
+      teacher.post(`/api/v1/payments/refunds/${historical.id}/reject`).set("x-tenant-subdomain", subdomain).send({}),
+      teacher.get("/api/v1/payments/refunds").set("x-tenant-subdomain", subdomain),
+    ]);
+    for (const response of responses) {
+      assert.equal(response.status, 410);
+      assert.equal(response.body.code, "REFUND_WORKFLOW_RETIRED");
+    }
+    assert.equal(await prisma.refundRequest.count({ where: { tenantId } }), 1);
+    assert.equal((await prisma.refundRequest.findUniqueOrThrow({ where: { id: historical.id } })).status, "PENDING");
+    assert.equal((await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: receipt.id } })).status, "APPROVED");
+    assert.equal((await prisma.enrollment.findFirst({ where: { tenantId, studentId, courseId } }))?.status, "ACTIVE");
   });
 
   it("rejects cross-tenant payment access", async () => {

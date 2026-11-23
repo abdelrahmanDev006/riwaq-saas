@@ -59,9 +59,8 @@ jobs:
       - name: Build (Frontend)
         run: npm run build:frontend
 
-      - name: Dependency audit (informational)
+      - name: Check high and critical production dependency advisories
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
 
   test:
     name: Backend Tests

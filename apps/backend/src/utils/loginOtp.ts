@@ -130,7 +130,7 @@ export const issueSuperAdminLoginChallenge = async (
   return {
     requires2FA: true,
     method: "email",
-    challengeToken: signLoginChallenge(user.id, audience),
+    challengeToken: signLoginChallenge(user.id, audience, "email"),
     emailMasked: maskEmail(user.email),
     cooldownSeconds: Math.ceil(LOGIN_OTP_RESEND_COOLDOWN_MS / 1000),
   };

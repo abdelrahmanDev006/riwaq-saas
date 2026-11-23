@@ -25,6 +25,9 @@ services:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
+      args:
+        RIWAQ_RELEASE_COMMIT: ${RIWAQ_RELEASE_COMMIT:-unknown}
+        RIWAQ_RELEASE_BUILD: ${RIWAQ_RELEASE_BUILD:-unknown}
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - DATABASE_URL=${DATABASE_URL:?DATABASE_URL environment variable is required}
@@ -96,6 +99,8 @@ services:
       context: .
       dockerfile: apps/frontend/Dockerfile
       args:
+        - RIWAQ_RELEASE_COMMIT=${RIWAQ_RELEASE_COMMIT:-unknown}
+        - RIWAQ_RELEASE_BUILD=${RIWAQ_RELEASE_BUILD:-unknown}
         - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.riwaq-academy.org/api/v1}
         - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-riwaq-academy.org}
         - NEXT_PUBLIC_STORAGE_BASE_URL=${NEXT_PUBLIC_STORAGE_BASE_URL:-https://api.riwaq-academy.org}

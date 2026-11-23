@@ -68,12 +68,12 @@ export const generateUploadUrl = async (req: Request, res: Response, _next: Next
     }
 
     const tenantId = getTenantId(req);
-    if (!tenantId) {
+    if (!tenantId || !req.user?.id) {
       res.status(403).json({ error: "Tenant context is missing for storage operation." });
       return;
     }
 
-    const objectKey = `tenants/${tenantId}/receipts/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+    const objectKey = `tenants/${tenantId}/receipts/${req.user.id}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
     const command = new PutObjectCommand({
       Bucket: S3_BUCKET,
       Key: objectKey,

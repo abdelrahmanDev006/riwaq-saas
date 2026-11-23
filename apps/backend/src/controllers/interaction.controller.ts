@@ -28,10 +28,10 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
         select: {
           moduleId: true,
           isFreePreview: true,
-          module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } }
+          module: { select: { courseId: true, deletedAt: true, course: { select: { price: true, deletedAt: true, isPublished: true } } } }
         }
       });
-      if (!lesson || !lesson.module || (lesson.module.course?.deletedAt && !(await hasLessonAccess(userId!, lessonId, tenantId)))) {
+      if (!lesson || !lesson.module || ((lesson.module.deletedAt || lesson.module.course?.deletedAt || !lesson.module.course?.isPublished) && !(await hasLessonAccess(userId!, lessonId, tenantId)))) {
          res.status(404).json({ error: "Lesson not found." });
          return;
       }
@@ -98,6 +98,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
             const command = new GetObjectCommand({
               Bucket: S3_BUCKET,
               Key: att.fileUrl,
+              ResponseCacheControl: "private, no-store",
             });
             const url = await getSignedUrl(presignS3Client, command, { expiresIn: 3600 });
             return { ...att, fileUrl: url };
@@ -130,10 +131,10 @@ const canStudentInteract = async (
     where: { id: lessonId, tenantId, deletedAt: null },
     select: {
       isFreePreview: true,
-      module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
+      module: { select: { courseId: true, deletedAt: true, course: { select: { price: true, deletedAt: true, isPublished: true } } } },
     },
   });
-  if (!lesson || (lesson.module?.course?.deletedAt && !(await hasLessonAccess(userId, lessonId, tenantId)))) {
+  if (!lesson || ((lesson.module?.deletedAt || lesson.module?.course?.deletedAt || !lesson.module?.course?.isPublished) && !(await hasLessonAccess(userId, lessonId, tenantId)))) {
     return { allowed: false, status: 404, error: "Lesson not found." };
   }
   if (lesson.isFreePreview) return { allowed: true };

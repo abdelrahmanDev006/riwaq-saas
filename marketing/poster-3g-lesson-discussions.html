@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رِواق - نقاشات وأسئلة الطلاب داخل الحصة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #F8FAFC;
+  background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  font-family: 'Cairo', sans-serif;
+  color: #0F172A;
+  padding: 80px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cross {
+  position: absolute;
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+.cross-tl { top: 30px; right: 30px; }
+.cross-tr { top: 30px; left: 30px; }
+.cross-bl { bottom: 30px; right: 30px; }
+.cross-br { bottom: 30px; left: 30px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #E2E8F0;
+  padding-bottom: 24px;
+}
+.brand {
+  font-size: 32px;
+  font-weight: 900;
+  color: #2563EB;
+}
+.meta-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: #0891B2;
+  background: #ECFEFF;
+  border: 1px solid #A5F3FC;
+  padding: 6px 16px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.headline-section {
+  margin-top: 10px;
+}
+.headline-section h1 {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.headline-section h1 span {
+  color: #2563EB;
+}
+.headline-section p {
+  font-size: 21px;
+  color: #475569;
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+/* Discussion UI Card */
+.comments-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.04);
+}
+.c-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: #64748B;
+}
+.comment-card {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
+}
+.c-author {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 4px;
+}
+.c-body {
+  font-size: 15px;
+  color: #475569;
+}
+.teacher-reply {
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-right: 24px;
+}
+.t-author {
+  font-size: 15px;
+  font-weight: 800;
+  color: #2563EB;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.badge-teacher {
+  background: #2563EB;
+  color: #FFFFFF;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+/* Feature 3-Grid */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.f-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.f-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #2563EB;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.f-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.f-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.footer {
+  border-top: 1.5px solid #E2E8F0;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cta-button {
+  background: #2563EB;
+  color: #FFFFFF;
+  padding: 16px 36px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
+}
+.footer-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #64748B;
+}
+</style>
+</head>
+<body>
+<span class="cross cross-tl">+</span>
+<span class="cross cross-tr">+</span>
+<span class="cross cross-bl">+</span>
+<span class="cross cross-br">+</span>
+
+<div class="top-bar">
+  <div class="brand">رِواق</div>
+  <div class="meta-tag">IN-LESSON DISCUSSIONS // ORGANIZED LEARNING</div>
+</div>
+
+<div class="headline-section">
+  <h1>أسئلة طلابك منظمة تحت كل حصة..<br><span>بدون دوشة جروبات الواتساب.</span></h1>
+  <p>بدل ما تقضي يومك ترد على نفس السؤال في 20 شات مختلف وتضيع وقتك؛ في رِواق، كل حصة تحتها قسم نقاشات منظم. الطالب بيكتب استفساره، وأنت أو مساعدك بتردوا عليه، وباقي الطلاب بيستفيدوا من الإجابة.</p>
+</div>
+
+<div class="comments-panel">
+  <div class="c-head">
+    <span>LESSON COMMENTS THREAD</span>
+    <span style="color:#0891B2; font-weight:800;">حصة الكيمياء العضوية (الدرس الثالث)</span>
+  </div>
+  <div class="comment-card">
+    <div class="c-author">عمر خالد (طالب)</div>
+    <div class="c-body">يا مستر هو ليه استبدلنا ذرة الهالوجين في الخطوة دي بالذات وما عملناش نزع؟</div>
+  </div>
+  <div class="teacher-reply">
+    <div class="t-author">
+      <span>مستر أحمد عبد العزيز</span>
+      <span class="badge-teacher">المعلم الأساسي ✓</span>
+    </div>
+    <div class="c-body">سؤال ممتاز يا عمر! لأن وسط التفاعل مائي وليس كحولي، وده بيوجه التفاعل للاستبدال وليس النزع.</div>
+  </div>
+</div>
+
+<div class="features-grid">
+  <div class="f-card">
+    <div class="f-code">[ORGANIZED-QA // 01]</div>
+    <div class="f-title">أسئلة مرتبطة بالدرس</div>
+    <div class="f-desc">السؤال يظهر تحت الفيديو الخاص به مباشرة فيسهم في تثبيت الشرح للجميع.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[STAFF-DELEGATION // 02]</div>
+    <div class="f-title">تفويض المساعدين للرد</div>
+    <div class="f-desc">يقوم فريق المساعدين بالرد الأكاديمي السريع على الطلاب لتوفير وقتك.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[CLEAN-SPACE // 03]</div>
+    <div class="f-title">بدون رسائل مزعجة</div>
+    <div class="f-desc">وداعاً لرسائل الواتساب العشوائية في منتصف الليل؛ كل شيء في مكانه التعليمي.</div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="cta-button" href="https://riwaq-academy.org">نظم نقاشات طلابك باحترافية</a>
+  <div class="footer-text">riwaq-academy.org • بيئة تعليمية تفاعلية راقية</div>
+</div>
+</body>
+</html>

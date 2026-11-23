@@ -1,3 +1,5 @@
+import { verifyReceiptUpload } from "../utils/uploadVerification";
+import { getEffectivePlan } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, SubscriptionPlan, BillingCycle } from "@riwaq/database";
 import { getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, getPagination, paginationMeta } from "../utils/request";
@@ -66,7 +68,7 @@ export const getSubscription = async (req: Request, res: Response, next: NextFun
       subscription.status = "EXPIRED" as any;
     }
 
-    const planLimits = getPlanLimits(subscription?.plan || "FREE");
+    const planLimits = getPlanLimits(getEffectivePlan(tenant?.plan ?? subscription?.plan ?? "FREE", subscription));
 
     res.json({
       subscription,
@@ -157,6 +159,14 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
     if (parsedAmount !== expectedAmount) {
       res.status(400).json({ error: `المبلغ المطلوب هو ${expectedAmount}` });
       return;
+    }
+
+    if (env.NODE_ENV !== "test") {
+      const proof = await verifyReceiptUpload(receiptImageUrl.trim(), { tenantId, userId: req.user!.id });
+      if (!proof.ok) {
+        res.status(proof.status).json({ error: proof.error });
+        return;
+      }
     }
 
     const result = await prisma.$transaction(async (tx) => {

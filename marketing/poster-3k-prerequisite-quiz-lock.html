@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رِواق - شرط اجتياز الكويز لفتح الحصة التالية</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #F8FAFC;
+  background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  font-family: 'Cairo', sans-serif;
+  color: #0F172A;
+  padding: 80px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cross {
+  position: absolute;
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+.cross-tl { top: 30px; right: 30px; }
+.cross-tr { top: 30px; left: 30px; }
+.cross-bl { bottom: 30px; right: 30px; }
+.cross-br { bottom: 30px; left: 30px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #E2E8F0;
+  padding-bottom: 24px;
+}
+.brand {
+  font-size: 32px;
+  font-weight: 900;
+  color: #2563EB;
+}
+.meta-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: #DC2626;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  padding: 6px 16px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.headline-section {
+  margin-top: 10px;
+}
+.headline-section h1 {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.headline-section h1 span {
+  color: #2563EB;
+}
+.headline-section p {
+  font-size: 21px;
+  color: #475569;
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+/* Quiz Prerequisite Lock Widget */
+.lock-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.04);
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: #64748B;
+}
+.panel-head span:last-child {
+  font-family: 'Cairo', sans-serif;
+  font-weight: 800;
+}
+.lesson-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lesson-item {
+  border-radius: 14px;
+  padding: 18px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lesson-passed {
+  background: #ECFDF5;
+  border: 1.5px solid #A7F3D0;
+}
+.lesson-locked {
+  background: #F8FAFC;
+  border: 1.5px dashed #CBD5E1;
+  opacity: 0.85;
+}
+.flow-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.flow-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  font-weight: 900;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+.num-passed { background: #059669; color: #FFFFFF; }
+.num-locked { background: #64748B; color: #FFFFFF; }
+.flow-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+}
+.flow-sub {
+  font-size: 13px;
+  color: #64748B;
+  margin-top: 2px;
+}
+.badge-status {
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 8px;
+}
+.badge-unlocked { background: #D1FAE5; color: #065F46; }
+.badge-lock-tag { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
+
+/* Feature 3-Grid */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.f-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.f-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #2563EB;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.f-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.f-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.footer {
+  border-top: 1.5px solid #E2E8F0;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cta-button {
+  background: #2563EB;
+  color: #FFFFFF;
+  padding: 16px 36px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
+}
+.footer-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #64748B;
+}
+</style>
+</head>
+<body>
+<span class="cross cross-tl">+</span>
+<span class="cross cross-tr">+</span>
+<span class="cross cross-bl">+</span>
+<span class="cross cross-br">+</span>
+
+<div class="top-bar">
+  <div class="brand">رِواق</div>
+  <div class="meta-tag">PREREQUISITE LOCK // GATED PROGRESSION</div>
+</div>
+
+<div class="headline-section">
+  <h1>مش هيفتح الحصة الجاية..<br><span>إلا لما يحل امتحان الحصة دي!</span></h1>
+  <p>وداعاً لمراكمة الفيديوهات ومسكنات المشاهدة السريعة. في رِواق، تقدر تفعل ميزة "قفل الدرس حتى اجتياز الكويز"، وتحدد درجة النجاح ووقت الامتحان بالدقيقة، ليضمن الطالب فهم كل كلمة قبل الانتقال للدرس التالي.</p>
+</div>
+
+<div class="lock-panel">
+  <div class="panel-head">
+    <span>LESSON PREREQUISITE ENGINE // CONDITIONAL ACCESS</span>
+    <span style="color:#2563EB; font-weight:800;">انضباط أكاديمي صارم</span>
+  </div>
+  <div class="lesson-flow">
+    <div class="lesson-item lesson-passed">
+      <div class="flow-meta">
+        <div class="flow-num num-passed">01</div>
+        <div>
+          <div class="flow-title">المحاضرة الأولى: قوانين الحركة والسرعة النسبية</div>
+          <div class="flow-sub">اجتاز الكويز بنجاح: 90% (الحد الأدنى 70%)</div>
+        </div>
+      </div>
+      <div class="badge-status badge-unlocked">✓ تم الاجتياز والفتح</div>
+    </div>
+    <div class="lesson-item lesson-locked">
+      <div class="flow-meta">
+        <div class="flow-num num-locked">02</div>
+        <div>
+          <div class="flow-title">المحاضرة الثانية: تطبيقات قانون نيوتن الثاني</div>
+          <div class="flow-sub">مقفولة تلقائياً حتى حل كويز المحاضرة الأولى</div>
+        </div>
+      </div>
+      <div class="badge-status badge-lock-tag">🔒 معلقة لحين اجتياز الامتحان</div>
+    </div>
+  </div>
+</div>
+
+<div class="features-grid">
+  <div class="f-card">
+    <div class="f-code">[GATED-FLOW // 01]</div>
+    <div class="f-title">منع التراكم الأكاديمي</div>
+    <div class="f-desc">إلزام الطالب بمذاكرة كل حصة في وقتها بدلاً من مشاهدة الكورس كله قبل الامتحان بيوم.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[PASSING-SCORE // 02]</div>
+    <div class="f-title">تحديد نسبة النجاح</div>
+    <div class="f-desc">حدد نسبة مئوية (مثلاً 70%) لازم الطالب يحققها لفك قفل الحصة التالية تلقائياً.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[TIME-LIMIT // 03]</div>
+    <div class="f-title">مؤقت زمني للكويز</div>
+    <div class="f-desc">امتحانات بوقت محدد بالدقائق تدرب الطالب على الالتزام بضغط وقت الامتحان الحقيقي.</div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="cta-button" href="https://riwaq-academy.org">فعّل القفل الأكاديمي لكورساتك</a>
+  <div class="footer-text">riwaq-academy.org • منظومة انضباط تعليمية ذكية</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رِواق - نظام تذاكر الدعم الفني المدمج</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #F8FAFC;
+  background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  font-family: 'Cairo', sans-serif;
+  color: #0F172A;
+  padding: 80px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cross {
+  position: absolute;
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+.cross-tl { top: 30px; right: 30px; }
+.cross-tr { top: 30px; left: 30px; }
+.cross-bl { bottom: 30px; right: 30px; }
+.cross-br { bottom: 30px; left: 30px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #E2E8F0;
+  padding-bottom: 24px;
+}
+.brand {
+  font-size: 32px;
+  font-weight: 900;
+  color: #2563EB;
+}
+.meta-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: #2563EB;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 6px 16px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.headline-section {
+  margin-top: 10px;
+}
+.headline-section h1 {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.headline-section h1 span {
+  color: #2563EB;
+}
+.headline-section p {
+  font-size: 21px;
+  color: #475569;
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+/* Support Ticket UI Panel */
+.ticket-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.04);
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: #64748B;
+}
+.ticket-card {
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 20px 24px;
+}
+.ticket-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.badge-cat {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1D4ED8;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-weight: 800;
+}
+.badge-cat .code-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  margin-left: 6px;
+}
+.badge-resolved {
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #059669;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-weight: 800;
+}
+.ticket-subject {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.ticket-snippet {
+  font-size: 14px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+/* Feature 3-Grid */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.f-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.f-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #2563EB;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.f-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.f-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.footer {
+  border-top: 1.5px solid #E2E8F0;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cta-button {
+  background: #2563EB;
+  color: #FFFFFF;
+  padding: 16px 36px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
+}
+.footer-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #64748B;
+}
+</style>
+</head>
+<body>
+<span class="cross cross-tl">+</span>
+<span class="cross cross-tr">+</span>
+<span class="cross cross-bl">+</span>
+<span class="cross cross-br">+</span>
+
+<div class="top-bar">
+  <div class="brand">رِواق</div>
+  <div class="meta-tag">HELP DESK // IN-APP TICKETING SYSTEM</div>
+</div>
+
+<div class="headline-section">
+  <h1>مشاكل طلابك بتتحل بنظام تذاكر محترف..<br><span>من غير ما شاتك الخاص ينفجر رسائل.</span></h1>
+  <p>أي مشكلة تقنية أو استفسار مالي يقدمه الطالب كتذكرة دعم رسمية مصنفة داخل لوحة تحكم أكاديميتك. فريق المساعدين يتولى الرد وحل التذاكر بأولويات واضحة، ورقم تليفونك الشخصي يفضل هادئ ومحمي.</p>
+</div>
+
+<div class="ticket-panel">
+  <div class="panel-head">
+    <span>ACADEMY TICKET DISPATCH // PRIORITY ROUTING</span>
+    <span style="color:#059669; font-weight:800;">إدارة منظمة للاستفسارات</span>
+  </div>
+  <div class="ticket-card">
+    <div class="ticket-meta-row">
+      <span class="badge-cat"><span class="code-tag">[CATEGORY: TECHNICAL]</span> مشكلة تشغيل</span>
+      <span class="badge-resolved">✓ تم الحل والرد بواسطة الدعم</span>
+    </div>
+    <div class="ticket-subject">تذكرة #1042: الفيديو يفتح شاشة سوداء على متصفح سفاري</div>
+    <div class="ticket-snippet">
+      رد الدعم الأكاديمي: مرحباً عمر، تم فحص الإعدادات وتحديث الجلسة بنجاح، يمكنك الآن إعادة تحميل الصفحة وستعمل المحاضرة بسلاسة.
+    </div>
+  </div>
+</div>
+
+<div class="features-grid">
+  <div class="f-card">
+    <div class="f-code">[TICKET-CATEGORIES // 01]</div>
+    <div class="f-title">تصنيف الاستفسارات</div>
+    <div class="f-desc">تذاكر أكاديمية، مشاكل دفع، أو استفسارات تقنية لفرز المشكلات فوراً.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[STAFF-RESOLUTION // 02]</div>
+    <div class="f-title">تفويض المساعدين</div>
+    <div class="f-desc">يتولى فريق العمل حل المشاكل دون الحاجة لتدخلك في كل تفصيلة صغيرة.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[PRIVACY-FIRST // 03]</div>
+    <div class="f-title">حماية وقتك الخاص</div>
+    <div class="f-desc">لا داعي لمشاركة رقمك الشخصي مع آلاف الطلاب؛ الدعم يتم داخل المنصة.</div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="cta-button" href="https://riwaq-academy.org">فعّل نظام التذاكر لأكاديميتك</a>
+  <div class="footer-text">riwaq-academy.org • إدارة احترافية لاستفسارات الطلاب</div>
+</div>
+</body>
+</html>

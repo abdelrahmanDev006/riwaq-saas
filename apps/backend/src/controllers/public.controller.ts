@@ -1,3 +1,4 @@
+import { getCourseEntitlements, visibleCourseModules } from "../utils/lessonAccess";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
@@ -182,14 +183,10 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
           req.user.tenantId === tenant.id));
 
     const isTenantStudent = req.user?.role === "STUDENT" && req.user.tenantId === tenant.id;
-    const [existingCourseEntitlement, ownedModules] = isTenantStudent
-      ? await Promise.all([
-          prisma.enrollment.findFirst({ where: { studentId: req.user!.id, courseId, tenantId: tenant.id, status: "ACTIVE" }, select: { id: true } }),
-          prisma.moduleEnrollment.findMany({ where: { studentId: req.user!.id, tenantId: tenant.id, status: "ACTIVE", module: { courseId } }, select: { moduleId: true } }),
-        ])
-      : [null, [] as Array<{ moduleId: string }>];
-    const hasExistingAccess = Boolean(existingCourseEntitlement || ownedModules.length);
-    const ownedModuleIds = ownedModules.map((row) => row.moduleId);
+    const access = isTenantStudent
+      ? await getCourseEntitlements(req.user!.id, courseId, tenant.id)
+      : null;
+    const hasExistingAccess = Boolean(access && (access.courseEnrolledAt || access.moduleIds.length || access.lessonIds.length));
 
     const course = await prisma.course.findFirst({
       where: {
@@ -210,18 +207,17 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         ratingAvg: true,
         ratingCount: true,
         modules: {
-          where: hasExistingAccess && !existingCourseEntitlement
-            ? { OR: [{ deletedAt: null }, { id: { in: ownedModuleIds } }] }
-            : { deletedAt: null },
+          where: visibleCourseModules(tenant.id, access),
           orderBy: { order: "asc" },
           select: {
             id: true,
             title: true,
             order: true,
+            deletedAt: true,
             isIndependentlyPurchasable: true,
             price: true,
             lessons: {
-              where: { deletedAt: null },
+              where: { tenantId: tenant.id, deletedAt: null },
               orderBy: { order: "asc" },
               select: {
                 id: true,
@@ -250,6 +246,10 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
     const { ratingAvg, ratingCount, ...courseRest } = course;
     const formattedCourse = {
       ...courseRest,
+      modules: course.modules.map(({ deletedAt, ...module }) => ({
+        ...module,
+        isIndependentlyPurchasable: !deletedAt && course.isPublished && module.isIndependentlyPurchasable,
+      })),
       avgRating: ratingCount > 0 ? Number(ratingAvg) : null,
       ratingCount,
     };

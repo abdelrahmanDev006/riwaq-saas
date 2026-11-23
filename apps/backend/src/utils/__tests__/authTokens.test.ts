@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import bcrypt from "bcrypt";
 import {
   generateRefreshToken,
   parseRefreshToken,
@@ -33,8 +34,17 @@ describe("authTokens utilities", () => {
   it("hashes and compares refresh token secrets", async () => {
     const { secret } = generateRefreshToken();
     const hash = await hashRefreshToken(secret);
+    assert.match(hash, /^sha256:[a-f0-9]{64}$/);
     assert.ok(await compareRefreshToken(secret, hash));
-    assert.equal(await compareRefreshToken("wrong-secret", hash), false);
+    assert.equal(await compareRefreshToken(secret.slice(0, -1) + (secret.endsWith("0") ? "1" : "0"), hash), false);
+    assert.equal(await compareRefreshToken(secret, "sha256:invalid"), false);
+  });
+
+  it("keeps refresh tokens issued by the previous release usable", async () => {
+    const { secret } = generateRefreshToken();
+    const legacyHash = await bcrypt.hash(secret, 4);
+    assert.ok(await compareRefreshToken(secret, legacyHash));
+    assert.equal(await compareRefreshToken("wrong-secret", legacyHash), false);
   });
 
   it("produces unique refresh tokens on successive calls", () => {

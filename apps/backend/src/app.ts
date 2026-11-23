@@ -12,7 +12,7 @@ import { enforceTenantAccess, resolveTenant } from "./middlewares/tenant.middlew
 import { apiRateLimiter, authRateLimiter } from "./middlewares/rateLimit.middleware";
 import { csrfProtection } from "./middlewares/csrf.middleware";
 import { startRefreshTokenCleanup } from "./utils/authTokens";
-import { purgeLegacyAuthCookies } from "./utils/authCookies";
+import { isAdminPortalOrigin, purgeLegacyAuthCookies } from "./utils/authCookies";
 import { initSentry } from "./utils/sentry";
 import { prisma } from "@riwaq/database";
 import { initCronJobs } from "./cron";
@@ -105,6 +105,14 @@ if (!env.IS_EXPLICIT_DEV_OR_TEST && !env.COOKIE_DOMAIN) {
 }
 app.use(express.json({ limit: "1mb" }));
 app.use(requestId);
+app.use("/api/v1/admin", (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && !isAdminPortalOrigin(origin)) {
+    res.status(403).json({ error: "Use the administration portal for this request." });
+    return;
+  }
+  next();
+});
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(apiRateLimiter);
 
@@ -135,6 +143,10 @@ app.get("/health", async (_req, res) => {
   res.status(httpStatus).json({
     status,
     timestamp,
+    release: {
+      commit: process.env.RIWAQ_RELEASE_COMMIT || "unknown",
+      build: process.env.RIWAQ_RELEASE_BUILD || "unknown",
+    },
     services: {
       database: dbHealthy ? "up" : "down",
       redis: redisHealthy ? "up" : "down",

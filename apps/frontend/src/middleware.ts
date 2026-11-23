@@ -19,6 +19,7 @@ const ROOT_PATHS = new Set([
   "privacy",
   "terms",
   "refund",
+  "payment-policy",
   "forgot-password",
   "reset-password",
   "payment-result",
@@ -39,6 +40,12 @@ export default function middleware(req: NextRequest) {
   const envDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "riwaq-academy.org").toLowerCase();
   const rootHostname = envDomain.split(":")[0];
 
+  const isLocal = hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1";
+  const isPublicHost = !isLocal && (hostname === rootHostname || hostname === `www.${rootHostname}`);
+  if (isPublicHost && /^\/admin(?:\/|$)/.test(url.pathname)) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   // Pass through root SEO endpoints directly so Googlebot can crawl them on all subdomains
   if (
     url.pathname === "/robots.txt" ||
@@ -53,8 +60,6 @@ export default function middleware(req: NextRequest) {
   ) {
     return NextResponse.next();
   }
-
-  const isLocal = hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1";
 
   let subdomain = "";
 

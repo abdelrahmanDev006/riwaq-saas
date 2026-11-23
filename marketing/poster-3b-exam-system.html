@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رِواق - منظومة الاختبارات والتصحيح الإلكتروني</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #F8FAFC;
+  background-image: radial-gradient(#CBD5E1 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  font-family: 'Cairo', sans-serif;
+  color: #0F172A;
+  padding: 80px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cross {
+  position: absolute;
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 700;
+}
+.cross-tl { top: 30px; right: 30px; }
+.cross-tr { top: 30px; left: 30px; }
+.cross-bl { bottom: 30px; right: 30px; }
+.cross-br { bottom: 30px; left: 30px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #E2E8F0;
+  padding-bottom: 24px;
+}
+.brand {
+  font-size: 32px;
+  font-weight: 900;
+  color: #2563EB;
+}
+.meta-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: #2563EB;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 6px 16px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.headline-section {
+  margin-top: 10px;
+}
+.headline-section h1 {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.headline-section h1 span {
+  color: #2563EB;
+}
+.headline-section p {
+  font-size: 21px;
+  color: #475569;
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+/* Quiz Engine Card */
+.quiz-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.04);
+}
+.quiz-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #F1F5F9;
+  padding-bottom: 14px;
+}
+.q-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: #2563EB;
+  background: #EFF6FF;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.question-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 18px;
+}
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.opt-item {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 14px 20px;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.opt-item.correct {
+  background: #ECFDF5;
+  border-color: #10B981;
+  color: #065F46;
+}
+.badge-correct {
+  background: #10B981;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 6px;
+}
+
+/* Feature 3-Grid */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.f-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.f-code {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #2563EB;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.f-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.f-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.footer {
+  border-top: 1.5px solid #E2E8F0;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cta-button {
+  background: #2563EB;
+  color: #FFFFFF;
+  padding: 16px 36px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.25);
+}
+.footer-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #64748B;
+}
+</style>
+</head>
+<body>
+<span class="cross cross-tl">+</span>
+<span class="cross cross-tr">+</span>
+<span class="cross cross-bl">+</span>
+<span class="cross cross-br">+</span>
+
+<div class="top-bar">
+  <div class="brand">رِواق</div>
+  <div class="meta-tag">ASSESSMENT ENGINE // AUTO-GRADING</div>
+</div>
+
+<div class="headline-section">
+  <h1>اختبارات إلكترونية بتصحيح فوري..<br><span>ونتيجة لحظية لطالبك.</span></h1>
+  <p>مع بنك الأسئلة المدمج في رِواق، تقدر تنشئ كويزات بعد كل درس: اختيار من متعدد وصح وغلط وأسئلة مقالية. الطالب بيحل والسيستم يصحح فورياً ويطلّع درجاته ونقاط ضعفه بدون ما تضيع ثانية في التصحيح اليدوي.</p>
+</div>
+
+<div class="quiz-panel">
+  <div class="quiz-top">
+    <span class="q-tag">QUIZ #03 // QUESTION 1 OF 10</span>
+    <span style="font-size:13px; color:#10B981; font-weight:800;">✓ تصحيح آلي فوري</span>
+  </div>
+  <div class="question-title">ما هو ناتج تفاعل هاليد الألكيل مع هيدروكسيد البوتاسيوم المائي؟</div>
+  <div class="options-list">
+    <div class="opt-item correct">
+      <span>أ) كحول أولي + هاليد البوتاسيوم</span>
+      <span class="badge-correct">الإجابة الصحيحة ✓</span>
+    </div>
+    <div class="opt-item">
+      <span>ب) ألكين + ماء</span>
+      <span style="color:#94A3B8;">اختيار غير صحيح</span>
+    </div>
+  </div>
+</div>
+
+<div class="features-grid">
+  <div class="f-card">
+    <div class="f-code">[AUTO-GRADE // 01]</div>
+    <div class="f-title">تصحيح فوري لحظي</div>
+    <div class="f-desc">إظهار الدرجة والتقييم للطالب فور الانتهاء مع توضيح الإجابات النموذجية.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[QUESTION-TYPES // 02]</div>
+    <div class="f-title">تنوع أنماط الأسئلة</div>
+    <div class="f-desc">اختيار من متعدد (MCQ)، صح أو خطأ، وأسئلة مقالية للمراجعات العميقة.</div>
+  </div>
+  <div class="f-card">
+    <div class="f-code">[RESULTS-LOG // 03]</div>
+    <div class="f-title">سجل نتائج متكامل</div>
+    <div class="f-desc">لوحة تحكم ترصد درجات كل طالب ومحاولاته لمعرفة مستواه الدراسي بدقة.</div>
+  </div>
+</div>
+
+<div class="footer">
+  <a class="cta-button" href="https://riwaq-academy.org">جرّب نظام الاختبارات لطلابك</a>
+  <div class="footer-text">riwaq-academy.org • منظومة تقييم أكاديمي دقيقة</div>
+</div>
+</body>
+</html>

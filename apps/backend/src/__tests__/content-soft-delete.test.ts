@@ -46,7 +46,7 @@ describe("Content soft-delete & payment guards", () => {
     );
   });
 
-  it("REGRESSION: deleting a module soft-deletes its lessons and preserves progress", async () => {
+  it("REGRESSION: archiving a module leaves its lessons and progress available to existing buyers", async () => {
     await resetDatabase();
     const seed = await seedTestData();
 
@@ -73,7 +73,7 @@ describe("Content soft-delete & payment guards", () => {
       prisma.lesson.findUnique({ where: { id: seed.lessonA.id } }),
     ]);
     assert.ok(moduleRecord?.deletedAt, "module must be soft-deleted");
-    assert.ok(lessonRecord?.deletedAt, "its lessons must be soft-deleted too");
+    assert.equal(lessonRecord?.deletedAt, null, "archiving the module must preserve its lesson records for buyers");
 
     const progress = await prisma.lessonProgress.findFirst({ where: { lessonId: seed.lessonA.id } });
     assert.ok(progress, "student progress must survive module deletion");
@@ -131,7 +131,7 @@ describe("Content soft-delete & payment guards", () => {
     assert.equal(second.status, 409, "reusing the same receipt image must be rejected");
   });
 
-  it("REGRESSION: refunding one of two approved receipts keeps the enrollment active", async () => {
+  it("REGRESSION: a historical receipt reversal keeps access when another receipt covers it", async () => {
     await resetDatabase();
     const seed = await seedTestData();
 
@@ -167,22 +167,11 @@ describe("Content soft-delete & payment guards", () => {
       }),
     ]);
 
-    const studentAgent = createAgent();
-    await login(studentAgent, seed.studentA.email, seed.studentA.password, seed.tenantA.subdomain);
-    const adminAgent = createAgent();
-    await login(adminAgent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
-
-    // Refund the first receipt only.
-    const firstRefund = await studentAgent
-      .post(`/api/v1/payments/${receiptOne.id}/refund`)
-      .set("x-tenant-subdomain", seed.tenantA.subdomain)
-      .send({ reason: "double payment" });
-    assert.equal(firstRefund.status, 201);
-
-    const firstApprove = await adminAgent
-      .post(`/api/v1/payments/refunds/${firstRefund.body.refund.id}/approve`)
-      .set("x-tenant-subdomain", seed.tenantA.subdomain);
-    assert.equal(firstApprove.status, 200);
+    const { revokeRefundedReceiptAccess } = await import("../utils/paymentEntitlements");
+    await prisma.$transaction(async (tx) => {
+      const refunded = await tx.paymentReceipt.update({ where: { id: receiptOne.id }, data: { status: "REFUNDED" } });
+      await revokeRefundedReceiptAccess(tx, refunded);
+    });
 
     const enrollmentAfterFirst = await prisma.enrollment.findFirst({
       where: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id },
@@ -193,17 +182,10 @@ describe("Content soft-delete & payment guards", () => {
       "enrollment must stay active while another approved receipt exists"
     );
 
-    // Refund the second (last) receipt — now the enrollment must be suspended.
-    const secondRefund = await studentAgent
-      .post(`/api/v1/payments/${receiptTwo.id}/refund`)
-      .set("x-tenant-subdomain", seed.tenantA.subdomain)
-      .send({ reason: "final refund" });
-    assert.equal(secondRefund.status, 201);
-
-    const secondApprove = await adminAgent
-      .post(`/api/v1/payments/refunds/${secondRefund.body.refund.id}/approve`)
-      .set("x-tenant-subdomain", seed.tenantA.subdomain);
-    assert.equal(secondApprove.status, 200);
+    await prisma.$transaction(async (tx) => {
+      const refunded = await tx.paymentReceipt.update({ where: { id: receiptTwo.id }, data: { status: "REFUNDED" } });
+      await revokeRefundedReceiptAccess(tx, refunded);
+    });
 
     const enrollmentAfterSecond = await prisma.enrollment.findFirst({
       where: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id },

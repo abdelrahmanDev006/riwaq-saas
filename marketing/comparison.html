@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>معرض بوسترات رِواق المعتمدة 🚀 (30 بوستراً حقيقياً 100%)</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Cairo', sans-serif;
+  background: #F8FAFC;
+  color: #0F172A;
+  padding: 60px 24px;
+}
+.container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+.tag-top {
+  display: inline-block;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #2563EB;
+  padding: 8px 24px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 16px;
+  letter-spacing: 0.5px;
+}
+.header h1 {
+  font-size: 46px;
+  font-weight: 900;
+  color: #0F172A;
+  margin-bottom: 14px;
+  letter-spacing: -0.5px;
+}
+.header p {
+  font-size: 19px;
+  color: #64748B;
+  max-width: 880px;
+  margin: 0 auto 30px;
+  line-height: 1.6;
+}
+
+/* Filter Bar */
+.filter-bar {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 50px;
+  flex-wrap: wrap;
+}
+.filter-btn {
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  color: #475569;
+  font-family: 'Cairo', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 10px 24px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.filter-btn:hover, .filter-btn.active {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(37,99,235,0.25);
+}
+
+/* Section Dividers */
+.section-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 60px 0 28px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #E2E8F0;
+}
+.section-title {
+  font-size: 26px;
+  font-weight: 900;
+  color: #0F172A;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.section-tag {
+  font-size: 13px;
+  font-family: 'Space Mono', monospace;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.tag-grid { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
+.tag-manifesto { background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 40px;
+}
+@media (max-width: 1024px) {
+  .grid { grid-template-columns: 1fr; }
+}
+.card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 10px 25px -10px rgba(0,0,0,0.05);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 36px -12px rgba(0,0,0,0.1);
+}
+.card-img-wrap {
+  background: #F1F5F9;
+  border-bottom: 1px solid #E2E8F0;
+  padding: 12px;
+}
+.card img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+}
+.card-body {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-grow: 1;
+}
+.style-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  width: fit-content;
+}
+.card-title {
+  font-size: 22px;
+  font-weight: 900;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+.card-desc {
+  font-size: 15px;
+  color: #64748B;
+  line-height: 1.6;
+  margin-bottom: 24px;
+}
+.actions {
+  display: flex;
+  gap: 12px;
+}
+.btn-dl {
+  background: #2563EB;
+  color: #FFFFFF;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(37,99,235,0.2);
+  transition: background 0.15s ease;
+}
+.btn-dl:hover {
+  background: #1D4ED8;
+}
+.btn-code {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 10px 18px;
+  border-radius: 10px;
+}
+.btn-code:hover {
+  background: #F1F5F9;
+}
+
+/* Media Buyer Ad Copy Box */
+.ad-copy-box {
+  background: #F8FAFC;
+  border: 1.5px dashed #CBD5E1;
+  border-radius: 14px;
+  padding: 16px;
+  margin: 18px 0 22px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.ad-copy-box:hover {
+  border-color: #2563EB;
+  background: #F1F5F9;
+}
+.ad-copy-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.ad-copy-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1E40AF;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 4px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+.btn-copy {
+  background: #0F172A;
+  color: #FFFFFF;
+  border: none;
+  font-family: 'Cairo', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+.btn-copy:hover {
+  background: #2563EB;
+  transform: scale(1.02);
+}
+.ad-copy-text {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #1E293B;
+  white-space: pre-line;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  padding: 14px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+
+/* ==========================================
+   Publishing Tracker Styles
+   ========================================== */
+.campaign-tracker-bar {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 20px 28px;
+  margin-bottom: 28px;
+  box-shadow: 0 4px 20px -5px rgba(0,0,0,0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.tracker-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.tracker-icon {
+  font-size: 32px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+}
+.tracker-title {
+  display: block;
+  font-size: 19px;
+  font-weight: 900;
+  color: #0F172A;
+  margin-bottom: 3px;
+}
+.tracker-sub {
+  font-size: 14px;
+  color: #64748B;
+  font-weight: 600;
+}
+.tracker-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.stat-pill {
+  padding: 10px 18px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 90px;
+}
+.published-stat {
+  background: #ECFDF5;
+  border: 1.5px solid #A7F3D0;
+}
+.published-stat .stat-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 20px;
+  font-weight: 900;
+  color: #059669;
+}
+.published-stat .stat-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #047857;
+}
+.pending-stat {
+  background: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+}
+.pending-stat .stat-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 20px;
+  font-weight: 900;
+  color: #D97706;
+}
+.pending-stat .stat-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #B45309;
+}
+.total-stat {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+}
+.total-stat .stat-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 20px;
+  font-weight: 900;
+  color: #475569;
+}
+.total-stat .stat-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #64748B;
+}
+.btn-reset-tracker {
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  color: #64748B;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 10px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-reset-tracker:hover {
+  background: #FEE2E2;
+  border-color: #FCA5A5;
+  color: #DC2626;
+}
+
+/* Card Published States */
+.card {
+  position: relative;
+  transition: all 0.25s ease;
+}
+.card.is-published {
+  border-color: #10B981 !important;
+  box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.25) !important;
+}
+.card-img-wrap {
+  position: relative;
+}
+.published-badge-ribbon {
+  display: none;
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: #059669;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+  z-index: 10;
+  letter-spacing: 0.3px;
+}
+.card.is-published .published-badge-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Status Row inside Card Body */
+.card-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.card-top-row .style-badge {
+  margin-bottom: 0 !important;
+}
+
+/* Toggle Checkbox Button */
+.btn-publish-toggle {
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  color: #475569;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+.btn-publish-toggle:hover {
+  border-color: #2563EB;
+  color: #2563EB;
+  background: #EFF6FF;
+}
+.checkbox-icon {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #94A3B8;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: transparent;
+  background: #FFFFFF;
+  transition: all 0.2s ease;
+}
+.btn-publish-toggle.active {
+  background: #ECFDF5 !important;
+  border-color: #10B981 !important;
+  color: #059669 !important;
+}
+.btn-publish-toggle.active .checkbox-icon {
+  background: #059669;
+  border-color: #059669;
+  color: #FFFFFF;
+  font-weight: 900;
+}
+
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="tag-top">100% VERIFIED RIWAQ FEATURES • HIGH-RES 1080×1350 LIGHT EDITIONS</div>
+    <h1>معرض بوسترات رِواق المعتمدة 🎨</h1>
+    <p>مجموعة بوسترات تسويقية مبنية فقط على <b>الميزات الحقيقية المنفذة فعلياً في منصة رِواق</b>، مقسمة بين النمط الشبكي الهندسي (Style 3) والمانيفستو التحريري الجريء (Style 4).</p>
+  </div>
+
+  
+  <!-- CAMPAIGN PUBLISHING TRACKER -->
+  <div class="campaign-tracker-bar">
+    <div class="tracker-info">
+      <div class="tracker-icon">🚀</div>
+      <div>
+        <span class="tracker-title">متابعة خطة النشر الإعلاني</span>
+        <span class="tracker-sub">علّم على أي بوستر بمجرد نشره لتجنب التكرار وتتبع خطتك (يُحفظ تلقائياً في متصفحك)</span>
+      </div>
+    </div>
+    <div class="tracker-stats">
+      <div class="stat-pill published-stat">
+        <span class="stat-num" id="stat-published-count">0</span>
+        <span class="stat-label">تم نشرها ✓</span>
+      </div>
+      <div class="stat-pill pending-stat">
+        <span class="stat-num" id="stat-pending-count">24</span>
+        <span class="stat-label">متبقية للنشر ⏳</span>
+      </div>
+      <div class="stat-pill total-stat">
+        <span class="stat-num">30</span>
+        <span class="stat-label">إجمالي البوسترات</span>
+      </div>
+      <button class="btn-reset-tracker" onclick="resetPublishedTracker()" title="إعادة ضبط الكل كغير منشور">🔄 تصفير النشر</button>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" data-filter="all" onclick="filterGallery('all')">عرض الكل (30)</button>
+    <button class="filter-btn" data-filter="grid-sec" onclick="filterGallery('grid-sec')">📐 النمط الشبكي (14)</button>
+    <button class="filter-btn" data-filter="manifesto-sec" onclick="filterGallery('manifesto-sec')">📰 المانيفستو (16)</button>
+    <button class="filter-btn" data-filter="published" onclick="filterGallery('published')" style="border-color:#10B981; color:#059669;">🟢 المنشور فقط (<span id="btn-pub-count">0</span>)</button>
+    <button class="filter-btn" data-filter="pending" onclick="filterGallery('pending')" style="border-color:#F59E0B; color:#D97706;">⏳ المتبقي فقط (<span id="btn-unpub-count">24</span>)</button>
+  </div>
+
+
+  <!-- SECTION 1: STYLE 3 -->
+  <div id="grid-sec" class="gallery-section">
+    <div class="section-title-wrap">
+      <div class="section-title">
+        <span>📐 النمط الشبكي الهندسي — Style 3 (ميزات رِواق التقنية الحقيقية)</span>
+      </div>
+      <span class="section-tag tag-grid">14 VERIFIED TECHNICAL POSTERS</span>
+    </div>
+
+    <div class="grid">
+      
+      <!-- 3A: Watermark -->
+      <div class="card" data-poster-id="p-3a">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3a-anti-piracy.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03A // DYNAMIC STUDENT WATERMARK</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3a')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">كود الطالب متحرك على الفيديو.. رادع حقيقي لحماية شروحاتك</div>
+            <div class="card-desc">
+              مشغل فيديو رِواق يعرض كود الطالب ورقم هاتفه عشوائياً على الشاشة لردع تصوير الشاشة ومعرفة المسرب فورياً.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">متسيبش شروحاتك مباحة على تليجرام 🔒
+في رِواق، كود ورقم الطالب بيتحرك عشوائياً على الشاشة طول وقت الحصة.. لو حد فكر يصور بكاميرا موبايله، بياناته مفضوحة في ثوانٍ.
+احمِ تعبك وابدأ تجربتك المجانية 7 أيام:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3a-anti-piracy.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3a-anti-piracy.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3B: Quiz System -->
+      <div class="card" data-poster-id="p-3b">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3b-exam-system.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03B // QUIZZES & AUTO-GRADING</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3b')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">اختبارات إلكترونية بتصحيح فوري.. ونتيجة لحظية لطالبك</div>
+            <div class="card-desc">
+              بنك أسئلة مدمج (اختيار من متعدد، صح أو خطأ، مقالي) وتصحيح آلي فوري يوضح الإجابات النموذجية للطالب في ثوانٍ.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">بطّل تضيع ساعات في تصحيح امتحانات الورق 📝
+بنك أسئلة متكامل وتصحيح آلي فوري؛ بمجرد ما الطالب يسلّم الامتحان، درجته ونموذج الإجابة بيظهروا في ثانية واحدة وبدون أي مجهود يدوي.
+وفّر وقتك وجرّب كويزاتك مجاناً:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3b-exam-system.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3b-exam-system.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3C: Direct Payout (InstaPay & Vodafone Cash) -->
+      <div class="card" data-poster-id="p-3c">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3c-instant-payout.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03C // DIRECT WALLET & INSTAPAY</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3c')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">تحصيل مباشر على إنستاباي وفودافون كاش.. بدون وسيط ولا عمولة</div>
+            <div class="card-desc">
+              الطالب يحول مباشرة على محفظتك أو إنستاباي ويرفع الإيصال، وتوافق عليه بنقرة زر واحدة في لوحة التحكم مع 0% عمولة.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">ليه تستنى المنصة تحولك وتخصم منك 20% عمولة؟! 💳
+في رِواق: الطالب بيحول على فودافون كاش أو إنستاباي بتاعك مباشرة، وتوافق بنقرة زر.. 0% عمولة مبيعات وفلوسك في جيبك لحظياً.
+استلم أرباحك كاملة 100%:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3c-instant-payout.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3c-instant-payout.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D: Assistant Control -->
+      <div class="card" data-poster-id="p-3d">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3d-assistant-control.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03D // INSTRUCTOR STAFF ROLES</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3d')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">فريق مساعدين متكامل.. بصلاحيات مقفولة ومحددة بالملي</div>
+            <div class="card-desc">
+              المساعد يراجع إيصالات الطلاب ويتابع الكويزات، مع عزل كامل لإعدادات الأكاديمية واشتراكها الحساس.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">شغّل فريق مساعدين بدون ما تكشف أرقامك المالية 👥
+حسابات مخصصة لمساعديك لمتابعة الطلاب ومراجعة إيصالات الدفع، مع عزل كامل لإعدادات الأكاديمية وفواتيرك وأرباحك الحساسة.
+أدر فريقك بأمان واحترافية:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3d-assistant-control.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3d-assistant-control.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3E: Module Sales -->
+      <div class="card" data-poster-id="p-3e">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3e-module-sales.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03E // MODULE-LEVEL SALES</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3e')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">مش لازم الطالب يشتري الكورس كامل.. بيع بالباب والوحدة والمراجعة</div>
+            <div class="card-desc">
+              ميزة بيع الوحدات المستقلة: تسعير الكورس كاملاً أو بيع كل باب أو مراجعة منفصلة لاستقطاب الطلاب المترددين.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">متخسرش الطالب اللي محتاج باب واحد بس في المنهج! 📦
+ميزة رِواق الذكية: بيع الكورس كاملاً أو بيع كل وحدة وباب ومراجعة لوحدها بسعر منفصل وبنقرة زر.
+ضاعف مبيعات دفعتك وسجّل مجاناً:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3e-module-sales.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3e-module-sales.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3F: Coupons System -->
+      <div class="card" data-poster-id="p-3f">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3f-coupons-discounts.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03F // COUPONS & DISCOUNTS</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3f')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">شغّل عروضك التسويقية بنفسك.. نظام كوبونات وخصومات متكامل</div>
+            <div class="card-desc">
+              أنشئ أكواد خصم بنسبة مئوية أو مبلغ ثابت، مع تحديد حد أقصى لعدد الاستخدامات وتاريخ انتهاء لإطلاق حملات ترويجية.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">كافئ أوائل الدفعة وشغّل عروضك بنفسك 🎟️
+أنشئ أكواد خصم بنسبة مئوية أو مبلغ ثابت، وحدد عدد مرات الاستخدام وتاريخ الانتهاء في ثوانٍ من لوحة تحكمك.
+أطلق أول عرض تسويقي لأكاديميتك:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3f-coupons-discounts.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3f-coupons-discounts.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3G: Lesson Discussions -->
+      <div class="card" data-poster-id="p-3g">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3g-lesson-discussions.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03G // IN-LESSON DISCUSSIONS</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3g')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">أسئلة طلابك منظمة تحت كل حصة.. بدون دوشة جروبات الواتساب</div>
+            <div class="card-desc">
+              قسم نقاشات تفاعلي منظم تحت كل فيديو؛ الطالب يسأل وأنت أو مساعدوك تجيبون لتثبيت المعلومة لجميع الطلاب.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">اخرج من دوشة شات الواتساب ورسائل نص الليل 💬
+كل حصة تحتها مساحة أسئلة منظمة؛ الطالب يسأل وأنت أو مساعدك تجاوبوا، والإجابة تفضل محفوظة لكل زمايله بدون تكرار.
+نظّم طلابك ووفّر وقتك:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3g-lesson-discussions.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3g-lesson-discussions.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3H: Lesson Attachments & PDFs -->
+      <div class="card" data-poster-id="p-3h">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3h-lesson-attachments.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03H // SECURE LESSON ATTACHMENTS</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3h')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">ملازم الشرح والواجبات PDF.. مربوطة بالدرس مش تايهة على تليجرام</div>
+            <div class="card-desc">
+              مذكرات وملفات PDF مرفوعة تحت كل حصة ومحاضرة بروابط سحابية مؤمنة لا تفتح إلا للطالب المشترك فقط وبدون الاعتماد على جوجل درايف.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">روابط جوجل درايف بتقع والمذكرات بتضيع في الشات؟ 📁
+في رِواق، ارفع ملازمك وشيتات الواجب PDF تحت الفيديو مباشرة بروابط مشفرة متفتحش إلا للطالب المشترك فقط.
+نظّم مذكراتك بحماية سحابية كاملة:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3h-lesson-attachments.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3h-lesson-attachments.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3I: Student Progress Tracking -->
+      <div class="card" data-poster-id="p-3i">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3i-student-progress.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03I // STUDENT PROGRESS ENGINE</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3i')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">عارف بالظبط مين من طلابك بيذاكر.. ومين متأخر ومراكم الحصص</div>
+            <div class="card-desc">
+              لوحة متابعة ترصد إنجاز كل طالب بالملي: الحصص المكتملة، الكويزات المحلولة، ووقت آخر حضور لتقديم تقارير دقيقة لأولياء الأمور.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">عارف مين من طلابك بيذاكر ومين مراكم الحصص؟ 📊
+سيستم رِواق بيرصد نسبة إنجاز كل طالب بالملي: الحصص اللي شافها، الكويزات، وآخر ظهور.. تقرير رسمي جاهز لولي الأمر.
+تابع دفعتك باحترافية وتفوق:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3i-student-progress.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3i-student-progress.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3J: In-App Support Tickets -->
+      <div class="card" data-poster-id="p-3j">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3j-support-tickets.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03J // IN-APP HELP DESK TICKETING</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3j')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">مشاكل طلابك بتتحل بنظام تذاكر محترف.. من غير ما شاتك ينفجر</div>
+            <div class="card-desc">
+              نظام تذاكر رسمي مصنف داخل المنصة لحل الاستفسارات التقنية والمالية بأولويات محددة بواسطة مساعديك وحماية رقمك الشخصي.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">رقمك الشخصي مش خدمة عملاء 24 ساعة 🎫
+نظام تذاكر دعم فني مدمج داخل منصتك؛ استفسارات ومشاكل الطلاب بتتحل بترتيب وأولويات عن طريق فريق مساعديك.
+احمِ وقتك وفعّل نظام التذاكر:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3j-support-tickets.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3j-support-tickets.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Style 3 Original -->
+      
+      <!-- P-3K -->
+      <div class="card" data-poster-id="p-3k">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3k-prerequisite-quiz-lock.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03K // PREREQUISITE QUIZ LOCK</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3k')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">مش هيفتح الحصة الجاية.. إلا لما يحل امتحان الحصة دي!</div>
+            <div class="card-desc">ميزة القفل الأكاديمي المشروط: منع الانتقال للدرس التالي إلا بعد اجتياز كويز الدرس الحالي بنسبة نجاح محددة ووقت زمني بالدقيقة.</div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">مش هيفتح الحصة الجاية إلا لما يحل امتحان الحصة دي! 🔒
+في رِواق، تقدر تقفل الدرس القادم بشرط اجتياز كويز الدرس الحالي وتحدد درجة النجاح ووقت الامتحان بالدقيقة.
+اضبط انضباط دفعتك وابدأ تجربتك المجانية:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3k-prerequisite-quiz-lock.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3k-prerequisite-quiz-lock.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- P-3L -->
+      <div class="card" data-poster-id="p-3l">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3l-single-lesson-sales.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03L // INDIVIDUAL LESSON SALES</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3l')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">طالب غاب حصة في السنتر؟ يشتريها لوحدها أونلاين ويعوضها فوراً!</div>
+            <div class="card-desc">ميزة بيع الحصص المنفردة: تسعير المحاضرات بشكل مستقل لتمكين طلاب الغياب من تعويض ما فاتهم دون إجبارهم على شراء الكورس كاملاً.</div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">طالب غاب حصة في السنتر؟ يشتريها لوحدها أونلاين فوراً! 🎫
+ميزة بيع الحصص المنفردة: الطالب يدفع ثمن الحصة اللي فاتته بس، ويفتحله الفيديو والمذكرة والكويز بدون إجبار على الكورس كامل.
+حوّل الغياب لأرباح وفعّل الميزة:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3l-single-lesson-sales.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3l-single-lesson-sales.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- P-3M -->
+      <div class="card" data-poster-id="p-3m">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-3m-free-preview-lesson.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03M // FREE PREVIEW LESSON</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3m')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">حصة تجريبية مجانية مفتوحة.. تفرّج الطالب على أسلوبك وتبيعه الكورس!</div>
+            <div class="card-desc">ميزة المعاينة المجانية (Free Preview): إتاحة أول حصة في أي كورس للمشاهدة الفورية بدون تسجيل أو دفع لبناء ثقة ومضاعفة المبيعات.</div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">حصة تجريبية مجانية مفتوحة تفرّج الطالب على أسلوبك وتبيعه الكورس! 🎁
+افتح أول محاضرة في أي كورس كـ Free Preview بدون دفع وبدون تسجيل مسبق، ترفع مبيعاتك 3 أضعاف.
+جرّب إمكانيات رِواق 7 أيام مجاناً:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-3m-free-preview-lesson.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-3m-free-preview-lesson.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+<div class="card" data-poster-id="p-3-found">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="style-3-architectural-grid.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-grid">STYLE 03 // THE FOUNDATION ARCHETYPE</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-3-found')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">منصتك التعليمية.. بكامل سيادتك واستقلالك</div>
+            <div class="card-desc">
+              البوستر التأسيسي للنمط الشبكي: 0% عمولة، تحكم كامل في الطلاب، ورابط أكاديمي مستقل يحمل اسمك.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">صرحك التعليمي المستقل باسمك وعلامتك التجارية 🏛️
+مش مجرد صفحة؛ منصة متكاملة على نطاقك الخاص، 0% عمولة مبيعات، وتحكم كامل في طلابك ومحتواك بدون أي وسيط.
+امتلك منصتك وابدأ تجربتك 7 أيام مجاناً:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="style-3-architectural-grid.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="style-3-architectural-grid.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SECTION 2: STYLE 4 -->
+  <div id="manifesto-sec" class="gallery-section">
+    <div class="section-title-wrap">
+      <div class="section-title">
+        <span>📰 المانيفستو التحريري الجريء — Style 4 (حقائق رِواق ورسائلها الاستراتيجية)</span>
+      </div>
+      <span class="section-tag tag-manifesto">16 VERIFIED EDITORIAL POSTERS</span>
+    </div>
+
+    <div class="grid">
+      
+      <!-- 4A: Financial Arithmetic -->
+      <div class="card" data-poster-id="p-4a">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4a-financial-arithmetic.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04A // FINANCIAL ARITHMETIC</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4a')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">حسبة بسيطة: 15 ألف جنيه زيادة في جيبك كل شهر</div>
+            <div class="card-desc">
+              مقارنة صريحة بين الـ 180,000 جنيه سنوياً المهدرة في عمولات المنصات وبين اشتراك رِواق السنوي الثابت اللي بيتعوض من بيع كورسين بس.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">15 ألف جنيه بتضيع منك كل شهر في عمولات المنصات! 💰
+لو دخلك 100 ألف، المنصات بتخصم 15% إلى 30%.. في رِواق الاشتراك سنوي ثابت، و0% عمولة مهما زادت مبيعاتك.
+وفّر أرباحك واحسبها صح:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4a-financial-arithmetic.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4a-financial-arithmetic.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4B: Data Privacy -->
+      <div class="card" data-poster-id="p-4b">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4b-data-privacy.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04B // THE PRIVACY PACT</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4b')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">بيانات طلابك أمانة عندك.. متخليش المنصات تتاجر بيها</div>
+            <div class="card-desc">
+              كشف استغلال المنصات العامة لأرقام الطلاب والترويج لمدرسين منافسين، وضمان خصوصية طلابك 100% في بيئة رِواق المقفولة.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">المنصات المجانية بتبيع داتا طلابك لمنافسينك! 🔒
+أرقام وبيانات طلابك بيتعمل عليها إعلانات لمدرسين تانيين.. في رِواق، بياناتك مقفولة 100% ومش بنروّج لأي منافس.
+احمِ طلابك وابني منصتك الخاصة:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4b-data-privacy.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4b-data-privacy.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4C: Institutional Leap -->
+      <div class="card" data-poster-id="p-4c">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4c-institutional-leap.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04C // THE ACADEMY SCALE</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4c')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">متفضلش محبوس في جروبات الواتساب ولينكات اليوتيوب</div>
+            <div class="card-desc">
+              الانتقال من عشوائية تجميع الفلوس يدوياً ورفع الروابط إلى صرح تعليمي احترافي يحمل اسمك ويعمل بتلقائية كاملة.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">مدرس كبير.. ولسه باعت لينكات يوتيوب على الواتساب؟! 🚀
+الحصص بتتسرب والبراند بتاعك بيتأثر.. خطوة واحدة تنقلك لصرح أكاديمي رسمي محمي ومشرف أمام الطلاب وأولياء الأمور.
+اعمل النقلة المؤسسية دلوقتي:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4c-institutional-leap.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4c-institutional-leap.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4D: Freemium Trap -->
+      <div class="card" data-poster-id="p-4d">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4d-free-trap.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04D // THE FREEMIUM ILLUSION</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4d')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">لو المنصة ببلاش.. اعرف إنك أنت وطلابك البضاعة</div>
+            <div class="card-desc">
+              كشف حقيقة المنصات التي تروج لـ "التسجيل المجاني": عمولات خفية تصل لـ 30%، وتأجير بيانات طلابك للمنافسين. رِواق تقدم اشتراكاً سنوياً ثابتاً شفافاً.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">لو المنصة ببلاش.. اعرف إنك أنت وطلابك البضاعة ⚠️
+التسجيل المجاني وراه 30% عمولات وتأجير داتا وتدخل في أسعارك.. في رِواق اشتراك سنوي شفاف وسيادة كاملة ليك.
+كن صاحب المنصة مش بضاعة:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4d-free-trap.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4d-free-trap.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4E: Digital Asset -->
+      <div class="card" data-poster-id="p-4e">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4e-digital-asset.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04E // DIGITAL ASSET CREATION</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4e')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">السنين اللي بتشرح فيها.. بتبني في أصل مين؟</div>
+            <div class="card-desc">
+              الفرق بين مستأجر كراسي في سنتر، وبين من يبني أصولاً رقمية تراكمية: بنك أسئلة مشفر، مكتبة محاضرات، وقاعدة طلابية موالية تبقى باسمه.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">السنين اللي بتشرح فيها.. بتبني في أصل مين؟ 🏛️
+في السناتر والمنصات العامة، أول ما توقف شرح دخلك بيقف.. في رِواق بتبني مكتبة كورسات وبنك أسئلة يفضل أصل ثابت باسمك.
+ابني أصلك الرقمي اليوم:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4e-digital-asset.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4e-digital-asset.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4F: Student Experience -->
+      <div class="card" data-poster-id="p-4f">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4f-student-experience.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04F // THE STUDENT EXPERIENCE</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4f')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">طالبك بيدفع عشان يتعلم.. مش عشان يتعذب في الموقع</div>
+            <div class="card-desc">
+              واجهة سريعة وخفيفة تفتح في أقل من ثانية، ومشغل فيديو سلس على الموبايل والتابلت بدون إعلانات تشتت انتباه الطالب.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">طالبك بيدفع عشان يتعلم.. مش عشان الموقع يهنّج في وشه ⚡
+منصة بتفتح في أقل من ثانية، مشغل فيديو فائق السرعة على الموبايل، وواجهة نظيفة بدون إعلانات تشتت التركيز.
+فرّق في تجربة طلابك وجرّب مجاناً:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4f-student-experience.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4f-student-experience.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4G: 7-Day Free Trial -->
+      <div class="card" data-poster-id="p-4g">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4g-free-trial.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04G // ZERO-RISK TRIAL</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4g')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">جرّب كل إمكانيات المنصة.. 7 أيام مجاناً بدون ما تدفع مليم</div>
+            <div class="card-desc">
+              تجربة مجانية كاملة لمدة 7 أيام عند التسجيل: ارفع كورساتك، جرّب الكويزات، وتحقق من كل ميزة بنفسك قبل أي التزام مالي.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">جرّب كل ميزات المنصة 7 أيام مجاناً بدون كارت بنكي 🎁
+ارفع كورساتك، جرّب الكويزات والعلامة المائية بنفسك قبل ما تدفع أي مليم.. مفيش أي التزام مالي.
+سجّل أكاديميتك في دقيقتين:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4g-free-trial.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4g-free-trial.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4H: Premium Positioning -->
+      <div class="card" data-poster-id="p-4h">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4h-premium-positioning.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04H // THE PREMIUM POSITIONING</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4h')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">قيمتك مش رخيصة.. متخليش المنصات الشعبية تنزل من قدرك</div>
+            <div class="card-desc">
+              مكانة المعلم وقيمته الرمزية: لا تضع علمك في أسواق مفتوحة تحرق الأسعار، بل في صرح نخبوي مستقل يفرض الاحترام والتقدير الكامل لكورساتك.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">قيمتك مش رخيصة.. متخليش المنصات الشعبية تنزل من قدرك 👑
+علمك وخبرتك ميتحطوش في أسواق بتحرق أسعار الكورسات.. رِواق بتديك صرح نخبوي مستقل يفرض احترام وقيمة مادتك.
+ابني منصتك بالمستوى اللي تستحقه:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4h-premium-positioning.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4h-premium-positioning.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4I: Goodbye Center Drama -->
+      <div class="card" data-poster-id="p-4i">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4i-goodbye-center-drama.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04I // BEYOND THE CENTER WALLS</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4i')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">كفاية خناقات مواعيد قاعات.. ابني إمبراطوريتك من مكانك</div>
+            <div class="card-desc">
+              نهاية زمن إرهاق السفر بين 4 سناتر واقتطاع 40% من الدخل للقاعات: اشرح من استوديو خاص بك ووصل لآلاف الطلاب في كل المحافظات بكامل أرباحك.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">كفاية تضييع صحة في السفر وخناقات قاعات السناتر 🎙️
+اشرح من استوديو هادئ في بيتك، ووصل لآلاف الطلاب في كل المحافظات، واستلم 100% من دخلك بدون اقتطاع قاعات.
+ابني إمبراطوريتك أونلاين:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4i-goodbye-center-drama.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4i-goodbye-center-drama.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4J: Google Search SEO -->
+      <div class="card" data-poster-id="p-4j">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4j-google-seo.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04J // GOOGLE SEARCH VISIBILITY</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4j')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">لما الطالب يبحث عن اسمك في جوجل.. تظهرله في أول نتيجة</div>
+            <div class="card-desc">
+              تهيئة SEO متكاملة لعنوان ووصف موقعك في محركات البحث تجعل اسمك يتصدر النتائج ويجلب لك آلاف الطلاب مجاناً وبدون وسيط.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">لما الطالب يبحث عن اسمك في جوجل.. يوصلك في أول نتيجة 🔍
+بنوفرلك تهيئة SEO كاملة باسمك ومادتك؛ كل يوم بيجيلك طلاب جدد بيبحثوا عن شرحك مباشرة وبدون ما تصرف مليم إعلانات.
+تصدّر نتائج البحث دلوقتي:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4j-google-seo.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4j-google-seo.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4K: Real Student Reviews -->
+      <div class="card" data-poster-id="p-4k">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4k-student-reviews.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04K // SOCIAL PROOF & REVIEWS</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4k')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">تقييمات طلابك الـ 5 نجوم.. هي أقوى تسويق يبيع كورساتك</div>
+            <div class="card-desc">
+              نظام تقييمات موثق لا يملكه إلا الطلاب المشتركون فعلياً، يبني ثقة فورية مع كل زائر جديد وولي أمر يبحث عن نتائج حقيقية.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">تقييمات طلابك الـ 5 نجوم.. أقوى تسويق يبيع كورسات الدفعة الجاية ⭐
+نظام تقييمات موثق للطلاب المشتركين فقط، بيبني ثقة فورية مع كل زائر جديد وولي أمر بدون كلام إعلانات مبالغ فيه.
+اجمع تقييمات طلابك الحقيقية:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4k-student-reviews.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4k-student-reviews.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4L: 100% EGP Pricing Stability -->
+      <div class="card" data-poster-id="p-4l">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4l-egp-pricing.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04L // EGP PRICING STABILITY</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4l')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">اشتراكك السنوي بالجنيه المصري.. ثابت ومفيش مفاجآت دولار</div>
+            <div class="card-desc">
+              أمان مالي كامل بتسعير محلي بدون تقلبات أسعار الصرف أو عمولات تدبير العملة، مع شهرين مجاناً في الاشتراك السنوي و0% عمولة.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">اشتراكك السنوي بالجنيه المصري.. ثابت ومفيش مفاجآت دولار 🇪🇬
+انسي تغير أسعار الصرف ورسوم تدبير العملة؛ اشتراك محدد ومعروف مع شهرين مجاناً و0% عمولة على المبيعات.
+استقرار مالي وتشغيل بدون قلق:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4l-egp-pricing.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4l-egp-pricing.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Style 4 Original -->
+      
+      <!-- P-4M -->
+      <div class="card" data-poster-id="p-4m">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4m-account-security.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04M // ACCOUNT INTEGRITY</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4m')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">أكونت واحد لـ 5 طلاب؟ في رِواق كل طالب له حسابه الموثق وحده</div>
+            <div class="card-desc">حماية الأصول ومنع المشاركة العشوائية: تدوير مشفر لجلسات الدخول وغلق فوري عند التخمين، مع علامة مائية ذكية بكود الطالب تفضح تصوير الشاشة.</div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">أكونت واحد لـ 5 طلاب يتفرجوا سوا؟ مش في رِواق! 🚫
+تدوير جلسات مشفر يمنع فتح الحساب على جهازين في نفس الوقت، مع علامة مائية بكود ورقم الطالب تفضح أي محاولة تصوير.
+احمِ مبيعات كورساتك من المشاركة:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4m-account-security.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4m-account-security.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- P-4N -->
+      <div class="card" data-poster-id="p-4n">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4n-refund-guarantee.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04N // INSTITUTIONAL TRUST & REFUNDS</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4n')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">الثقة مش مجرد كلام.. دورة مالية موثقة تبني هيبتك في السوق</div>
+            <div class="card-desc">نظام استرداد وتوثيق رسمي للإيصالات: أمان مالي كامل وشفافية محاسبية تمنع النزاعات وتعطي انطباعاً بمؤسسة تعليمية رصينة وموثوقة.</div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">الثقة مش كلام.. دورة مالية ونظام استرداد رسمي يبني هيبتك 🛡️
+توثيق دقيق لكل عملية دفع بإيصال المحفظة والرقم المرجعي، مع نظام مدمج لطلبات الاسترداد يعطي طمأنينة كاملة لولي الأمر.
+أدر أكاديميتك باحترافية كبرى المؤسسات:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4n-refund-guarantee.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4n-refund-guarantee.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- P-4O -->
+      <div class="card" data-poster-id="p-4o">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="poster-4o-independent-ownership.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04O // ARCHITECTURAL SOVEREIGNTY</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4o')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">متكونش موظف عند منصة.. كن صاحب الأكاديمية من الألف للياء</div>
+            <div class="card-desc">استقلالية المعلم الرقمية: التحرر من التبعية للمنصات العامة وامتلاك بنية تحتية تعليمية معزولة بالكامل تحفظ تعبك واسمك وأرباحك للأبد.</div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">متكونش موظف عند منصة.. كن صاحب الأكاديمية من الألف للياء 🏛️
+في رِواق، أنت مش مجرد اسم في قائمة؛ أنت تمتلك بنية تحتية تعليمية مستقلة، بقاعدتك الطلابية وسيادتك وأرباحك كاملة 100%.
+امتلك صرحك المستقل اليوم:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="poster-4o-independent-ownership.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="poster-4o-independent-ownership.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+<div class="card" data-poster-id="p-4-found">
+        <div class="card-img-wrap">
+          <div class="published-badge-ribbon">✓ تم النشر</div>
+          <img src="style-4-editorial-manifesto.png">
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-top-row">
+              <span class="style-badge tag-manifesto">STYLE 04 // THE FOUNDING MANIFESTO</span>
+              <button class="btn-publish-toggle" onclick="togglePublish('p-4-found')">
+                <span class="checkbox-icon">✓</span>
+                <span class="publish-label">تحديد كـ تم النشر</span>
+              </button>
+            </div>
+            <div class="card-title">منصتك مش يافطة.. منصتك هي اسمك وتعب سنينك</div>
+            <div class="card-desc">
+              التصميم الافتتاحي للنمط التحريري: تيبوغرافي عملاق وخلفية ورق عاجي دافئة تحاكي كبريات المجلات الدولية، مع بيان صريح عن استقلالية المعلم.
+            </div>
+          </div>
+          <!-- Media Buyer Ad Copy -->
+          <div class="ad-copy-box">
+            <div class="ad-copy-header">
+              <span class="ad-copy-tag">🎯 كابشن إعلاني سريع (Media Buyer Ready)</span>
+              <button class="btn-copy" onclick="copyAdText(this)">📋 نسخ الكابشن</button>
+            </div>
+            <div class="ad-copy-text">منصتك مش يافطة.. منصتك هي اسمك وتعب سنينك 📜
+توقف عن بناء علامات المنصات العامة.. امتلك صرحك التعليمي المستقل، واحتفظ بكامل أرباحك وسيادتك الرقمية.
+انضم لنخبة المعلمين المستقلين:
+🔗 riwaq-academy.org</div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-dl" href="style-4-editorial-manifesto.png" download>تحميل البوستر HD</a>
+            <a class="btn-code" href="style-4-editorial-manifesto.html" target="_blank">معاينة الـ HTML</a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+
+// ==========================================
+// Publishing Tracker & Gallery Filter Logic
+// ==========================================
+const STORAGE_KEY = 'riwaq_published_posters_v1';
+let publishedSet = new Set();
+let currentFilter = 'all';
+
+// Load published set from localStorage
+function loadPublished() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      publishedSet = new Set(JSON.parse(raw));
+    }
+  } catch (e) {
+    publishedSet = new Set();
+  }
+  updateAllCardsUI();
+  updateStats();
+}
+
+// Save published set to localStorage
+function savePublished() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...publishedSet]));
+  } catch (e) {}
+  updateStats();
+}
+
+// Toggle published state for a specific poster
+function togglePublish(id) {
+  if (publishedSet.has(id)) {
+    publishedSet.delete(id);
+  } else {
+    publishedSet.add(id);
+  }
+  savePublished();
+  updateCardUI(id);
+  
+  // Re-apply filter if in published/pending mode
+  if (currentFilter === 'published' || currentFilter === 'pending') {
+    filterGallery(currentFilter);
+  }
+}
+
+// Update single card UI
+function updateCardUI(id) {
+  const card = document.querySelector(`.card[data-poster-id="${id}"]`);
+  if (!card) return;
+
+  const isPub = publishedSet.has(id);
+  const btn = card.querySelector('.btn-publish-toggle');
+  const label = btn ? btn.querySelector('.publish-label') : null;
+
+  if (isPub) {
+    card.classList.add('is-published');
+    if (btn) btn.classList.add('active');
+    if (label) label.innerText = '✓ تم النشر مسبقاً';
+  } else {
+    card.classList.remove('is-published');
+    if (btn) btn.classList.remove('active');
+    if (label) label.innerText = 'تحديد كـ تم النشر';
+  }
+}
+
+// Update all cards UI
+function updateAllCardsUI() {
+  document.querySelectorAll('.card[data-poster-id]').forEach(card => {
+    const id = card.getAttribute('data-poster-id');
+    updateCardUI(id);
+  });
+}
+
+// Update stats numbers in header and filter buttons
+function updateStats() {
+  const total = 30;
+  const count = publishedSet.size;
+  const pending = total - count;
+
+  const statPub = document.getElementById('stat-published-count');
+  const statPending = document.getElementById('stat-pending-count');
+  const btnPub = document.getElementById('btn-pub-count');
+  const btnUnpub = document.getElementById('btn-unpub-count');
+
+  if (statPub) statPub.innerText = count;
+  if (statPending) statPending.innerText = pending;
+  if (btnPub) btnPub.innerText = count;
+  if (btnUnpub) btnUnpub.innerText = pending;
+}
+
+// Reset all published tracker
+function resetPublishedTracker() {
+  if (confirm('هل أنت متأكد من إعادة ضبط حالة النشر لجميع البوسترات كغير منشورة؟')) {
+    publishedSet.clear();
+    savePublished();
+    updateAllCardsUI();
+    filterGallery(currentFilter);
+  }
+}
+
+// Copy ad copy text to clipboard
+function copyAdText(btn) {
+  const box = btn.closest('.ad-copy-box');
+  const text = box.querySelector('.ad-copy-text').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.innerHTML;
+    btn.innerHTML = '✓ تم النسخ للحافظة!';
+    btn.style.background = '#059669';
+    setTimeout(() => {
+      btn.innerHTML = orig;
+      btn.style.background = '#0F172A';
+    }, 2500);
+  }).catch(err => {
+    alert('فشل النسخ التلقائي، يرجى التحديد والنسخ يدوياً');
+  });
+}
+
+// Filter Gallery function
+function filterGallery(category) {
+  currentFilter = category;
+  const btns = document.querySelectorAll('.filter-btn');
+  btns.forEach(b => {
+    if (b.getAttribute('data-filter') === category) {
+      b.classList.add('active');
+    } else {
+      b.classList.remove('active');
+    }
+  });
+
+  const gridSec = document.getElementById('grid-sec');
+  const manifestoSec = document.getElementById('manifesto-sec');
+  const allCards = document.querySelectorAll('.card[data-poster-id]');
+
+  if (category === 'all') {
+    gridSec.style.display = 'block';
+    manifestoSec.style.display = 'block';
+    allCards.forEach(c => c.style.display = 'flex');
+  } else if (category === 'grid-sec') {
+    gridSec.style.display = 'block';
+    manifestoSec.style.display = 'none';
+    allCards.forEach(c => c.style.display = 'flex');
+  } else if (category === 'manifesto-sec') {
+    gridSec.style.display = 'none';
+    manifestoSec.style.display = 'block';
+    allCards.forEach(c => c.style.display = 'flex');
+  } else if (category === 'published') {
+    gridSec.style.display = 'block';
+    manifestoSec.style.display = 'block';
+    allCards.forEach(c => {
+      const id = c.getAttribute('data-poster-id');
+      c.style.display = publishedSet.has(id) ? 'flex' : 'none';
+    });
+  } else if (category === 'pending') {
+    gridSec.style.display = 'block';
+    manifestoSec.style.display = 'block';
+    allCards.forEach(c => {
+      const id = c.getAttribute('data-poster-id');
+      c.style.display = !publishedSet.has(id) ? 'flex' : 'none';
+    });
+  }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', () => {
+  loadPublished();
+});
+
+</script>
+</body>
+</html>

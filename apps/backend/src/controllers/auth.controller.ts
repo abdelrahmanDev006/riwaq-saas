@@ -1,3 +1,5 @@
+import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
+import { getTenantPlanLimits } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
@@ -20,9 +22,8 @@ import {
   parseRefreshToken,
   signAccessToken,
 } from "../utils/authTokens";
-import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
+import { TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
-import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
 import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
@@ -126,7 +127,8 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
-      const limits = getPlanLimits(tenant.plan);
+      const limits = await getTenantPlanLimits(tenant.id);
+      if (!limits) throw new Error("Tenant not found");
       try {
         user = await prisma.$transaction(async (tx) => {
           const existingUserInTx = await tx.user.findFirst({
@@ -331,19 +333,12 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
           where: { email, tenant: { subdomain: tenantSubdomain } },
           include: { tenant: true },
         })
-      : // Root-domain login allows SUPER_ADMIN and teachers (TENANT_ADMIN / INSTRUCTOR) to sign in.
-        await prisma.user.findFirst({
-          where: {
-            email,
-            OR: [
-              { role: "SUPER_ADMIN" },
-              { role: { in: ["TENANT_ADMIN", "INSTRUCTOR"] } },
-            ],
-          },
+      : await prisma.user.findFirst({
+          where: { email, role: { in: env.REQUIRE_2FA_FOR_SUPER_ADMIN ? ["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"] : ["TENANT_ADMIN", "INSTRUCTOR"] } },
           include: { tenant: true },
         });
 
-    if (!user) {
+    if (!user || (user.role === "SUPER_ADMIN" && (tenantSubdomain || !env.REQUIRE_2FA_FOR_SUPER_ADMIN))) {
       audit("AUTH_LOGIN_FAILURE", { req }, { reason: "user_not_found", email: email ?? null, tenantSubdomain });
       res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
       return;
@@ -428,23 +423,22 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     }
 
     // SEC-05: Reset lockout counter on successful login.
-    if (user.loginFailedAttempts > 0 || user.loginLockedUntil) {
+    if (user.role !== "SUPER_ADMIN" && (user.loginFailedAttempts > 0 || user.loginLockedUntil)) {
       await prisma.user.update({
         where: { id: user.id },
         data: { loginFailedAttempts: 0, loginLockedUntil: null, lastLoginAttempt: null },
       });
     }
 
-    // Privileged accounts must clear the email second factor before a session exists.
     if (user.role === "SUPER_ADMIN") {
-      const gate = await issueSuperAdminLoginChallenge(user, "app");
-      if (gate) {
-        audit("AUTH_2FA_CODE_SENT", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-          method: "email",
-        });
-        res.json(gate);
+      const challenge = await issueSuperAdminLoginChallenge(user, "app");
+      if (!challenge) {
+        res.status(403).json({ error: "استخدم بوابة الإدارة لتسجيل الدخول." });
         return;
       }
+      audit("AUTH_2FA_CODE_SENT", { req, actorId: user.id, actorRole: user.role }, { method: "email" });
+      res.json(challenge);
+      return;
     }
 
     // Check if the user's academy/tenant is inactive or suspended

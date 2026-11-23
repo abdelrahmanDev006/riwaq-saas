@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
+import { isAxiosError } from "axios";
 import api from "@/lib/api";
 import { resolveStorageUrl } from "@/lib/storage";
 import Link from "next/link";
@@ -35,13 +36,9 @@ export default function CoursesListPage() {
 
   const router = useRouter();
 
-  // Plan info
-  const [planName, setPlanName] = useState("FREE");
-  const [planCoursesLimit, setPlanCoursesLimit] = useState(999);
-
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [publicationLimit, setPublicationLimit] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [limitError, setLimitError] = useState<string | null>(null);
 
@@ -68,18 +65,7 @@ export default function CoursesListPage() {
 
   useEffect(() => {
     fetchCourses();
-    fetchPlanLimit();
   }, []);
-
-  const fetchPlanLimit = async () => {
-    try {
-      const res = await api.get("/tenant/stats");
-      setPlanName(res.data?.tenant?.plan || "FREE");
-      setPlanCoursesLimit(res.data?.usage?.coursesLimit ?? 999);
-    } catch {
-      // Non-critical
-    }
-  };
 
   const fetchCourses = async (p = 1) => {
     try {
@@ -93,26 +79,7 @@ export default function CoursesListPage() {
     }
   };
 
-  const planLabel = (plan: string) => {
-    switch (plan) {
-      case "PRO":
-        return "الاحترافية";
-      case "BASIC":
-        return "الأساسية";
-      case "ULTRA":
-        return "الترا";
-      default:
-        return "المجانية";
-    }
-  };
-
-  const atCourseLimit = planCoursesLimit < 999 && courses.length >= planCoursesLimit;
-
   const handleOpenCreate = () => {
-    if (atCourseLimit) {
-      setShowLimitModal(true);
-      return;
-    }
     setLimitError(null);
     setNewTitle("");
     setNewDescription("");
@@ -220,7 +187,12 @@ export default function CoursesListPage() {
       setCourses((prev) =>
         prev.map((c) => (c.id === id ? { ...c, isPublished: !currentState } : c))
       );
+      window.dispatchEvent(new Event("riwaq:planUpdated"));
     } catch (error) {
+      if (isAxiosError<{ limitReached?: boolean; maxCourses?: number }>(error) && error.response?.data.limitReached) {
+        setPublicationLimit(error.response.data.maxCourses ?? 0);
+        return;
+      }
       console.error("Failed to toggle publish state", error);
     }
   };
@@ -718,7 +690,7 @@ export default function CoursesListPage() {
       )}
 
       {/* ===== COURSE LIMIT MODAL ===== */}
-      {showLimitModal && typeof document !== "undefined" && createPortal(
+      {publicationLimit !== null && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-surface border border-border-ui rounded-3xl p-6 sm:p-7 max-w-sm w-full shadow-2xl space-y-4 text-foreground text-center animate-in zoom-in-95 duration-150">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center">
@@ -727,17 +699,14 @@ export default function CoursesListPage() {
             <div className="space-y-1.5">
               <h3 className="text-base font-black text-foreground">بلغت الحد الأقصى للمحاضرات</h3>
               <p className="text-xs text-muted leading-relaxed">
-                باقتك الحالية <span className="font-bold text-foreground">({planLabel(planName)})</span> تسمح بحد أقصى{" "}
-                <span className="font-bold text-foreground font-mono">
-                  {planCoursesLimit === 1 ? "كورس واحد" : `${planCoursesLimit} كورسات`}
-                </span>
-                . يمكنك ترقية الباقة لإنشاء عدد غير محدود من المحاضرات والدروس.
+                وصلت للحد الأقصى للدورات المنشورة في باقتك
+                {publicationLimit > 0 ? ` (${publicationLimit})` : ""}. تقدر تحتفظ بالمسودة، أو توقف نشر دورة حالية، أو ترقّي الباقة.
               </p>
             </div>
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowLimitModal(false)}
+                onClick={() => setPublicationLimit(null)}
                 className="flex-1 py-2.5 text-xs font-bold text-muted hover:bg-surface-hover rounded-2xl border border-border-ui transition-colors"
               >
                 إغلاق

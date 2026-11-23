@@ -46,19 +46,26 @@ export const getRequestToken = (req: Request): string | undefined => {
   const authHeader = req.headers.authorization;
   const bearer = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
 
-  // Credential selection: admin route or explicit admin context uses admin token
-  const isAdminRoute = req.baseUrl.includes("/admin") ||
-                       req.path.startsWith("/admin") ||
-                       req.headers["x-admin-context"] === "true";
+  const isAdminRoute = /^\/(?:api\/v1\/)?admin(?:\/|\?|$)/.test(req.originalUrl);
+  const origin = req.headers.origin;
+  const adminBrowser = isAdminPortalOrigin(origin);
   if (isAdminRoute) {
+    if (origin && !adminBrowser) return undefined;
     if (req.path.includes("/login")) return bearer;
     return bearer || getCookie(req, ADMIN_AUTH_COOKIE_NAME);
   }
 
-  // Super-admin fallback exists so the admin panel can read platform-wide
-  // resources (support tickets, uploads, /auth/me). The regular user cookie
-  // always wins when both are present.
-  return bearer || getCookie(req, AUTH_COOKIE_NAME) || getCookie(req, ADMIN_AUTH_COOKIE_NAME);
+  // Shared endpoints such as support can select the admin cookie only for the
+  // administration frontend. Regular browser requests stay in their own session.
+  if (adminBrowser && req.headers["x-admin-context"] === "true") {
+    return bearer || getCookie(req, ADMIN_AUTH_COOKIE_NAME);
+  }
+  return bearer || getCookie(req, AUTH_COOKIE_NAME);
+};
+
+export const isAdminPortalOrigin = (origin: string | undefined): boolean => {
+  if (origin === `https://admin.${getPlatformRootDomain()}`) return true;
+  return env.IS_EXPLICIT_DEV_OR_TEST && /^https?:\/\/(?:admin\.localhost|localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin || "");
 };
 
 export const getRefreshToken = (req: Request): string | undefined => {
@@ -147,8 +154,12 @@ export const getImpersonationRefreshJtiCookie = (req: Request): string | undefin
   return getCookie(req, IMPERSONATION_REFRESH_JTI_COOKIE_NAME);
 };
 
-export const clearImpersonationCookies = (res: Response): void => {
-  res.clearCookie(AUTH_COOKIE_NAME, cookieOptions());
-  res.clearCookie(REFRESH_COOKIE_NAME, cookieOptions());
+export const clearImpersonationCookies = (req: Request, res: Response): void => {
+  const jti = getImpersonationRefreshJtiCookie(req);
+  const refresh = getCookie(req, REFRESH_COOKIE_NAME);
+  if (jti && refresh?.startsWith(`${jti}:`)) {
+    res.clearCookie(AUTH_COOKIE_NAME, cookieOptions());
+    res.clearCookie(REFRESH_COOKIE_NAME, cookieOptions());
+  }
   res.clearCookie(IMPERSONATION_REFRESH_JTI_COOKIE_NAME, cookieOptions());
 };

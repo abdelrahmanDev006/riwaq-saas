@@ -737,12 +737,12 @@ describe("Adversarial Security Verification", () => {
 
       const sharedClientId = "shared-rate-limit-client";
 
-      // Consume the auth rate limiter with failed login attempts from the same client ID.
-      for (let i = 0; i < 12; i++) {
+      // Consume the shared academy IP budget independently of the account limiter.
+      for (let i = 0; i < 75; i++) {
         await request(app)
           .post("/api/v1/auth/login")
           .set("x-tenant-subdomain", data.tenantA.subdomain)
-          .send({ email: "ratelimit-probe@tenant-a.test", password: "wrong" })
+          .send({ email: `ratelimit-probe-${i}@tenant-a.test`, password: "wrong" })
           .set("x-test-client-id", sharedClientId);
       }
 

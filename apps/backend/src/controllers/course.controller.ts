@@ -1,7 +1,8 @@
+import { getCourseEntitlements, visibleCourseModules } from "../utils/lessonAccess";
+import { getTenantPlanLimits } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
 import { getParam, getPagination, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
-import { getPlanLimits } from "../config/plans";
 import { isValidThumbnailUrl, validateVideoUrl, isYouTubeUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { logger } from "../utils/logger";
@@ -99,27 +100,6 @@ export const createCourse = async (req: Request, res: Response, next: NextFuncti
       res.status(403).json({
         error: "انتهى اشتراك باقتك وانقضت مهلة السماح. يرجى تجديد الاشتراك لتتمكن من إنشاء كورسات جديدة.",
         code: "ACADEMY_SUBSCRIPTION_EXPIRED",
-      });
-      return;
-    }
-
-    const [tenant, existingCoursesCount] = await Promise.all([
-      prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } }),
-      prisma.course.count({ where: { tenantId, deletedAt: null } }),
-    ]);
-
-    if (!tenant) {
-      res.status(404).json({ error: "Tenant not found" });
-      return;
-    }
-
-    const limits = getPlanLimits(tenant.plan);
-    if (existingCoursesCount >= limits.maxCourses) {
-      res.status(403).json({
-        error: `لقد وصلت للحد الأقصى لعدد الكورسات المسموح بها في باقتك الحالية (${tenant.plan}: ${limits.maxCourses} كورس). يرجى ترقية الباقة لإنشاء المزيد من الكورسات.`,
-        limitReached: true,
-        currentPlan: tenant.plan,
-        maxCourses: limits.maxCourses,
       });
       return;
     }
@@ -264,11 +244,7 @@ export const createLesson = async (req: Request, res: Response, next: NextFuncti
     }
 
     if (isNonEmptyString(videoUrl) && isYouTubeUrl(videoUrl.trim())) {
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { plan: true },
-      });
-      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
+      if (!(await getTenantPlanLimits(tenantId))?.allowYouTubeVideos) {
         res.status(403).json({
           error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
           code: "PLAN_UPGRADE_REQUIRED",
@@ -350,12 +326,17 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
 
     // Atomic update: verify ownership and mutate inside the same transaction
     // to prevent race conditions where a record could change between read and write.
+    const limits = isPublished === true ? await getTenantPlanLimits(tenantId) : null;
     const updatedCourse = await prisma.$transaction(async (tx) => {
       const existing = await tx.course.findFirst({
-        where: { id: courseId, tenantId },
-        select: { id: true },
+        where: { id: courseId, tenantId, deletedAt: null },
+        select: { id: true, isPublished: true },
       });
       if (!existing) return null;
+      if (isPublished === true && !existing.isPublished && limits) {
+        const publishedCount = await tx.course.count({ where: { tenantId, isPublished: true, deletedAt: null } });
+        if (publishedCount >= limits.maxCourses) return "LIMIT" as const;
+      }
 
       return tx.course.update({
         where: { id: existing.id },
@@ -370,7 +351,12 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
           ...(metaDescription !== undefined && { metaDescription: isNonEmptyString(metaDescription) ? metaDescription.trim() : null }),
         },
       });
-    });
+    }, { isolationLevel: "Serializable" });
+
+    if (updatedCourse === "LIMIT") {
+      res.status(403).json({ error: "وصلت للحد الأقصى للدورات المنشورة في باقتك.", limitReached: true, maxCourses: limits?.maxCourses });
+      return;
+    }
 
     if (!updatedCourse) {
       res.status(404).json({ error: "Course not found" });
@@ -386,6 +372,10 @@ export const updateCourse = async (req: Request, res: Response, next: NextFuncti
 
     res.json({ message: "Course updated", course: updatedCourse });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      res.status(409).json({ error: "تغيّرت بيانات الدورات أثناء التحديث. حدّث الصفحة وحاول مرة أخرى." });
+      return;
+    }
     next(error);
   }
 };
@@ -435,16 +425,17 @@ export const getCourseById = async (req: Request, res: Response, next: NextFunct
     }
 
     const studentView = req.user?.role === "STUDENT";
+    const access = studentView && req.user ? await getCourseEntitlements(req.user.id, courseId, tenantId) : null;
+    const hasAccess = Boolean(access && (access.courseEnrolledAt || access.moduleIds.length || access.lessonIds.length));
     const course = await prisma.course.findFirst({
       where: {
         id: courseId,
         tenantId,
-        deletedAt: null,
-        ...(studentView ? { isPublished: true } : {}),
+        ...(!hasAccess ? { deletedAt: null, ...(studentView ? { isPublished: true } : {}) } : {}),
       },
       include: {
         modules: {
-          where: { deletedAt: null },
+          where: visibleCourseModules(tenantId, access),
           orderBy: { order: "asc" },
           include: {
             lessons: {
@@ -529,8 +520,7 @@ export const updateModule = async (req: Request, res: Response, next: NextFuncti
       return;
     }
     if (isIndependentlyPurchasable === true) {
-      const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-      if (!tenant || !getPlanLimits(tenant.plan).allowModuleSales) {
+      if (!(await getTenantPlanLimits(tenantId))?.allowModuleSales) {
         res.status(403).json({ error: "بيع الوحدات غير متاح في باقة هذه الأكاديمية." });
         return;
       }
@@ -591,11 +581,7 @@ export const updateLesson = async (req: Request, res: Response, next: NextFuncti
       }
 
       if (isNonEmptyString(videoUrl) && isYouTubeUrl(videoUrl.trim())) {
-        const tenant = await prisma.tenant.findUnique({
-          where: { id: tenantId },
-          select: { plan: true },
-        });
-        if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
+        if (!(await getTenantPlanLimits(tenantId))?.allowYouTubeVideos) {
           res.status(403).json({
             error: "ميزة تضمين ورفع فيديوهات يوتيوب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
             code: "PLAN_UPGRADE_REQUIRED",
@@ -686,29 +672,11 @@ export const deleteModule = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    // Soft delete the module and everything under it (lessons + quizzes) so a
-    // cascade can never destroy student progress or grades.
-    const deleted = await prisma.$transaction(async (tx) => {
-      const { count } = await tx.module.updateMany({
-        where: { id: moduleId, tenantId, deletedAt: null },
-        data: { deletedAt: new Date() },
-      });
-      if (count === 0) return false;
-
-      const hasPaidStudents = (await tx.moduleEnrollment.count({
-        where: { moduleId, tenantId, status: "ACTIVE" },
-      })) > 0;
-      if (hasPaidStudents) return true;
-
-      await tx.lesson.updateMany({
-        where: { moduleId, tenantId, deletedAt: null },
-        data: { deletedAt: new Date() },
-      });
-      await tx.quiz.updateMany({
-        where: { tenantId, lesson: { moduleId, tenantId } },
-        data: { deletedAt: new Date() },
-      });
-      return true;
+    // Archive the module without modifying lessons or grades. Existing
+    // entitlements continue to resolve through their original lesson records.
+    const { count: deleted } = await prisma.module.updateMany({
+      where: { id: moduleId, tenantId, deletedAt: null },
+      data: { deletedAt: new Date(), isIndependentlyPurchasable: false },
     });
 
     if (!deleted) {
@@ -772,19 +740,20 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
         },
       }),
       prisma.course.findFirst({
-        where: { id: courseId, tenantId, deletedAt: null },
+        where: { id: courseId, tenantId, deletedAt: null, isPublished: true },
         select: { price: true },
       }),
       prisma.lessonEnrollment.findMany({
         where: {
           studentId,
           tenantId,
-          lesson: { module: { courseId } },
+          status: "ACTIVE",
+          lesson: { tenantId, deletedAt: null, module: { tenantId, courseId } },
         },
         select: { lessonId: true },
       }),
       prisma.moduleEnrollment.findMany({
-        where: { studentId, tenantId, module: { courseId } },
+        where: { studentId, tenantId, status: "ACTIVE", module: { tenantId, courseId } },
         select: { moduleId: true },
       }),
     ]);
@@ -810,7 +779,7 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
         isSuspended: false,
         isPending: false,
         isFreeCourse: Number(course?.price) === 0,
-        enrollmentClosed: !enrollmentOpen,
+        enrollmentClosed: !enrollmentOpen || !course,
         enrolledLessonIds: [],
         enrolledModuleIds: moduleEnrollments.map((me) => me.moduleId),
       });
@@ -821,7 +790,7 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       isEnrolled: false,
       isSuspended: false,
       isPending: !!pendingReceipt,
-      enrollmentClosed: !enrollmentOpen,
+      enrollmentClosed: !enrollmentOpen || !course,
       enrolledLessonIds: lessonEnrollments.map((le) => le.lessonId),
       enrolledModuleIds: moduleEnrollments.map((me) => me.moduleId),
     });

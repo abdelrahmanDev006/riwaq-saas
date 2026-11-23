@@ -1,3 +1,4 @@
+import { tenantRead } from "../middlewares/tenantRead.middleware";
 import { Router } from "express";
 import { getTenantStudents, getStudentProfile, toggleStudentStatus, updateStudent, deleteStudent, getMyRequests } from "../controllers/student.controller";
 import { enforceTenantAccess, requireRoles, requireStaffWithPermission, resolveTenant, enforceActiveSubscription } from "../middlewares/tenant.middleware";
@@ -13,9 +14,9 @@ router.use(resolveTenant);
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);
 
-router.get("/my-requests", isStudent, getMyRequests);
-router.get("/", canReadStudents, getTenantStudents);
-router.get("/:studentId/profile", canReadStudents, getStudentProfile);
+router.get("/my-requests", isStudent, tenantRead(getMyRequests));
+router.get("/", canReadStudents, tenantRead(getTenantStudents));
+router.get("/:studentId/profile", canReadStudents, tenantRead(getStudentProfile));
 router.post("/:studentId/toggle-status", studentMutationRateLimiter, canManageStudents, enforceActiveSubscription, toggleStudentStatus);
 router.put("/:studentId", studentMutationRateLimiter, canManageStudents, enforceActiveSubscription, updateStudent);
 router.delete("/:studentId", studentMutationRateLimiter, canManageStudents, enforceActiveSubscription, deleteStudent);

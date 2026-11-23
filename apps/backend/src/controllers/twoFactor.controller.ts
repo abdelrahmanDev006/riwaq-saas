@@ -113,8 +113,8 @@ export const verifyTwoFactorLogin = async (
       return;
     }
 
-    const payload = verifyLoginChallenge(challengeToken);
-    if (!payload) {
+    const payload = verifyLoginChallenge(challengeToken, "email");
+    if (!env.REQUIRE_2FA_FOR_SUPER_ADMIN || !payload) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -235,8 +235,8 @@ export const resendLoginOtp = async (
       return;
     }
 
-    const payload = verifyLoginChallenge(challengeToken);
-    if (!payload) {
+    const payload = verifyLoginChallenge(challengeToken, "email");
+    if (!env.REQUIRE_2FA_FOR_SUPER_ADMIN || !payload) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }

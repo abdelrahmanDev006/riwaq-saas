@@ -1,3 +1,4 @@
+import { getEffectivePlan, getTenantPlanLimits } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, Prisma } from "@riwaq/database";
 import bcrypt from "bcrypt";
@@ -8,6 +9,10 @@ import { isTenantObjectKey, isValidHttpUrl } from "../utils/storage";
 import { audit } from "../utils/audit";
 import { cacheGet, cacheSet, cacheDelete } from "../utils/cache";
 import { getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
+
+const canViewFinancials = (req: Request): boolean =>
+  req.user?.role === "TENANT_ADMIN" || req.user?.role === "SUPER_ADMIN" ||
+  (req.user?.permissions ?? []).includes("manage_payments");
 
 export const getTenantStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -20,10 +25,10 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
     const [tenant, totalStudents, totalCourses, revenueAggregation, subRevenueAggregation, health] = await Promise.all([
       prisma.tenant.findUnique({
         where: { id: tenantId },
-        select: { id: true, name: true, subdomain: true, plan: true, status: true },
+        select: { id: true, name: true, subdomain: true, plan: true, status: true, subscription: { select: { status: true, trialEndsAt: true } } },
       }),
       prisma.user.count({ where: { tenantId, role: "STUDENT", deletedAt: null } }),
-      prisma.course.count({ where: { tenantId, deletedAt: null } }),
+      prisma.course.count({ where: { tenantId, deletedAt: null, isPublished: true } }),
       prisma.paymentReceipt.aggregate({
         _sum: { amount: true },
         where: { tenantId, status: "APPROVED" },
@@ -43,13 +48,13 @@ export const getTenantStats = async (req: Request, res: Response, next: NextFunc
     const receiptRevenue = revenueAggregation._sum.amount ? Number(revenueAggregation._sum.amount) : 0;
     const subRevenue = subRevenueAggregation._sum.amount ? Number(subRevenueAggregation._sum.amount) : 0;
     const totalRevenue = receiptRevenue + subRevenue;
-    const planLimits = getPlanLimits(tenant.plan);
+    const planLimits = getPlanLimits(getEffectivePlan(tenant.plan, tenant.subscription));
 
     res.json({
       stats: {
         totalStudents,
         totalCourses,
-        totalRevenue,
+        ...(canViewFinancials(req) ? { totalRevenue } : {}),
       },
       tenant: {
         id: tenant.id,
@@ -256,15 +261,15 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     const tenantId = req.tenant?.id;
     if (!tenantId) { res.status(403).json({ error: "Tenant context required" }); return; }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-    if (!tenant || !getPlanLimits(tenant.plan).allowAdvancedAnalytics) {
+    if (!(await getTenantPlanLimits(tenantId))?.allowAdvancedAnalytics) {
       res.status(403).json({
         error: "التقارير المتقدمة والتحليلات غير متاحة في باقتك الحالية. قم بالترقية إلى باقة ULTRA لتفعيلها.",
       });
       return;
     }
 
-    const cacheKey = `tenant:analytics:${tenantId}`;
+    const showFinancials = canViewFinancials(req);
+    const cacheKey = `tenant:analytics:${tenantId}:${showFinancials ? "financial" : "learning"}`;
     const bypassCache = req.query.refresh === "true" || req.query.refresh === "1";
     const cached = cacheGet<any>(cacheKey);
     if (cached && !bypassCache) {
@@ -501,7 +506,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
         id: c.id,
         title: c.title,
         price: Number(c.price),
-        revenue: revenueByCourse.get(c.id) ?? 0,
+        ...(showFinancials ? { revenue: revenueByCourse.get(c.id) ?? 0 } : {}),
         activeStudents: enrolledStudents,
         students: enrolledStudents,
         averageRating: Number(c.ratingAvg) || 0,
@@ -516,7 +521,7 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     });
 
     // Sort courses by revenue desc, then active students desc
-    courses.sort((a, b) => (b.revenue - a.revenue) || (b.activeStudents - a.activeStudents));
+    courses.sort((a, b) => ((b.revenue ?? 0) - (a.revenue ?? 0)) || (b.activeStudents - a.activeStudents));
 
     const topCourses = courses
       .slice(0, 5)
@@ -530,16 +535,19 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
     }));
 
     const result = {
+      canViewFinancials: showFinancials,
       overview: {
         totalStudents,
         newStudentsThisMonth,
         totalCourses,
         activeEnrollments,
-        totalRevenue: Number(totalRevenue._sum.amount || 0),
-        approvedPayments,
+        ...(showFinancials ? {
+          totalRevenue: Number(totalRevenue._sum.amount || 0),
+          approvedPayments,
+          pendingPayments: pendingCount,
+          pendingRevenue: Number(pendingPayments._sum.amount || 0),
+        } : {}),
         quizPassRate,
-        pendingPayments: pendingCount,
-        pendingRevenue: Number(pendingPayments._sum.amount || 0),
         lessonCompletions,
         totalWatchHours,
         totalWatchMinutes,
@@ -551,11 +559,9 @@ export const getTenantAnalytics = async (req: Request, res: Response, next: Next
         averageRating: Number((reviewStats._avg.rating || 0).toFixed(1)),
       },
       courseProgress,
-      monthlyRevenue,
       monthlyEnrollments,
-      paymentBreakdown,
+      ...(showFinancials ? { monthlyRevenue, paymentBreakdown, topCourses } : {}),
       ratingDistribution,
-      topCourses,
       courses,
     };
 
@@ -575,11 +581,7 @@ export const getCourseAnalytics = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { plan: true },
-    });
-    if (!tenant || !getPlanLimits(tenant.plan).allowAdvancedAnalytics) {
+    if (!(await getTenantPlanLimits(tenantId))?.allowAdvancedAnalytics) {
       res.status(403).json({
         error: "ميزة إحصائيات المشاهدة وتفاعل الطلاب متاحة فقط في باقة ULTRA. يرجى ترقية باقتك للاستفادة منها.",
         code: "PLAN_UPGRADE_REQUIRED",

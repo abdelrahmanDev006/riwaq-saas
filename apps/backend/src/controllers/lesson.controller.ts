@@ -4,7 +4,6 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength } from "../utils/request";
 import { env } from "../config/env";
-import { getPlanLimits } from "../config/plans";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
 import { verifyUploadedObject } from "../utils/uploadVerification";
@@ -43,7 +42,8 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
             isIndependentlyPurchasable: true,
             price: true,
             courseId: true,
-            course: { select: { price: true, deletedAt: true, requireQuizToUnlockNextLesson: true } },
+            deletedAt: true,
+            course: { select: { price: true, isPublished: true, deletedAt: true, requireQuizToUnlockNextLesson: true } },
           },
         },
       },
@@ -82,14 +82,16 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
 
     // Archiving a course hides it from new purchases but does not revoke an
     // existing paid entitlement to its lessons.
-    if (lesson.module.course?.deletedAt && (!effectiveUserId || effectiveRole !== "STUDENT" || !(await hasLessonAccess(effectiveUserId, lessonId, tenantId)))) {
+    const isStaff = effectiveRole === "TENANT_ADMIN" || effectiveRole === "INSTRUCTOR" || effectiveRole === "SUPER_ADMIN";
+    const restricted = lesson.module.deletedAt || lesson.module.course?.deletedAt || !lesson.module.course?.isPublished;
+    if (restricted && !isStaff && (!effectiveUserId || !(await hasLessonAccess(effectiveUserId, lessonId, tenantId)))) {
       res.status(404).json({ error: "Lesson not found or no video content available." });
       return;
     }
 
     // Existing free-course enrollments remain valid after expiry, but new viewers
     // cannot start a free course once new enrollments have closed.
-    if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(health))) {
+    if (!restricted && !lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(health))) {
       if (!effectiveUserId || !effectiveRole) {
         res.status(403).json({
           error: "Access Denied. You do not have an active enrollment for this course or lesson.",
@@ -127,7 +129,6 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     }
 
     // Sequential and lesson quiz enforcement: when enabled, students must complete required quizzes
-    const isStaff = Boolean(effectiveRole && ["TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"].includes(effectiveRole));
     if (lesson.module.course?.requireQuizToUnlockNextLesson && !isStaff) {
       if (!effectiveUserId) {
         res.status(403).json({
@@ -222,20 +223,8 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       }
     }
 
-    // YouTube URLs: return streamUrl directly for the secure player wrapper.
-    // The plan gate is enforced here as well, otherwise a tenant that
-    // downgraded keeps streaming YouTube lessons configured on a higher plan.
+    // The plan controls authoring. Viewers keep access to lessons already configured.
     if (isYouTubeUrl(lesson.videoUrl)) {
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { plan: true },
-      });
-      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
-        res.status(403).json({
-          error: "فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية (متاحة في باقة ULTRA فقط). يرجى التواصل مع إدارة الأكاديمية.",
-        });
-        return;
-      }
       res.json({ streamUrl: lesson.videoUrl, isYouTube: true });
       return;
     }

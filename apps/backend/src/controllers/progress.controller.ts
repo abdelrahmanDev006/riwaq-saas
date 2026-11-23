@@ -26,15 +26,15 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
 
     const lesson = await prisma.lesson.findFirst({
       where: { id: lessonId, tenantId, deletedAt: null },
-      select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
-    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
+      select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true, deletedAt: true, course: { select: { price: true, deletedAt: true, isPublished: true } } } } },
+    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; deletedAt: Date | null; course: { price: any; deletedAt: Date | null; isPublished: boolean } | null } } | null;
 
     if (!lesson?.module?.courseId) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
 
-    if (lesson.module.course?.deletedAt && !(await hasLessonAccess(sid, lessonId, tenantId))) {
+    if ((lesson.module.deletedAt || lesson.module.course?.deletedAt || !lesson.module.course?.isPublished) && !(await hasLessonAccess(sid, lessonId, tenantId))) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
@@ -109,16 +109,16 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
       select: {
         moduleId: true,
         isFreePreview: true,
-        module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
+        module: { select: { courseId: true, deletedAt: true, course: { select: { price: true, deletedAt: true, isPublished: true } } } },
       },
-    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
+    }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; deletedAt: Date | null; course: { price: any; deletedAt: Date | null; isPublished: boolean } | null } } | null;
 
     if (!lesson?.module?.courseId) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
 
-    if (lesson.module.course?.deletedAt && !(await hasLessonAccess(studentId, lessonId, tenantId))) {
+    if ((lesson.module.deletedAt || lesson.module.course?.deletedAt || !lesson.module.course?.isPublished) && !(await hasLessonAccess(studentId, lessonId, tenantId))) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
@@ -227,57 +227,70 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
     const studentId = sid;
     const tenantId = tid;
 
-    const enrollments = await prisma.enrollment.findMany({
-      where: { studentId, tenantId, status: "ACTIVE" },
-      include: {
-        course: {
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            thumbnailUrl: true,
-            modules: {
-              where: { deletedAt: null },
-              select: {
-                id: true,
-                lessons: { where: { deletedAt: null }, select: { id: true } },
+    const active = { studentId, tenantId, status: "ACTIVE" as const };
+    const [courses, completedProgress] = await Promise.all([
+      prisma.course.findMany({
+        where: {
+          tenantId,
+          OR: [
+            { enrollments: { some: active } },
+            { modules: { some: { tenantId, moduleEnrollments: { some: active } } } },
+            { modules: { some: { tenantId, lessons: { some: {
+              tenantId, deletedAt: null, lessonEnrollments: { some: active },
+            } } } } },
+          ],
+        },
+        select: {
+          id: true, title: true, description: true, thumbnailUrl: true,
+          enrollments: { where: active, select: { createdAt: true } },
+          modules: {
+            where: { tenantId },
+            select: {
+              deletedAt: true,
+              moduleEnrollments: { where: active, select: { createdAt: true } },
+              lessons: {
+                where: { tenantId, deletedAt: null },
+                select: { id: true, lessonEnrollments: { where: active, select: { createdAt: true } } },
               },
             },
           },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+      }),
+      prisma.lessonProgress.findMany({
+        where: { studentId, tenantId, completed: true, lesson: { deletedAt: null } },
+        select: { lessonId: true },
+      }),
+    ]);
+    const completed = new Set(completedProgress.map((row) => row.lessonId));
 
-    // Single batched query for all completed lessons (no N+1 per enrollment)
-    const completedProgress = await prisma.lessonProgress.findMany({
-      where: { studentId, tenantId, completed: true, lesson: { deletedAt: null } },
-      select: { lesson: { select: { module: { select: { courseId: true } } } } },
-    });
-    const completedByCourse = new Map<string, number>();
-    for (const entry of completedProgress) {
-      const courseId = entry.lesson?.module?.courseId;
-      if (courseId) {
-        completedByCourse.set(courseId, (completedByCourse.get(courseId) ?? 0) + 1);
-      }
-    }
-
-    const coursesWithProgress = enrollments.map((enrollment) => {
-        const totalLessons = enrollment.course.modules.reduce(
-          (sum, m) => sum + m.lessons.length, 0
-        );
-        const completedLessons = completedByCourse.get(enrollment.course.id) ?? 0;
-        return {
-          id: enrollment.course.id,
-          title: enrollment.course.title,
-          description: enrollment.course.description,
-          thumbnailUrl: enrollment.course.thumbnailUrl,
-          enrolledAt: enrollment.createdAt,
-          totalLessons,
-          completedLessons,
-          progressPercent: totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
-        };
+    const coursesWithProgress = courses.flatMap((course) => {
+      const dates = course.enrollments.map((row) => row.createdAt);
+      const fullCourseGrantedAt = dates[0];
+      const lessons = course.modules.flatMap((module) => {
+        const fullCourseCoversModule = Boolean(fullCourseGrantedAt && (!module.deletedAt || fullCourseGrantedAt <= module.deletedAt));
+        dates.push(...module.moduleEnrollments.map((row) => row.createdAt));
+        return module.lessons.filter((lesson) => {
+          dates.push(...lesson.lessonEnrollments.map((row) => row.createdAt));
+          return fullCourseCoversModule || module.moduleEnrollments.length > 0 || lesson.lessonEnrollments.length > 0;
+        });
       });
+      dates.sort((a, b) => b.getTime() - a.getTime());
+      const enrolledAt = dates[0];
+      if (!enrolledAt) return [];
+
+      const totalLessons = lessons.length;
+      const completedLessons = lessons.filter((lesson) => completed.has(lesson.id)).length;
+      return [{
+        id: course.id,
+        title: course.title,
+        description: course.description,
+        thumbnailUrl: course.thumbnailUrl,
+        enrolledAt,
+        totalLessons,
+        completedLessons,
+        progressPercent: totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0,
+      }];
+    }).sort((a, b) => b.enrolledAt.getTime() - a.enrolledAt.getTime());
 
     // Quiz results summary
     const quizResults = await prisma.quizResult.findMany({

@@ -1,3 +1,4 @@
+import { tenantRead } from "../middlewares/tenantRead.middleware";
 import { Router } from "express";
 import {
   createCourse,
@@ -25,17 +26,17 @@ const canManageCourses = requireStaffWithPermission("manage_courses");
 
 router.use(resolveTenant);
 
-router.get("/reviews", authenticateJWT, enforceTenantAccess, canManageCourses, getTenantReviews);
-router.get("/:courseId/reviews", authenticateJWT, enforceTenantAccess, getCourseReviews);
+router.get("/reviews", authenticateJWT, enforceTenantAccess, canManageCourses, tenantRead(getTenantReviews));
+router.get("/:courseId/reviews", authenticateJWT, enforceTenantAccess, tenantRead(getCourseReviews));
 router.get("/:courseId/enrollment-status", authenticateJWT, enforceTenantAccess, checkEnrollmentStatus);
 
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);
 
-router.get("/", getCourses);
+router.get("/", tenantRead(getCourses));
 router.post("/", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, createCourse);
 router.post("/:courseId/reviews", requireRoles("STUDENT"), submitCourseReview);
-router.get("/:courseId", getCourseById);
+router.get("/:courseId", tenantRead(getCourseById));
 router.put("/:courseId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, updateCourse);
 router.delete("/:courseId", courseMutationRateLimiter, canManageCourses, enforceActiveSubscription, deleteCourse);
 
