@@ -112,6 +112,18 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
     assert.ok(clearedRefresh && (clearedRefresh.includes("Max-Age=0") || clearedRefresh.includes("1970")), "Must clear riwaq_admin_refresh");
   });
 
+  it("signs out when only the refresh cookie remains", async () => {
+    await resetDatabase();
+    await createSuperAdmin(adminEmail, adminPassword);
+    const login = await createAgent().post("/api/v1/admin/login")
+      .send({ email: adminEmail, password: adminPassword, pin: env.ADMIN_SECURITY_PIN });
+    assert.equal(login.status, 200);
+    const refreshCookie = (login.headers["set-cookie"] as unknown as string[])
+      .find(cookie => cookie.startsWith("riwaq_admin_refresh="))!.split(";")[0];
+    assert.equal((await request(app).post("/api/v1/admin/logout").set("Cookie", refreshCookie).send({})).status, 200);
+    assert.equal((await request(app).post("/api/v1/admin/refresh").set("Cookie", refreshCookie).send({})).status, 401);
+  });
+
   it("safely rejects login when wrong PIN is provided and when PIN is unconfigured", async () => {
     await resetDatabase();
     await createSuperAdmin(adminEmail, adminPassword);

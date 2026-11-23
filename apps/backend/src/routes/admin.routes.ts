@@ -28,7 +28,7 @@ import {
   getSuperAdminPinStatus,
 } from "../controllers/admin.controller";
 import { generateBackupCodesForSession, getTwoFactorStatus } from "../controllers/twoFactor.controller";
-import { authenticateJWT } from "../middlewares/auth.middleware";
+import { authenticateJWT, optionalAuthenticateJWT } from "../middlewares/auth.middleware";
 import { authRateLimiter, refreshRateLimiter, strictApiRateLimiter } from "../middlewares/rateLimit.middleware";
 
 import { enforceAdminOperation } from "../utils/adminPolicy";
@@ -46,8 +46,8 @@ router.post("/login", authRateLimiter, loginSuperAdmin);
 router.post("/verify-pin", authRateLimiter, verifySuperAdminPin);
 router.post("/refresh", refreshRateLimiter, refreshAdminAccessToken);
 
-// NOTE: admin logout lives below the global super-admin middleware and is protected
-// by strictApiRateLimiter; it does not share the login rate-limiter bucket.
+// An expired access cookie must not prevent signing out of a live refresh session.
+router.post("/logout", strictApiRateLimiter, optionalAuthenticateJWT, logoutSuperAdmin);
 
 // CRITICAL SECURITY: Globally lock downstream routes down to authenticated users with SUPER_ADMIN role.
 router.use(authenticateJWT);
@@ -61,7 +61,6 @@ router.delete("/team/:id", strictApiRateLimiter, requireAdminStepUp, removeAdmin
 router.post("/team/:id/revoke-sessions", strictApiRateLimiter, requireAdminStepUp, revokeAdminMemberSessions);
 router.get("/audit", listAdminAudit);
 
-router.post("/logout", logoutSuperAdmin);
 
 router.get("/pin/status", getSuperAdminPinStatus);
 router.put("/pin", strictApiRateLimiter, requireAdminStepUp, updateSuperAdminPin);

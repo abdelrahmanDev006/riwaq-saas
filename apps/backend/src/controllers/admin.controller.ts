@@ -535,8 +535,20 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
 
 export const logoutSuperAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const userId = req.user?.id;
-    const userRole = req.user?.role;
+    let userId = req.user?.role === "SUPER_ADMIN" ? req.user.id : undefined;
+    const refresh = getRefreshToken(req);
+    const parsed = refresh ? parseRefreshToken(refresh) : null;
+    if (!userId && parsed) {
+      const record = await prisma.refreshToken.findUnique({
+        where: { jti: parsed.jti },
+        include: { user: true },
+      });
+      if (record && !record.revokedAt && record.expiresAt > new Date() &&
+          record.user.role === "SUPER_ADMIN" && hasSessionAssurance(record.user, record) &&
+          await compareRefreshToken(parsed.secret, record.tokenHash)) {
+        userId = record.userId;
+      }
+    }
     if (userId) {
       await prisma.refreshToken.updateMany({
         where: { userId, revokedAt: null },
@@ -547,14 +559,14 @@ export const logoutSuperAdmin = async (req: Request, res: Response, next: NextFu
     // If the admin was impersonating a teacher, revoke the specific impersonated
     // refresh token so the impersonated session cannot outlive the admin session.
     const impersonatedJti = getImpersonationRefreshJtiCookie(req);
-    if (impersonatedJti) {
+    if (userId && impersonatedJti) {
       await prisma.refreshToken.updateMany({
         where: { jti: impersonatedJti, revokedAt: null },
         data: { revokedAt: new Date() },
       });
     }
 
-    audit("AUTH_LOGOUT", { req, actorId: userId, actorRole: userRole });
+    audit("AUTH_LOGOUT", { req, actorId: userId, actorRole: userId ? "SUPER_ADMIN" : undefined });
     clearAdminAuthCookie(res);
     clearImpersonationCookies(req, res);
     res.json({ message: "تم تسجيل خروج مدير النظام بنجاح" });
