@@ -20,6 +20,7 @@ export type AccessTokenPayload = {
   tenantId: string | null;
   sessionVersion?: number;
   adminFactorVersion?: number;
+  adminRefreshJti?: string;
 };
 
 type InternalTokenPayload = {
@@ -29,10 +30,11 @@ type InternalTokenPayload = {
   tenantId?: string | null;
   sessionVersion?: number;
   adminFactorVersion?: number;
+  adminRefreshJti?: string;
 };
 
 export const signAccessToken = (payload: AccessTokenPayload): string => {
-  const expiresIn = payload.role === "SUPER_ADMIN" ? "24h" : (env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions["expiresIn"]);
+  const expiresIn = payload.role === "SUPER_ADMIN" ? "15m" : (env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions["expiresIn"]);
   return jwt.sign(payload, env.JWT_SECRET, {
     expiresIn,
     algorithm: "HS256",
@@ -57,6 +59,7 @@ export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
       tenantId: decoded.tenantId ?? null,
       sessionVersion: decoded.sessionVersion,
       adminFactorVersion: decoded.adminFactorVersion,
+      adminRefreshJti: decoded.adminRefreshJti,
     };
   } catch {
     return null;
@@ -269,12 +272,15 @@ export const createSession = async (user: {
       sessionVersion: live.sessionVersion,
       ...(live.role === "SUPER_ADMIN" ? { adminFactorVersion: 1 } : {}),
     };
-    const accessToken = signAccessToken({ id: live.id, role: live.role, tenantId: live.tenantId, ...assurance });
     const { jti, secret, token: refreshToken } = generateRefreshToken();
     const tokenRecord = await tx.refreshToken.create({ data: {
       jti, tokenHash: await hashRefreshToken(secret), userId: live.id,
       expiresAt: getRefreshTokenExpiryDate(), ...assurance,
     } });
+    const accessToken = signAccessToken({
+      id: live.id, role: live.role, tenantId: live.tenantId, ...assurance,
+      ...(live.role === "SUPER_ADMIN" ? { adminRefreshJti: jti } : {}),
+    });
     return { accessToken, refreshToken, tokenId: tokenRecord.id };
   });
   await enforceSessionLimit(user.id, result.tokenId);

@@ -47,7 +47,7 @@ test("tenant detail, settings, subscription, and support workflows use shared he
 });
 
 test("admin shell and overview pages use RiwaqLogo and MetricStrip without glass decoration", () => {
-  const layoutSource = readFileSync(new URL("../../app/admin/layout.tsx", import.meta.url), "utf8");
+  const layoutSource = readFileSync(new URL("../../app/admin/AdminLayout.tsx", import.meta.url), "utf8");
   assert.match(layoutSource, /RiwaqLogo/);
   assert.doesNotMatch(layoutSource, /glass-card|animate-float|hover:-translate-y/);
 

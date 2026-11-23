@@ -369,6 +369,9 @@ export const getCouponUsages = async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    const permissions = req.user?.permissions ?? [];
+    const canViewStudents = req.user?.role !== "INSTRUCTOR" || permissions.includes("view_students");
+    const canManagePayments = req.user?.role !== "INSTRUCTOR" || permissions.includes("manage_payments");
     const usages = await prisma.paymentReceipt.findMany({
       where: {
         couponId,
@@ -377,11 +380,11 @@ export const getCouponUsages = async (req: Request, res: Response, next: NextFun
       },
       select: {
         id: true,
-        amount: true,
+        amount: canManagePayments,
         status: true,
-        paymentMethod: true,
+        paymentMethod: canManagePayments,
         createdAt: true,
-        student: {
+        student: canViewStudents ? {
           select: {
             id: true,
             firstName: true,
@@ -390,7 +393,7 @@ export const getCouponUsages = async (req: Request, res: Response, next: NextFun
             phone: true,
             studentCode: true,
           },
-        },
+        } : false,
         course: {
           select: {
             id: true,

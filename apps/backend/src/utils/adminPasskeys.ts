@@ -103,7 +103,7 @@ export async function beginRecovery(email:string,password:string,code:string) {
  await prisma.auditLog.create({data:{action:'ADMIN_RECOVERY_STARTED',actorId:user.id,actorRole:user.role}});return beginRegistration(user.id,'recovery',user.sessionVersion);
 }
 export async function consumeApproval(userId:string,token:string|undefined,method:string,path:string) {
- const user=await userFor(userId);if(!user.adminPasskeysEnabled&&user.platformAdminRole===null)return user.sessionVersion;
+ const user=await userFor(userId);if(!user.adminPasskeysEnabled)throw new PasskeyError('فعّل مفتاح مرور من إعدادات الأمان قبل تنفيذ هذا الإجراء.',403);
  if(!token)throw new PasskeyError('Confirm this operation with your passkey',428);
  const consumed=await prisma.adminStepUpApproval.updateMany({where:{id:token,userId,sessionVersion:user.sessionVersion,method,path,consumedAt:null,expiresAt:{gt:new Date()}},data:{consumedAt:new Date()}});
  if(consumed.count!==1)throw new PasskeyError('Confirm this operation with your passkey',428);

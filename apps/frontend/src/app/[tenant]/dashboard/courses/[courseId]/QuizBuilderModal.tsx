@@ -33,6 +33,7 @@ interface Question {
   id?: string;
   questionText: string;
   imageUrl?: string | null;
+  imageReadUrl?: string | null;
   type: QuestionType;
   points: number;
   sampleAnswer?: string;
@@ -107,6 +108,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
               id: q.id,
               questionText: q.questionText,
               imageUrl: q.imageUrl || null,
+            imageReadUrl: q.imageReadUrl || null,
               type: q.type || "MCQ",
               points: q.points || 1,
               sampleAnswer: q.sampleAnswer || "",
@@ -146,7 +148,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         fileSize: file.size,
       });
 
-      const { uploadUrl, key } = presignRes.data;
+      const { uploadUrl, key, imageReadUrl } = presignRes.data;
 
       const putRes = await fetch(uploadUrl, {
         method: "PUT",
@@ -159,7 +161,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       }
 
       setQuestions((prev) =>
-        prev.map((item, i) => (i === qIndex ? { ...item, imageUrl: key } : item))
+        prev.map((item, i) => (i === qIndex ? { ...item, imageUrl: key, imageReadUrl } : item))
       );
     } catch (err: any) {
       console.error("Quiz image upload failed", err);
@@ -171,7 +173,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
 
   const handleRemoveImage = (qIndex: number) => {
     setQuestions((prev) =>
-      prev.map((item, i) => (i === qIndex ? { ...item, imageUrl: null } : item))
+      prev.map((item, i) => (i === qIndex ? { ...item, imageUrl: null, imageReadUrl: null } : item))
     );
   };
 
@@ -300,7 +302,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         title,
         passingScore,
         timeLimitMinutes: Math.max(0, Number(timeLimitMinutes) || 0),
-        questions,
+        questions: questions.map(({ imageReadUrl, ...question }) => question),
       });
       if (saveRes.data?.quiz?.questions && saveRes.data.quiz.questions.length > 0) {
         setQuestions(
@@ -308,6 +310,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
             id: q.id,
             questionText: q.questionText,
             imageUrl: q.imageUrl || null,
+            imageReadUrl: q.imageReadUrl || null,
             type: q.type || "MCQ",
             points: q.points || 1,
             sampleAnswer: q.sampleAnswer || "",
@@ -577,10 +580,10 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
                         <div className="relative group/img shrink-0 rounded-lg overflow-hidden border border-border-ui/80 bg-background/50">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={resolveStorageUrl(q.imageUrl) || ""}
+                            src={(q.imageReadUrl || resolveStorageUrl(q.imageUrl)) || ""}
                             alt="صورة السؤال"
                             className="w-20 h-16 object-cover cursor-pointer hover:opacity-90 transition-opacity"
-                            onClick={() => setPreviewZoomImage(resolveStorageUrl(q.imageUrl) || null)}
+                            onClick={() => setPreviewZoomImage((q.imageReadUrl || resolveStorageUrl(q.imageUrl)) || null)}
                             onError={(e) => {
                               e.currentTarget.style.display = "none";
                               const fallback = e.currentTarget.parentElement?.querySelector(".quiz-img-fallback");
@@ -593,7 +596,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
                           </div>
                           <button
                             type="button"
-                            onClick={() => setPreviewZoomImage(resolveStorageUrl(q.imageUrl) || null)}
+                            onClick={() => setPreviewZoomImage((q.imageReadUrl || resolveStorageUrl(q.imageUrl)) || null)}
                             className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-opacity"
                             title="تكبير الصورة"
                           >

@@ -124,7 +124,7 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
     }
 
     if (admin.adminPasskeysEnabled) {
-      res.status(403).json({ code: "ADMIN_PASSKEY_REQUIRED", error: "Use your administrator passkey to sign in." });
+      res.status(403).json({ code: "ADMIN_PASSKEY_REQUIRED", error: "استخدم مفتاح المرور لتسجيل الدخول." });
       return;
     }
 
@@ -248,8 +248,6 @@ export const loginSuperAdmin = async (req: Request, res: Response, next: NextFun
 
     res.json({
       message: "تم تسجيل الدخول كمدير للنظام بنجاح",
-      token: accessToken,
-      refreshToken,
       user: {
         id: admin.id,
         email: admin.email,
@@ -356,8 +354,6 @@ export const verifySuperAdminPin = async (req: Request, res: Response, next: Nex
 
     res.json({
       message: "تم تسجيل الدخول كمدير للنظام بنجاح",
-      token: accessToken,
-      refreshToken,
       user: {
         id: admin.id,
         email: admin.email,
@@ -454,68 +450,19 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
       include: { user: true },
     });
 
-    if (!tokenRecord || tokenRecord.revokedAt || tokenRecord.expiresAt <= new Date() || tokenRecord.user.role !== "SUPER_ADMIN") {
-      const reuseOfRotatedToken = !!tokenRecord?.replacedByJti;
-      const isWithinGraceWindow = Boolean(
-        tokenRecord?.revokedAt &&
-        (Date.now() - new Date(tokenRecord.revokedAt).getTime() < 30_000)
-      );
-
-      // Only revoke family if an old rotated token is being reused AFTER the grace window (genuine replay attack)
-      if (reuseOfRotatedToken && !isWithinGraceWindow) {
-        await prisma.refreshToken.updateMany({
-          where: { userId: tokenRecord!.userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
-      }
-
-      // If within grace window, serve the replacement session so concurrent requests/tabs succeed
-      if (reuseOfRotatedToken && isWithinGraceWindow && tokenRecord?.replacedByJti) {
-        const replacement = await prisma.refreshToken.findUnique({
-          where: { jti: tokenRecord.replacedByJti },
-        });
-        if (replacement && !replacement.revokedAt && replacement.expiresAt > new Date()) {
-          const accessToken = signAccessToken({
-            id: tokenRecord.user.id,
-            role: tokenRecord.user.role as any,
-            tenantId: tokenRecord.user.tenantId,
-            sessionVersion: tokenRecord.user.sessionVersion,
-            adminFactorVersion: 1,
-          });
-          setAdminAuthCookie(res, accessToken);
-          res.json({
-            message: "Admin token refreshed",
-            token: accessToken,
-            refreshToken: rawRefreshToken,
-            role: tokenRecord.user.role,
-            firstName: tokenRecord.user.firstName,
-          });
-          return;
-        }
-      }
-
-      audit("ADMIN_REFRESH_FAILURE", { req }, {
-        reason: tokenRecord
-          ? tokenRecord.revokedAt
-            ? reuseOfRotatedToken
-              ? "reuse_of_rotated_token"
-              : "revoked"
-            : tokenRecord.expiresAt <= new Date()
-              ? "expired"
-              : "role_not_super_admin"
-          : "jti_not_found",
-        familyRevoked: reuseOfRotatedToken && !isWithinGraceWindow,
-      });
+    if (!tokenRecord || tokenRecord.user.role !== "SUPER_ADMIN" ||
+        tokenRecord.expiresAt <= new Date() || !await compareRefreshToken(secret, tokenRecord.tokenHash)) {
+      audit("ADMIN_REFRESH_FAILURE", { req }, { reason: "invalid_refresh_credentials" });
       res.status(401).json({ error: "Unauthorized: Invalid admin refresh token" });
       return;
     }
 
-    const isValid = await compareRefreshToken(secret, tokenRecord.tokenHash);
-    if (!isValid) {
-      audit("ADMIN_REFRESH_FAILURE", { req, actorId: tokenRecord.user.id, actorRole: tokenRecord.user.role }, {
-        reason: "hash_mismatch",
+    if (tokenRecord.revokedAt) {
+      const recentlyRotated = tokenRecord.replacedByJti && Date.now() - tokenRecord.revokedAt.getTime() < 30_000;
+      res.status(recentlyRotated ? 409 : 401).json({
+        error: "Unauthorized: Admin refresh token has already been used",
+        ...(recentlyRotated ? { code: "ADMIN_REFRESH_IN_PROGRESS" } : {}),
       });
-      res.status(401).json({ error: "Unauthorized: Invalid admin refresh token" });
       return;
     }
 
@@ -551,6 +498,7 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
         id: user.id,
         role: user.role,
         tenantId: user.tenantId,
+        adminRefreshJti: newJti,
         ...assurance,
       });
 
@@ -564,17 +512,7 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
     }
 
     if ("replayed" in rotationResult) {
-      // Reuse of an admin refresh token indicates theft: revoke the whole
-      // session family for this super admin.
-      await prisma.refreshToken.updateMany({
-        where: { userId: user.id, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      audit("ADMIN_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role }, {
-        reason: "concurrent_reuse",
-        familyRevoked: true,
-      });
-      res.status(401).json({ error: "Unauthorized: Refresh token has already been used" });
+      res.status(409).json({ error: "Admin refresh already in progress", code: "ADMIN_REFRESH_IN_PROGRESS" });
       return;
     }
 
@@ -587,8 +525,6 @@ export const refreshAdminAccessToken = async (req: Request, res: Response, next:
 
     res.json({
       message: "Admin token refreshed",
-      token: accessToken,
-      refreshToken: newRefreshToken,
       role: user.role,
       firstName: user.firstName,
     });

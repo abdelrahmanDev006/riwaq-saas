@@ -1,3 +1,4 @@
+import { presignStorageKey } from "../utils/presign";
 import { Request, Response, NextFunction } from "express";
 import {
   PutObjectCommand,
@@ -245,7 +246,8 @@ export const generateQuizImageUploadUrl = async (req: Request, res: Response, _n
     } else {
       uploadUrl = await getSignedUrl(presignS3Client, command, { expiresIn: 300 });
     }
-    res.json({ uploadUrl, key: objectKey });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ uploadUrl, key: objectKey, imageReadUrl: await presignStorageKey(objectKey, 900) });
   } catch (error) {
     logger.error("[S3 Quiz Image Upload Error]:", { error: error instanceof Error ? error.message : String(error) });
     res.status(500).json({ error: "Failed to generate secure quiz image upload URL." });

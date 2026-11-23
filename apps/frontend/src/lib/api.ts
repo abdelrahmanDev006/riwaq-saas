@@ -227,22 +227,21 @@ api.interceptors.request.use(async (config) => {
     const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
 
     // Attach Authorization header fallback from localStorage if present
-    const token = isAdminPath
-      ? (localStorage.getItem('riwaq_admin_token') || localStorage.getItem('riwaq_token'))
-      : (localStorage.getItem('riwaq_token') || localStorage.getItem('riwaq_admin_token'));
+    localStorage.removeItem('riwaq_admin_token');
+    localStorage.removeItem('riwaq_admin_refresh_token');
+    const token = isAdminPath ? null : localStorage.getItem('riwaq_token');
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
     if (isAdminPath) {
+      delete config.headers.Authorization;
       config.headers['x-admin-context'] = 'true';
     }
 
     // Attach refresh token header if calling refresh endpoint
-    if (config.url?.includes('/refresh')) {
-      const refreshToken = isAdminPath
-        ? (localStorage.getItem('riwaq_admin_refresh_token') || localStorage.getItem('riwaq_refresh_token'))
-        : (localStorage.getItem('riwaq_refresh_token') || localStorage.getItem('riwaq_admin_refresh_token'));
+    if (!isAdminPath && config.url?.includes('/refresh')) {
+      const refreshToken = localStorage.getItem('riwaq_refresh_token');
       if (refreshToken && !config.headers['x-refresh-token']) {
         config.headers['x-refresh-token'] = refreshToken;
       }
@@ -383,9 +382,8 @@ api.interceptors.response.use(
       const isAdminContext = url.startsWith('/admin') || currentPath.startsWith('/admin') || currentPath.startsWith('/login/admin');
 
       const refreshUrl = isAdminContext ? '/admin/refresh' : '/auth/refresh';
-      const storedRefreshToken = isAdminContext
-        ? (localStorage.getItem('riwaq_admin_refresh_token') || localStorage.getItem('riwaq_refresh_token'))
-        : (localStorage.getItem('riwaq_refresh_token') || localStorage.getItem('riwaq_admin_refresh_token'));
+      const storedRefreshToken = isAdminContext ? null : localStorage.getItem('riwaq_refresh_token');
+      const refreshTimeKey = isAdminContext ? 'riwaq_admin_last_refresh_time' : 'riwaq_last_refresh_time';
 
       try {
         let refreshedToken: string | undefined;
@@ -406,37 +404,35 @@ api.interceptors.response.use(
 
         // Coordinate refresh across tabs via Web Locks if available
         if (typeof navigator !== 'undefined' && navigator.locks) {
-          await navigator.locks.request('riwaq_refresh_lock', async () => {
-            const lastRefresh = Number(localStorage.getItem('riwaq_last_refresh_time') || 0);
+          await navigator.locks.request(refreshTimeKey, async () => {
+            const lastRefresh = Number(localStorage.getItem(refreshTimeKey) || 0);
             if (Date.now() - lastRefresh < 5000) {
-              refreshedToken = (isAdminContext
-                ? localStorage.getItem('riwaq_admin_token')
-                : localStorage.getItem('riwaq_token')) || undefined;
+              if (!isAdminContext) refreshedToken = localStorage.getItem('riwaq_token') || undefined;
               return;
             }
             await doRefresh();
-            localStorage.setItem('riwaq_last_refresh_time', String(Date.now()));
+            localStorage.setItem(refreshTimeKey, String(Date.now()));
           });
         } else {
           await doRefresh();
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('riwaq_last_refresh_time', String(Date.now()));
+            localStorage.setItem(refreshTimeKey, String(Date.now()));
           }
         }
 
-        if (refreshedToken && typeof localStorage !== 'undefined') {
-          if (isAdminContext) {
-            localStorage.setItem('riwaq_admin_token', refreshedToken);
-            if (newRefreshToken) localStorage.setItem('riwaq_admin_refresh_token', newRefreshToken);
-          } else {
-            localStorage.setItem('riwaq_token', refreshedToken);
-            if (newRefreshToken) localStorage.setItem('riwaq_refresh_token', newRefreshToken);
-          }
+        if (!isAdminContext && refreshedToken && typeof localStorage !== 'undefined') {
+          localStorage.setItem('riwaq_token', refreshedToken);
+          if (newRefreshToken) localStorage.setItem('riwaq_refresh_token', newRefreshToken);
           originalRequest.headers.Authorization = `Bearer ${refreshedToken}`;
         }
         processQueue(null, refreshedToken);
         return api(originalRequest);
       } catch (refreshError) {
+        if (isAdminContext && axios.isAxiosError(refreshError) && refreshError.response?.data?.code === 'ADMIN_REFRESH_IN_PROGRESS') {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          processQueue(null);
+          return api(originalRequest);
+        }
         processQueue(refreshError instanceof Error ? refreshError : new Error(String(refreshError)));
 
         // If refresh fails, it means the session is truly dead.

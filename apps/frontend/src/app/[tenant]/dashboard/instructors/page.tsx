@@ -32,6 +32,7 @@ const permissions = [
   { key: "manage_payments", label: "إيصالات الدفع", description: "مراجعة إيصالات الطلاب وقبولها أو رفضها." },
   { key: "view_students", label: "بيانات الطلاب", description: "الاطّلاع على بيانات الطلاب وتقدّمهم." },
   { key: "manage_coupons", label: "كوبونات الخصم", description: "إنشاء الأكواد وتفعيلها أو إيقافها." },
+  { key: "manage_support", label: "دعم الطلاب", description: "عرض تذاكر الطلاب والرد عليها داخل الأكاديمية." },
 ];
 
 const allPermissions = permissions.map(({ key }) => key);

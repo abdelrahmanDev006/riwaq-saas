@@ -22,7 +22,7 @@ export const getSubscription = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    let subscription = await prisma.tenantSubscription.findUnique({
+    const subscription = await prisma.tenantSubscription.findUnique({
       where: { tenantId },
       include: {
         payments: {
@@ -37,42 +37,15 @@ export const getSubscription = async (req: Request, res: Response, next: NextFun
       select: { createdAt: true, plan: true }
     });
 
-    if (!subscription && tenant) {
-      const trialEndsAt = new Date(tenant.createdAt.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
-      const isPastGrace = Date.now() > (trialEndsAt.getTime() + 3 * 24 * 60 * 60 * 1000);
-
-      subscription = await prisma.tenantSubscription.create({
-        data: {
-          tenantId,
-          plan: tenant.plan || "FREE",
-          status: isPastGrace ? "EXPIRED" : "TRIAL",
-          billingCycle: "MONTHLY",
-          trialEndsAt,
-        },
-        include: {
-          payments: {
-            orderBy: { createdAt: "desc" },
-            take: 5
-          }
-        }
-      });
-    }
-
     const lifecycle = calculateSubscriptionLifecycle(subscription, tenant?.createdAt);
-
-    if (lifecycle.isFrozen && subscription && subscription.status !== "EXPIRED" && subscription.status !== "CANCELLED") {
-      prisma.tenantSubscription.update({
-        where: { id: subscription.id },
-        data: { status: "EXPIRED" }
-      }).catch(() => {});
-      subscription.status = "EXPIRED" as any;
-    }
+    const isExpired = lifecycle.isFrozen && subscription &&
+      subscription.status !== "EXPIRED" && subscription.status !== "CANCELLED";
 
     const entitlements = await getTenantEntitlements(tenantId);
     const planLimits = entitlements.limits;
 
     res.json({
-      subscription,
+      subscription: isExpired ? { ...subscription, status: "EXPIRED" } : subscription,
       lifecycle,
       planLimits,
       effectivePlan: entitlements.effectivePlan,

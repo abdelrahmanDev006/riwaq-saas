@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import api from "../lib/api";
-import Layout from "../app/admin/layout";
+import Layout from "../app/admin/AdminLayout";
 import { withRenderedDom } from "./test-utils/dom";
 for (const role of ["SUPPORT", "FINANCE", "ACADEMY", "OWNER"]) test(`admin ${role} navigation reflects server permissions`, async () => {
  const get = api.get;

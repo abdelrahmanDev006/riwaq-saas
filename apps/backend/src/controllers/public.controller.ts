@@ -117,6 +117,7 @@ export const getPublicTenant = async (req: Request, res: Response, next: NextFun
 
     res.json({
       tenant: {
+        id: tenant.id,
         name: tenant.name,
         subdomain: tenant.subdomain,
         metaTitle: tenant.metaTitle,

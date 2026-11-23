@@ -16,6 +16,7 @@ export const VALID_INSTRUCTOR_PERMISSIONS = [
   "manage_payments",
   "view_students",
   "manage_coupons",
+  "manage_support",
 ];
 
 export const assertInstructorsAllowed = async (tenantId: string): Promise<boolean> => {
@@ -141,7 +142,7 @@ export const createTenantInstructor = async (req: Request, res: Response, next: 
     // Filter valid permissions or default to all permissions if not provided
     const validPermissions = Array.isArray(permissions)
       ? permissions.filter((p: string) => VALID_INSTRUCTOR_PERMISSIONS.includes(p))
-      : VALID_INSTRUCTOR_PERMISSIONS;
+      : VALID_INSTRUCTOR_PERMISSIONS.filter(permission => permission !== "manage_support");
 
     const instructor = await prisma.user.create({
       data: {

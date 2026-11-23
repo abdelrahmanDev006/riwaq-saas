@@ -136,11 +136,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body className={`${ibmPlexSansArabic.variable} antialiased min-h-screen flex flex-col`}>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("riwaq_theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}`,
-          }}
-        />
+        <script src="/theme-init.js" />
         <ThemeProvider defaultTheme="light">
           <ServiceWorkerRegister />
           {children}

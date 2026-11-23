@@ -4,10 +4,10 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import { act } from "react";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import api from "../lib/api";
-import SuperAdminLayout from "../app/admin/layout";
+import SuperAdminLayout from "../app/admin/AdminLayout";
 
 type Post = (path: string, body: Record<string, string>) => Promise<{ data: Record<string, unknown> }>;
-const session = { token: "verified-access", refreshToken: "verified-refresh", user: { id: "admin", role: "SUPER_ADMIN", name: "Admin" } };
+const session = { user: { id: "admin", role: "SUPER_ADMIN", name: "Admin" } };
 async function flow(post: Post, run: (window: JSDOM["window"], reloads: () => number) => Promise<void>) {
   let reloadCount = 0;
   const console = new VirtualConsole(); console.on("jsdomError", e => { if (e.message.includes("navigation")) reloadCount++; else throw e; });
@@ -53,7 +53,7 @@ for (const pin of ["739251", "Longer-PIN_987!"]) test(`admin PIN ${pin.length} c
     assert.equal(reloads(), 0);
     await submit(window);
     assert.deepEqual(calls[1], { path: "/admin/verify-pin", body: { challengeToken: "pin-challenge", pin } });
-    assert.equal(JSON.parse(window.localStorage.getItem("riwaq_user")!).role, "SUPER_ADMIN");
+    assert.equal(JSON.parse(window.localStorage.getItem("riwaq_admin_user")!).role, "SUPER_ADMIN");
   });
 });
 for (const code of ["184293", "ABCD-EFGH"]) test(`admin email challenge accepts ${code.includes("-") ? "backup" : "email"} code without an early session`, async () => {
@@ -66,7 +66,7 @@ for (const code of ["184293", "ABCD-EFGH"]) test(`admin email challenge accepts 
     assert.match(window.document.body.textContent!, /a\*\*\*@test.local/);
     await fill(window, 'input[autocomplete="one-time-code"]', code);
     await submit(window);
-    assert.equal(window.localStorage.getItem("riwaq_admin_token"), session.token);
+    assert.equal(window.localStorage.getItem("riwaq_admin_token"), null);
     assert.equal(reloads(), 1);
   });
 });
@@ -88,14 +88,14 @@ test("admin email resend uses replacement challenge; verification errors remain 
     await submit(window);
     assert.ok(window.document.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled);
     await act(async () => release());
-    assert.equal(window.localStorage.getItem("riwaq_admin_token"), session.token);
+    assert.equal(window.localStorage.getItem("riwaq_admin_token"), null);
   });
 });
 test("new backup codes are shown for saving before leaving the verified email flow", async () => {
   await flow(async path => ({ data: path === "/admin/login" ? emailGate : { ...session, backupCodes: ["ABCD-EFGH", "JKLM-NPQR"] } }), async (window, reloads) => {
     await fill(window, 'input[autocomplete="one-time-code"]', "184293"); await submit(window);
     assert.match(window.document.body.textContent!, /ABCD-EFGH/); assert.equal(reloads(), 0);
-    await act(async () => button(window, "لقد حفظتها").click()); assert.equal(reloads(), 1);
+    await act(async () => button(window, "لقد حفظت الأكواد").click()); assert.equal(reloads(), 1);
   });
 });
 
@@ -126,7 +126,7 @@ test('invalid PIN remains retryable through the real API interceptor', async () 
       assert.ok(window.document.querySelector('input[type="password"]'),'PIN field remains visible');
       assert.equal(reloads(),0);
       await fill(window,'input[type="password"]','739251');await submit(window);
-      assert.equal(window.localStorage.getItem('riwaq_admin_token'),session.token);
+      assert.equal(window.localStorage.getItem('riwaq_admin_token'),null);
       assert.equal(reloads(),1);
       assert.deepEqual(requests,['/admin/login','/admin/verify-pin','/admin/verify-pin']);
       clearLocalSession(true);

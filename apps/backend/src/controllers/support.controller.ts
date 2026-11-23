@@ -48,6 +48,10 @@ const sanitizeSupportAttachment = (
   return { ok: false };
 };
 
+const canManageAcademySupport = (user: NonNullable<Request["user"]>): boolean =>
+  user.role === "TENANT_ADMIN" ||
+  (user.role === "INSTRUCTOR" && (user.permissions ?? []).includes("manage_support"));
+
 export const createTicket = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = req.user;
@@ -184,7 +188,7 @@ export const getTickets = async (req: Request, res: Response, next: NextFunction
         where.priority = { in: [TicketPriority.HIGH, TicketPriority.URGENT] };
         where.status = { not: TicketStatus.CLOSED };
       }
-    } else if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
+    } else if (canManageAcademySupport(user)) {
       if (scope === "students") {
         where.tenantId = user.tenantId;
         where.user = { role: "STUDENT" };
@@ -192,7 +196,7 @@ export const getTickets = async (req: Request, res: Response, next: NextFunction
         where.userId = user.id;
       } else {
         where.OR = [
-          { tenantId: user.tenantId },
+          { tenantId: user.tenantId, user: { role: "STUDENT" } },
           { userId: user.id },
         ];
       }
@@ -265,7 +269,7 @@ export const getTickets = async (req: Request, res: Response, next: NextFunction
         urgentCount: urgentC,
         totalAllCount: totalAllC,
       };
-    } else if (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") {
+    } else if (canManageAcademySupport(user)) {
       const [sCount, pCount] = await Promise.all([
         prisma.supportTicket.count({
           where: {
@@ -401,7 +405,7 @@ export const getTicketById = async (req: Request, res: Response, next: NextFunct
     // Access authorization check
     const isSuperAdmin = user.role === "SUPER_ADMIN";
     const isAuthor = ticket.userId === user.id;
-    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") &&
+    const isTenantStaff = canManageAcademySupport(user) && ticket.user.role === "STUDENT" &&
       Boolean(ticket.tenantId) &&
       ticket.tenantId === user.tenantId;
 
@@ -440,6 +444,7 @@ export const addMessageToTicket = async (req: Request, res: Response, next: Next
 
     const ticket = await prisma.supportTicket.findUnique({
       where: { id },
+      include: { user: { select: { role: true } } },
     });
 
     if (!ticket) {
@@ -450,7 +455,7 @@ export const addMessageToTicket = async (req: Request, res: Response, next: Next
     // Authorization
     const isSuperAdmin = user.role === "SUPER_ADMIN";
     const isAuthor = ticket.userId === user.id;
-    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") &&
+    const isTenantStaff = canManageAcademySupport(user) && ticket.user.role === "STUDENT" &&
       Boolean(ticket.tenantId) &&
       ticket.tenantId === user.tenantId;
 
@@ -459,7 +464,7 @@ export const addMessageToTicket = async (req: Request, res: Response, next: Next
       return;
     }
 
-    const isStaff = isSuperAdmin || (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR");
+    const isStaff = isSuperAdmin || isTenantStaff;
     const isStaffReply = isSuperAdmin ? true : (isStaff && !isAuthor);
 
     // Validate the attachment against the ticket's own tenant context, never
@@ -543,6 +548,7 @@ export const updateTicketStatus = async (req: Request, res: Response, next: Next
 
     const ticket = await prisma.supportTicket.findUnique({
       where: { id },
+      include: { user: { select: { role: true } } },
     });
 
     if (!ticket) {
@@ -552,7 +558,7 @@ export const updateTicketStatus = async (req: Request, res: Response, next: Next
 
     const isSuperAdmin = user.role === "SUPER_ADMIN";
     const isAuthor = ticket.userId === user.id;
-    const isTenantStaff = (user.role === "TENANT_ADMIN" || user.role === "INSTRUCTOR") &&
+    const isTenantStaff = canManageAcademySupport(user) && ticket.user.role === "STUDENT" &&
       Boolean(ticket.tenantId) &&
       ticket.tenantId === user.tenantId;
 

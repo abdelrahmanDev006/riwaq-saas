@@ -103,7 +103,10 @@ export default function CourseCurriculum({
       ]);
 
       if (enrollmentRes.status === "fulfilled") {
-        const data = enrollmentRes.value.data;
+        const existing = enrollmentRes.value.data;
+        const data = existing?.freeEnrollmentAvailable
+          ? (await api.post(`/courses/${courseId}/free-enrollment`)).data
+          : existing;
         setEnrollmentClosed(Boolean(data?.enrollmentClosed));
         setEnrolledModuleIds(Array.isArray(data?.enrolledModuleIds) ? data.enrolledModuleIds : []);
         setPendingModuleIds(Array.isArray(data?.pendingModuleIds) ? data.pendingModuleIds : []);

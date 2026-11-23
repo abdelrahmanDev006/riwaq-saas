@@ -45,6 +45,29 @@ export default function middleware(req: NextRequest) {
     return new NextResponse(null, { status: 404 });
   }
 
+  if (process.env.NODE_ENV === "production" && hostname === `admin.${rootHostname}` &&
+      /^\/admin(?:\/|$|-invite(?:\/|$)|-recover(?:\/|$))/.test(url.pathname)) {
+    const nonce = btoa(crypto.randomUUID());
+    const policy = [
+      "default-src 'self'",
+      `script-src 'self' 'nonce-${nonce}'`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self'",
+      "connect-src 'self' https:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; ");
+    const headers = new Headers(req.headers);
+    headers.set("Content-Security-Policy", policy);
+    const response = NextResponse.next({ request: { headers } });
+    response.headers.set("Content-Security-Policy", policy);
+    response.headers.set("Cache-Control", "private, no-store");
+    return applySeoHeaders(response, url.pathname);
+  }
+
   // Pass through root SEO endpoints directly so Googlebot can crawl them on all subdomains
   if (
     url.pathname === "/robots.txt" ||

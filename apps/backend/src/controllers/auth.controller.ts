@@ -22,7 +22,6 @@ import {
 } from "../utils/authTokens";
 import { getPlanLimits, TRIAL_DAYS } from "../config/plans";
 import { audit } from "../utils/audit";
-import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
 import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
@@ -438,16 +437,9 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       });
     }
 
-    // Privileged accounts must clear the email second factor before a session exists.
     if (user.role === "SUPER_ADMIN") {
-      const gate = await issueSuperAdminLoginChallenge(user, "app");
-      if (gate) {
-        audit("AUTH_2FA_CODE_SENT", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-          method: "email",
-        });
-        res.json(gate);
-        return;
-      }
+      res.status(403).json({ code: "ADMIN_PORTAL_REQUIRED", error: "سجّل الدخول من لوحة الإدارة." });
+      return;
     }
 
     // Check if the user's academy/tenant is inactive or suspended
@@ -742,6 +734,10 @@ export const refreshAccessToken = async (req: Request, res: Response, next: Next
     }
 
     const user = tokenRecord.user;
+    if (user.role === "SUPER_ADMIN") {
+      res.status(401).json({ error: "سجّل الدخول من لوحة الإدارة." });
+      return;
+    }
     if (user.isSuspended) {
       audit("AUTH_REFRESH_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
         reason: "account_suspended",

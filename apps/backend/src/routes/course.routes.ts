@@ -29,6 +29,7 @@ router.use(resolveTenant);
 router.get("/reviews", authenticateJWT, enforceTenantAccess, canManageCourses, tenantRead(getTenantReviews));
 router.get("/:courseId/reviews", authenticateJWT, enforceTenantAccess, tenantRead(getCourseReviews));
 router.get("/:courseId/enrollment-status", authenticateJWT, enforceTenantAccess, checkEnrollmentStatus);
+router.post("/:courseId/free-enrollment", authenticateJWT, enforceTenantAccess, checkEnrollmentStatus);
 
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);

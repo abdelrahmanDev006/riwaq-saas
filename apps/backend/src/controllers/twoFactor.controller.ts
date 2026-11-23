@@ -5,13 +5,9 @@ import { env } from "../config/env";
 import { TwoFactorAudience, createSession, verifyLoginChallenge } from "../utils/authTokens";
 import { audit } from "../utils/audit";
 import {
-  clearAdminAuthCookie,
   setAdminAuthCookie,
   setAdminRefreshCookie,
-  setAuthCookie,
-  setRefreshCookie,
 } from "../utils/authCookies";
-import { createHandoffCode } from "../utils/handoff";
 import { sendLoginOtpEmail } from "../utils/email";
 import {
   LOGIN_OTP_RESEND_COOLDOWN_MS,
@@ -35,29 +31,14 @@ const findSuperAdmin = (userId: string) =>
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof findSuperAdmin>>>;
 
-const issueSession = async (
-  res: Response,
-  user: SessionUser,
-  audience: TwoFactorAudience,
-): Promise<{ accessToken: string; refreshToken: string }> => {
+const issueSession = async (res: Response, user: SessionUser): Promise<void> => {
   const { accessToken, refreshToken } = await createSession(user, { adminFactorVerified: true });
-
-  if (audience === "admin") {
-    setAdminAuthCookie(res, accessToken);
-    setAdminRefreshCookie(res, refreshToken);
-  } else {
-    clearAdminAuthCookie(res);
-    setAuthCookie(res, accessToken);
-    setRefreshCookie(res, refreshToken);
-  }
-
-  return { accessToken, refreshToken };
+  setAdminAuthCookie(res, accessToken);
+  setAdminRefreshCookie(res, refreshToken);
 };
 
-const buildAdminLoginPayload = (accessToken: string, refreshToken: string, user: SessionUser) => ({
+const buildAdminLoginPayload = (user: SessionUser) => ({
   message: "تم تسجيل الدخول كمدير للنظام بنجاح",
-  token: accessToken,
-  refreshToken,
   user: {
     id: user.id,
     email: user.email,
@@ -65,33 +46,6 @@ const buildAdminLoginPayload = (accessToken: string, refreshToken: string, user:
     role: user.role,
   },
 });
-
-const buildAppLoginPayload = (
-  accessToken: string,
-  refreshToken: string,
-  user: SessionUser,
-) => ({
-  message: "Login successful",
-  token: accessToken,
-  refreshToken,
-  role: user.role,
-  permissions: user.permissions ?? [],
-  tenantId: user.tenantId,
-  subdomain: user.tenant?.subdomain,
-  firstName: user.firstName,
-  isSuspended: user.isSuspended,
-  handoffCode: createHandoffCode(accessToken, refreshToken, user.role, user.firstName),
-});
-
-const buildLoginPayload = (
-  audience: TwoFactorAudience,
-  accessToken: string,
-  refreshToken: string,
-  user: SessionUser,
-) =>
-  audience === "admin"
-    ? buildAdminLoginPayload(accessToken, refreshToken, user)
-    : buildAppLoginPayload(accessToken, refreshToken, user);
 
 /**
  * Completes a login that was paused for the email second factor. Accepts the
@@ -112,7 +66,7 @@ export const verifyTwoFactorLogin = async (
     }
 
     const payload = verifyLoginChallenge(challengeToken);
-    if (!payload || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
+    if (!payload || payload.audience !== "admin" || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -202,10 +156,10 @@ export const verifyTwoFactorLogin = async (
       method: consumedBackupCodes ? "backup_code" : "email",
     });
 
-    const { accessToken, refreshToken } = await issueSession(res, user, payload.audience);
+    await issueSession(res, user);
 
     res.json({
-      ...buildLoginPayload(payload.audience, accessToken, refreshToken, user),
+      ...buildAdminLoginPayload(user),
       ...(newBackupCodes ? { backupCodes: newBackupCodes } : {}),
     });
   } catch (error) {
@@ -231,7 +185,7 @@ export const resendLoginOtp = async (
     }
 
     const payload = verifyLoginChallenge(challengeToken);
-    if (!payload || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
+    if (!payload || payload.audience !== "admin" || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }

@@ -148,18 +148,11 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
   };
 
   const finishAuth = (data: any) => {
-    persistSession(data.role, data.firstName, data.token, data.subdomain, data.refreshToken);
     if (data.role === "SUPER_ADMIN") {
-      if (data.token) {
-        localStorage.setItem("riwaq_admin_token", data.token);
-      }
-      if (data.refreshToken) {
-        localStorage.setItem("riwaq_admin_refresh_token", data.refreshToken);
-      }
-      localStorage.setItem("riwaq_user", JSON.stringify({ role: "SUPER_ADMIN", firstName: data.firstName }));
-      window.location.href = "/admin";
+      window.location.href = tenantUrl("admin", "/admin");
       return;
     }
+    persistSession(data.role, data.firstName, data.token, data.subdomain, data.refreshToken);
 
     // Return the user to the page that asked them to log in (e.g. checkout).
     const safeRedirect = getSafeRedirect();
@@ -330,7 +323,9 @@ function AuthFormInner({ mode, isTenantDomain }: { mode: AuthMode, isTenantDomai
       }
     } catch (err: any) {
       console.error("Auth submit error:", err);
-      if (err.response?.data?.code === "EMAIL_NOT_VERIFIED") {
+      if (err.response?.data?.code === "ADMIN_PORTAL_REQUIRED") {
+        window.location.href = tenantUrl("admin", "/admin");
+      } else if (err.response?.data?.code === "EMAIL_NOT_VERIFIED") {
         setVerifyEmail(err.response.data.email || formData.email);
         setError(err.response.data.error || "");
         setVerifyStep(true);

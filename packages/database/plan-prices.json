@@ -1,0 +1,6 @@
+{
+  "FREE": { "monthly": 0, "yearly": 0 },
+  "BASIC": { "monthly": 499, "yearly": 4990 },
+  "PRO": { "monthly": 999, "yearly": 9990 },
+  "ULTRA": { "monthly": 1499, "yearly": 14990 }
+}

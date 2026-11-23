@@ -43,7 +43,9 @@ test('HTTP enrollment login step-up binding and final-key guard protect administ
  const legacy=await request(app).post('/api/v1/admin/login').send({email:user.email,password:'StrongPassword123!',pin:'123456'});assert.equal(legacy.status,403);
  const loginOpts=await request(app).post('/api/v1/admin/passkeys/login/options').send({email:user.email});assert.equal(loginOpts.status,200,JSON.stringify(loginOpts.body));
  const login=await request(app).post('/api/v1/admin/passkeys/login/verify').send({challengeId:loginOpts.body.challengeId,response:key.authenticate(loginOpts.body.options.challenge)});assert.equal(login.status,200,JSON.stringify(login.body));assert.ok(login.headers['set-cookie']);
- const authenticated=(r:request.Test)=>r.set('Authorization',`Bearer ${login.body.token}`);
+ const access=(login.headers['set-cookie'] as unknown as string[]).find(cookie=>cookie.startsWith('riwaq_admin_token='))!.split(';')[0];
+ assert.equal(login.body.token,undefined);
+ const authenticated=(r:request.Test)=>r.set('Cookie',access);
  const denied=await authenticated(request(app).delete(`/api/v1/admin/security/passkeys/${key.id}`));assert.equal(denied.status,428);
  const c=await authenticated(request(app).post('/api/v1/admin/security/step-up/options')).send({method:'DELETE',path:`/api/v1/admin/security/passkeys/${key.id}`});assert.equal(c.status,200);
  const approval=await authenticated(request(app).post('/api/v1/admin/security/step-up/verify')).send({challengeId:c.body.challengeId,response:key.authenticate(c.body.options.challenge,2)});assert.equal(approval.status,200,JSON.stringify(approval.body));

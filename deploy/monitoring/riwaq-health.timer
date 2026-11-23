@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Riwaq health checks every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=riwaq-health.service
+
+[Install]
+WantedBy=timers.target

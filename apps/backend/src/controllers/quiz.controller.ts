@@ -4,10 +4,25 @@ import { getParam, getTenantId, getPagination, paginationMeta } from "../utils/r
 import { audit } from "../utils/audit";
 import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
-import { isValidQuizImageUrl } from "../utils/storage";
+import { isTenantObjectKey, isValidQuizImageUrl } from "../utils/storage";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 import { hasLessonAccess } from "../utils/lessonAccess";
 import { hasProtectedAccess, lockContentTenant, rightsConflict } from "../utils/courseRights";
+
+import { presignStorageKey } from "../utils/presign";
+
+async function withQuizImages<Q extends { questions: { imageUrl: string | null }[] }>(
+  quiz: Q, tenantId: string, keepObjectKey: boolean
+): Promise<Q> {
+  const questions = await Promise.all(quiz.questions.map(async question => {
+    const value = question.imageUrl;
+    const preview = value && isTenantObjectKey(value, tenantId, "quizzes")
+      ? await presignStorageKey(value, 900)
+      : value;
+    return keepObjectKey ? { ...question, imageReadUrl: preview } : { ...question, imageUrl: preview };
+  }));
+  return { ...quiz, questions };
+}
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
 
@@ -132,7 +147,8 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       });
     }
 
-    res.json({ quiz, lastResult });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ quiz: await withQuizImages(quiz, tenantId, false), lastResult });
   } catch (error) {
     next(error);
   }
@@ -167,7 +183,8 @@ export const getQuizForAdmin = async (req: Request, res: Response, next: NextFun
       },
     });
 
-    res.json({ quiz });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ quiz: quiz ? await withQuizImages(quiz, tenantId, true) : null });
   } catch (error) {
     next(error);
   }
@@ -455,7 +472,8 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
     if (res.headersSent) return;
     audit("QUIZ_SAVE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz!.id });
 
-    res.status(200).json({ message: "تم حفظ الاختبار بنجاح", quiz });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({ message: "تم حفظ الاختبار بنجاح", quiz: await withQuizImages(quiz!, tenantId, true) });
   } catch (error: any) {
     if (error?.message === "QUIZ_LESSON_NOT_FOUND") {
       res.status(404).json({ error: "Lesson not found." });

@@ -878,11 +878,12 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
     const enrollmentOpen = acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId));
     const isFreeCourse = Boolean(course && course.isPublished && !course.isArchived && Number(course.price) === 0);
     const freeEnrollmentOpen = isFreeCourse && enrollmentOpen;
-    if (enrollment || freeEnrollmentOpen) {
-      if (!enrollment && freeEnrollmentOpen && userRole === "STUDENT") {
+    const shouldEnroll = req.method === "POST" && freeEnrollmentOpen;
+    if (enrollment || shouldEnroll) {
+      if (!enrollment && shouldEnroll) {
         const granted=await prisma.$transaction(async tx=>{
           await lockContentTenant(tx,tenantId);
-          if(!await tx.course.findFirst({where:{id:courseId,tenantId,deletedAt:null,isPublished:true,isArchived:false}})) throw new Error("COURSE_NOT_SELLING");
+          if(!await tx.course.findFirst({where:{id:courseId,tenantId,deletedAt:null,isPublished:true,isArchived:false,price:0}})) throw new Error("COURSE_NOT_SELLING");
           return tx.enrollment.upsert({
           where: { studentId_courseId: { studentId, courseId } },
           create: { studentId, courseId, tenantId, status: "ACTIVE" },
@@ -906,6 +907,7 @@ export const checkEnrollmentStatus = async (req: Request, res: Response): Promis
       isEnrolled: false,
       isSuspended: false,
       isPending: isCoursePending,
+      freeEnrollmentAvailable: freeEnrollmentOpen,
       pendingModuleIds,
       enrolledModuleIds,
       enrollmentClosed: !enrollmentOpen,

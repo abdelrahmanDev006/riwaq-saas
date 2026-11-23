@@ -20,7 +20,7 @@ const parseAccessTokenMaxAge = (): number => {
 };
 
 const ACCESS_TOKEN_MAX_AGE_MS = parseAccessTokenMaxAge();
-const ADMIN_ACCESS_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours for admin sessions
+const ADMIN_ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000; // Match the administrative access token TTL
 
 const cookieOptions = (maxAge?: number): CookieOptions => ({
   httpOnly: true,

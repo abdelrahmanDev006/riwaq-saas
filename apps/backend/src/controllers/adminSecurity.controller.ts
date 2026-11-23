@@ -20,7 +20,7 @@ export const passkeyLoginVerify=handler(async(req,res)=>{
  verificationBody(req.body);
  const {user}=await completeAuthentication(req.body.challengeId,req.body.response,'login');
  const {accessToken,refreshToken}=await createSession(user,{adminFactorVerified:true});setAdminAuthCookie(res,accessToken);setAdminRefreshCookie(res,refreshToken);
- res.json({token:accessToken,refreshToken,user:{id:user.id,email:user.email,name:`${user.firstName} ${user.lastName}`,role:user.role,platformAdminRole:user.platformAdminRole??'OWNER',adminPasskeysEnabled:true}});
+ res.json({user:{id:user.id,email:user.email,name:`${user.firstName} ${user.lastName}`,role:user.role,platformAdminRole:user.platformAdminRole??'OWNER',adminPasskeysEnabled:true}});
 });
 export const securityStatus=handler(async(req,res)=>{
  const user=await prisma.user.findUniqueOrThrow({where:{id:req.user!.id}});const passkeys=await prisma.adminPasskey.findMany({where:{userId:user.id},select:{id:true,name:true,createdAt:true,lastUsedAt:true},orderBy:{createdAt:'asc'}});

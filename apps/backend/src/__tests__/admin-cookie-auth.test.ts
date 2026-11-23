@@ -21,6 +21,9 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
 
     assert.equal(loginRes.status, 200);
 
+    assert.equal(loginRes.body.token, undefined);
+    assert.equal(loginRes.body.refreshToken, undefined);
+
     // Verify Set-Cookie headers contain riwaq_admin_token and riwaq_admin_refresh with HttpOnly
     const cookies = loginRes.headers["set-cookie"] as string[] | string | undefined;
     const cookieArray = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
@@ -70,7 +73,8 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
       .send({});
 
     assert.equal(refreshRes.status, 200, "Refresh via cookie alone must succeed");
-    assert.ok(refreshRes.body.token, "Must return new token");
+    assert.equal(refreshRes.body.token, undefined);
+    assert.equal(refreshRes.body.refreshToken, undefined);
 
     // Verify new rotated cookies are set
     const newCookies = refreshRes.headers["set-cookie"] as string[] | string | undefined;
@@ -86,12 +90,17 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
     await createSuperAdmin(adminEmail, adminPassword);
 
     const agent = createAgent();
-    await agent
+    const login = await agent
       .post("/api/v1/admin/login")
       .send({ email: adminEmail, password: adminPassword, pin: env.ADMIN_SECURITY_PIN });
 
+    const accessCookie = (login.headers["set-cookie"] as unknown as string[])
+      .find(cookie => cookie.startsWith("riwaq_admin_token="))!.split(";")[0];
     const logoutRes = await agent.post("/api/v1/admin/logout").send({});
     assert.equal(logoutRes.status, 200);
+
+    const oldSession = await request(app).get("/api/v1/admin/profile").set("Cookie", accessCookie);
+    assert.equal(oldSession.status, 401, "Logout invalidates the session immediately");
 
     const cookies = logoutRes.headers["set-cookie"] as string[] | string | undefined;
     const cookieArray = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
@@ -162,7 +171,8 @@ describe("Admin HttpOnly Cookie Authentication & Refresh", () => {
       .send({ challengeToken, pin: env.ADMIN_SECURITY_PIN });
 
     assert.equal(correctPinRes.status, 200);
-    assert.ok(correctPinRes.body.token, "Must return access token");
+    assert.equal(correctPinRes.body.token, undefined);
+    assert.ok(correctPinRes.headers["set-cookie"]);
     assert.equal(correctPinRes.body.user.role, "SUPER_ADMIN");
   });
 

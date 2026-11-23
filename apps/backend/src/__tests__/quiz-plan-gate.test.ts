@@ -305,7 +305,7 @@ describe("Quiz feature plan gates", () => {
         .get(`/api/v1/lessons/${data.lessonA.id}/quiz`)
         .set("x-tenant-subdomain", data.tenantA.subdomain);
       assert.equal(view.status, 200);
-      assert.equal(view.body.quiz.questions[0].imageUrl, validKey);
+      assert.equal(new URL(view.body.quiz.questions[0].imageUrl).pathname, `/uploads/${validKey}`);
     });
   });
 });

@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::riwaq-storage-bucket"],
+      "Condition": { "StringLike": { "s3:prefix": ["tenants/*"] } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload"
+      ],
+      "Resource": [
+        "arn:aws:s3:::riwaq-storage-bucket/tenants/*",
+        "arn:aws:s3:::riwaq-storage-bucket/platform/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+services:
+  riwaq-backend:
+    image: riwaq-backend:${RIWAQ_RELEASE:?Set the Riwaq release identifier}
+    environment:
+      RIWAQ_BUILD_ID: ${RIWAQ_RELEASE}
+      RIWAQ_BUILD_COMMIT: ${RIWAQ_RELEASE_COMMIT:?Set the source commit}
+      RIWAQ_TENANT_READ_RLS: "true"
+      RIWAQ_MIGRATIONS_MANAGED_EXTERNALLY: "true"
+      ADMIN_WEBAUTHN_ORIGIN: https://admin.riwaq-academy.org
+      DATABASE_URL: ${RIWAQ_RUNTIME_DATABASE_URL:?Provision the application database role}
+      AWS_ACCESS_KEY_ID: ${RIWAQ_RUNTIME_AWS_ACCESS_KEY_ID:?Provision the application storage account}
+      AWS_SECRET_ACCESS_KEY: ${RIWAQ_RUNTIME_AWS_SECRET_ACCESS_KEY:?Supply the application storage credential}
+  riwaq-frontend:
+    image: riwaq-frontend:${RIWAQ_RELEASE}
