@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "@riwaq/database";
 import { env } from "../config/env";
-import { TwoFactorAudience, createSession, verifyLoginChallenge } from "../utils/authTokens";
+import { createSession, verifyLoginChallenge } from "../utils/authTokens";
 import { audit } from "../utils/audit";
 import {
   setAdminAuthCookie,

@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import AdminSecurityPanel from "@/components/admin/AdminSecurityPanel";
 
 export default function SecurityPage() {
-  redirect("/admin/settings?tab=security");
+  return <AdminSecurityPanel />;
 }

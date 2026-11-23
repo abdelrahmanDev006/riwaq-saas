@@ -67,7 +67,8 @@ describe("Email OTP second factor for the super admin", () => {
     const res = await loginAdmin(createAgent(), { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
     assert.equal(res.status, 200);
     assert.equal(res.body.requires2FA, undefined);
-    assert.ok(res.body.token);
+    assert.equal(res.body.token, undefined);
+    assert.ok(res.headers["set-cookie"]);
   });
 
   it("emails a code after the password and only issues a session after it is verified", async () => {
@@ -81,7 +82,8 @@ describe("Email OTP second factor for the super admin", () => {
     const res = await verify(agent, challenge.challengeToken, code);
 
     assert.equal(res.status, 200, res.body?.error);
-    assert.ok(res.body.token);
+    assert.equal(res.body.token, undefined);
+    assert.ok(res.headers["set-cookie"]);
     assert.equal(res.body.user.role, "SUPER_ADMIN");
     assert.equal(res.body.backupCodes.length, 8, "backup codes are issued on the first verified login");
     assert.equal((await agent.get("/api/v1/admin/metrics")).status, 200);
@@ -266,20 +268,16 @@ describe("Email OTP second factor for the super admin", () => {
     assert.equal(resend.status, 401);
   });
 
-  it("also challenges SUPER_ADMIN on the regular login endpoint", async () => {
+  it("directs SUPER_ADMIN to the administration portal from regular login", async () => {
     const agent = createAgent();
     const res = await agent
       .post("/api/v1/auth/login")
       .set("x-no-tenant", "")
       .send({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
 
-    assert.equal(res.status, 200);
-    assert.equal(res.body.requires2FA, true);
-
-    const code = await getLatestLoginOtp(ADMIN_EMAIL);
-    const verified = await verify(agent, res.body.challengeToken, code);
-    assert.equal(verified.status, 200, verified.body?.error);
-    assert.equal(verified.body.role, "SUPER_ADMIN");
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, "ADMIN_PORTAL_REQUIRED");
+    assert.equal(res.body.token, undefined);
   });
 
   it("does not affect regular tenant users", async () => {

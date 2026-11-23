@@ -626,6 +626,7 @@ export default function SuperAdminLayout({
       badgeTone: "danger" as const,
     },
     { href: "/admin/settings", label: "إعدادات المنظومة والأمان", icon: Settings },
+    { href: "/admin/security", label: "مفاتيح المرور والجلسات", icon: ShieldCheck },
   ].filter(item => allowedPath(item.href));
 
   const sidebarNav = (
