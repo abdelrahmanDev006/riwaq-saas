@@ -78,7 +78,7 @@ export default function SuperAdminLayout({
   }, []);
 
   useEffect(() => {
-    if (!user || (user.platformAdminRole && user.platformAdminRole !== "OWNER")) return;
+    if (!user || pathname === "/admin/security" || (user.platformAdminRole && user.platformAdminRole !== "OWNER")) return;
     const interval = setInterval(async () => {
       try {
         const res = await api.get("/admin/metrics");
@@ -91,7 +91,7 @@ export default function SuperAdminLayout({
       }
     }, 45000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, pathname]);
 
   const checkAuth = async () => {
     try {
