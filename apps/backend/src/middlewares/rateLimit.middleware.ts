@@ -2,9 +2,13 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { Request, Response, NextFunction } from "express";
 import RedisStore from "rate-limit-redis";
 import Redis from "ioredis";
+import { createHash } from "node:crypto";
 import { prisma } from "@riwaq/database";
+import { normalizeTenantSubdomain } from "./tenant.middleware";
 import { getRefreshToken, getRequestToken } from "../utils/authCookies";
-import { parseRefreshToken, verifyAccessToken } from "../utils/authTokens";
+import { verifiedSSRVisitorIP } from "../utils/ssrProxy";
+import { parseRefreshToken, verifyRequestAccessToken } from "../utils/authTokens";
+import { normalizeEmail } from "../utils/request";
 
 const isTest = process.env.NODE_ENV === "test";
 const isDev = process.env.NODE_ENV === 'development';
@@ -70,7 +74,7 @@ const getUserIdFromRequest = async (req: Request): Promise<string | null> => {
   try {
     const token = getRequestToken(req);
     if (token) {
-      const payload = verifyAccessToken(token);
+      const payload = verifyRequestAccessToken(req);
       if (payload) return payload.id;
     }
 
@@ -97,13 +101,15 @@ type CreateRateLimiterOptions = {
   authenticatedMax?: number;
   /** Fail closed (reject with 500) instead of silently disabling when the store errors. */
   failClosed?: boolean;
+  skipSuccessfulRequests?: boolean;
   /**
    * "identity" keys the bucket by user id when the request carries a valid
    * token. "ip" always keys by IP — required for credential endpoints so an
    * attacker cannot attach any valid token (e.g. their own) to escape the IP
    * bucket.
    */
-  keyBy?: "identity" | "ip";
+  keyBy?: "identity" | "ip" | ((req: Request) => string);
+  allowPublicSSR?: boolean;
 };
 
 const createRateLimiter = (
@@ -114,7 +120,7 @@ const createRateLimiter = (
   options: CreateRateLimiterOptions = {},
 ) => {
   const storeName = requestPropertyName || 'default';
-  const { authenticatedMax, failClosed, keyBy = "identity" } = options;
+  const { authenticatedMax, failClosed, keyBy = "identity", allowPublicSSR = false } = options;
 
   return rateLimit({
     requestPropertyName: storeName,
@@ -128,7 +134,9 @@ const createRateLimiter = (
     legacyHeaders: false,
     store: getStoreForLimiter(storeName),
     passOnStoreError: failClosed !== true,
+    skipSuccessfulRequests: options.skipSuccessfulRequests,
     keyGenerator: async (req: Request) => {
+      if (typeof keyBy === "function") return keyBy(req);
       // Only honour x-test-client-id in the test environment to avoid
       // attackers bypassing rate limits in production by rotating headers.
       const testKey = (): string | null => {
@@ -147,6 +155,8 @@ const createRateLimiter = (
       const userId = await getUserIdFromRequest(req);
       if (userId) return `u:${userId}`;
 
+      const visitorIP = allowPublicSSR ? verifiedSSRVisitorIP(req) : null;
+      if (visitorIP) return ipKeyGenerator(visitorIP);
       const testClientId = testKey();
       return testClientId ? `${ipKey}:${testClientId}` : ipKey;
     },
@@ -176,6 +186,43 @@ export const authRateLimiter = createRateLimiter(
   "authRateLimit",
   { failClosed: true, keyBy: "ip" },
 );
+
+// Academy portals share public networks. Bound their total credential work per
+// IP, and independently limit attempts against one normalized academy login.
+const academyLoginIpRateLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  75,
+  "محاولات الدخول من شبكتك كتير مؤقتًا. جرّب مرة تانية بعد شوية.",
+  "academyLoginIp",
+  { failClosed: true, keyBy: "ip" },
+);
+
+const academyLoginAccountRateLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  10,
+  "محاولات الدخول للحساب ده كتير مؤقتًا. جرّب مرة تانية بعد شوية.",
+  "academyLoginAccount",
+  {
+    failClosed: true,
+    skipSuccessfulRequests: true,
+    keyBy: (req) => createHash("sha256").update(JSON.stringify([
+      normalizeTenantSubdomain(req.headers["x-tenant-subdomain"]),
+      normalizeEmail(req.body?.email),
+    ])).digest("hex"),
+  },
+);
+
+export const passwordLoginRateLimiter = (req: Request, res: Response, next: NextFunction) => {
+  if (!normalizeTenantSubdomain(req.headers["x-tenant-subdomain"])) {
+    return authRateLimiter(req, res, next);
+  }
+
+  return academyLoginIpRateLimiter(req, res, (error) => {
+    if (error) return next(error);
+    if (!normalizeEmail(req.body?.email)) return next();
+    return academyLoginAccountRateLimiter(req, res, next);
+  });
+};
 
 // Login-code resends: tightly limited per IP on top of the 60s per-account cooldown.
 export const loginOtpSendRateLimiter = createRateLimiter(
@@ -223,7 +270,7 @@ export const apiRateLimiter = createRateLimiter(
   200,
   "Too many requests. Please slow down.",
   "apiRateLimit",
-  { authenticatedMax: 1000 },
+  { authenticatedMax: 1000, allowPublicSSR: true },
 );
 
 // Strict limit for high-impact administrative operations.
@@ -280,7 +327,7 @@ export const publicRateLimiter = createRateLimiter(
   100,
   "Too many public requests. Please try again later.",
   "publicRateLimit",
-  { keyBy: "ip" },
+  { authenticatedMax: 1000, allowPublicSSR: true },
 );
 
 // Public coupon validation: prevents brute-force guessing of coupon codes.

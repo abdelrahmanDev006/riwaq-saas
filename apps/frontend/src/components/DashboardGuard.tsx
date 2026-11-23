@@ -28,8 +28,6 @@ type UserMe = {
   subdomain: string | null;
   firstName: string;
   lastName: string;
-  tenantStatus?: string | null;
-  suspensionReason?: string | null;
 };
 
 export default function DashboardGuard({ children }: { children: React.ReactNode }) {
@@ -90,14 +88,14 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
   }, [pathname]);
 
   const isSubscriptionPage = pathname === "/dashboard/subscription" || pathname?.endsWith("/dashboard/subscription");
-  const isReceiptReviewPage = pathname === "/dashboard" || pathname?.endsWith("/dashboard");
+  const isFreezeExceptionPage = ["/dashboard/receipts", "/dashboard/support", "/dashboard/settings"].some((path) => pathname === path || pathname?.endsWith(path) || pathname?.includes(`${path}/`));
 
   // Previously submitted receipts remain reviewable after the admin grace period.
   useEffect(() => {
-    if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage) {
+    if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isFreezeExceptionPage) {
       router.replace("/dashboard/subscription");
     }
-  }, [loading, lifecycle?.isFrozen, isSubscriptionPage, isReceiptReviewPage, router]);
+  }, [loading, lifecycle?.isFrozen, isSubscriptionPage, isFreezeExceptionPage, router]);
 
   if (loading) {
     return (
@@ -131,47 +129,8 @@ export default function DashboardGuard({ children }: { children: React.ReactNode
     );
   }
 
-  // If tenant is suspended by superadmin
-  if (!loading && user?.role !== "SUPER_ADMIN" && user?.tenantStatus === "SUSPENDED") {
-    return (
-      <div className="w-full max-w-3xl mx-auto my-12 p-8 md:p-12 rounded-3xl bg-surface border border-amber-300 dark:border-amber-900/60 shadow-xl text-center flex flex-col items-center relative overflow-hidden">
-        <div className="w-20 h-20 rounded-2xl bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 flex items-center justify-center mb-6">
-          <ShieldAlert className="w-10 h-10" />
-        </div>
-
-        <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight mb-3">
-          تم تعليق هذه الأكاديمية مؤقتاً
-        </h1>
-
-        {user.suspensionReason ? (
-          <div className="w-full max-w-xl my-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-right">
-            <span className="block text-xs font-bold text-muted mb-1">سبب الإيقاف الموضح من الإدارة:</span>
-            <p className="text-foreground text-sm font-semibold whitespace-pre-wrap leading-relaxed">
-              {user.suspensionReason}
-            </p>
-          </div>
-        ) : (
-          <p className="text-muted text-sm md:text-base max-w-xl leading-relaxed mb-6">
-            تم إيقاف نشاط الأكاديمية مؤقتاً من قبل إدارة منصة رِواق. يرجى التواصل مع فريق الدعم الفني للاستفسار ومعالجة سبب الإيقاف.
-          </p>
-        )}
-
-        <div className="flex items-center gap-3 mt-4">
-          <a
-            href="https://wa.me/201017799101?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%AA%D9%85%20%D8%AA%D8%B9%D9%84%D9%8A%D9%82%20%D8%A3%D9%83%D8%A7%D8%AF%D9%8A%D9%85%D9%8A%D8%AA%D9%8A%20%D9%88%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D9%88%D8%A5%D8%B9%D8%A7%D8%AF%D8%A9%20%D8%A7%D9%84%D8%AA%D9%81%D8%B9%D9%8A%D9%84"
-            target="_blank"
-            rel="noreferrer"
-            className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-sm flex items-center gap-2"
-          >
-            <span>تواصل مع الدعم الفني عبر واتساب</span>
-          </a>
-        </div>
-      </div>
-    );
-  }
-
-  // If frozen and trying to access any dashboard page other than /dashboard/subscription
-  if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isReceiptReviewPage) {
+  // Keep payment resolution, support and own account maintenance available when frozen.
+  if (!loading && lifecycle?.isFrozen && !isSubscriptionPage && !isFreezeExceptionPage) {
     return (
       <div className="space-y-6">
         <SubscriptionLifecycleBanner />

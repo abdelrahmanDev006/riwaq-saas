@@ -11,7 +11,8 @@ interface Attachment {
   fileUrl: string;
 }
 
-export default function LessonAttachments({ lessonId }: { lessonId: string }) {
+export default function LessonAttachments({ lessonId, hasProtectedAccess = false }: { lessonId: string; hasProtectedAccess?: boolean }) {
+  const [error, setError] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -78,13 +79,15 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
   };
 
   const executeDelete = async () => {
-    if (!deleteConfirmId) return;
+    if (!deleteConfirmId || hasProtectedAccess) return;
+    setError(null);
     try {
       await api.delete(`/lessons/attachments/${deleteConfirmId}`);
       setAttachments((prev) => prev.filter((a) => a.id !== deleteConfirmId));
       setDeleteConfirmId(null);
-    } catch (error) {
-      console.error("Failed to delete attachment", error);
+    } catch (error: any) {
+      setError(error.response?.data?.error || "تعذر حذف المرفق. حقوق الطلاب محفوظة.");
+      setDeleteConfirmId(null);
     }
   };
 
@@ -122,6 +125,8 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
 
   return (
     <div className="w-full bg-surface/60 rounded-2xl p-4 border border-border-ui/80 space-y-3">
+      {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+      {hasProtectedAccess && <p className="text-xs text-muted">حقوق الطلاب تمنع حذف المرفقات الحالية. يمكنك إضافة مرفقات جديدة.</p>}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-lg bg-primary-500/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
@@ -185,7 +190,8 @@ export default function LessonAttachments({ lessonId }: { lessonId: string }) {
                 </a>
                 <button
                   type="button"
-                  onClick={() => setDeleteConfirmId(file.id)}
+                  aria-label="حذف المرفق"
+                  onClick={() => hasProtectedAccess ? setError("حقوق الطلاب تمنع حذف المرفق المشترى. يمكنك إضافة مرفقات جديدة.") : setDeleteConfirmId(file.id)}
                   className="p-1.5 text-muted hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
                   title="حذف المرفق"
                 >

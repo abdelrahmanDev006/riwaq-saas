@@ -1,3 +1,4 @@
+import { tenantRead } from "../middlewares/tenantRead.middleware";
 import { Router } from "express";
 import {
   getSubscription,
@@ -21,6 +22,6 @@ router.use(requiresTenantAdmin);
 router.get("/", getSubscription);
 router.get("/platform-settings", getPlatformPaymentSettings);
 router.post("/payment", receiptSubmissionRateLimiter, submitSubscriptionPayment);
-router.get("/payments", paymentRateLimiter, getSubscriptionPayments);
+router.get("/payments", paymentRateLimiter, tenantRead(getSubscriptionPayments));
 
 export default router;

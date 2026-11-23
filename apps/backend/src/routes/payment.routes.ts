@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { tenantRead } from "../middlewares/tenantRead.middleware";
+import { Router, type RequestHandler } from "express";
 import {
   submitPaymentReceipt,
   approvePayment,
@@ -6,9 +7,6 @@ import {
   rejectPayment,
   getTenantPaymentSettings,
   updateTenantPaymentSettings,
-  requestRefund,
-  approveRefund,
-  rejectRefund,
   initiatePaymobCheckout,
   handlePaymobWebhook,
   verifyPaymobPayment,
@@ -29,9 +27,9 @@ router.use(resolveTenant);
 router.use(authenticateJWT);
 router.use(enforceTenantAccess);
 
-router.get("/settings", getTenantPaymentSettings);
+router.get("/settings", tenantRead(getTenantPaymentSettings));
 router.put("/settings", paymentRateLimiter, canManagePaymentSettings, enforceActiveSubscription, updateTenantPaymentSettings);
-router.get("/pending", paymentRateLimiter, canManagePayments, getPendingPayments);
+router.get("/pending", paymentRateLimiter, canManagePayments, tenantRead(getPendingPayments));
 router.post("/receipts", receiptSubmissionRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR"), submitPaymentReceipt);
 
 // Paymob Student Online Checkout
@@ -41,8 +39,14 @@ router.get("/paymob/verify/:receiptId", paymentRateLimiter, requireRoles("STUDEN
 // Previously submitted payments must be resolvable even after the academy freezes.
 router.post("/:id/approve", paymentRateLimiter, canManagePayments, approvePayment);
 router.post("/:id/reject", paymentRateLimiter, canManagePayments, rejectPayment);
-router.post("/:id/refund", paymentRateLimiter, requireRoles("STUDENT"), requestRefund);
-router.post("/refunds/:id/approve", paymentRateLimiter, canManagePayments, approveRefund);
-router.post("/refunds/:id/reject", paymentRateLimiter, canManagePayments, rejectRefund);
+// Retire the old workflow without exposing or changing historical records.
+const retiredRefundWorkflow: RequestHandler = (_req, res) => {
+  res.status(410).json({
+    code: "REFUND_WORKFLOW_RETIRED",
+    error: "المسار ده اتقفل. لو عندك استفسار عن دفعة، تواصل مع الدعم.",
+  });
+};
+router.get("/refunds", paymentRateLimiter, retiredRefundWorkflow);
+router.post(["/:id/refund", "/refunds/:id/approve", "/refunds/:id/reject"], paymentRateLimiter, retiredRefundWorkflow);
 
 export default router;

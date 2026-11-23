@@ -1,3 +1,4 @@
+import { hasLessonAccess } from "../utils/lessonAccess";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, isNonEmptyString, getPagination, paginationMeta } from "../utils/request";
@@ -9,7 +10,6 @@ import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isDevMockStorage } from "../utils/storage";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
-import { hasLessonAccess } from "../utils/lessonAccess";
 
 export const getLessonInteractions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -31,7 +31,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
           module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } }
         }
       });
-      if (!lesson || !lesson.module || (lesson.module.course?.deletedAt && !(await hasLessonAccess(userId!, lessonId, tenantId)))) {
+      if (!lesson || !lesson.module || lesson.module.course?.deletedAt) {
          res.status(404).json({ error: "Lesson not found." });
          return;
       }
@@ -98,6 +98,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
             const command = new GetObjectCommand({
               Bucket: S3_BUCKET,
               Key: att.fileUrl,
+              ResponseCacheControl: "private, no-store",
             });
             const url = await getSignedUrl(presignS3Client, command, { expiresIn: 3600 });
             return { ...att, fileUrl: url };
@@ -119,7 +120,7 @@ export const getLessonInteractions = async (req: Request, res: Response, next: N
 /**
  * Enrollment gate for interactive actions (comments, likes). Free-preview
  * lessons are open to any student of the tenant; everything else requires an
- * ACTIVE enrollment in the lesson's course.
+ * ACTIVE enrollment in the lesson's course or the individual lesson.
  */
 const canStudentInteract = async (
   lessonId: string,
@@ -133,7 +134,7 @@ const canStudentInteract = async (
       module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } },
     },
   });
-  if (!lesson || (lesson.module?.course?.deletedAt && !(await hasLessonAccess(userId, lessonId, tenantId)))) {
+  if (!lesson || lesson.module?.course?.deletedAt) {
     return { allowed: false, status: 404, error: "Lesson not found." };
   }
   if (lesson.isFreePreview) return { allowed: true };
@@ -142,7 +143,7 @@ const canStudentInteract = async (
   if (Number(lesson.module?.course?.price) === 0 && acceptsNewEnrollments(await getTenantSubscriptionHealth(tenantId))) return { allowed: true };
 
   if (!(await hasLessonAccess(userId, lessonId, tenantId))) {
-    return { allowed: false, status: 403, error: "عذراً، يجب أن تكون مشتركاً في الكورس للتفاعل مع الدرس." };
+    return { allowed: false, status: 403, error: "عذراً، يجب أن تكون مشتركاً في الكورس أو هذا الدرس للتفاعل معه." };
   }
   return { allowed: true };
 };

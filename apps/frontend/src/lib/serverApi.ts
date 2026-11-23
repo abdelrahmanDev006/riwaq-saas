@@ -1,47 +1,41 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { cache } from "react";
+import { createSSRHeaders } from "./ssrProxy";
 
-export async function serverApiGet<T>(path: string): Promise<T | null> {
-  const baseUrls = [
-    process.env.INTERNAL_API_URL,
-    "http://riwaq-backend:4000/api/v1",
-    process.env.NEXT_PUBLIC_API_URL,
-    "http://localhost:4000/api/v1",
-  ].filter(Boolean) as string[];
+export class ServerApiTemporaryError extends Error {
+  constructor(public readonly status?: number, options?: ErrorOptions) {
+    super("الخدمة غير متاحة مؤقتاً. يرجى المحاولة مرة أخرى.", options);
+    this.name = "ServerApiTemporaryError";
+  }
+}
 
+async function get<T>(path: string): Promise<T | null> {
+  const base = process.env.INTERNAL_API_URL || "http://localhost:4000/api/v1";
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-
+  const url = new URL(`${base.replace(/\/$/, "")}${cleanPath}`);
   let cookieHeader = "";
+  let visitorIP: string | null = null;
   try {
     const cookieStore = await cookies();
+    const requestHeaders = await headers();
     cookieHeader = cookieStore.toString();
+    visitorIP = requestHeaders.get("x-real-ip");
   } catch {
-    // Outside request scope (e.g. static generation at build time)
+    // Static generation has no visitor request context.
   }
-
-  for (const baseUrl of baseUrls) {
-    try {
-      const cleanBase = baseUrl.replace(/\/$/, "");
-      const headers: Record<string, string> = {};
-      if (cookieHeader) {
-        headers["cookie"] = cookieHeader;
-      }
-
-      const res = await fetch(`${cleanBase}${cleanPath}`, {
-        cache: "no-store",
-        headers,
-        // Bound server-side rendering so a hung backend cannot block the page.
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (res.status === 404) return null;
-      if (res.ok) {
-        return (await res.json()) as T;
-      }
-    } catch {
-      // Try next base URL candidate
-      continue;
-    }
+  const outgoing = createSSRHeaders("GET", url.pathname + url.search, visitorIP, Math.floor(Date.now()/1000), process.env.SSR_PROXY_SECRET);
+  if (cookieHeader) outgoing.cookie = cookieHeader;
+  try {
+    const res = await fetch(url, { cache: "no-store", headers: outgoing, signal: AbortSignal.timeout(8000) });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new ServerApiTemporaryError(res.status);
+    return await res.json() as T;
+  } catch (error) {
+    if (error instanceof ServerApiTemporaryError) throw error;
+    throw new ServerApiTemporaryError(undefined, { cause: error });
   }
-
-  return null;
 }
+
+// React cache lasts for the current server render only. It also shares failures
+// between metadata and page, without retaining per-user course data across requests.
+export const serverApiGet = cache(get);

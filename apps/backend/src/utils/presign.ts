@@ -25,7 +25,7 @@ export const presignStorageKey = async (
   }
 
   try {
-    const command = new GetObjectCommand({ Bucket: S3_BUCKET, Key: key });
+    const command = new GetObjectCommand({ Bucket: S3_BUCKET, Key: key, ResponseCacheControl: "private, no-store" });
     return await getSignedUrl(presignS3Client, command, { expiresIn: expiresInSeconds });
   } catch (error) {
     logger.error("Failed to presign storage key", {

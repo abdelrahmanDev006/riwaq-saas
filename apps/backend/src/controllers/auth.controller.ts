@@ -26,6 +26,7 @@ import { issueSuperAdminLoginChallenge } from "../utils/loginOtp";
 import { redeemHandoffCode, createHandoffCode } from "../utils/handoff";
 import { generateStudentCode } from "../utils/studentCode";
 import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
+import { getPlanEntitlements } from "../utils/tenantEntitlements";
 
 const SELF_SERVICE_PLANS = new Set(["FREE", "BASIC", "PRO", "ULTRA"]);
 const MIN_PASSWORD_LENGTH = 12;
@@ -126,7 +127,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         return;
       }
 
-      const limits = getPlanLimits(tenant.plan);
+      let maxStudents = getPlanLimits(tenant.plan).maxStudents;
       try {
         user = await prisma.$transaction(async (tx) => {
           const existingUserInTx = await tx.user.findFirst({
@@ -144,10 +145,12 @@ export const register = async (req: Request, res: Response, next: NextFunction):
             throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
           }
 
+          const currentTenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenant.id }, select: { plan: true } });
+          maxStudents = getPlanEntitlements(currentTenant.plan, subscription).limits.maxStudents;
           const currentStudentsCount = await tx.user.count({
             where: { tenantId: tenant.id, role: "STUDENT", deletedAt: null },
           });
-          if (currentStudentsCount >= limits.maxStudents) {
+          if (currentStudentsCount >= maxStudents) {
             throw new Error("PLAN_LIMIT_REACHED");
           }
 
@@ -177,7 +180,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         }
         if (error?.message === "PLAN_LIMIT_REACHED") {
           res.status(403).json({
-            error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${limits.maxStudents} طالب). يرجى التواصل مع إدارة الأكاديمية.`,
+            error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${maxStudents} طالب). يرجى التواصل مع إدارة الأكاديمية.`,
           });
           return;
         }

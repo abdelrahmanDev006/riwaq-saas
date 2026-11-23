@@ -3,6 +3,7 @@ import { prisma } from "@riwaq/database";
 import { normalizeTenantSubdomain } from "../middlewares/tenant.middleware";
 import { getPagination, getParam, paginationMeta } from "../utils/request";
 import { cacheGet, cacheSet } from "../utils/cache";
+import { archivedCourseScope } from "../utils/courseRights";
 
 type CourseSort = "newest" | "price_asc" | "price_desc" | "rating";
 
@@ -182,21 +183,12 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
           req.user.tenantId === tenant.id));
 
     const isTenantStudent = req.user?.role === "STUDENT" && req.user.tenantId === tenant.id;
-    const [existingCourseEntitlement, ownedModules] = isTenantStudent
-      ? await Promise.all([
-          prisma.enrollment.findFirst({ where: { studentId: req.user!.id, courseId, tenantId: tenant.id, status: "ACTIVE" }, select: { id: true } }),
-          prisma.moduleEnrollment.findMany({ where: { studentId: req.user!.id, tenantId: tenant.id, status: "ACTIVE", module: { courseId } }, select: { moduleId: true } }),
-        ])
-      : [null, [] as Array<{ moduleId: string }>];
-    const hasExistingAccess = Boolean(existingCourseEntitlement || ownedModules.length);
-    const ownedModuleIds = ownedModules.map((row) => row.moduleId);
-
     const course = await prisma.course.findFirst({
       where: {
         id: courseId,
         tenantId: tenant.id,
-        ...(hasExistingAccess ? {} : { deletedAt: null }),
-        ...(isStaff || hasExistingAccess ? {} : { isPublished: true }),
+        deletedAt: null,
+        ...(isStaff ? {} : isTenantStudent ? { OR: [{ isPublished: true }, { isArchived: true }] } : { isPublished: true }),
       },
       select: {
         id: true,
@@ -207,12 +199,11 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
         thumbnailUrl: true,
         price: true,
         isPublished: true,
+        isArchived: true,
         ratingAvg: true,
         ratingCount: true,
         modules: {
-          where: hasExistingAccess && !existingCourseEntitlement
-            ? { OR: [{ deletedAt: null }, { id: { in: ownedModuleIds } }] }
-            : { deletedAt: null },
+          where: { deletedAt: null },
           orderBy: { order: "asc" },
           select: {
             id: true,
@@ -245,6 +236,20 @@ export const getPublicCourse = async (req: Request, res: Response, next: NextFun
     if (!course) {
       res.status(404).json({ error: "Course not found" });
       return;
+    }
+
+    if (course.isArchived && !isStaff && isTenantStudent) {
+      const scope = await archivedCourseScope(tenant.id, courseId, req.user!.id);
+      if (!scope.full) {
+        const allowed = new Set(scope.lessonIds);
+        course.modules = course.modules
+          .map(module => ({ ...module, lessons: module.lessons.filter(lesson => allowed.has(lesson.id)) }))
+          .filter(module => module.lessons.length > 0);
+        if (!course.modules.length) {
+          res.status(404).json({ error: "Course not found" });
+          return;
+        }
+      }
     }
 
     const { ratingAvg, ratingCount, ...courseRest } = course;

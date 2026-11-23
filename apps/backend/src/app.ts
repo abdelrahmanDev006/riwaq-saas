@@ -12,7 +12,7 @@ import { enforceTenantAccess, resolveTenant } from "./middlewares/tenant.middlew
 import { apiRateLimiter, authRateLimiter } from "./middlewares/rateLimit.middleware";
 import { csrfProtection } from "./middlewares/csrf.middleware";
 import { startRefreshTokenCleanup } from "./utils/authTokens";
-import { purgeLegacyAuthCookies } from "./utils/authCookies";
+import { isAdminPortalOrigin, purgeLegacyAuthCookies } from "./utils/authCookies";
 import { initSentry } from "./utils/sentry";
 import { prisma } from "@riwaq/database";
 import { initCronJobs } from "./cron";
@@ -20,6 +20,7 @@ import { isDevMockStorage } from "./utils/storage";
 import { isAllowedRootDomainOrigin } from "./utils/origin";
 import path from "path";
 
+import { adminUsageRoutes, usageWebhookRoutes } from "./routes/usage.routes";
 import uploadRoutes from "./routes/upload.routes";
 import courseRoutes from "./routes/course.routes";
 import paymentRoutes from "./routes/payment.routes";
@@ -58,7 +59,7 @@ const corsOrigin: CorsOptions["origin"] = (origin, callback) => {
     return;
   }
 
-  callback(new Error("Origin not allowed by CORS"));
+  callback(Object.assign(new Error("Origin not allowed by CORS"), { status: 403 }));
 };
 
 app.use(
@@ -103,8 +104,20 @@ if (!env.IS_EXPLICIT_DEV_OR_TEST && !env.COOKIE_DOMAIN) {
     next();
   });
 }
+// Authenticated provider ingress has its own small parser and safe error handling.
+app.use("/api/v1/usage", usageWebhookRoutes);
 app.use(express.json({ limit: "1mb" }));
 app.use(requestId);
+app.use("/api/v1/admin", (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && !isAdminPortalOrigin(origin)) {
+    res.status(403).json({ error: "Use the administration portal for this request." });
+    return;
+  }
+  next();
+});
+// Invitation capabilities are secrets even though their API uses a URL parameter.
+morgan.token("url", (req) => ((req as express.Request).originalUrl || req.url || "").replace(/(\/api\/v1\/admin\/invitations\/)[^/?]+/gi, "$1[REDACTED]"));
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(apiRateLimiter);
 
@@ -135,6 +148,11 @@ app.get("/health", async (_req, res) => {
   res.status(httpStatus).json({
     status,
     timestamp,
+    // Only safe build metadata is public; arbitrary environment values are rejected.
+    release: {
+      commit: /^[a-f0-9]{40}$/.test(process.env.RIWAQ_BUILD_COMMIT || "") ? process.env.RIWAQ_BUILD_COMMIT : "unknown",
+      build: /^[A-Za-z0-9._-]{1,64}$/.test(process.env.RIWAQ_BUILD_ID || "") ? process.env.RIWAQ_BUILD_ID : "unknown",
+    },
     services: {
       database: dbHealthy ? "up" : "down",
       redis: redisHealthy ? "up" : "down",
@@ -154,6 +172,7 @@ app.use("/api/v1/uploads", uploadRoutes);
 app.use("/api/v1/courses", courseRoutes);
 app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/lessons", lessonRoutes);
+app.use("/api/v1/admin", adminUsageRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/students", studentRoutes);
 app.use("/api/v1/auth", authRoutes);

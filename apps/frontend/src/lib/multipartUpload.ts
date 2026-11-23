@@ -1,5 +1,5 @@
 import axios from "axios";
-import api from "./api";
+import api, { getApiBaseUrl } from "./api";
 
 export interface MultipartUploadOptions {
   courseId: string;
@@ -38,7 +38,18 @@ export async function uploadVideoMultipart({
 
     const { uploadUrl, key } = presignRes.data;
 
-    await axios.put(uploadUrl, file, {
+    // The development upload endpoint lives on our API and requires cookies
+    // and CSRF. Presigned object-storage URLs must never receive API secrets.
+    const configuredBase = api.defaults.baseURL;
+    const apiBase = new URL(configuredBase?.includes('localhost:4000')
+      ? getApiBaseUrl() : configuredBase || getApiBaseUrl());
+    const destination = new URL(uploadUrl);
+    const isApiUpload = destination.origin === apiBase.origin &&
+      destination.pathname === `${apiBase.pathname.replace(/\/$/, '')}/uploads/local-direct-upload`;
+    const upload = isApiUpload ? api.put.bind(api) : axios.put.bind(axios);
+
+    await upload(uploadUrl, file, {
+      withCredentials: isApiUpload,
       headers: { "Content-Type": fileType },
       onUploadProgress: (e) => {
         if (e.total && onProgress) {

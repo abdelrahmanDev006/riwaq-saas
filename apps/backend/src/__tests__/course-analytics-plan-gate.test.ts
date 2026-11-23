@@ -1,7 +1,7 @@
 import "./env";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { resetDatabase, seedTestData, createAgent, login, createSuperAdmin, loginSuperAdmin, prisma } from "./setup";
+import { activateTenantPlan, resetDatabase, seedTestData, createAgent, login, createSuperAdmin, loginSuperAdmin, prisma } from "./setup";
 import { SubscriptionPlan } from "@riwaq/database";
 
 describe("Course Watch Analytics Plan Gating (ULTRA Only)", () => {
@@ -19,6 +19,7 @@ describe("Course Watch Analytics Plan Gating (ULTRA Only)", () => {
       data: { plan: SubscriptionPlan.FREE },
     });
 
+    await activateTenantPlan(seed.tenantA.id);
     await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
 
     const res = await agent
@@ -40,6 +41,7 @@ describe("Course Watch Analytics Plan Gating (ULTRA Only)", () => {
       data: { plan: SubscriptionPlan.BASIC },
     });
 
+    await activateTenantPlan(seed.tenantA.id);
     await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
 
     const res = await agent
@@ -60,6 +62,7 @@ describe("Course Watch Analytics Plan Gating (ULTRA Only)", () => {
       data: { plan: SubscriptionPlan.PRO },
     });
 
+    await activateTenantPlan(seed.tenantA.id);
     await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
 
     const res = await agent
@@ -81,6 +84,7 @@ describe("Course Watch Analytics Plan Gating (ULTRA Only)", () => {
       data: { plan: SubscriptionPlan.ULTRA },
     });
 
+    await activateTenantPlan(seed.tenantA.id);
     await login(agent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
 
     const res = await agent

@@ -49,8 +49,8 @@ export default function LoginProtectionCard() {
       return;
     }
 
-    if (cleanPin.length < 4 || cleanPin.length > 32) {
-      setError("رمز الأمان يجب أن يتكون من 4 إلى 32 خانة (يُفضل 6 أرقام).");
+    if (cleanPin.length < 6 || cleanPin.length > 32) {
+      setError("رمز الأمان يجب أن يتكون من 6 إلى 32 خانة.");
       return;
     }
 
@@ -170,7 +170,7 @@ export default function LoginProtectionCard() {
               </div>
 
               <p className="text-[11px] text-muted">
-                * يُفضل استخدام 6 أرقام سرية يسهل عليك تذكرها كمدير للنظام.
+                * استخدم رمز أمان سرياً من 6 إلى 32 خانة.
               </p>
 
               <div className="flex justify-end gap-3 pt-2">

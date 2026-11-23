@@ -1,9 +1,11 @@
+import { verifyReceiptUpload } from "../utils/uploadVerification";
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
 import { prisma, SubscriptionPlan, BillingCycle } from "@riwaq/database";
 import { getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
 import { withPresignedReceipt } from "../utils/presign";
-import { getPlanLimits, PLAN_PRICES, TRIAL_DAYS, planHierarchy } from "../config/plans";
+import { PLAN_PRICES, TRIAL_DAYS, planHierarchy } from "../config/plans";
 import { validateReceiptImageKey } from "../utils/storage";
 import { env } from "../config/env";
 import { notifyAdminNewSubscription } from "../utils/email";
@@ -66,12 +68,15 @@ export const getSubscription = async (req: Request, res: Response, next: NextFun
       subscription.status = "EXPIRED" as any;
     }
 
-    const planLimits = getPlanLimits(subscription?.plan || "FREE");
+    const entitlements = await getTenantEntitlements(tenantId);
+    const planLimits = entitlements.limits;
 
     res.json({
       subscription,
       lifecycle,
       planLimits,
+      effectivePlan: entitlements.effectivePlan,
+      isTrialActive: entitlements.isTrialActive,
       planPrices: PLAN_PRICES
     });
   } catch (error) {
@@ -156,6 +161,12 @@ export const submitSubscriptionPayment = async (req: Request, res: Response, nex
     
     if (parsedAmount !== expectedAmount) {
       res.status(400).json({ error: `المبلغ المطلوب هو ${expectedAmount}` });
+      return;
+    }
+
+    const proof = await verifyReceiptUpload(receiptImageUrl.trim(), { tenantId, userId: req.user!.id });
+    if (!proof.ok) {
+      res.status(proof.status).json({ error: proof.error });
       return;
     }
 

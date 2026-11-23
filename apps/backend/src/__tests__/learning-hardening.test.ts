@@ -77,7 +77,7 @@ describeLearning("Learning Domain Hardening", () => {
     assert.equal(res.status, 403);
   });
 
-  it("REGRESSION: deleting a course soft-deletes it and preserves learning history", async () => {
+  it("REGRESSION: deleting a course after rights cancellation preserves learning history", async () => {
     await resetDatabase();
     const seed = await seedTestData();
 
@@ -106,6 +106,10 @@ describeLearning("Learning Domain Hardening", () => {
 
     const adminAgent = createAgent();
     await login(adminAgent, seed.tenantAdminA.email, seed.tenantAdminA.password, seed.tenantA.subdomain);
+    const protectedDelete = await adminAgent.delete(`/api/v1/courses/${seed.courseA.id}`).set("x-tenant-subdomain",seed.tenantA.subdomain);
+    assert.equal(protectedDelete.status,409);
+    assert.equal(protectedDelete.body.code,"CONTENT_HAS_ACTIVE_RIGHTS");
+    await prisma.enrollment.updateMany({where:{courseId:seed.courseA.id},data:{status:"CANCELLED"}});
     const deleteRes = await adminAgent
       .delete(`/api/v1/courses/${seed.courseA.id}`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
@@ -121,7 +125,7 @@ describeLearning("Learning Domain Hardening", () => {
     });
     assert.ok(enrollment, "enrollment history must be preserved");
 
-    // Archived courses disappear from discovery, while entitled students keep access.
+    // Students no longer see or stream the deleted course.
     const listRes = await studentAgent
       .get("/api/v1/courses")
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
@@ -131,7 +135,7 @@ describeLearning("Learning Domain Hardening", () => {
     const afterStream = await studentAgent
       .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
-    assert.equal(afterStream.status, 200);
+    assert.equal(afterStream.status, 404);
   });
 
   it("REGRESSION: analytics demand the view_students permission", async () => {
@@ -153,16 +157,17 @@ describeLearning("Learning Domain Hardening", () => {
     assert.equal(res.status, 403, "instructor without view_students must not read analytics");
   });
 
-  it("REGRESSION: after a plan downgrade YouTube lessons stop streaming", async () => {
+  it("REGRESSION: purchased YouTube lessons survive a plan downgrade", async () => {
     await resetDatabase();
     const seed = await seedTestData();
 
     await prisma.tenant.update({ where: { id: seed.tenantA.id }, data: { plan: "PRO" } });
     await prisma.lesson.update({
       where: { id: seed.lessonA.id },
-      data: { videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", isFreePreview: true },
+      data: { videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", isFreePreview: false },
     });
 
+    await prisma.enrollment.create({ data: { studentId: seed.studentA.id, courseId: seed.courseA.id, tenantId: seed.tenantA.id, status: "ACTIVE" } });
     // Downgrade the academy.
     await prisma.tenant.update({ where: { id: seed.tenantA.id }, data: { plan: "BASIC" } });
 
@@ -173,7 +178,7 @@ describeLearning("Learning Domain Hardening", () => {
       .get(`/api/v1/lessons/${seed.lessonA.id}/stream-url`)
       .set("x-tenant-subdomain", seed.tenantA.subdomain);
 
-    assert.equal(res.status, 403);
+    assert.equal(res.status, 200);
   });
 
   it("REGRESSION: watch endpoint automatically marks lesson completed when threshold >= 90% is reached", async () => {

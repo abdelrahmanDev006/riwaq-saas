@@ -14,20 +14,18 @@ import {
 import { createHandoffCode } from "../utils/handoff";
 import { sendLoginOtpEmail } from "../utils/email";
 import {
-  LOGIN_OTP_MAX_ATTEMPTS,
   LOGIN_OTP_RESEND_COOLDOWN_MS,
   LOGIN_OTP_TTL_MS,
   generateBackupCodes,
   generateLoginOtp,
   hashBackupCode,
-  hashLoginOtp,
+  bindLoginOtpHash,
+  matchesPendingLoginChallenge,
   maskEmail,
+  recordSuperAdminLoginFailure,
   verifyAndConsumeBackupCode,
   verifyLoginOtpHash,
 } from "../utils/loginOtp";
-
-const MAX_2FA_ACCOUNT_ATTEMPTS = 10;
-const ACCOUNT_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 const findSuperAdmin = (userId: string) =>
   prisma.user.findFirst({
@@ -39,10 +37,10 @@ type SessionUser = NonNullable<Awaited<ReturnType<typeof findSuperAdmin>>>;
 
 const issueSession = async (
   res: Response,
-  user: { id: string; role: string; tenantId: string | null },
+  user: SessionUser,
   audience: TwoFactorAudience,
 ): Promise<{ accessToken: string; refreshToken: string }> => {
-  const { accessToken, refreshToken } = await createSession(user);
+  const { accessToken, refreshToken } = await createSession(user, { adminFactorVerified: true });
 
   if (audience === "admin") {
     setAdminAuthCookie(res, accessToken);
@@ -114,13 +112,13 @@ export const verifyTwoFactorLogin = async (
     }
 
     const payload = verifyLoginChallenge(challengeToken);
-    if (!payload) {
+    if (!payload || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
 
     const user = await findSuperAdmin(payload.userId);
-    if (!user || user.isSuspended) {
+    if (!user || user.adminPasskeysEnabled || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -147,26 +145,17 @@ export const verifyTwoFactorLogin = async (
     }
 
     if (!codeOk && !consumedBackupCodes) {
-      const otpAttempts = (user.loginOtpAttempts || 0) + 1;
-      const accountAttempts = (user.loginFailedAttempts || 0) + 1;
-      const invalidateCode = otpAttempts >= LOGIN_OTP_MAX_ATTEMPTS;
-
-      const updateData: Record<string, unknown> = {
-        loginOtpAttempts: invalidateCode ? 0 : otpAttempts,
-        loginFailedAttempts: accountAttempts,
-        lastLoginAttempt: new Date(),
-        ...(invalidateCode ? { loginOtpCodeHash: null, loginOtpExpiresAt: null } : {}),
-      };
-
-      if (accountAttempts >= MAX_2FA_ACCOUNT_ATTEMPTS) {
-        updateData.loginLockedUntil = new Date(Date.now() + ACCOUNT_LOCKOUT_MS);
+      const failure = await recordSuperAdminLoginFailure(user.id, { hash: user.loginOtpCodeHash!, email: true });
+      if (failure.status !== "recorded") {
+        res.status(failure.status === "locked" ? 429 : 401).json({
+          error: failure.status === "locked" ? "تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات فاشلة متكررة." : "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد.",
+        });
+        return;
       }
 
-      await prisma.user.update({ where: { id: user.id }, data: updateData });
-
       audit("AUTH_2FA_FAILURE", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
-        reason: invalidateCode ? "code_invalidated_after_attempts" : "invalid_code",
-        attempts: accountAttempts,
+        reason: failure.invalidateCode ? "code_invalidated_after_attempts" : "invalid_code",
+        attempts: failure.attempts,
       });
 
       res.status(401).json({
@@ -184,8 +173,9 @@ export const verifyTwoFactorLogin = async (
       backupCodes = newBackupCodes.map(hashBackupCode);
     }
 
-    await prisma.user.update({
-      where: { id: user.id },
+    const consumed = await prisma.user.updateMany({
+      where: { id: user.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+        OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: {
         loginOtpCodeHash: null,
         loginOtpExpiresAt: null,
@@ -196,6 +186,11 @@ export const verifyTwoFactorLogin = async (
         lastLoginAttempt: null,
       },
     });
+
+    if (consumed.count !== 1) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
+      return;
+    }
 
     if (newBackupCodes) {
       audit("AUTH_2FA_BACKUP_CODES_ISSUED", { req, actorId: user.id, actorRole: user.role, tenantId: user.tenantId }, {
@@ -236,13 +231,13 @@ export const resendLoginOtp = async (
     }
 
     const payload = verifyLoginChallenge(challengeToken);
-    if (!payload) {
+    if (!payload || payload.purpose !== "email" || !env.REQUIRE_2FA_FOR_SUPER_ADMIN) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
 
     const user = await findSuperAdmin(payload.userId);
-    if (!user || user.isSuspended) {
+    if (!user || user.adminPasskeysEnabled || user.isSuspended || !matchesPendingLoginChallenge(payload, user)) {
       res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
       return;
     }
@@ -268,15 +263,21 @@ export const resendLoginOtp = async (
 
     const code = generateLoginOtp();
 
-    await prisma.user.update({
-      where: { id: user.id },
+    const resent = await prisma.user.updateMany({
+      where: { id: user.id, role: "SUPER_ADMIN", adminPasskeysEnabled: false, loginOtpCodeHash: user.loginOtpCodeHash, loginOtpExpiresAt: { gt: new Date() }, deletedAt: null, isSuspended: false,
+        OR: [{ loginLockedUntil: null }, { loginLockedUntil: { lte: new Date() } }] },
       data: {
-        loginOtpCodeHash: hashLoginOtp(user.id, code),
+        loginOtpCodeHash: bindLoginOtpHash(payload.nonce, user.id, code),
         loginOtpExpiresAt: new Date(Date.now() + LOGIN_OTP_TTL_MS),
         loginOtpAttempts: 0,
         loginOtpLastSentAt: new Date(),
       },
     });
+
+    if (resent.count !== 1) {
+      res.status(401).json({ error: "انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول من جديد." });
+      return;
+    }
 
     await sendLoginOtpEmail(user.email, code, user.firstName ?? undefined);
 

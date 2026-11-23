@@ -25,14 +25,17 @@ export const createAgent = (): TestAgent => {
   return agent;
 };
 
+import { drainBackgroundTasks } from "../utils/backgroundTasks";
+
 import { cacheClear } from "../utils/cache";
 
 export const resetDatabase = async (): Promise<void> => {
+  await drainBackgroundTasks();
   cacheClear();
   // TRUNCATE ... CASCADE keeps working when new models are added — no more
   // hand-maintained deletion order that silently misses tables.
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "AuditLog", "PlatformSettings", "Notification", "SupportMessage", "SupportTicket", "RefreshToken", "PasswordResetToken", "EmailJob", "QuizResult", "QuizOption", "QuizQuestion", "Quiz", "LessonProgress", "LessonLike", "LessonComment", "CourseReview", "ModuleEnrollment", "Enrollment", "RefundRequest", "PaymentReceipt", "SubscriptionPayment", "TenantSubscription", "Coupon", "Attachment", "Lesson", "Module", "Course", "User", "Tenant" RESTART IDENTITY CASCADE`
+    `TRUNCATE TABLE "AuditLog", "PlatformSettings", "Notification", "SupportMessage", "SupportTicket", "RefreshToken", "PasswordResetToken", "EmailJob", "QuizResult", "QuizOption", "QuizQuestion", "Quiz", "LessonProgress", "LessonLike", "LessonComment", "CourseReview", "Enrollment", "RefundRequest", "PaymentReceipt", "SubscriptionPayment", "TenantSubscription", "Coupon", "Attachment", "Lesson", "Module", "Course", "User", "Tenant" RESTART IDENTITY CASCADE`
   );
 };
 
@@ -215,4 +218,12 @@ export const createSuperAdmin = async (email: string, password: string) => {
       role: "SUPER_ADMIN",
     },
   });
+};
+
+/** Paid-plan limit tests must use ACTIVE billing rather than an implicit fresh trial. */
+export const activateTenantPlan = async (tenantId: string): Promise<void> => {
+  const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { plan: true } });
+  const data = { plan: tenant.plan, status: "ACTIVE" as const, trialEndsAt: null,
+    currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000) };
+  await prisma.tenantSubscription.upsert({ where: { tenantId }, create: { tenantId, ...data }, update: data });
 };

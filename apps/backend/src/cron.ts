@@ -1,4 +1,5 @@
 import cron from "node-cron";
+import { scanStorageUsageBatch } from "./services/usage.service";
 import { randomUUID } from "crypto";
 import { prisma } from "@riwaq/database";
 import { logger } from "./utils/logger";
@@ -64,6 +65,12 @@ const withCronLock = async (
 };
 
 export const initCronJobs = () => {
+  // Explicit opt-in prevents developer/test cron jobs from querying live provider storage.
+  if (process.env.USAGE_INVENTORY_ENABLED === "true") {
+    cron.schedule("*/15 * * * *", () => withCronLock("usage-inventory", 15 * 60, async () => {
+      try { await scanStorageUsageBatch(); } catch { logger.error("USAGE_INVENTORY_JOB_FAILED"); }
+    }), { timezone: CRON_TIMEZONE });
+  }
   // Run every hour to check for expired subscriptions (respecting 3-day grace period)
   cron.schedule(
     "0 * * * *",

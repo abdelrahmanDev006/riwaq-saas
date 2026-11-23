@@ -9,10 +9,7 @@ import { getPlatformJsonLd } from "@/lib/platformJsonLd";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { getRootDomain } from "@/lib/tenantUrl";
 import Reveal from "@/components/Reveal";
-import {
-  ArrowLeft,
-  Sparkles,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   MarketingHeader,
   MarketingFooter,
@@ -21,109 +18,10 @@ import {
   FeatureRows,
   HowItWorks,
   TeacherProof,
-  Testimonials,
   MarketingFaq,
   PricingMatrix,
   TopTeacherItem,
 } from "@/components/marketing";
-
-const plans = [
-  {
-    name: "التجربة المجانية",
-    price: "0",
-    period: "7 أيام مجانية كاملة",
-    desc: "ابدأ تجربة منصتك التعليمية بكامل إمكانياتها بدون أي التزام مالي.",
-    features: [
-      "كورس تعليمي واحد بجميع وحداته ودروسه",
-      "حتى 50 طالباً مسجلاً",
-      "نطاق فرعي رسمي لأكاديميتك (subdomain)",
-      "مشغل فيديو محمي بعلامة مائية باسم ورقم الطالب",
-      "استقبال وتأكيد إيصالات التحويل (محفظة إلكترونية وإنستا باي)",
-      "كود تعريفي تلقائي لكل طالب (STU-XXXX)",
-      "نظام التعليقات والأسئلة المباشرة على الدروس",
-    ],
-    cta: "ابدأ تجربتك المجانية",
-    href: "/register?plan=FREE",
-    featured: false,
-  },
-  {
-    name: "الباقة الأساسية",
-    priceMonthly: "499",
-    priceYearly: "4,990",
-    desc: "الانطلاقة المثالية لبناء مكتبة دوراتك وإدارة مبيعاتك وأرباحك.",
-    features: [
-      "حتى 3 كورسات تعليمية كاملة",
-      "حتى 150 طالباً نشط",
-      "إدارة مدرسين مساعدين بصلاحيات محددة",
-      "نظام كوبونات خصم ترويجية بنسب وحدود مخصصة",
-      "إدارة واعتماد إيصالات الدفع وطلبات الانضمام",
-      "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
-      "تخصيص كامل لبيانات وهوية الأكاديمية وأرقام التحويل",
-      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
-    ],
-    cta: "اشترك في الأساسية",
-    href: "/register?plan=BASIC",
-    featured: false,
-  },
-  {
-    name: "الباقة الاحترافية (PRO)",
-    priceMonthly: "999",
-    priceYearly: "9,990",
-    desc: "الخيار الأكثر شمولاً للأكاديميات المتنامية والمحتوى المكثف والتحليلات.",
-    features: [
-      "حتى 10 كورسات تعليمية كاملة",
-      "حتى 500 طالب نشط",
-      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
-      "إدارة مدرسين مساعدين بصلاحيات محددة",
-      "كوبونات خصم وقسائم شراء غير محدودة",
-      "إدارة واعتماد إيصالات الدفع وطلبات الانضمام",
-      "مشغل فيديو آمن بعلامة مائية وسرعات تشغيل متعددة",
-      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
-    ],
-    cta: "اختر الباقة الاحترافية",
-    href: "/register?plan=PRO",
-    featured: true,
-  },
-  {
-    name: "باقة ULTRA",
-    priceMonthly: "1,500",
-    priceYearly: "15,000",
-    desc: "كل مميزات المنصة لأكبر الأكاديميات: تحليلات متقدمة ويوتيوب وحدود قصوى.",
-    features: [
-      "حتى 20 كورساً تعليمياً كاملاً",
-      "حتى 1,000 طالب نشط",
-      "إحصائيات المشاهدات ودقائق تفاعل الطلاب ونسب الإكمال",
-      "تشغيل فيديوهات يوتيوب المحمية بمشغل رِواق الآمن",
-      "بنك أسئلة واختبارات MCQ إلكترونية بتصحيح فوري",
-      "كوبونات خصم وقسائم شراء غير محدودة",
-      "إدارة مدرسين مساعدين بصلاحيات محددة",
-      "تحصيل أرباحك مباشرة بنسبة 100% بدون أي عمولات",
-    ],
-    cta: "احصل على ULTRA",
-    href: "/register?plan=ULTRA",
-    featured: false,
-    ultra: true,
-    badge: "كل المميزات",
-  },
-  {
-    name: "منصة خاصة ومستقلة",
-    isCustomService: true,
-    desc: "خدمة تطوير وتجهيز منصة ويب وتطبيقات تعليمية متكاملة بسيرفرات خاصة خارج النظام المشترك.",
-    features: [
-      "سيرفرات وبنية تحتية سحابية مستقلة وخاصة 100%",
-      "ربط دومين مخصص كامل خاص بك (www.teacher.com)",
-      "كورسات وطلاب ومساحة تخزين غير محدودة",
-      "إمكانية تطوير ورفع تطبيقات موبايل (iOS & Android)",
-      "ربط بوابات دفع إلكترونية وبنكية مباشرة (Visa, Meeza, Fawry)",
-      "لوحة تحكم إدارية خاصة وتعديلات برمجية مخصصة",
-      "فريق دعم فني وتطوير مخصص لمشروعك",
-    ],
-    cta: "تواصل لطلب منصتك الخاصة",
-    href: "https://wa.me/201026449249?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A8%D9%86%D8%A7%D8%A1%20%D9%85%D9%86%D8%B5%D8%A9%20%D8%AA%D8%B9%D9%84%D9%8A%D9%85%D9%8A%D8%A9%20%D8%AE%D8%A7%D8%B5%D8%A9%20%D9%88%D9%85%D8%B3%D8%AA%D9%82%D9%84%D8%A9",
-    featured: false,
-    badge: "خدمة مخصصة",
-  },
-];
 
 export default function SaaSLandingPage() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
@@ -250,31 +148,23 @@ export default function SaaSLandingPage() {
 
 
       {/* 8. PRICING SECTION */}
-      <section id="pricing" className="py-20 border-b border-border-ui bg-surface-hover/20 scroll-mt-20">
+      <section id="pricing" aria-labelledby="pricing-title" className="py-20 border-b border-border-ui bg-surface-hover/20 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-5">
           <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
-            <p className="text-xs font-black text-primary-600 uppercase tracking-wider">
-              باقات الاشتراك
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground text-balance">
-              استثمار بسيط، وعوائد غير محدودة
+            <h2 id="pricing-title" className="text-3xl sm:text-4xl font-black tracking-tight text-foreground text-balance">
+              الباقات والأسعار
             </h2>
             <p className="text-base text-muted font-medium leading-relaxed text-pretty">
-              اختر الخطة المناسبة لحجم أكاديميتك الحالية، ورَقّ حسابك في أي وقت مع نمو طلابك.
+              ابدأ بتجربة مجانية لمدة 7 أيام بمزايا ألترا، وبعدها اختار الباقة المناسبة لأكاديميتك.
             </p>
           </div>
 
           <PricingMatrix
-            plans={plans.filter((p) => p.name === "الباقة الأساسية" || p.name === "الباقة الاحترافية (PRO)" || p.name === "باقة ULTRA")}
             billingCycle={billingCycle}
             onBillingCycleChange={setBillingCycle}
-            compact
           />
         </div>
       </section>
-
-      {/* 9. TESTIMONIALS */}
-      <Testimonials />
 
       {/* 10. FAQ */}
       <MarketingFaq />
@@ -284,15 +174,11 @@ export default function SaaSLandingPage() {
         <Reveal>
           <div className="max-w-6xl mx-auto rounded-3xl bg-gradient-to-r from-primary-600 via-primary-700 to-primary-800 px-8 py-14 md:px-16 md:py-16 text-center text-white shadow-xl shadow-primary-600/20 relative overflow-hidden">
             <div className="max-w-2xl mx-auto space-y-6">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold shadow-2xs">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>انضم اليوم لأكثر من 350 أكاديمية ناجحة</span>
-              </div>
               <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white text-balance leading-tight">
-                جاهز لبناء أكاديميتك ومضاعفة أرباحك؟
+                جاهز تبدأ أكاديميتك؟
               </h2>
               <p className="text-sm md:text-base text-white/90 font-medium leading-relaxed max-w-xl mx-auto">
-                ابدأ الآن تجربتك المجانية لمدة 7 أيام بكامل الصلاحيات وبدون الحاجة لبطاقة بنكية.
+                ابدأ الآن تجربتك المجانية لمدة 7 أيام بمزايا ULTRA حتى 20 دورة و1000 طالب. تنتهي المزايا عند الموعد المحدد، دون الحاجة لبطاقة بنكية.
               </p>
               <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3.5">
                 <Link
@@ -303,7 +189,7 @@ export default function SaaSLandingPage() {
                   <ArrowLeft className="w-4 h-4 rtl:rotate-0 text-primary-700" />
                 </Link>
                 <Link
-                  href="/pricing"
+                  href="#pricing"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-white/30 hover:bg-white/10 px-8 py-4 text-sm font-bold text-white transition-colors"
                 >
                   <span>استكشف كافة الباقات</span>

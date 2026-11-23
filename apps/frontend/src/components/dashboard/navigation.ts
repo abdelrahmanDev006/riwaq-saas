@@ -75,10 +75,11 @@ export const tenantNavigationSections: TenantNavSection[] = [
         active: (pathname) => pathname.includes("/students"),
       },
       {
-        href: "/dashboard#pending-receipts",
+        href: "/dashboard/receipts",
         label: "طلبات التحويل والإيصالات",
         icon: Receipt,
-        active: () => false,
+        permission: "manage_payments",
+        active: (pathname) => pathname.includes("/receipts"),
       },
       {
         href: "/dashboard/instructors",

@@ -1,224 +1,199 @@
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
+import PLAN_PRICES from "@riwaq/database/plan-prices.json";
 
-export interface PlanItem {
-  name: string;
-  price?: string;
-  priceMonthly?: string;
-  priceYearly?: string;
-  period?: string;
-  desc: string;
-  features: string[];
-  cta: string;
-  href: string;
-  featured?: boolean;
-  highlight?: boolean;
-  ultra?: boolean;
-  isCustomService?: boolean;
-  badge?: string;
+const plans = [
+  {
+    id: "BASIC",
+    name: "الأساسية",
+    description: "ابدأ أكاديميتك، بيع كورساتك، وراجع إيصالات طلابك من مكان واحد.",
+    courses: "3",
+    students: "150",
+    includes: "من مزايا الأساسية",
+    features: ["كوبونات خصم للكورسات", "إضافة مدرسين مساعدين بصلاحيات تحددها"],
+    action: "اختر الأساسية",
+  },
+  {
+    id: "PRO",
+    name: "الاحترافية (PRO)",
+    description: "اعمل اختبارات واعرف كام طالب بدأ وكمّل كل كورس.",
+    courses: "10",
+    students: "500",
+    includes: "كل مزايا الأساسية، بالإضافة إلى",
+    features: ["بنك أسئلة واختبارات بتصحيح تلقائي", "ملخص عدد الطلاب اللي بدأوا الكورس وخلّصوه"],
+    action: "اختر الاحترافية",
+  },
+  {
+    id: "ULTRA",
+    name: "ألترا (ULTRA)",
+    description: "بيع محتواك بمرونة واعرف طلابك بيتابعوا إزاي.",
+    courses: "20",
+    students: "1,000",
+    includes: "كل مزايا PRO، بالإضافة إلى",
+    features: [
+      "بيع وحدات الكورس بسعر منفصل",
+      "إضافة فيديوهاتك من يوتيوب للدروس",
+      "تفاصيل المشاهدة والإكمال لكل طالب ودرس",
+    ],
+    action: "اختر ألترا",
+  },
+] as const;
+
+const sharedFeatures = [
+  { title: "هويتك", description: "اسمك وشعارك ولينك لأكاديميتك." },
+  { title: "فيديوهاتك", description: "علامة مائية باسم الطالب." },
+  { title: "مبيعاتك", description: "تحويل مباشر من غير عمولة، ومراجعة الإيصالات من حسابك." },
+];
+
+const customPlatformContact = "https://wa.me/201026449249?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A8%D9%86%D8%A7%D8%A1%20%D9%85%D9%86%D8%B5%D8%A9%20%D8%AA%D8%B9%D9%84%D9%8A%D9%85%D9%8A%D8%A9%20%D8%AE%D8%A7%D8%B5%D8%A9%20%D9%88%D9%85%D8%B3%D8%AA%D9%82%D9%84%D8%A9";
+
+type BillingCycle = "monthly" | "yearly";
+type PaidPlanId = (typeof plans)[number]["id"];
+
+interface PlanSelection {
+  currentPlan: string;
+  selectedPlan: string;
+  onSelectPlan: (planId: PaidPlanId) => void;
 }
 
-export interface PricingMatrixProps {
-  plans: PlanItem[];
-  billingCycle: "monthly" | "yearly";
-  onBillingCycleChange?: (cycle: "monthly" | "yearly") => void;
-  compact?: boolean;
-}
+const billingOptions = [
+  { cycle: "monthly", label: "شهري" },
+  { cycle: "yearly", label: "سنوي" },
+] as const;
 
 export function PricingMatrix({
-  plans,
   billingCycle,
   onBillingCycleChange,
-  compact = false,
-}: PricingMatrixProps) {
+  selection,
+}: {
+  billingCycle: BillingCycle;
+  onBillingCycleChange: (cycle: BillingCycle) => void;
+  selection?: PlanSelection;
+}) {
   return (
-    <div className="space-y-10">
-      {onBillingCycleChange && (
-        <div className="flex items-center justify-center">
-          <div className="p-1 rounded-full bg-surface border border-border-ui inline-flex items-center gap-1 shadow-xs">
+    <div className="space-y-8">
+      <div className="flex flex-col items-center gap-2">
+        <div role="group" aria-label="مدة الاشتراك" className="inline-flex gap-1 rounded-full border border-border-ui bg-surface p-1">
+          {billingOptions.map(({ cycle, label }) => (
             <button
+              key={cycle}
               type="button"
-              onClick={() => onBillingCycleChange("monthly")}
-              aria-pressed={billingCycle === "monthly"}
-              className={`px-5 py-2 rounded-full text-sm font-bold transition-colors ${
-                billingCycle === "monthly"
-                  ? "bg-primary-600 text-white shadow-xs"
-                  : "text-muted hover:text-foreground"
-              }`}
+              onClick={() => onBillingCycleChange(cycle)}
+              aria-pressed={billingCycle === cycle}
+              className="rounded-full px-5 py-2 text-sm font-bold text-muted transition-colors hover:text-foreground aria-pressed:bg-primary-600 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
             >
-              شهري
+              {label}
             </button>
-            <button
-              type="button"
-              onClick={() => onBillingCycleChange("yearly")}
-              aria-pressed={billingCycle === "yearly"}
-              className={`px-5 py-2 rounded-full text-sm font-bold transition-colors flex items-center gap-1.5 ${
-                billingCycle === "yearly"
-                  ? "bg-primary-600 text-white shadow-xs"
-                  : "text-muted hover:text-foreground"
-              }`}
-            >
-              <span>سنوي</span>
-              <span
-                className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                  billingCycle === "yearly"
-                    ? "bg-white/20 text-white"
-                    : "bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300"
-                }`}
-              >
-                وفر شهرين
-              </span>
-            </button>
-          </div>
+          ))}
         </div>
-      )}
+        <p className="text-sm text-muted">الاشتراك السنوي بسعر 10 شهور</p>
+      </div>
 
-      <div
-        className={`grid grid-cols-1 md:grid-cols-2 ${
-          compact ? "lg:grid-cols-3" : "lg:grid-cols-3 xl:grid-cols-5"
-        } gap-6 items-stretch`}
-      >
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4">
         {plans.map((plan) => {
-          const isFeatured = !!(plan.featured || plan.highlight);
-          const isCustom = !!plan.isCustomService;
-          const price = isCustom
-            ? "سعر مخصص"
-            : plan.price !== undefined
-            ? plan.price
-            : billingCycle === "monthly"
-            ? plan.priceMonthly
-            : plan.priceYearly;
-
+          const isCurrent = selection?.currentPlan === plan.id;
+          const isSelected = selection?.selectedPlan === plan.id;
           return (
-            <div
-              key={plan.name}
-              className={`relative flex flex-col rounded-2xl p-7 h-full transition-colors ${
-                isFeatured
-                  ? "bg-secondary-900 dark:bg-primary-950/80 text-white shadow-lg border-2 border-primary-500"
-                  : isCustom
-                  ? "border-2 border-amber-500/40 bg-amber-500/5 dark:bg-amber-500/10 hover:border-amber-500 shadow-xs"
-                  : plan.ultra
-                  ? "border-2 border-warning-500/50 bg-warning-50/40 dark:bg-warning-500/5 hover:border-warning-500 shadow-xs"
-                  : "border border-border-ui bg-surface hover:border-primary-400"
-              }`}
-            >
-              {isFeatured && (
-                <span className="absolute -top-3.5 right-6 bg-primary-600 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-xs">
-                  الأكثر اختياراً
-                </span>
-              )}
-
-              {plan.ultra && (
-                <span className="absolute -top-3.5 right-6 bg-warning-500 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-xs">
-                  {plan.badge || "كل المميزات"}
-                </span>
-              )}
-
-              {isCustom && (
-                <span className="absolute -top-3.5 right-6 bg-amber-500 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-xs">
-                  {plan.badge || "خدمة مخصصة"}
-                </span>
-              )}
-
-              <h3 className="font-black text-lg">{plan.name}</h3>
-
-              <div className="mt-3.5 mb-1.5 flex items-baseline gap-1.5">
-                <span className={`${isCustom ? "text-2xl" : "text-4xl"} font-black tracking-tight`}>
-                  {price}
-                </span>
-                <span
-                  className={`text-xs font-bold ${
-                    isFeatured
-                      ? "text-white/70"
-                      : isCustom
-                      ? "text-amber-700 dark:text-amber-300"
-                      : plan.ultra
-                      ? "text-warning-600 dark:text-warning-400"
-                      : "text-muted"
-                  }`}
-                >
-                  {isCustom
-                    ? "حسب المتطلبات"
-                    : plan.price !== undefined
-                    ? "مجاناً"
-                    : "ج.م / " + (billingCycle === "monthly" ? "شهرياً" : "سنوياً")}
-                </span>
+            <article key={plan.id} className={`flex flex-col rounded-2xl border bg-surface p-5 lg:p-7 ${
+                isSelected ? "border-primary-500 ring-2 ring-primary-500/25" : "border-border-ui"
+              }`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-black text-foreground">{plan.name}</h3>
+                {isCurrent && (
+                  <span className="rounded-full bg-primary-500/10 px-2 py-1 text-xs font-bold text-primary-700 dark:text-primary-300">
+                    باقتك الحالية
+                  </span>
+                )}
               </div>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{plan.description}</p>
 
-              <p
-                className={`text-xs font-medium mb-6 ${
-                  isFeatured ? "text-white/60" : "text-muted"
-                }`}
-              >
-                {plan.desc}
+              <p className="mt-5 flex items-baseline gap-2 text-foreground">
+                <bdi className="text-3xl font-black tabular-nums lg:text-4xl">
+                  {PLAN_PRICES[plan.id][billingCycle].toLocaleString("en-US")}
+                </bdi>
+                <span className="text-sm text-muted">
+                  ج.م {billingCycle === "monthly" ? "شهريًا" : "سنويًا"}
+                </span>
               </p>
 
-              <div className={`h-px mb-6 ${isFeatured ? "bg-white/10" : "bg-border-ui"}`}></div>
+              <dl className="mt-5 space-y-2 border-y border-border-ui py-4 text-sm">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted">كورسات متاحة للبيع</dt>
+                  <dd className="font-bold text-foreground">حتى <bdi className="tabular-nums">{plan.courses}</bdi></dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted">عدد الطلاب</dt>
+                  <dd className="font-bold text-foreground">حتى <bdi className="tabular-nums">{plan.students}</bdi></dd>
+                </div>
+              </dl>
 
-              <ul className="space-y-3 text-xs font-bold mb-8 flex-1">
-                {plan.features.map((f: string) => (
-                  <li key={f} className="flex items-start gap-2.5 leading-relaxed">
-                    <span
-                      className={`mt-0.5 w-4 h-4 shrink-0 rounded-full flex items-center justify-center ${
-                        isFeatured
-                          ? "bg-primary-600 text-white"
-                          : isCustom
-                          ? "bg-amber-500 text-white"
-                          : plan.ultra
-                          ? "bg-warning-500 text-white"
-                          : "bg-primary-50 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
-                      }`}
-                    >
-                      <Check className="w-2.5 h-2.5" strokeWidth={3} />
-                    </span>
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex-1 py-5">
+                <p className="text-sm font-bold text-muted">{plan.includes}</p>
+                <ul className="mt-3 space-y-2 text-sm leading-relaxed text-foreground">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2">
+                      <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary-500" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-              {plan.href.startsWith("http") ? (
-                <a
-                  href={plan.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`block text-center py-3 rounded-xl font-bold text-sm transition-colors shadow-2xs border ${
-                    isCustom
-                      ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-500"
-                      : "border-border-ui bg-surface-hover hover:bg-primary-600 hover:text-white hover:border-primary-600 text-foreground"
+              {selection ? (
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => selection.onSelectPlan(plan.id)}
+                  className={`rounded-xl border px-4 py-2.5 text-center text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
+                    isSelected ? "border-primary-600 bg-primary-600 text-white" : "border-border-ui text-foreground hover:border-primary-500 hover:text-primary-600"
                   }`}
                 >
-                  {plan.cta}
-                </a>
+                  {isSelected ? "تم اختيار الباقة" : isCurrent ? "جدّد الباقة" : plan.action}
+                </button>
               ) : (
                 <Link
-                  href={plan.href}
-                  className={`block text-center py-3 rounded-xl font-bold text-sm transition-colors border shadow-2xs ${
-                    isFeatured
-                      ? "bg-primary-600 hover:bg-primary-500 text-white border-primary-600 shadow-xs"
-                      : plan.ultra
-                      ? "bg-warning-500 hover:bg-warning-600 text-white border-warning-500 shadow-xs"
-                      : "border-border-ui bg-surface-hover hover:bg-primary-600 hover:text-white hover:border-primary-600 text-foreground"
-                  }`}
+                  href={`/register?plan=${plan.id}`}
+                  className="rounded-xl border border-border-ui px-4 py-2.5 text-center text-sm font-bold text-foreground transition-colors hover:border-primary-500 hover:text-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
                 >
-                  {plan.cta}
+                  {plan.action}
                 </Link>
               )}
-            </div>
+            </article>
           );
         })}
       </div>
 
-      {compact && (
-        <div className="text-center pt-4">
-          <Link
-            href="/pricing"
-            className="inline-flex items-center gap-2 text-sm font-black text-primary-600 hover:text-primary-700 transition-colors"
-          >
-            <span>عرض مقارنة كافة الباقات والخدمات المخصصة بالتفصيل</span>
-            <span aria-hidden="true">&larr;</span>
-          </Link>
+      <div className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-border-ui bg-surface">
+        <div className="px-5 py-6 sm:px-8">
+          <h3 className="text-lg font-black text-foreground">مزايا في كل الباقات</h3>
+          <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {sharedFeatures.map(({ title, description }) => (
+              <div key={title} className="border-s-2 border-primary-500/40 ps-3">
+                <dt className="font-bold text-foreground">{title}</dt>
+                <dd className="mt-1 text-sm leading-relaxed text-muted">{description}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-5 text-sm leading-relaxed text-muted">
+            حد الكورسات بيتحسب للي متاحة للبيع. المسودات والأرشيف خارج الحد، والطالب بيحتفظ بالمحتوى اللي اشتراه.
+          </p>
         </div>
-      )}
+        {!selection && (
+          <div className="border-t border-border-ui bg-surface-hover/40 px-5 py-5 sm:px-8">
+            <h3 className="font-bold text-foreground">محتاج منصة خاصة بيك؟</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              اطلب عرض سعر لمنصة باسمك أو تطبيق موبايل حسب احتياجاتك.
+            </p>
+            <a
+              href={customPlatformContact}
+              className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border-ui bg-surface px-3 py-2 text-sm font-bold text-primary-600 transition-colors hover:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+            >
+              اسأل عن منصة خاصة
+              <ArrowLeft aria-hidden="true" className="size-4" />
+            </a>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

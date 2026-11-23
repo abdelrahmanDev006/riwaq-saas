@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import api from "@/lib/api";
+import { useAdminRole } from "@/lib/adminIdentity";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { getTenantUrl, getTenantHost, getRootDomain } from "@/lib/tenantUrl";
 import {
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 
 export default function AdminTenantsPage() {
+  const isOwner = useAdminRole() === "OWNER";
   const [tenants, setTenants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -344,14 +346,16 @@ export default function AdminTenantsPage() {
                           >
                             {tenant.status === "ACTIVE" ? "إيقاف مؤقت" : "إعادة تفعيل"}
                           </button>
-                          <button
-                            onClick={() => setDeleteConfirm({ id: tenant.id, name: tenant.name })}
-                            disabled={processingId === tenant.id}
-                            className="p-2 text-rose-600 hover:bg-rose-500/10 border border-rose-500/20 rounded-xl transition-all active:scale-95 disabled:opacity-50"
-                            title="حذف الأكاديمية بالكامل"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {isOwner && (
+                            <button
+                              onClick={() => setDeleteConfirm({ id: tenant.id, name: tenant.name })}
+                              disabled={processingId === tenant.id}
+                              className="p-2 text-rose-600 hover:bg-rose-500/10 border border-rose-500/20 rounded-xl transition-all active:scale-95 disabled:opacity-50"
+                              title="حذف الأكاديمية بالكامل"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

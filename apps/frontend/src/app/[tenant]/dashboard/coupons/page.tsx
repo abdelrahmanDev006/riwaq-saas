@@ -1,905 +1,379 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { isAxiosError } from "axios";
+import { Copy, Plus, Search, Ticket } from "lucide-react";
 import Link from "next/link";
 import api from "@/lib/api";
-import { ConfirmModal } from "@/components/ConfirmModal";
 import PaginationBar from "@/components/PaginationBar";
 import PlanLockScreen from "@/components/PlanLockScreen";
 import PageHeader from "@/components/ui/PageHeader";
 import { DataTableShell } from "@/components/ui/DataTableShell";
-import { MetricStrip, type MetricItem } from "@/components/ui/MetricStrip";
+import Alert from "@/components/ui/Alert";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import { 
-  Ticket, 
-  Copy, 
-  Check, 
-  RefreshCw, 
-  Sparkles, 
-  Plus, 
-  Trash2, 
-  CheckCircle2, 
-  Power, 
-  Clock, 
-  Calendar, 
-  BookOpen, 
-  Globe, 
-  ArrowRight,
-  TrendingUp,
-  Percent,
-  Coins,
-  Users,
-  Phone,
-  Mail,
-  ExternalLink
-} from "lucide-react";
+import EmptyState from "@/components/ui/EmptyState";
+import Input from "@/components/ui/Input";
+import Modal from "@/components/ui/Modal";
+import Select from "@/components/ui/Select";
 
-interface Coupon {
+interface NamedItem { id: string; title: string }
+interface CouponScope {
+  course?: NamedItem | null;
+  module?: NamedItem | null;
+  lesson?: NamedItem | null;
+}
+interface Coupon extends CouponScope {
   id: string;
   code: string;
   discountType: "PERCENTAGE" | "FIXED";
-  discountValue: string | number;
+  discountValue: number | string;
   maxUses: number;
   usedCount: number;
   expiresAt: string | null;
   isActive: boolean;
-  course?: { id: string; title: string } | null;
-  module?: { id: string; title: string } | null;
-  lesson?: { id: string; title: string } | null;
+}
+interface CouponUse extends CouponScope {
+  id: string;
   createdAt: string;
+  status: string;
+  student?: { id: string; firstName: string; lastName: string; email?: string; phone?: string; studentCode?: string } | null;
+}
+interface CourseDetail {
+  modules?: (NamedItem & {
+    price?: string | number | null;
+    isIndependentlyPurchasable?: boolean;
+    lessons?: (NamedItem & { price?: string | number | null })[];
+  })[];
 }
 
-const generateRandomCouponCode = (): string => {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const random = new Uint32Array(10);
-  crypto.getRandomValues(random);
-  let result = "";
-  for (let i = 0; i < 10; i++) {
-    result += chars.charAt(random[i] % chars.length);
-  }
-  return result;
-};
+const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "medium" });
+const pageLimit = 20;
+const initialForm = { code: "", discountType: "PERCENTAGE" as Coupon["discountType"], discountValue: "", maxUses: "100", expiry: "", courseId: "", target: "" };
+
+function scopeLabel({ course, module, lesson }: CouponScope) {
+  if (lesson) return `حصة ${lesson.title}`;
+  if (module) return `وحدة ${module.title}`;
+  return course?.title ?? "كل الكورسات";
+}
+
+function couponStatus(coupon: Coupon) {
+  if (!coupon.isActive) return { label: "موقوف", variant: "default" } as const;
+  if (coupon.expiresAt && Date.parse(coupon.expiresAt) < Date.now()) return { label: "منتهي", variant: "warning" } as const;
+  if (coupon.usedCount >= coupon.maxUses) return { label: "استُخدم بالكامل", variant: "warning" } as const;
+  return { label: "متاح للاستخدام", variant: "success" } as const;
+}
+
+function generateCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(10)), (n) => alphabet[n % alphabet.length]).join("");
+}
+
+function errorMessage(error: unknown, fallback: string) {
+  return isAxiosError<{ error?: string }>(error) ? error.response?.data?.error ?? fallback : fallback;
+}
 
 export default function CouponsPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [couponsMeta, setCouponsMeta] = useState({ page: 1, limit: 20, total: 0 });
-  const [courses, setCourses] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
-  const [planLocked, setPlanLocked] = useState<string | null>(null);
-
-  // Form State
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [code, setCode] = useState("");
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedCouponId, setCopiedCouponId] = useState<string | null>(null);
-  const [discountType, setDiscountType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
-  const [discountValue, setDiscountValue] = useState("");
-  const [maxUses, setMaxUses] = useState("100");
-  const [expiresAt, setExpiresAt] = useState("");
-  const [courseId, setCourseId] = useState("");
-  const [moduleId, setModuleId] = useState("");
-  const [lessonId, setLessonId] = useState("");
-  const [courseModules, setCourseModules] = useState<{ id: string; title: string; price?: number | null; isIndependentlyPurchasable?: boolean }[]>([]);
-  const [courseLessons, setCourseLessons] = useState<{ id: string; title: string; price?: number | null }[]>([]);
-  const [loadingLessons, setLoadingLessons] = useState(false);
-
-  // Usages Modal State
-  const [selectedCouponUsages, setSelectedCouponUsages] = useState<{ coupon: any; usages: any[] } | null>(null);
-  const [loadingUsages, setLoadingUsages] = useState(false);
-
-  const handleCourseChange = async (selectedCourseId: string) => {
-    setCourseId(selectedCourseId);
-    setModuleId("");
-    setLessonId("");
-    setCourseModules([]);
-    setCourseLessons([]);
-
-    if (!selectedCourseId) return;
-
-    try {
-      setLoadingLessons(true);
-      const res = await api.get(`/courses/${selectedCourseId}`);
-      const fetchedCourse = res.data.course;
-      if (fetchedCourse?.modules) {
-        setCourseModules(
-          fetchedCourse.modules.map((mod: any) => ({
-            id: mod.id,
-            title: mod.title,
-            price: mod.price !== null && mod.price !== undefined ? Number(mod.price) : null,
-            isIndependentlyPurchasable: mod.isIndependentlyPurchasable,
-          }))
-        );
-        const extractedLessons: { id: string; title: string; price?: number | null }[] = [];
-        for (const mod of fetchedCourse.modules) {
-          if (mod.lessons) {
-            for (const les of mod.lessons) {
-              extractedLessons.push({
-                id: les.id,
-                title: les.title,
-                price: les.price !== null && les.price !== undefined ? Number(les.price) : null,
-              });
-            }
-          }
-        }
-        setCourseLessons(extractedLessons);
-      }
-    } catch (err) {
-      console.error("Failed to load course lessons", err);
-    } finally {
-      setLoadingLessons(false);
-    }
-  };
-
-  const fetchUsages = async (couponId: string) => {
-    try {
-      setLoadingUsages(true);
-      const res = await api.get(`/coupons/${couponId}/usages`);
-      setSelectedCouponUsages(res.data);
-    } catch (err: any) {
-      console.error("Failed to fetch coupon usages", err);
-    } finally {
-      setLoadingUsages(false);
-    }
-  };
-
-  const handleOpenModal = () => {
-    setError("");
-    setSuccess("");
-    setCode(generateRandomCouponCode());
-    setCopiedCode(false);
-    setCourseId("");
-    setModuleId("");
-    setLessonId("");
-    setCourseModules([]);
-    setCourseLessons([]);
-    setIsModalOpen(true);
-  };
+  const [meta, setMeta] = useState({ page: 1, limit: pageLimit, total: 0 });
+  const [request, setRequest] = useState({ page: 1, q: "", refresh: 0 });
+  const [query, setQuery] = useState("");
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed" | "forbidden" | "plan">("loading");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [form, setForm] = useState(initialForm);
+  const [courses, setCourses] = useState<NamedItem[]>([]);
+  const [courseState, setCourseState] = useState<"loading" | "ready" | "failed">("loading");
+  const [targets, setTargets] = useState<{ value: string; label: string }[]>([]);
+  const [targetState, setTargetState] = useState<"loading" | "ready" | "failed">("ready");
+  const [deleting, setDeleting] = useState<Coupon | null>(null);
+  const [usageCoupon, setUsageCoupon] = useState<Coupon | null>(null);
+  const [usages, setUsages] = useState<CouponUse[] | null>(null);
+  const [usageError, setUsageError] = useState("");
+  const [usageRetry, setUsageRetry] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [toggling, setToggling] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; variant: "error" | "success" } | null>(null);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    setMounted(true);
-    fetchData();
-  }, []);
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(request.page), limit: String(pageLimit), q: request.q });
+    api.get<{ coupons: Coupon[]; meta: typeof meta }>(`/coupons?${params}`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setCoupons(data.coupons);
+        setMeta(data.meta);
+        setLoadState("ready");
+      }).catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const response = isAxiosError<{ error?: string; requiredPlan?: string }>(error) ? error.response : undefined;
+        if (response?.status === 403) {
+          setLoadState(response.data?.requiredPlan === "BASIC" || /الأساسية|BASIC/.test(response.data?.error ?? "") ? "plan" : "forbidden");
+        } else setLoadState("failed");
+      });
+    return () => controller.abort();
+  }, [request]);
 
-  const fetchData = async (p = 1) => {
-    try {
-      setLoading(true);
-      const [couponsRes, coursesRes] = await Promise.all([
-        api.get(`/coupons?page=${p}&limit=20`),
-        api.get("/courses"),
-      ]);
-      setCoupons(couponsRes.data.coupons || []);
-      if (couponsRes.data.meta) setCouponsMeta(couponsRes.data.meta);
-      setCourses(coursesRes.data.courses || []);
-    } catch (err: any) {
-      if (err?.response?.status === 403) {
-        setPlanLocked(err.response.data?.error || "هذه الميزة غير متاحة في باقتك الحالية");
-      } else {
-        console.error("Failed to load coupons", err);
+  useEffect(() => {
+    if (!editorOpen) return;
+    const controller = new AbortController();
+    async function loadCourses() {
+      const cfg = { signal: controller.signal };
+      try {
+        const { data } = await api.get<{ courses: NamedItem[]; meta?: { totalPages: number } }>("/courses?page=1&limit=100", cfg);
+        const choices = [...data.courses];
+        for (let page = 2; page <= (data.meta?.totalPages ?? 1) && !controller.signal.aborted; page++) {
+          const next = await api.get<{ courses: NamedItem[] }>(`/courses?page=${page}&limit=100`, cfg);
+          choices.push(...next.data.courses);
+        }
+        if (!controller.signal.aborted) { setCourses(choices); setCourseState("ready"); }
+      } catch {
+        if (!controller.signal.aborted) setCourseState("failed");
       }
-    } finally {
-      setLoading(false);
     }
-  };
+    void loadCourses();
+    return () => controller.abort();
+  }, [editorOpen]);
 
-  const handleCreateCoupon = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setSuccess("");
+  useEffect(() => {
+    if (!editorOpen || !form.courseId) return;
+    const controller = new AbortController();
+    api.get<{ course: CourseDetail }>(`/courses/${form.courseId}`, { signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      const modules = data.course.modules ?? [];
+      setTargets(modules.flatMap((module) => [
+        ...(module.isIndependentlyPurchasable ? [{ value: `module:${module.id}`, label: `وحدة ${module.title}` }] : []),
+        ...(module.lessons ?? []).filter((lesson) => Number(lesson.price) > 0)
+          .map((lesson) => ({ value: `lesson:${lesson.id}`, label: `حصة ${lesson.title}` })),
+      ]));
+      setTargetState("ready");
+    }).catch(() => { if (!controller.signal.aborted) setTargetState("failed"); });
+    return () => controller.abort();
+  }, [editorOpen, form.courseId]);
 
-    if (!code.trim()) {
-      setError("كود الخصم مطلوب.");
+  useEffect(() => {
+    if (!usageCoupon) return;
+    const controller = new AbortController();
+    api.get<{ usages: CouponUse[] }>(`/coupons/${usageCoupon.id}/usages`, { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setUsages(data.usages); })
+      .catch((error: unknown) => { if (!controller.signal.aborted) setUsageError(errorMessage(error, "تعذّر تحميل سجل الاستخدام.")); });
+    return () => controller.abort();
+  }, [usageCoupon, usageRetry]);
+
+  function openEditor() {
+    setFormError("");
+    setCourseState("loading");
+    setTargets([]);
+    setTargetState("ready");
+    setForm({ ...initialForm, code: generateCode() });
+    setEditorOpen(true);
+  }
+  const closeEditor = useCallback(() => { if (!busy) setEditorOpen(false); }, [busy]);
+  const closeDelete = useCallback(() => { if (!busy) setDeleting(null); }, [busy]);
+  const closeUsage = useCallback(() => setUsageCoupon(null), []);
+
+  function load(page: number, q = request.q) {
+    setLoadState("loading");
+    setRequest((previous) => ({ page, q, refresh: previous.refresh + 1 }));
+  }
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const code = form.code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]+$/.test(code)) {
+      setFormError("اختار كود بحروف وأرقام إنجليزية أو شرطة.");
       return;
     }
-
-    if (!discountValue || Number(discountValue) <= 0) {
-      setError("يرجى إدخال قيمة خصم تزيد عن 0.");
-      return;
-    }
-
-    setSubmitting(true);
+    const [target, targetId] = form.target.split(":");
+    setBusy(true);
+    setFormError("");
     try {
       await api.post("/coupons", {
-        code: code.trim().toUpperCase(),
-        discountType,
-        discountValue: Number(discountValue),
-        maxUses: Number(maxUses) || 100,
-        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
-        courseId: courseId || null,
-        moduleId: moduleId || null,
-        lessonId: lessonId || null,
+        code, discountType: form.discountType, discountValue: Number(form.discountValue), maxUses: Number(form.maxUses),
+        expiresAt: form.expiry ? new Date(form.expiry).toISOString() : null,
+        courseId: form.courseId || null, moduleId: target === "module" ? targetId : null, lessonId: target === "lesson" ? targetId : null,
       });
-
-      setSuccess("تم إنشاء كود الخصم بنجاح!");
-      setCode("");
-      setDiscountValue("");
-      setMaxUses("100");
-      setExpiresAt("");
-      setCourseId("");
-      setModuleId("");
-      setLessonId("");
-      setCourseModules([]);
-      setCourseLessons([]);
-      setIsModalOpen(false);
-      fetchData();
-    } catch (err: any) {
-      setError(err.response?.data?.error || "فشل إنشاء كود الخصم.");
+      setEditorOpen(false);
+      setNotice({ text: `تم إنشاء كود الخصم ${code}.`, variant: "success" });
+      setQuery("");
+      load(1, "");
+    } catch (error) {
+      setFormError(errorMessage(error, "تعذّر إنشاء كود الخصم."));
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
-  };
+  }
 
-  const handleToggleStatus = async (couponId: string) => {
+  async function toggle(coupon: Coupon) {
+    if (toggling) return;
+    setToggling(coupon.id);
     try {
-      const res = await api.patch(`/coupons/${couponId}/toggle`);
-      setCoupons((prev) =>
-        prev.map((c) => (c.id === couponId ? { ...c, isActive: res.data.coupon.isActive } : c))
-      );
+      const { data } = await api.patch<{ coupon: { isActive: boolean } }>(`/coupons/${coupon.id}/toggle`);
+      setCoupons((items) => items.map((item) => item.id === coupon.id ? { ...item, isActive: data.coupon.isActive } : item));
+      setNotice({ text: data.coupon.isActive ? "تم تشغيل كود الخصم." : "تم إيقاف كود الخصم.", variant: "success" });
+    } catch (error) {
+      setNotice({ text: errorMessage(error, "تعذّر تغيير حالة الكوبون."), variant: "error" });
+    } finally {
+      setToggling(null);
+    }
+  }
+
+  async function remove() {
+    if (!deleting || busy) return;
+    setBusy(true);
+    setFormError("");
+    try {
+      await api.delete(`/coupons/${deleting.id}`);
+      setDeleting(null);
+      setNotice({ text: "تم حذف كود الخصم.", variant: "success" });
+      load(coupons.length === 1 ? Math.max(1, meta.page - 1) : meta.page);
+    } catch (error) {
+      setFormError(errorMessage(error, "تعذّر حذف كود الخصم."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setNotice({ text: `تم نسخ ${code}.`, variant: "success" });
     } catch {
-      alert("فشل تغيير حالة كود الخصم");
+      setNotice({ text: "تعذّر النسخ تلقائيًا. تقدر تحدّد الكود وتنسخه يدويًا.", variant: "error" });
     }
-  };
+  }
 
-  const executeDeleteCoupon = async () => {
-    if (!deleteConfirmId) return;
-    try {
-      await api.delete(`/coupons/${deleteConfirmId}`);
-      setCoupons((prev) => prev.filter((c) => c.id !== deleteConfirmId));
-      setDeleteConfirmId(null);
-    } catch (err) {
-      console.error("Failed to delete coupon", err);
-    }
-  };
-
-  const copyCouponCode = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCouponId(id);
-    setTimeout(() => setCopiedCouponId(null), 2000);
-  };
-
-  const activeCount = coupons.filter(c => c.isActive !== false).length;
-  const totalUses = coupons.reduce((acc, c) => acc + (c.usedCount || 0), 0);
-
-  const couponMetrics: MetricItem[] = [
-    {
-      label: "إجمالي الكوبونات",
-      value: (couponsMeta.total || coupons.length).toLocaleString("ar-EG"),
-    },
-    {
-      label: "الكوبونات الفعالة",
-      value: activeCount.toLocaleString("ar-EG"),
-      tone: "positive",
-    },
-    {
-      label: "إجمالي مرات الاستخدام",
-      value: totalUses.toLocaleString("ar-EG"),
-    },
-  ];
-
-  if (planLocked) {
-    return (
-      <PlanLockScreen
-        title="كوبونات الخصم"
-        description={planLocked}
-        planLabel="BASIC"
-      />
-    );
+  if (loadState === "plan") {
+    return <PlanLockScreen title="كوبونات الخصم" description="اعمل أكواد خصم وحدّد مدتها وعدد مرات استخدامها." planLabel="BASIC" />;
   }
 
   return (
-    <div className="w-full space-y-8">
-      {/* 1. Page Header */}
-      <PageHeader
-        title="كوبونات وأكواد الخصم"
-        description="أنشئ عروضاً ترويجية لطلابك، حدد نسب الخصم أو المبالغ الثابتة، وتحكم في الصلاحية وعدد مرات الاستخدام."
-        actions={
-          <Button onClick={handleOpenModal}>
-            <Plus className="w-4 h-4" />
-            <span>إنشاء كود خصم جديد</span>
-          </Button>
-        }
-      />
-
-      {success && (
-        <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-5 py-3 rounded-xl text-xs font-bold animate-in fade-in">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{success}</span>
+    <div className="min-w-0 space-y-6">
+      <PageHeader title="كوبونات الخصم" description="أنشئ أكواد للطلاب، وتابع نطاق كل خصم واستخدامه."
+        actions={loadState !== "forbidden" && <Button onClick={openEditor} disabled={loadState !== "ready"}><Plus aria-hidden="true" className="size-4" /> إنشاء كوبون</Button>} />
+      {notice && <Alert variant={notice.variant} role={notice.variant === "success" ? "status" : "alert"}>{notice.text}</Alert>}
+      {loadState === "forbidden" ? <Alert variant="info">عرض الكوبونات يحتاج صلاحية إدارة كوبونات الخصم.</Alert> : (
+        <section aria-labelledby="coupon-list-title" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="coupon-list-title" className="text-xl font-black text-foreground">{request.q ? "نتائج البحث" : "أكواد الأكاديمية"}</h2>
+              {loadState === "ready" && <p className="mt-1 text-sm text-muted"><bdi>{number.format(meta.total)}</bdi> كوبون</p>}
+            </div>
+            <form className="flex w-full flex-wrap items-end gap-2 sm:w-auto" onSubmit={(event) => { event.preventDefault(); load(1, query.trim()); }}>
+              <Input label="ابحث بالكود" type="search" className="min-w-0 flex-1" placeholder="مثال WELCOME25" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={100} />
+              <Button variant="outline" type="submit" className="min-h-11"><Search aria-hidden="true" className="size-4" /> بحث</Button>
+              {request.q && <Button variant="ghost" type="button" onClick={() => { setQuery(""); load(1, ""); }}>مسح البحث</Button>}
+            </form>
           </div>
-          <button onClick={() => setSuccess("")} className="text-muted hover:text-foreground text-xs font-bold">✕</button>
+          {loadState === "loading" && <p role="status" className="text-sm text-muted">جاري تحميل الكوبونات…</p>}
+          {loadState === "failed" && <Alert variant="error">تعذّر تحميل الكوبونات. <Button variant="outline" size="sm" onClick={() => load(request.page)}>حاول تاني</Button></Alert>}
+          {loadState === "ready" && (coupons.length ? (
+            <DataTableShell label="قائمة كوبونات الخصم" minWidth="w-full min-w-0" className="rounded-xl border bg-surface">
+              <ul className="divide-y divide-border-ui">
+                {coupons.map((coupon) => {
+                  const status = couponStatus(coupon);
+                  return (
+                    <li key={coupon.id} className="grid gap-4 p-4 md:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto] xl:items-center">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2"><code className="font-bold text-foreground [overflow-wrap:anywhere]" dir="ltr">{coupon.code}</code><Badge variant={status.variant}>{status.label}</Badge></div>
+                        <p className="break-words text-sm text-muted">{scopeLabel(coupon)}{coupon.course && (coupon.module || coupon.lesson) ? ` · ${coupon.course.title}` : ""}</p>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                        <div><dt className="text-muted">الخصم</dt><dd className="font-bold"><bdi>{number.format(Number(coupon.discountValue))}{coupon.discountType === "PERCENTAGE" ? "%" : " ج.م"}</bdi></dd></div>
+                        <div><dt className="text-muted">الاستخدام</dt><dd className="font-bold tabular-nums"><bdi>{number.format(coupon.usedCount)} / {number.format(coupon.maxUses)}</bdi></dd></div>
+                        <div><dt className="text-muted">الصلاحية</dt><dd className="font-bold">{coupon.expiresAt ? date.format(new Date(coupon.expiresAt)) : "بدون انتهاء"}</dd></div>
+                      </dl>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button variant="outline" size="sm" className="min-h-11 xl:min-h-8" aria-label={`نسخ ${coupon.code}`} onClick={() => void copy(coupon.code)}><Copy aria-hidden="true" className="size-3.5" /> نسخ</Button>
+                        <Button variant="ghost" size="sm" className="min-h-11 xl:min-h-8" aria-label={`سجل استخدام ${coupon.code}`} onClick={() => { setUsages(null); setUsageError(""); setUsageCoupon(coupon); }}>الاستخدام</Button>
+                        <Button variant="ghost" size="sm" className="min-h-11 xl:min-h-8" aria-label={`${coupon.isActive ? "إيقاف" : "تشغيل"} ${coupon.code}`} disabled={Boolean(toggling)} isLoading={toggling === coupon.id} onClick={() => void toggle(coupon)}>{coupon.isActive ? "إيقاف" : "تشغيل"}</Button>
+                        <Button variant="ghost" size="sm" className="min-h-11 xl:min-h-8" aria-label={`حذف ${coupon.code}`} onClick={() => { setFormError(""); setDeleting(coupon); }}>حذف</Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </DataTableShell>
+          ) : <EmptyState title={request.q ? "مفيش كوبون مطابق للبحث" : "لسه مفيش كوبونات"} icon={<Ticket className="size-8" />}
+            description={request.q ? "جرّب تكتب الكود أو جزء منه." : "أنشئ كود خصم عشان تشاركه مع طلابك."} />)}
+          {loadState === "ready" && <PaginationBar meta={meta} onPageChange={(page) => load(page)} />}
+        </section>
+      )}
+
+      <Modal open={editorOpen} onClose={closeEditor} size="lg" title="إنشاء كوبون" className="max-h-[90dvh] overflow-y-auto">
+        <form className="space-y-5" onSubmit={create}>
+          {formError && <Alert variant="error">{formError}</Alert>}
+          <fieldset disabled={busy} className="space-y-3">
+            <legend className="mb-3 font-black text-foreground">الكود وقيمة الخصم</legend>
+            <div className="flex items-end gap-2">
+              <Input label="كود الخصم" dir="ltr" autoComplete="off" required maxLength={100} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="min-w-0 flex-1" />
+              <Button variant="outline" type="button" className="min-h-11" onClick={() => setForm({ ...form, code: generateCode() })}>ولّد كود</Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Select label="نوع الخصم" value={form.discountType} options={[{ value: "PERCENTAGE", label: "نسبة مئوية" }, { value: "FIXED", label: "مبلغ بالجنيه" }]}
+                onChange={(e) => setForm({ ...form, discountType: e.target.value as Coupon["discountType"] })} />
+              <Input label={form.discountType === "PERCENTAGE" ? "نسبة الخصم %" : "قيمة الخصم بالجنيه"} type="number" inputMode="decimal" min="0.01" step="0.01"
+                max={form.discountType === "PERCENTAGE" ? 100 : undefined} required value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })} />
+            </div>
+          </fieldset>
+          <fieldset disabled={busy} className="space-y-3 border-t border-border-ui pt-4">
+            <legend className="pe-3 font-black text-foreground">مكان استخدامه وصلاحيته</legend>
+            <Select label="ينطبق على" value={form.courseId} options={[{ value: "", label: "كل الكورسات" }, ...courses.map(({ id, title }) => ({ value: id, label: title }))]}
+              disabled={courseState !== "ready"} onChange={(e) => {
+                setTargets([]);
+                setTargetState(e.target.value ? "loading" : "ready");
+                setForm({ ...form, courseId: e.target.value, target: "" });
+              }} />
+            {courseState === "loading" && <p role="status" className="text-sm text-muted">جاري تحميل الكورسات…</p>}
+            {courseState === "failed" && <p role="alert" className="text-sm text-muted">تعذّر تحميل الكورسات. تقدر تكمل بكوبون عام أو تفتح النموذج تاني.</p>}
+            {form.courseId && (
+              <Select label="تخصيص داخل الكورس" value={form.target} disabled={targetState !== "ready"} onChange={(e) => setForm({ ...form, target: e.target.value })}
+                hint={targetState === "loading" ? "جاري تحميل الوحدات…" : targetState === "failed" ? "تعذّر تحميل الوحدات. تقدر تكمل بكوبون للكورس بالكامل." : undefined}
+                options={[{ value: "", label: "الكورس بالكامل" }, ...targets]} />
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input label="أقصى عدد استخدامات" type="number" inputMode="numeric" min="1" max="2147483647" required value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
+              <Input label="تاريخ الانتهاء (اختياري)" type="date" value={form.expiry} onChange={(e) => setForm({ ...form, expiry: e.target.value })} />
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border-ui pt-4">
+            <Button type="button" variant="outline" onClick={closeEditor} disabled={busy}>إلغاء</Button>
+            <Button type="submit" isLoading={busy}>إنشاء الكوبون</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(usageCoupon)} onClose={closeUsage} size="lg" title="سجل استخدام الكوبون" description={usageCoupon?.code} className="max-h-[85dvh] overflow-y-auto">
+        {usageError ? <Alert variant="error">{usageError} <Button variant="outline" size="sm" onClick={() => { setUsageError(""); setUsageRetry((n) => n + 1); }}>حاول تاني</Button></Alert>
+          : usages === null ? <p role="status" className="text-sm text-muted">جاري تحميل سجل الاستخدام…</p>
+          : usages.length ? (
+            <ul className="divide-y divide-border-ui">
+              {usages.map((usage) => (
+                <li key={usage.id} className="flex flex-wrap justify-between gap-2 py-3">
+                  <div className="min-w-0">
+                    <p className="font-bold text-foreground">{usage.student ? `${usage.student.firstName} ${usage.student.lastName}` : "طالب"}</p>
+                    <p className="text-sm text-muted [overflow-wrap:anywhere]"><bdi>{[usage.student?.studentCode, usage.student?.email, usage.student?.phone].filter(Boolean).join(" · ")}</bdi></p>
+                    <p className="text-sm text-muted">{scopeLabel(usage)} · {date.format(new Date(usage.createdAt))}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <Badge variant={usage.status === "APPROVED" ? "success" : "warning"}>{usage.status === "APPROVED" ? "معتمد" : "قيد المراجعة"}</Badge>
+                    {usage.student?.id && <Link href={`/dashboard/students/${usage.student.id}`} className="block text-sm font-bold text-primary-600 hover:underline">ملف الطالب</Link>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">الكوبون لسه ما اتستخدمش.</p>}
+      </Modal>
+
+      <Modal open={Boolean(deleting)} onClose={closeDelete} size="sm" title="حذف كود الخصم" description={deleting ? `هيتم حذف الكود ${deleting.code}. لو عايز توقف استخدامه مؤقتًا، استخدم زر الإيقاف.` : undefined}>
+        {formError && <Alert variant="error">{formError}</Alert>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" disabled={busy} onClick={closeDelete}>إلغاء</Button>
+          <Button variant="danger" onClick={() => void remove()} isLoading={busy}>تأكيد الحذف</Button>
         </div>
-      )}
-
-      {/* 2. Metric Strip */}
-      <MetricStrip items={couponMetrics} ariaLabel="إحصائيات كوبونات الخصم" />
-
-      {/* 3. Coupons Table */}
-      {loading ? (
-        <div className="flex flex-col items-center justify-center min-h-[30vh] gap-3">
-          <div className="w-10 h-10 border-3 border-primary-500/20 border-t-primary-600 rounded-full animate-spin"></div>
-          <p className="text-xs font-bold text-muted">جاري تحميل الكوبونات...</p>
-        </div>
-      ) : coupons.length === 0 ? (
-        <div className="bg-surface border border-border-ui rounded-2xl text-center py-16 p-6">
-          <div className="w-14 h-14 rounded-2xl bg-surface-hover text-muted mx-auto flex items-center justify-center mb-3">
-            <Ticket className="w-7 h-7" />
-          </div>
-          <h3 className="text-base font-black text-foreground">لا توجد كوبونات خصم حالياً</h3>
-          <p className="text-xs font-medium text-muted max-w-md mx-auto mt-1">
-            أنشئ أول كود خصم لأكاديميتك لتشجيع الطلاب على الاشتراك وزيادة المبيعات.
-          </p>
-          <Button onClick={handleOpenModal} className="mt-4">
-            <Plus className="w-4 h-4" />
-            <span>إنشاء كود خصم الآن</span>
-          </Button>
-        </div>
-      ) : (
-        <DataTableShell label="قائمة كوبونات الخصم" minWidth="min-w-[860px]">
-          <table className="w-full text-start">
-            <thead>
-              <tr className="text-muted text-xs font-bold border-b border-border-ui bg-surface-hover/40">
-                <th className="py-3.5 px-6 text-start whitespace-nowrap">كود الخصم</th>
-                <th className="py-3.5 px-6 text-start whitespace-nowrap">نوع وقيمة الخصم</th>
-                <th className="py-3.5 px-6 text-start whitespace-nowrap">نطاق الكوبون</th>
-                <th className="py-3.5 px-6 text-center whitespace-nowrap">معدل الاستخدام</th>
-                <th className="py-3.5 px-6 text-start whitespace-nowrap">تاريخ الصلاحية</th>
-                <th className="py-3.5 px-6 text-center whitespace-nowrap">الحالة</th>
-                <th className="py-3.5 px-6 text-center whitespace-nowrap">الإجراءات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-ui/50">
-              {coupons.map((coupon) => {
-                const usagePercent = Math.min(100, Math.round(((coupon.usedCount || 0) / (coupon.maxUses || 1)) * 100));
-                const isActive = coupon.isActive !== false;
-
-                return (
-                  <tr key={coupon.id} className="group hover:bg-surface-hover/30 transition-colors">
-                    <td className="py-4 px-6">
-                      <button
-                        type="button"
-                        onClick={() => copyCouponCode(coupon.id, coupon.code)}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-hover border border-border-ui text-xs font-mono font-bold text-primary-600 dark:text-primary-400 hover:border-primary-500 transition-colors cursor-pointer"
-                        title="اضغط لنسخ الكود"
-                        dir="ltr"
-                      >
-                        <span>{coupon.code}</span>
-                        {copiedCouponId === coupon.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-500" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5 text-muted hover:text-primary-600 dark:hover:text-primary-400" />
-                        )}
-                      </button>
-                    </td>
-
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-2 font-mono font-bold text-xs text-foreground">
-                        {coupon.discountType === "PERCENTAGE" ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Percent className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
-                            <span>{coupon.discountValue}%</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1">
-                            <Coins className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-                            <span>{Number(coupon.discountValue).toLocaleString("ar-EG")} ج.م</span>
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="py-4 px-6">
-                      {coupon.lesson ? (
-                        <div className="space-y-1 max-w-[220px]">
-                          <div className="flex items-center gap-1.5 text-xs text-foreground font-bold truncate" title={coupon.lesson.title}>
-                            <Sparkles className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
-                            <span className="truncate">{coupon.lesson.title}</span>
-                          </div>
-                          {coupon.course && (
-                            <div className="text-[11px] text-muted truncate" title={coupon.course.title}>
-                              من كورس: {coupon.course.title}
-                            </div>
-                          )}
-                        </div>
-                      ) : coupon.module ? (
-                        <div className="space-y-1 max-w-[220px]">
-                          <div className="flex items-center gap-1.5 text-xs text-foreground font-bold truncate" title={coupon.module.title}>
-                            <BookOpen className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                            <span className="truncate">وحدة: {coupon.module.title}</span>
-                          </div>
-                          {coupon.course && (
-                            <div className="text-[11px] text-muted truncate" title={coupon.course.title}>
-                              من كورس: {coupon.course.title}
-                            </div>
-                          )}
-                        </div>
-                      ) : coupon.course ? (
-                        <div className="flex items-center gap-1.5 text-xs text-foreground max-w-[200px] truncate" title={coupon.course.title}>
-                          <BookOpen className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
-                          <span className="truncate">{coupon.course.title}</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 text-xs text-muted">
-                          <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span>جميع الكورسات والوحدات والحصص</span>
-                        </div>
-                      )}
-                    </td>
-
-                    <td className="py-4 px-6">
-                      <div className="space-y-1.5 min-w-[120px] max-w-[150px] mx-auto">
-                        <div className="flex justify-between text-[11px] font-mono font-bold text-muted">
-                          <span>{coupon.usedCount}</span>
-                          <span>من {coupon.maxUses}</span>
-                        </div>
-                        <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden border border-border-ui/50">
-                          <div
-                            className={`h-full rounded-full transition-all ${isActive ? "bg-primary-600" : "bg-muted"}`}
-                            style={{ width: `${usagePercent}%` }}
-                          />
-                        </div>
-                        {coupon.usedCount > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => fetchUsages(coupon.id)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer pt-0.5"
-                            title="عرض الطلاب الذين استخدموا هذا الكوبون"
-                          >
-                            <Users className="w-3 h-3" />
-                            <span>عرض الطلاب ({coupon.usedCount})</span>
-                          </button>
-                        ) : (
-                          <span className="text-[10px] text-muted block text-center">لم يُستخدم بعد</span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="py-4 px-6 text-xs font-medium text-muted">
-                      {coupon.expiresAt ? new Date(coupon.expiresAt).toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" }) : "دائم"}
-                    </td>
-
-                    <td className="py-4 px-6 text-center">
-                      {isActive ? (
-                        <Badge variant="success">نشط</Badge>
-                      ) : (
-                        <Badge variant="secondary">موقوف</Badge>
-                      )}
-                    </td>
-
-                    <td className="py-4 px-6 text-center whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        {coupon.usedCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => fetchUsages(coupon.id)}
-                            className="p-2 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/40 border border-border-ui rounded-lg transition-colors cursor-pointer"
-                            title="عرض الطلاب الذين استخدموا هذا الكود"
-                          >
-                            <Users className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(coupon.id)}
-                          className={`p-2 rounded-lg text-xs font-bold transition-colors border cursor-pointer ${
-                            isActive
-                              ? "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 border-border-ui"
-                              : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border-border-ui"
-                          }`}
-                          title={isActive ? "إيقاف الكود مؤقتاً" : "تفعيل الكود"}
-                        >
-                          <Power className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteConfirmId(coupon.id)}
-                          className="p-2 text-muted hover:text-danger-600 dark:hover:text-danger-400 hover:bg-danger-50 dark:hover:bg-danger-950/20 border border-transparent hover:border-danger-500/20 rounded-lg transition-colors cursor-pointer"
-                          title="حذف الكوبون"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </DataTableShell>
-      )}
-
-      <PaginationBar meta={couponsMeta} onPageChange={(p) => fetchData(p)} />
-
-      {/* Create Coupon Modal */}
-      {mounted && isModalOpen && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-surface w-full max-w-2xl rounded-3xl border border-border-ui/70 shadow-2xl relative overflow-hidden">
-            <div className="p-5 sm:p-6 space-y-4">
-              {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-border-ui/60 pb-3">
-                <div>
-                  <h3 className="text-base font-black text-foreground">إنشاء كود خصم جديد</h3>
-                  <p className="text-[11px] font-medium text-muted mt-0.5">حدد تفاصيل الخصم والشروط وقيمة التخفيض</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="w-8 h-8 rounded-xl bg-surface-hover text-muted hover:text-foreground flex items-center justify-center transition-colors font-black text-sm cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {error && (
-                <div className="flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-xl px-3.5 py-2 text-xs font-bold">
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleCreateCoupon} className="space-y-3.5">
-                {/* Code Generation Section */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-black text-foreground">
-                      كود الخصم *
-                    </label>
-                    <span className="text-[10px] font-bold text-muted bg-background px-2 py-0.5 rounded-lg border border-border-ui">
-                      10 رموز عشوائية
-                    </span>
-                  </div>
-
-                  <div className="flex items-stretch gap-2">
-                    <div className="flex-1">
-                      <input
-                        type="text"
-                        required
-                        value={code}
-                        onChange={(e) => setCode(e.target.value.toUpperCase())}
-                        placeholder="7X9K2M4P8Q"
-                        className="w-full h-full bg-background border border-border-ui focus:border-primary-500 rounded-xl px-4 py-2 text-sm md:text-base font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest font-mono text-center focus:outline-none transition-all shadow-inner"
-                        dir="ltr"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!code) return;
-                        navigator.clipboard.writeText(code);
-                        setCopiedCode(true);
-                        setTimeout(() => setCopiedCode(false), 2000);
-                      }}
-                      className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 border cursor-pointer ${
-                        copiedCode
-                          ? "bg-emerald-500 text-white border-emerald-500 shadow-sm"
-                          : "bg-surface hover:bg-surface-hover text-foreground border-border-ui shadow-xs active:scale-95"
-                      }`}
-                      title="نسخ الكود"
-                    >
-                      {copiedCode ? (
-                        <>
-                          <Check className="w-4 h-4 text-white" />
-                          <span>تم النسخ</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-4 h-4 text-muted" />
-                          <span>نسخ</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setCode(generateRandomCouponCode())}
-                      className="px-3.5 py-2 rounded-xl bg-surface hover:bg-surface-hover text-foreground border border-border-ui shadow-xs font-bold text-xs transition-all flex items-center justify-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
-                      title="توليد كود عشوائي جديد"
-                    >
-                      <RefreshCw className="w-4 h-4 text-primary-600 dark:text-primary-400" />
-                      <span className="hidden sm:inline">كود جديد</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2-Column Grid of Settings */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Type */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-black text-foreground ms-1">نوع الخصم *</label>
-                    <select
-                      value={discountType}
-                      onChange={(e) => setDiscountType(e.target.value as any)}
-                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-black text-foreground focus:outline-none focus:border-primary-500"
-                    >
-                      <option value="PERCENTAGE">نسبة مئوية (%)</option>
-                      <option value="FIXED">مبلغ ثابت (ج.م)</option>
-                    </select>
-                  </div>
-
-                  {/* Value */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-black text-foreground ms-1">قيمة الخصم *</label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      value={discountValue}
-                      onChange={(e) => setDiscountValue(e.target.value)}
-                      placeholder={discountType === "PERCENTAGE" ? "25" : "150"}
-                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-black text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
-                    />
-                  </div>
-
-                  {/* Max Uses */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-black text-foreground ms-1">الحد الأقصى لمرات الاستخدام</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={maxUses}
-                      onChange={(e) => setMaxUses(e.target.value)}
-                      placeholder="100"
-                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-mono font-black text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
-                    />
-                  </div>
-
-                  {/* Expiry Date */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-black text-foreground ms-1">تاريخ انتهاء الصلاحية (اختياري)</label>
-                    <input
-                      type="date"
-                      value={expiresAt}
-                      onChange={(e) => setExpiresAt(e.target.value)}
-                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 shadow-inner"
-                    />
-                  </div>
-
-                  {/* Specific Course */}
-                  <div className="space-y-1 sm:col-span-2">
-                    <label className="text-[11px] font-black text-foreground ms-1">تخصيص لكورس معين (اختياري)</label>
-                    <select
-                      value={courseId}
-                      onChange={(e) => handleCourseChange(e.target.value)}
-                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500"
-                    >
-                      <option value="">جميع الكورسات والوحدات والحصص في الأكاديمية</option>
-                      {courses.map((c: any) => (
-                        <option key={c.id} value={c.id}>
-                          {c.title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Specific Module within Course */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-black text-foreground ms-1 flex items-center justify-between">
-                      <span>تخصيص لوحدة معينة (اختياري)</span>
-                      {loadingLessons && (
-                        <span className="text-[10px] text-muted font-normal animate-pulse">جاري التحميل...</span>
-                      )}
-                    </label>
-                    <select
-                      value={moduleId}
-                      onChange={(e) => {
-                        setModuleId(e.target.value);
-                        if (e.target.value) setLessonId("");
-                      }}
-                      disabled={!courseId || loadingLessons || !!lessonId}
-                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 disabled:opacity-50 disabled:bg-surface-hover/50"
-                    >
-                      {!courseId ? (
-                        <option value="">اختر كورساً أولاً للتخصيص</option>
-                      ) : (
-                        <>
-                          <option value="">كامل الكورس (بدون تخصيص لوحدة)</option>
-                          {courseModules.map((mod) => (
-                            <option key={mod.id} value={mod.id}>
-                              {mod.title} {mod.price !== null ? `(${mod.price} ج.م)` : ""}
-                            </option>
-                          ))}
-                        </>
-                      )}
-                    </select>
-                  </div>
-
-                  {/* Specific Lesson within Course */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-black text-foreground ms-1 flex items-center justify-between">
-                      <span>تخصيص لحصة معينة (اختياري)</span>
-                      {loadingLessons && (
-                        <span className="text-[10px] text-muted font-normal animate-pulse">جاري التحميل...</span>
-                      )}
-                    </label>
-                    <select
-                      value={lessonId}
-                      onChange={(e) => {
-                        setLessonId(e.target.value);
-                        if (e.target.value) setModuleId("");
-                      }}
-                      disabled={!courseId || loadingLessons || !!moduleId}
-                      className="w-full bg-background border border-border-ui rounded-xl px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary-500 disabled:opacity-50 disabled:bg-surface-hover/50"
-                    >
-                      {!courseId ? (
-                        <option value="">اختر كورساً أولاً للتخصيص</option>
-                      ) : (
-                        <>
-                          <option value="">كامل الكورس (تطبيق على الكورس بالكامل)</option>
-                          {courseLessons.map((les) => (
-                            <option key={les.id} value={les.id}>
-                              {les.title} {les.price !== null ? `(${les.price} ج.م)` : ""}
-                            </option>
-                          ))}
-                        </>
-                      )}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="pt-2.5 flex items-center justify-end gap-2.5 border-t border-border-ui/60">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 bg-surface-hover text-muted hover:text-foreground font-bold rounded-xl text-xs transition-colors cursor-pointer"
-                  >
-                    إلغاء
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-5 py-2 bg-primary-600 hover:bg-primary-700 active:scale-98 text-white font-bold rounded-xl text-xs shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {submitting ? "جاري الإنشاء..." : "حفظ وإنشاء الكود"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* Confirm Delete Modal */}
-      <ConfirmModal
-        isOpen={!!deleteConfirmId}
-        title="حذف كود الخصم"
-        message="هل أنت متأكد من رغبتك في حذف كود الخصم هذا نهائياً؟ لن يتمكن الطلاب من استخدامه بعد الحذف."
-        confirmText="نعم، احذف الكوبون"
-        cancelText="تراجع"
-        variant="danger"
-        onConfirm={executeDeleteCoupon}
-        onClose={() => setDeleteConfirmId(null)}
-      />
-
-      {/* View Coupon Usages Modal */}
-      {mounted && selectedCouponUsages && createPortal(
-        <div 
-          className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200"
-          onClick={() => setSelectedCouponUsages(null)}
-        >
-          <div 
-            className="bg-surface w-full max-w-2xl rounded-3xl border border-border-ui shadow-2xl space-y-5 relative max-h-[85vh] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="p-6 border-b border-border-ui flex items-center justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base sm:text-lg font-black text-foreground">
-                    الطلاب الذين استخدموا كود:
-                  </h3>
-                  <span className="px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 font-mono font-black text-sm border border-primary-200 dark:border-primary-800" dir="ltr">
-                    {selectedCouponUsages.coupon.code}
-                  </span>
-                </div>
-                <p className="text-xs text-muted">
-                  إجمالي مرات الاستخدام: {selectedCouponUsages.usages.length} طالب
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedCouponUsages(null)}
-                className="w-8 h-8 rounded-xl bg-surface-hover text-muted hover:text-foreground flex items-center justify-center transition-colors font-black text-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Modal Content / Students List */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-3">
-              {selectedCouponUsages.usages.length === 0 ? (
-                <div className="text-center py-12 text-muted text-xs">
-                  لا توجد سجلات استخدام لهذا الكود حتى الآن.
-                </div>
-              ) : (
-                <div className="divide-y divide-border-ui rounded-2xl border border-border-ui overflow-hidden bg-background">
-                  {selectedCouponUsages.usages.map((usage: any) => {
-                    const student = usage.student;
-                    const fullName = student ? `${student.firstName || ""} ${student.lastName || ""}`.trim() : "طالب";
-
-                    return (
-                      <div key={usage.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-hover/50 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-primary-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                            {student?.firstName ? student.firstName[0] : "ط"}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-xs font-black text-foreground">{fullName}</h4>
-                              {student?.studentCode && (
-                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface border border-border-ui text-muted" dir="ltr">
-                                  {student.studentCode}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted mt-0.5">
-                              {student?.phone && (
-                                <span className="font-mono flex items-center gap-1" dir="ltr">
-                                  <Phone className="w-3 h-3 text-primary-500" />
-                                  <span>{student.phone}</span>
-                                </span>
-                              )}
-                              {student?.email && (
-                                <span className="flex items-center gap-1">
-                                  <Mail className="w-3 h-3 text-muted" />
-                                  <span>{student.email}</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between sm:justify-end gap-3 text-xs">
-                          <div className="text-right sm:text-left">
-                            <p className="font-bold text-foreground text-[11px]">
-                              {usage.lesson ? `حصة: ${usage.lesson.title}` : usage.module ? `وحدة: ${usage.module.title}` : (usage.course?.title || "كورس عام")}
-                            </p>
-                            <p className="text-[10px] text-muted font-mono">
-                              {new Date(usage.createdAt).toLocaleDateString("ar-EG")}
-                            </p>
-                          </div>
-                          {student?.id && (
-                            <Link
-                              href={`/dashboard/students/${student.id}`}
-                              className="px-2.5 py-1.5 rounded-xl bg-surface hover:bg-surface-hover border border-border-ui text-foreground text-xs font-bold transition-colors inline-flex items-center gap-1 shrink-0"
-                              title="فتح ملف الطالب"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">الملف</span>
-                            </Link>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 bg-surface border-t border-border-ui flex items-center justify-between">
-              <Link
-                href={`/dashboard/students?q=${encodeURIComponent(selectedCouponUsages.coupon.code)}`}
-                className="inline-flex items-center gap-2 text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 hover:underline"
-              >
-                <span>عرض وتصفية جميع هؤلاء الطلاب في صفحة شؤون الطلاب</span>
-                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
-              </Link>
-              <button
-                onClick={() => setSelectedCouponUsages(null)}
-                className="px-4 py-2 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground text-xs font-bold transition-colors cursor-pointer"
-              >
-                إغلاق
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      </Modal>
     </div>
   );
 }

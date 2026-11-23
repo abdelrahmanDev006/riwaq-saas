@@ -258,7 +258,7 @@ export default function Sidebar() {
                   const active = item.active(pathname, tenant);
                   const Icon = item.icon;
                   const isPlanLocked = item.planGateKey ? planInfo?.[item.planGateKey] === false : false;
-                  const isAllowedDuringFreeze = item.href === "/dashboard/subscription" || item.href === "/dashboard" || item.href === "/dashboard#pending-receipts";
+                  const isAllowedDuringFreeze = item.href === "/dashboard/subscription" || item.href === "/dashboard/receipts" || item.href === "/dashboard/support" || item.href === "/dashboard/settings";
                   const isLockedByFreeze = lifecycle?.isFrozen && !isAllowedDuringFreeze;
 
                   return (

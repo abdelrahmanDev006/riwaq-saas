@@ -1,7 +1,7 @@
+import { hasLessonAccess } from "../utils/lessonAccess";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
-import { hasLessonAccess } from "../utils/lessonAccess";
 
 export const markLessonComplete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -29,12 +29,7 @@ export const markLessonComplete = async (req: Request, res: Response, next: Next
       select: { moduleId: true, isFreePreview: true, module: { select: { courseId: true, course: { select: { price: true, deletedAt: true } } } } },
     }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
 
-    if (!lesson?.module?.courseId) {
-      res.status(404).json({ error: "Lesson not found for this tenant." });
-      return;
-    }
-
-    if (lesson.module.course?.deletedAt && !(await hasLessonAccess(sid, lessonId, tenantId))) {
+    if (!lesson?.module?.courseId || lesson.module.course?.deletedAt) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
@@ -113,12 +108,7 @@ export const updateLessonWatched = async (req: Request, res: Response, next: Nex
       },
     }) as { moduleId: string; isFreePreview: boolean; module: { courseId: string; course: { price: any; deletedAt: Date | null } | null } } | null;
 
-    if (!lesson?.module?.courseId) {
-      res.status(404).json({ error: "Lesson not found for this tenant." });
-      return;
-    }
-
-    if (lesson.module.course?.deletedAt && !(await hasLessonAccess(studentId, lessonId, tenantId))) {
+    if (!lesson?.module?.courseId || lesson.module.course?.deletedAt) {
       res.status(404).json({ error: "Lesson not found for this tenant." });
       return;
     }
@@ -228,7 +218,7 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
     const tenantId = tid;
 
     const enrollments = await prisma.enrollment.findMany({
-      where: { studentId, tenantId, status: "ACTIVE" },
+      where: { studentId, tenantId, status: "ACTIVE",course:{deletedAt:null} },
       include: {
         course: {
           select: {
@@ -236,6 +226,7 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
             title: true,
             description: true,
             thumbnailUrl: true,
+            isArchived:true,
             modules: {
               where: { deletedAt: null },
               select: {
@@ -272,12 +263,52 @@ export const getStudentDashboard = async (req: Request, res: Response, next: Nex
           title: enrollment.course.title,
           description: enrollment.course.description,
           thumbnailUrl: enrollment.course.thumbnailUrl,
+          isArchived:enrollment.course.isArchived,
+          enrolledLessonIds:[] as string[],
           enrolledAt: enrollment.createdAt,
           totalLessons,
           completedLessons,
           progressPercent: totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
         };
       });
+
+    const [lessonGrants, moduleGrants, partialCompletedProgress] = await Promise.all([
+      prisma.lessonEnrollment.findMany({
+        where: { studentId, tenantId, status: "ACTIVE", lesson: { deletedAt: null, module: { deletedAt: null, course: { deletedAt: null } } } },
+        include: { lesson: { include: { module: { include: { course: true } } } } },
+      }),
+      prisma.moduleEnrollment.findMany({
+        where: { studentId, tenantId, status: "ACTIVE", module: { deletedAt: null, course: { deletedAt: null } } },
+        include: { module: { include: { course: true, lessons: { where: { deletedAt: null }, select: { id: true } } } } },
+      }),
+      prisma.lessonProgress.findMany({ where: { studentId, tenantId, completed: true }, select: { lessonId: true } }),
+    ]);
+    const wholeCourses = new Set(coursesWithProgress.map(course => course.id));
+    const partial = new Map<string, typeof coursesWithProgress[number] & { lessonIds: Set<string> }>();
+    function addPartial(course: Pick<(typeof lessonGrants)[number]["lesson"]["module"]["course"], "id" | "title" | "description" | "thumbnailUrl" | "isArchived">, enrolledAt: Date, ids: string[]) {
+      if (wholeCourses.has(course.id)) return;
+      let entry = partial.get(course.id);
+      if (!entry) {
+        entry = {
+          id: course.id, title: course.title, description: course.description, thumbnailUrl: course.thumbnailUrl,
+          isArchived: course.isArchived, enrolledAt, enrolledLessonIds: [], lessonIds: new Set(),
+          totalLessons: 0, completedLessons: 0, progressPercent: 0,
+        };
+        partial.set(course.id, entry);
+      }
+      if (enrolledAt < entry.enrolledAt) entry.enrolledAt = enrolledAt;
+      ids.forEach(id => entry.lessonIds.add(id));
+    }
+    for (const grant of lessonGrants) addPartial(grant.lesson.module.course, grant.createdAt, [grant.lessonId]);
+    for (const grant of moduleGrants) addPartial(grant.module.course, grant.createdAt, grant.module.lessons.map(lesson => lesson.id));
+    const completedLessonIds = new Set(partialCompletedProgress.map(progress => progress.lessonId));
+    for (const { lessonIds, ...entry } of partial.values()) {
+      entry.enrolledLessonIds = [...lessonIds];
+      entry.totalLessons = lessonIds.size;
+      entry.completedLessons = entry.enrolledLessonIds.filter(id => completedLessonIds.has(id)).length;
+      entry.progressPercent = entry.totalLessons > 0 ? Math.round(entry.completedLessons / entry.totalLessons * 100) : 0;
+      coursesWithProgress.push(entry);
+    }
 
     // Quiz results summary
     const quizResults = await prisma.quizResult.findMany({

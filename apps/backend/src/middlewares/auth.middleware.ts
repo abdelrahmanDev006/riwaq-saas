@@ -1,59 +1,33 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getRequestToken } from "../utils/authCookies";
-import { verifyAccessToken } from "../utils/authTokens";
-import { cacheGet, cacheSet } from "../utils/cache";
-
-// The user row is fetched on EVERY authenticated request to catch suspension
-// and role/tenant changes. A 30s TTL keeps revocation timely while removing
-// almost all of this fixed per-request DB cost. Only found users are cached.
-const USER_CACHE_TTL_MS = 30_000;
-
-type CachedUser = {
-  id: string;
-  role: string;
-  tenantId: string | null;
-  isSuspended: boolean;
-  permissions: string[];
-};
+import { hasSessionAssurance, verifyRequestAccessToken } from "../utils/authTokens";
+import { restrictedAdminRouteAllowed } from "../utils/adminPolicy";
+// Session authorization always reads authoritative context. Caching these fields
+// could retain a privileged role or version after an owner changes the account.
+const findSessionUser = (id: string) => prisma.user.findUnique({
+  where: { id },
+  select: { id: true, role: true, tenantId: true, sessionVersion: true, isSuspended: true, deletedAt: true, permissions: true, platformAdminRole: true, adminPasskeysEnabled: true },
+});
 
 export const authenticateJWT = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  delete req.user;
   const token = getRequestToken(req);
   if (!token) {
     res.status(401).json({ error: "Unauthorized: Token missing" });
     return;
   }
 
-  const payload = verifyAccessToken(token);
+  const payload = verifyRequestAccessToken(req);
   if (!payload) {
     res.status(401).json({ error: "Unauthorized: Invalid or expired token" });
     return;
   }
 
-  // Verify the user still exists and has not been suspended. This prevents
-  // stale tokens from being used after an account is deleted or suspended.
-  const cacheKey = `user:${payload.id}`;
-  let user = cacheGet<CachedUser>(cacheKey);
-
-  if (!user) {
-    const found = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: { id: true, role: true, tenantId: true, isSuspended: true, permissions: true },
-    });
-
-    if (!found) {
-      res.status(401).json({ error: "Unauthorized: User no longer exists" });
-      return;
-    }
-
-    user = {
-      id: found.id,
-      role: found.role,
-      tenantId: found.tenantId,
-      isSuspended: found.isSuspended,
-      permissions: found.permissions ?? [],
-    };
-    cacheSet(cacheKey, user, USER_CACHE_TTL_MS);
+  const user = await findSessionUser(payload.id);
+  if (!user || user.deletedAt) {
+    res.status(401).json({ error: "Unauthorized: User no longer exists" });
+    return;
   }
 
   if (user.isSuspended) {
@@ -62,8 +36,13 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
   }
 
   // Reject tokens where the role or tenant has changed since issuance.
-  if (user.role !== payload.role || user.tenantId !== payload.tenantId) {
+  if (user.role !== payload.role || user.tenantId !== payload.tenantId || !hasSessionAssurance(user, payload)) {
     res.status(401).json({ error: "Unauthorized: Token context is no longer valid" });
+    return;
+  }
+
+  if (!restrictedAdminRouteAllowed(user, req.method, req.originalUrl, req.body)) {
+    res.status(403).json({error: "Platform administrator permission required"});
     return;
   }
 
@@ -72,45 +51,34 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
     role: user.role as "STUDENT" | "TENANT_ADMIN" | "INSTRUCTOR" | "SUPER_ADMIN",
     tenantId: user.tenantId ?? null,
     permissions: user.permissions ?? [],
+    platformAdminRole: user.platformAdminRole,
+    adminPasskeysEnabled: user.adminPasskeysEnabled,
   };
 
   next();
 };
 
 export const optionalAuthenticateJWT = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  delete req.user;
   const token = getRequestToken(req);
   if (!token) return next();
 
-  const payload = verifyAccessToken(token);
+  const payload = verifyRequestAccessToken(req);
   if (!payload) return next();
 
-  const cacheKey = `user:${payload.id}`;
-  let user = cacheGet<CachedUser>(cacheKey);
-
-  if (!user) {
-    const found = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: { id: true, role: true, tenantId: true, isSuspended: true, permissions: true },
-    });
-
-    if (found) {
-      user = {
-        id: found.id,
-        role: found.role,
-        tenantId: found.tenantId,
-        isSuspended: found.isSuspended,
-        permissions: found.permissions ?? [],
-      };
-      cacheSet(cacheKey, user, USER_CACHE_TTL_MS);
-    }
+  const user = await findSessionUser(payload.id);
+  if (user && !user.deletedAt && !user.isSuspended && user.role === payload.role && user.tenantId === payload.tenantId && hasSessionAssurance(user, payload)) {
+    if (!restrictedAdminRouteAllowed(user, req.method, req.originalUrl, req.body)) {
+    res.status(403).json({error: "Platform administrator permission required"});
+    return;
   }
-
-  if (user && !user.isSuspended && user.role === payload.role && user.tenantId === payload.tenantId) {
     req.user = {
       id: user.id,
       role: user.role as "STUDENT" | "TENANT_ADMIN" | "INSTRUCTOR" | "SUPER_ADMIN",
       tenantId: user.tenantId ?? null,
       permissions: user.permissions ?? [],
+      platformAdminRole: user.platformAdminRole,
+      adminPasskeysEnabled: user.adminPasskeysEnabled,
     };
   }
 

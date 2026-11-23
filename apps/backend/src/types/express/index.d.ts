@@ -8,6 +8,8 @@ declare global {
         role: UserRole;
         tenantId?: string | null;
         permissions?: string[];
+        platformAdminRole?: string | null;
+        adminPasskeysEnabled?: boolean;
       };
       tenant?: {
         id: string;

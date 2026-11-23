@@ -9,7 +9,7 @@ import api from "@/lib/api";
 import StudentLessonInteractions from "./StudentLessonInteractions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import SecureVideoPlayer from "@/components/SecureVideoPlayer";
-import EnrollmentCheckout from "@/components/EnrollmentCheckout";
+import LessonCheckoutModal from "@/components/LessonCheckoutModal";
 
 type StreamState = "LOADING" | "AUTHORIZED" | "DENIED" | "QUIZ_REQUIRED" | "NO_VIDEO" | "SUSPENDED" | "ACADEMY_EXPIRED" | "ERROR";
 
@@ -34,10 +34,8 @@ export default function LessonViewerPage() {
 
   // Paywall & Modular lesson checkout state
   const [paywallData, setPaywallData] = useState<{
-    isModulePurchasable?: boolean;
-    moduleId?: string;
-    moduleTitle?: string;
-    modulePrice?: number | null;
+    isAvailableIndividually?: boolean;
+    lessonPrice?: number | null;
     coursePrice?: number | null;
     courseId?: string;
     lessonTitle?: string;
@@ -326,7 +324,7 @@ export default function LessonViewerPage() {
 
         {/* Top Header */}
         <header className="h-16 sm:h-20 bg-surface/95 backdrop-blur-xl border-b border-border-ui flex items-center justify-between px-3 sm:px-6 md:px-10 shrink-0 shadow-sm sticky top-0 z-30 gap-2">
-           <Link href={`/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1.5 font-black text-xs sm:text-sm bg-surface-hover px-3 sm:px-4 py-2 rounded-full border border-border-ui shadow-sm shrink-0">
+           <Link href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`} className="text-foreground hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1.5 font-black text-xs sm:text-sm bg-surface-hover px-3 sm:px-4 py-2 rounded-full border border-border-ui shadow-sm shrink-0">
              <svg className="w-4 h-4 transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
              <span className="hidden sm:inline">العودة للمنصة</span>
              <span className="sm:hidden">العودة</span>
@@ -369,31 +367,31 @@ export default function LessonViewerPage() {
                 هذا المحتوى مقفل يتطلب الاشتراك
               </h2>
               <p className="text-muted font-medium mt-3 max-w-lg leading-relaxed text-sm relative z-10">
-                {paywallData?.isModulePurchasable && paywallData?.modulePrice
-                  ? "يمكنك الآن إما شراء الوحدة كاملة للوصول إلى كل دروسها واختباراتها، أو الاشتراك في الكورس بالكامل."
+                {paywallData?.isAvailableIndividually && paywallData?.lessonPrice
+                  ? "يمكنك الآن إما شراء هذه الحصة بشكل منفرد لمشاهدتها فوراً، أو الاشتراك في الكورس بالكامل للوصول لكافة المحاضرات والميزات."
                   : "عذراً، يتطلب فتح هذا الدرس الاشتراك في الكورس الكامل. انضم الآن للوصول لكافة المحاضرات والمواد التعليمية."}
               </p>
 
               {/* Paywall Options */}
-              {paywallData?.isModulePurchasable && paywallData?.modulePrice ? (
+              {paywallData?.isAvailableIndividually && paywallData?.lessonPrice ? (
                 <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8 relative z-10">
                   {/* Option 1: Buy this lesson */}
                   <div className="flex flex-col justify-between p-5 rounded-2xl bg-surface border-2 border-primary-500/30 hover:border-primary-500 transition-all text-start relative group/card">
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20">
-                          وحدة كاملة
+                          حصة منفردة
                         </span>
                         <ShoppingBag className="w-4 h-4 text-primary-600 dark:text-primary-400" />
                       </div>
                       <h3 className="text-base font-bold text-foreground">
-                        {paywallData.lessonTitle || "هذه الوحدة"}
+                        {paywallData.lessonTitle || "هذه الحصة"}
                       </h3>
                       <p className="text-xs text-muted leading-relaxed">
-                        وصول إلى جميع دروس واختبارات الوحدة ومرفقاتها.
+                        وصول كامل وفوري ومباشر لهذه الحصة فقط بكافة مرفقاتها.
                       </p>
                       <div className="text-2xl font-black text-primary-600 dark:text-primary-400 pt-2" dir="ltr">
-                        {paywallData.modulePrice.toLocaleString("en-US")} <span className="text-xs font-bold">EGP</span>
+                        {paywallData.lessonPrice.toLocaleString("en-US")} <span className="text-xs font-bold">EGP</span>
                       </div>
                     </div>
 
@@ -403,7 +401,7 @@ export default function LessonViewerPage() {
                       className="mt-5 w-full py-3 px-4 rounded-xl gradient-primary text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <ShoppingBag className="w-4 h-4" />
-                      <span>شراء الوحدة الآن</span>
+                      <span>شراء الحصة الآن</span>
                     </button>
                   </div>
 
@@ -429,7 +427,7 @@ export default function LessonViewerPage() {
                     </div>
 
                     <Link
-                      href={`/courses/${courseId}`}
+                      href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`}
                       className="mt-5 w-full py-3 px-4 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground font-bold text-sm border border-border-ui transition-all flex items-center justify-center gap-2 text-center"
                     >
                       <span>الانضمام للكورس</span>
@@ -447,7 +445,7 @@ export default function LessonViewerPage() {
                       انضم للكورس الكامل للوصول إلى كافة الدروس والمواد الملحقة والمتابعة مع المعلم.
                     </p>
                     <Link
-                      href={`/courses/${courseId}`}
+                      href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`}
                       className="w-full py-3.5 px-6 rounded-xl gradient-primary text-white font-bold text-sm shadow-md shadow-primary-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2"
                     >
                       <Sparkles className="w-4 h-4" />
@@ -530,7 +528,7 @@ export default function LessonViewerPage() {
                 ) : null}
 
                 <Link
-                  href={`/courses/${courseId}`}
+                  href={course?.isArchived ? `/my-courses/${courseId}` : `/courses/${courseId}`}
                   className="w-full sm:w-auto py-3.5 px-5 rounded-xl bg-surface-hover hover:bg-border-ui text-foreground font-bold text-xs border border-border-ui transition-all flex items-center justify-center gap-1.5"
                 >
                   <span>فهرس الكورس</span>
@@ -792,7 +790,7 @@ export default function LessonViewerPage() {
                    {isModuleExpanded && (
                      <div className="p-2 sm:p-2.5 space-y-2 bg-surface-hover/20 animate-in fade-in slide-in-from-top-1 duration-150">
                        {modLessons.length > 0 ? (
-                         modLessons.map((lesson: any) => {
+                         modLessons.map((lesson: any, lIndex: number) => {
                            const isActive = lesson.id === currentLessonId;
                            const isCompleted = completedLessonIds.includes(lesson.id);
                            const hasQuiz = Boolean(lesson.quiz);
@@ -1043,13 +1041,21 @@ export default function LessonViewerPage() {
         </div>
       )}
 
-      {isLessonCheckoutOpen && paywallData?.modulePrice && paywallData.moduleId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-xl">
-            <button type="button" onClick={() => setIsLessonCheckoutOpen(false)} className="mb-2 rounded-lg bg-surface px-3 py-2 text-sm font-bold">إغلاق</button>
-            <EnrollmentCheckout courseId={courseId} coursePrice={Number(paywallData.coursePrice ?? course?.price ?? 0)} moduleId={paywallData.moduleId} moduleTitle={paywallData.moduleTitle} modulePrice={paywallData.modulePrice} tenantSubdomain={String(params.tenant || "")} />
-          </div>
-        </div>
+      {/* Modular Lesson Checkout Modal */}
+      {isLessonCheckoutOpen && paywallData?.lessonPrice && (
+        <LessonCheckoutModal
+          isOpen={isLessonCheckoutOpen}
+          onClose={() => setIsLessonCheckoutOpen(false)}
+          courseId={courseId}
+          courseTitle={course?.title || ""}
+          lessonId={currentLessonId}
+          lessonTitle={paywallData.lessonTitle || allLessons.find((l: any) => l.id === currentLessonId)?.title || "هذه الحصة"}
+          lessonPrice={paywallData.lessonPrice}
+          onSuccess={() => {
+            setIsLessonCheckoutOpen(false);
+            initViewer();
+          }}
+        />
       )}
     </div>
   );

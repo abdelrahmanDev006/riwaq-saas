@@ -2,11 +2,12 @@ import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { getParam, getTenantId, getPagination, paginationMeta } from "../utils/request";
 import { audit } from "../utils/audit";
-import { getPlanLimits } from "../config/plans";
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
 import { isValidQuizImageUrl } from "../utils/storage";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 import { hasLessonAccess } from "../utils/lessonAccess";
+import { hasProtectedAccess, lockContentTenant, rightsConflict } from "../utils/courseRights";
 
 const QUIZ_PLAN_GATE = "ميزة الاختبارات التفاعلية غير متاحة في باقتك الحالية. قم بالترقية إلى الباقة الاحترافية على الأقل لتفعيلها.";
 
@@ -25,8 +26,7 @@ const QUIZ_LIMITS = {
 const QUESTION_TYPES = new Set(["MCQ", "TRUE_FALSE", "ESSAY"]);
 
 const assertQuizAllowed = async (tenantId: string): Promise<boolean> => {
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-  return !!tenant && getPlanLimits(tenant.plan).allowQuizzes;
+  return (await getTenantEntitlements(tenantId)).limits.allowQuizzes;
 };
 
 export const getQuizForStudent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -39,7 +39,7 @@ export const getQuizForStudent = async (req: Request, res: Response, next: NextF
       return;
     }
 
-    if (!(await assertQuizAllowed(tenantId))) {
+    if (req.user?.role !== "STUDENT" && !(await assertQuizAllowed(tenantId))) {
       res.status(403).json({ error: QUIZ_PLAN_GATE });
       return;
     }
@@ -273,14 +273,55 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
       }
     }
 
+    const safePoints = (value: unknown): number =>
+      Math.min(QUIZ_LIMITS.maxPointsPerQuestion, Math.max(1, Math.floor(Number(value)) || 1));
+    const safeType = (value: unknown): "MCQ" | "TRUE_FALSE" | "ESSAY" =>
+      QUESTION_TYPES.has(String(value)) ? (value as "MCQ" | "TRUE_FALSE" | "ESSAY") : "MCQ";
+    const parsedPassingScore = Math.min(100, Math.max(1, Number(passingScore) || 70));
+    const parsedTimeLimit = Math.max(0, Number(timeLimitMinutes) || 0);
+    const quizContent = {
+      questions: { orderBy: { createdAt: "asc" as const }, include: { options: { orderBy: { createdAt: "asc" as const } } } },
+    };
     const quiz = await prisma.$transaction(async (tx) => {
-      let currentQuizId: string;
-      const currentQuiz = await tx.quiz.findFirst({ 
-        where: { lessonId, tenantId },
-        include: { questions: true }
+      await lockContentTenant(tx, tenantId);
+      const lesson = await tx.lesson.findFirst({
+        where: { id: lessonId, tenantId, deletedAt: null, module: { deletedAt: null, course: { deletedAt: null } } },
+        select: { module: { select: { courseId: true } } },
       });
+      if (!lesson) throw new Error("QUIZ_LESSON_NOT_FOUND");
 
-      const parsedTimeLimit = Math.max(0, Number(timeLimitMinutes) || 0);
+      let currentQuizId: string;
+      const currentQuiz = await tx.quiz.findFirst({
+        where: { lessonId, tenantId },
+        include: quizContent,
+      });
+      if (currentQuiz && await hasProtectedAccess(tx, tenantId, lesson.module.courseId, [lessonId])) {
+        const sameQuestions = questions.length === currentQuiz.questions.length &&
+          currentQuiz.questions.every((existing, index) => {
+            const incoming = questions[index];
+            return incoming.id === existing.id &&
+              incoming.questionText.trim() === existing.questionText &&
+              (incoming.imageUrl?.trim() || null) === existing.imageUrl &&
+              safeType(incoming.type) === existing.type &&
+              safePoints(incoming.points) === existing.points &&
+              (incoming.sampleAnswer?.trim() || null) === (existing.sampleAnswer || null) &&
+              (incoming.options || []).length === existing.options.length &&
+              existing.options.every((option, optionIndex) => {
+                const candidate = incoming.options[optionIndex];
+                return candidate.optionText.trim() === option.optionText && !!candidate.isCorrect === option.isCorrect;
+              });
+          });
+        if (currentQuiz.deletedAt || currentQuiz.title !== title.trim() ||
+            currentQuiz.passingScore !== parsedPassingScore || !sameQuestions) {
+          rightsConflict(res);
+          return null;
+        }
+        return tx.quiz.update({
+          where: { id: currentQuiz.id },
+          data: { timeLimitMinutes: parsedTimeLimit },
+          include: quizContent,
+        });
+      }
 
       if (!currentQuiz) {
         const created = await tx.quiz.create({
@@ -288,7 +329,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
             lessonId,
             tenantId,
             title: title.trim(),
-            passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
+            passingScore: parsedPassingScore,
             timeLimitMinutes: parsedTimeLimit,
           }
         });
@@ -299,7 +340,7 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
           data: {
             deletedAt: null, // revive a previously soft-deleted quiz
             title: title.trim(),
-            passingScore: Math.min(100, Math.max(1, Number(passingScore) || 70)),
+            passingScore: parsedPassingScore,
             timeLimitMinutes: parsedTimeLimit,
           }
         });
@@ -344,11 +385,6 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
       }
 
       const optionsToCreate: { questionId: string; optionText: string; isCorrect: boolean }[] = [];
-
-      const safePoints = (value: unknown): number =>
-        Math.min(QUIZ_LIMITS.maxPointsPerQuestion, Math.max(1, Math.floor(Number(value)) || 1));
-      const safeType = (value: unknown): "MCQ" | "TRUE_FALSE" | "ESSAY" =>
-        QUESTION_TYPES.has(String(value)) ? (value as "MCQ" | "TRUE_FALSE" | "ESSAY") : "MCQ";
 
       for (const q of questions) {
         const cleanImageUrl = q.imageUrl && typeof q.imageUrl === "string" && q.imageUrl.trim() ? q.imageUrl.trim() : null;
@@ -416,10 +452,15 @@ export const saveQuiz = async (req: Request, res: Response, next: NextFunction):
       });
     });
 
+    if (res.headersSent) return;
     audit("QUIZ_SAVE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz!.id });
 
     res.status(200).json({ message: "تم حفظ الاختبار بنجاح", quiz });
   } catch (error: any) {
+    if (error?.message === "QUIZ_LESSON_NOT_FOUND") {
+      res.status(404).json({ error: "Lesson not found." });
+      return;
+    }
     if (error?.message === "QUIZ_QUESTION_NOT_IN_QUIZ") {
       res.status(400).json({ error: "توجد أسئلة لا تنتمي لهذا الاختبار. الرجاء تحديث الصفحة والمحاولة مرة أخرى." });
       return;
@@ -443,17 +484,26 @@ export const deleteQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    const quiz = await prisma.quiz.findFirst({ where: { lessonId, tenantId, deletedAt: null } });
+    const quiz = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      const existing = await tx.quiz.findFirst({
+        where: { lessonId, tenantId, deletedAt: null },
+        include: { lesson: { select: { module: { select: { courseId: true } } } } },
+      });
+      if (!existing) return null;
+      if (await hasProtectedAccess(tx, tenantId, existing.lesson.module.courseId, [lessonId])) {
+        rightsConflict(res);
+        return null;
+      }
+      // Soft delete preserves student grades.
+      await tx.quiz.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+      return existing;
+    });
+    if (res.headersSent) return;
     if (!quiz) {
       res.status(404).json({ error: "Quiz not found." });
       return;
     }
-
-    // Soft delete: student grades survive removing a quiz.
-    await prisma.quiz.updateMany({
-      where: { id: quiz.id, tenantId, deletedAt: null },
-      data: { deletedAt: new Date() },
-    });
 
     audit("QUIZ_DELETE", { req, actorId: req.user?.id, tenantId }, { lessonId, quizId: quiz.id });
 
@@ -497,7 +547,7 @@ export const submitQuiz = async (req: Request, res: Response, next: NextFunction
       return;
     }
 
-    if (!(await assertQuizAllowed(tenantId))) {
+    if (req.user?.role !== "STUDENT" && !(await assertQuizAllowed(tenantId))) {
       res.status(403).json({ error: QUIZ_PLAN_GATE });
       return;
     }

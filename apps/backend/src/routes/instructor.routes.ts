@@ -1,3 +1,4 @@
+import { tenantRead } from "../middlewares/tenantRead.middleware";
 import { Router } from "express";
 import {
   getTenantInstructors,
@@ -17,7 +18,7 @@ router.use(enforceTenantAccess);
 // Only TENANT_ADMIN and SUPER_ADMIN can manage instructors
 router.use(requireRoles("TENANT_ADMIN", "SUPER_ADMIN"));
 
-router.get("/", getTenantInstructors);
+router.get("/", tenantRead(getTenantInstructors));
 router.post("/", enforceActiveSubscription, createTenantInstructor);
 router.put("/:id", enforceActiveSubscription, updateTenantInstructor);
 router.delete("/:id", enforceActiveSubscription, deleteTenantInstructor);

@@ -1,17 +1,17 @@
+import { hasLessonAccess } from "../utils/lessonAccess";
+import {lockContentTenant,hasProtectedAccess,rightsConflict} from '../utils/courseRights';
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "@riwaq/database";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getParam, getTenantId, isNonEmptyString, isWithinMaxLength } from "../utils/request";
 import { env } from "../config/env";
-import { getPlanLimits } from "../config/plans";
 import { s3Client, presignS3Client, S3_BUCKET } from "../config/s3";
 import { isValidHttpUrl, validateVideoUrl, isDevMockStorage, isTenantObjectKey, isYouTubeUrl } from "../utils/storage";
 import { verifyUploadedObject } from "../utils/uploadVerification";
 import { cacheGet, cacheSet } from "../utils/cache";
 import { logger } from "../utils/logger";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
-import { hasLessonAccess } from "../utils/lessonAccess";
 
 export const getLessonStreamUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -38,10 +38,6 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         moduleId: true,
         module: {
           select: {
-            id: true,
-            title: true,
-            isIndependentlyPurchasable: true,
-            price: true,
             courseId: true,
             course: { select: { price: true, deletedAt: true, requireQuizToUnlockNextLesson: true } },
           },
@@ -50,6 +46,12 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
     });
 
     if (!lesson || !lesson.videoUrl || !lesson.module) {
+      res.status(404).json({ error: "Lesson not found or no video content available." });
+      return;
+    }
+
+    // Soft-deleted courses must stop streaming immediately.
+    if (lesson.module.course?.deletedAt) {
       res.status(404).json({ error: "Lesson not found or no video content available." });
       return;
     }
@@ -80,13 +82,6 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
 
     const isCourseFree = Number(lesson.module.course?.price) === 0;
 
-    // Archiving a course hides it from new purchases but does not revoke an
-    // existing paid entitlement to its lessons.
-    if (lesson.module.course?.deletedAt && (!effectiveUserId || effectiveRole !== "STUDENT" || !(await hasLessonAccess(effectiveUserId, lessonId, tenantId)))) {
-      res.status(404).json({ error: "Lesson not found or no video content available." });
-      return;
-    }
-
     // Existing free-course enrollments remain valid after expiry, but new viewers
     // cannot start a free course once new enrollments have closed.
     if (!lesson.isFreePreview && (!isCourseFree || !acceptsNewEnrollments(health))) {
@@ -94,13 +89,11 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         res.status(403).json({
           error: "Access Denied. You do not have an active enrollment for this course or lesson.",
           code: "ENROLLMENT_REQUIRED",
+          isAvailableIndividually: lesson.isAvailableIndividually,
+          lessonPrice: lesson.price ? Number(lesson.price) : null,
           coursePrice: lesson.module.course?.price ? Number(lesson.module.course.price) : null,
           courseId: lesson.module.courseId,
           lessonTitle: lesson.title,
-          moduleId: lesson.moduleId,
-          moduleTitle: lesson.module.title,
-          modulePrice: lesson.module.price ? Number(lesson.module.price) : null,
-          isModulePurchasable: lesson.module.isIndependentlyPurchasable,
         });
         return;
       }
@@ -110,13 +103,11 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
           res.status(403).json({
             error: "Access Denied. You do not have an active enrollment for this course or lesson.",
             code: "ENROLLMENT_REQUIRED",
+            isAvailableIndividually: lesson.isAvailableIndividually,
+            lessonPrice: lesson.price ? Number(lesson.price) : null,
             coursePrice: lesson.module.course?.price ? Number(lesson.module.course.price) : null,
             courseId: lesson.module.courseId,
             lessonTitle: lesson.title,
-            moduleId: lesson.moduleId,
-            moduleTitle: lesson.module.title,
-            modulePrice: lesson.module.price ? Number(lesson.module.price) : null,
-            isModulePurchasable: lesson.module.isIndependentlyPurchasable,
           });
           return;
         }
@@ -138,7 +129,7 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       }
 
       const allModules = await prisma.module.findMany({
-        where: { courseId: lesson.module.courseId, OR: [{ deletedAt: null }, { id: lesson.module.id }] },
+        where: { courseId: lesson.module.courseId, deletedAt: null },
         orderBy: [{ order: "asc" }, { createdAt: "asc" }],
         include: {
           lessons: {
@@ -153,26 +144,24 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
         },
       });
 
-      const flatLessons = allModules.flatMap((m) => m.lessons);
-      const currentIndex = flatLessons.findIndex((l) => l.id === lessonId);
 
-      // Full course buyers follow the entire sequence. Module buyers follow
-      // the sequence inside their purchased module only.
+      // Check if student has full course enrollment or only single lesson enrollment
       const courseEnrollment = await prisma.enrollment.findFirst({
         where: { studentId: effectiveUserId, courseId: lesson.module.courseId, tenantId, status: "ACTIVE" },
         select: { id: true },
       });
-      const moduleEnrollment = await prisma.moduleEnrollment.findFirst({
-        where: { studentId: effectiveUserId, moduleId: lesson.module.id, tenantId, status: "ACTIVE" },
+
+      const moduleEnrollment = courseEnrollment ? null : await prisma.moduleEnrollment.findFirst({
+        where: { studentId: effectiveUserId, moduleId: lesson.moduleId, tenantId, status: "ACTIVE" },
         select: { id: true },
       });
+      const scopedModules = moduleEnrollment ? allModules.filter(m => m.id === lesson.moduleId) : allModules;
+      const flatLessons = scopedModules.flatMap(m => m.lessons);
+      const currentIndex = flatLessons.findIndex(l => l.id === lessonId);
 
-      // 1. Require earlier quizzes within the student's purchased scope.
       if ((courseEnrollment || moduleEnrollment) && currentIndex > 0) {
-        const previousLessons = flatLessons.slice(0, currentIndex).filter((previous) =>
-          courseEnrollment || previous.moduleId === lesson.module.id
-        );
-        for (const prevLesson of previousLessons) {
+        for (let i = 0; i < currentIndex; i++) {
+          const prevLesson = flatLessons[i];
           if (prevLesson.quiz && !prevLesson.quiz.deletedAt) {
             const quizResult = await prisma.quizResult.findFirst({
               where: {
@@ -222,20 +211,8 @@ export const getLessonStreamUrl = async (req: Request, res: Response, next: Next
       }
     }
 
-    // YouTube URLs: return streamUrl directly for the secure player wrapper.
-    // The plan gate is enforced here as well, otherwise a tenant that
-    // downgraded keeps streaming YouTube lessons configured on a higher plan.
+    // Purchased lessons remain available after expiry or a plan downgrade.
     if (isYouTubeUrl(lesson.videoUrl)) {
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { plan: true },
-      });
-      if (!tenant || !getPlanLimits(tenant.plan).allowYouTubeVideos) {
-        res.status(403).json({
-          error: "فيديوهات يوتيوب غير متاحة في باقة هذه الأكاديمية الحالية (متاحة في باقة ULTRA فقط). يرجى التواصل مع إدارة الأكاديمية.",
-        });
-        return;
-      }
       res.json({ streamUrl: lesson.videoUrl, isYouTube: true });
       return;
     }
@@ -354,50 +331,32 @@ export const deleteAttachment = async (req: Request, res: Response, next: NextFu
   try {
     const attachmentId = getParam(req, "attachmentId");
     const tenantId = getTenantId(req);
-
     if (!attachmentId || !tenantId) {
       res.status(400).json({ error: "Missing required fields." });
       return;
     }
 
-    const existing = await prisma.attachment.findFirst({
-      where: { id: attachmentId, tenantId },
-    });
-
-    if (!existing) {
-      res.status(404).json({ error: "Attachment not found." });
-      return;
-    }
-
-    // Best-effort S3 file deletion. Object keys are only ever derived from
-    // stored *keys*, never from an external URL — otherwise a crafted URL like
-    // https://evil/tenants/<tid>/attachments/x would delete arbitrary objects.
-    if (existing.fileUrl) {
-      try {
-        const isExternalUrl = existing.fileUrl.startsWith("http://") || existing.fileUrl.startsWith("https://");
-        const objectKey = isExternalUrl ? null : existing.fileUrl.replace(/^\//, "");
-
-        if (objectKey && isTenantObjectKey(objectKey, tenantId, "attachments")) {
-          const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
-          await s3Client.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: objectKey }));
-        }
-      } catch (s3Err) {
-        // Log but don't block the DB deletion — the file may already be gone
-        logger.error("[S3 Attachment Delete] Best-effort cleanup failed", {
-          error: s3Err instanceof Error ? s3Err.message : String(s3Err),
-        });
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
+      const existing = await tx.attachment.findFirst({
+        where: { id: attachmentId, tenantId },
+        include: { lesson: { include: { module: true } } },
+      });
+      if (!existing) return false;
+      if (await hasProtectedAccess(tx, tenantId, existing.lesson.module.courseId, [existing.lessonId])) {
+        rightsConflict(res);
+        return false;
       }
-    }
-
-    const { count } = await prisma.attachment.deleteMany({
-      where: { id: attachmentId, tenantId },
+      // Removing a reference must not delete a shared purchased object. Keep
+      // objects for inventory and explicit safe cleanup; storage deletion is
+      // irreversible and cannot be rolled back with this database transaction.
+      return (await tx.attachment.deleteMany({ where: { id: attachmentId, tenantId } })).count > 0;
     });
-
-    if (count === 0) {
+    if (res.headersSent) return;
+    if (!deleted) {
       res.status(404).json({ error: "Attachment not found." });
       return;
     }
-
     res.json({ message: "Attachment deleted" });
   } catch (error) {
     next(error);

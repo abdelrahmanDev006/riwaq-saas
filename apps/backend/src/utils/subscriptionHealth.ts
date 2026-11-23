@@ -1,4 +1,4 @@
-import { prisma, SubscriptionPlan, SubscriptionStatus } from "@riwaq/database";
+import { isTenantReaderActive, prisma, SubscriptionPlan, SubscriptionStatus } from "@riwaq/database";
 
 export type SubscriptionLifecyclePhase = "ACTIVE" | "EXPIRING_SOON" | "GRACE_PERIOD" | "EXPIRED";
 
@@ -211,6 +211,14 @@ export async function getTenantSubscriptionHealth(tenantId: string): Promise<Sub
     const trialEndsAt = new Date(tenant.createdAt.getTime() + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000);
     const graceCutoff = new Date(trialEndsAt.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
     const isPastGrace = Date.now() > graceCutoff.getTime();
+    if (isTenantReaderActive()) {
+      return calculateSubscriptionLifecycle({
+        plan: tenant.plan || "FREE",
+        status: isPastGrace ? SubscriptionStatus.EXPIRED : SubscriptionStatus.TRIAL,
+        trialEndsAt,
+      }, tenant.createdAt);
+    }
+
 
     try {
       activeSub = await prisma.tenantSubscription.create({
@@ -232,6 +240,7 @@ export async function getTenantSubscriptionHealth(tenantId: string): Promise<Sub
 
   // Synchronize DB status if lifecycle is frozen but DB record still says TRIAL or ACTIVE
   if (
+    !isTenantReaderActive() &&
     lifecycle.isFrozen &&
     activeSub &&
     activeSub.status !== SubscriptionStatus.EXPIRED &&

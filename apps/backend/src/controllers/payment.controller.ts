@@ -1,15 +1,18 @@
+import {lockContentTenant,assertSellingContent} from '../utils/courseRights';
+import { getTenantEntitlements } from "../utils/tenantEntitlements";
 import { Request, Response, NextFunction } from "express";
-import { prisma } from "@riwaq/database";
+import { prisma, Prisma } from "@riwaq/database";
+import { grantModuleReceipt, INVALID_MODULE_RECEIPT, reversePaymentEntitlements, withRefundTransaction } from "../utils/paymentEntitlements";
 import { env } from "../config/env";
 import { getPagination, getParam, getTenantId, isNonEmptyString, isWithinMaxLength, LENGTH_LIMITS, paginationMeta } from "../utils/request";
 import { validateReceiptImageKey } from "../utils/storage";
-import { verifyUploadedObject } from "../utils/uploadVerification";
+import { verifyReceiptUpload } from "../utils/uploadVerification";
 import { withPresignedReceipt } from "../utils/presign";
 import { audit } from "../utils/audit";
 import { notifyTeacherNewReceipt, notifyStudentEnrollmentApproved, notifyStudentEnrollmentRejected } from "../utils/email";
 import { validateAndCalculateCoupon } from "../utils/coupon";
+import { trackBackgroundTask } from "../utils/backgroundTasks";
 import { createNotification, notifyTenantStaff } from "../utils/notification";
-import { getPlanLimits } from "../config/plans";
 import { isPaymobGloballyEnabled } from "../config/features";
 import { acceptsNewEnrollments, getTenantSubscriptionHealth } from "../utils/subscriptionHealth";
 import {
@@ -170,7 +173,7 @@ export const updateTenantPaymentSettings = async (req: Request, res: Response, n
  */
 export const initiatePaymobCheckout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { courseId, lessonId, moduleId, couponCode, idempotencyKey } = req.body;
+    const { courseId, lessonId, couponCode, idempotencyKey } = req.body;
     const tenantId = getTenantId(req);
     const studentId = req.user?.id;
 
@@ -194,7 +197,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
         select: { id: true, firstName: true, lastName: true, email: true, phone: true, isSuspended: true },
       }),
       prisma.course.findFirst({
-        where: { id: courseId, tenantId, isPublished: true, deletedAt: null },
+        where: { id: courseId, tenantId, isPublished: true, isArchived:false, deletedAt: null },
         select: { id: true, title: true, price: true },
       }),
       prisma.tenant.findUnique({
@@ -222,42 +225,15 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
       return;
     }
 
-    if (lessonId) {
-      res.status(400).json({ error: "الشراء المنفرد للحصص لم يعد متاحاً؛ اختر الوحدة كاملة." });
-      return;
-    }
-    let module: { id: string; title: string; price: any } | null = null;
-    if (isNonEmptyString(moduleId)) {
-      if (!getPlanLimits(tenant.plan).allowModuleSales) {
-        res.status(403).json({ error: "بيع الوحدات غير متاح في باقة هذه الأكاديمية." });
-        return;
-      }
-      module = await prisma.module.findFirst({
-        where: { id: moduleId.trim(), courseId, tenantId, deletedAt: null, isIndependentlyPurchasable: true },
-        select: { id: true, title: true, price: true },
-      });
-      if (!module || module.price === null || Number(module.price) <= 0) {
-        res.status(400).json({ error: "هذه الوحدة غير متاحة للشراء المستقل." });
-        return;
-      }
-      if (await prisma.moduleEnrollment.findFirst({
-        where: { studentId, moduleId: module.id, tenantId, status: "ACTIVE" },
-        select: { id: true },
-      })) {
-        res.status(409).json({ error: "أنت مشترك بالفعل في هذه الوحدة." });
-        return;
-      }
-    }
-
     let lesson: { id: string; title: string; price: any } | null = null;
     if (lessonId && isNonEmptyString(lessonId)) {
-      const planLimits = getPlanLimits(tenant.plan);
-      if (!planLimits.allowModuleSales) {
+      const planLimits = (await getTenantEntitlements(tenantId)).limits;
+      if (!planLimits.allowPerLessonSales) {
         res.status(403).json({ error: "شراء الحصص المنفردة غير متاح في باقة هذه الأكاديمية." });
         return;
       }
       lesson = await prisma.lesson.findFirst({
-        where: { id: lessonId.trim(), module: { courseId }, tenantId, isAvailableIndividually: true },
+        where: { id: lessonId.trim(), deletedAt:null,module: { courseId,deletedAt:null }, tenantId, isAvailableIndividually: true },
         select: { id: true, title: true, price: true },
       });
       if (!lesson || lesson.price === null) {
@@ -275,11 +251,11 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
       }
     }
 
-    let finalAmount = lesson ? Number(lesson.price) : module ? Number(module.price) : Number(course.price);
+    let finalAmount = lesson ? Number(lesson.price) : Number(course.price);
     let appliedCouponId: string | null = null;
 
     if (couponCode && isNonEmptyString(couponCode)) {
-      const validation = await validateAndCalculateCoupon(couponCode, tenantId, courseId, finalAmount, lesson?.id, module?.id);
+      const validation = await validateAndCalculateCoupon(couponCode, tenantId, courseId, finalAmount, lesson?.id);
       if (!validation.valid) {
         res.status(400).json({ error: validation.error });
         return;
@@ -291,6 +267,8 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     // If 100% discount coupon applied
     if (finalAmount === 0) {
       const result = await prisma.$transaction(async (tx) => {
+            await lockContentTenant(tx,tenantId);
+            await assertSellingContent(tx,tenantId,courseId,lesson?.id);
         if (appliedCouponId) {
           const couponUpdate = await tx.coupon.updateMany({
             where: { id: appliedCouponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
@@ -305,7 +283,6 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
             studentId,
             courseId,
             lessonId: lesson ? lesson.id : null,
-            moduleId: module?.id ?? null,
             amount: 0,
             receiptImageUrl: "AUTO_APPROVED_COUPON",
             paymentMethod: "PAYMOB",
@@ -313,7 +290,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
             couponId: appliedCouponId,
             idempotencyKey: isNonEmptyString(idempotencyKey) ? idempotencyKey.trim() : `FREE_${Date.now()}`,
             tenantId,
-            priceAtPurchase: lesson ? lesson.price : module ? module.price : course.price,
+            priceAtPurchase: lesson ? lesson.price : course.price,
           },
         });
         if (lesson) {
@@ -321,12 +298,6 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
             where: { studentId_lessonId: { studentId, lessonId: lesson.id } },
             create: { studentId, lessonId: lesson.id, tenantId },
             update: {},
-          });
-        } else if (module) {
-          await tx.moduleEnrollment.upsert({
-            where: { studentId_moduleId: { studentId, moduleId: module.id } },
-            create: { studentId, moduleId: module.id, tenantId, status: "ACTIVE" },
-            update: { status: "ACTIVE" },
           });
         } else {
           await tx.enrollment.upsert({
@@ -336,7 +307,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
           });
         }
         return receipt;
-      }, { isolationLevel: "Serializable" });
+      }, { isolationLevel: "ReadCommitted" });
 
       res.status(200).json({
         message: lesson ? "تم الاشتراك في الحصة بنجاح ومجاناً عبر الكوبون!" : "تم التسجيل في الكورس بنجاح ومجاناً عبر الكوبون!",
@@ -371,7 +342,6 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
       receipt &&
       (receipt.courseId !== courseId ||
         (receipt.lessonId ?? null) !== (lesson ? lesson.id : null) ||
-        (receipt.moduleId ?? null) !== (module ? module.id : null) ||
         Math.round(Number(receipt.amount) * 100) !== Math.round(finalAmount * 100) ||
         (receipt.couponId ?? null) !== appliedCouponId)
     ) {
@@ -380,12 +350,14 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     }
 
     if (!receipt) {
-      receipt = await prisma.paymentReceipt.create({
+      receipt = await prisma.$transaction(async tx=>{
+        await lockContentTenant(tx,tenantId);
+        await assertSellingContent(tx,tenantId,courseId,lesson?.id);
+        return tx.paymentReceipt.create({
         data: {
           studentId,
           courseId,
           lessonId: lesson ? lesson.id : null,
-          moduleId: module?.id ?? null,
           amount: finalAmount,
           receiptImageUrl: "PAYMOB_GATEWAY",
           paymentMethod: "PAYMOB",
@@ -393,12 +365,13 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
           couponId: appliedCouponId,
           idempotencyKey: uniqueIdempKey,
           tenantId,
-          priceAtPurchase: lesson ? lesson.price : module ? module.price : course.price,
+          priceAtPurchase: lesson ? lesson.price : course.price,
         },
+      });
       });
     }
 
-    const itemTitle = lesson ? `حصة: ${lesson.title} (${course.title})` : module ? `وحدة: ${module.title} (${course.title})` : course.title;
+    const itemTitle = lesson ? `حصة: ${lesson.title} (${course.title})` : course.title;
 
     const session = await createPaymobCheckoutSession({
       receiptId: receipt.id,
@@ -418,9 +391,12 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
     });
 
     if (session.orderId) {
-      await prisma.paymentReceipt.update({
-        where: { id: receipt.id },
-        data: { paymobOrderId: session.orderId },
+      await prisma.$transaction(async (tx) => {
+        await lockContentTenant(tx, tenantId);
+        return tx.paymentReceipt.update({
+          where: { id: receipt.id, tenantId },
+          data: { paymobOrderId: session.orderId },
+        });
       });
     }
 
@@ -448,6 +424,7 @@ export const initiatePaymobCheckout = async (req: Request, res: Response, next: 
       return;
     }
     logger.error("Error in initiatePaymobCheckout", { error: error.message });
+    if(error instanceof Error && error.message==='COURSE_NOT_SELLING') {res.status(409).json({error:'Course is no longer available for purchase',code:'COURSE_NOT_SELLING'});return;}
     next(error);
   }
 };
@@ -558,72 +535,10 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
     // Refund / void callbacks reverse an already-approved payment. They must be
     // handled before the "already approved" shortcut below.
     if (isRefunded || isVoided) {
-      const reversed = await prisma.$transaction(async (tx) => {
-        const { count } = await tx.paymentReceipt.updateMany({
-          where: { id: receipt.id, status: "APPROVED" },
-          data: {
-            status: "REFUNDED",
-            ...(transactionId ? { paymobTransactionId: transactionId } : {}),
-            notes: `Paymob ${isVoided ? "void" : "refund"} — transaction ${transactionId || "n/a"}`,
-          },
-        });
-        if (count === 0) return false;
-
-        if (receipt.couponId) {
-          await tx.coupon.updateMany({
-            where: { id: receipt.couponId, tenantId: receipt.tenantId, usedCount: { gt: 0 } },
-            data: { usedCount: { decrement: 1 } },
-          });
-        }
-
-        if (receipt.lessonId) {
-          const otherApproved = await tx.paymentReceipt.findFirst({
-            where: {
-              studentId: receipt.studentId,
-              lessonId: receipt.lessonId,
-              tenantId: receipt.tenantId,
-              status: "APPROVED",
-            },
-            select: { id: true },
-          });
-          if (!otherApproved) {
-            await tx.lessonEnrollment.deleteMany({
-              where: { studentId: receipt.studentId, lessonId: receipt.lessonId, tenantId: receipt.tenantId },
-            });
-          }
-        } else if (receipt.moduleId) {
-          const otherApproved = await tx.paymentReceipt.findFirst({
-            where: { studentId: receipt.studentId, moduleId: receipt.moduleId, tenantId: receipt.tenantId, status: "APPROVED" },
-            select: { id: true },
-          });
-          if (!otherApproved) {
-            await tx.moduleEnrollment.updateMany({
-              where: { studentId: receipt.studentId, moduleId: receipt.moduleId, tenantId: receipt.tenantId },
-              data: { status: "SUSPENDED" },
-            });
-          }
-        } else if (receipt.courseId) {
-          // A student may hold more than one approved receipt for a course
-          // (e.g. paid twice); refunding one must not revoke the enrollment.
-          const otherApproved = await tx.paymentReceipt.findFirst({
-            where: {
-              studentId: receipt.studentId,
-              courseId: receipt.courseId,
-              tenantId: receipt.tenantId,
-              status: "APPROVED",
-            },
-            select: { id: true },
-          });
-          if (!otherApproved) {
-            await tx.enrollment.updateMany({
-              where: { studentId: receipt.studentId, courseId: receipt.courseId, tenantId: receipt.tenantId },
-              data: { status: "SUSPENDED" },
-            });
-          }
-        }
-
-        return true;
-      });
+      const reversed = await withRefundTransaction((tx) => reversePaymentEntitlements(tx, receipt, {
+        ...(transactionId ? { paymobTransactionId: transactionId } : {}),
+        notes: `Paymob ${isVoided ? "void" : "refund"} — transaction ${transactionId || "n/a"}`,
+      }), receipt.tenantId);
 
       logger.info("Paymob Webhook reversal processed", { receiptId: receipt.id, isVoided, reversed });
       res.status(200).json({ received: true, status: reversed ? (isVoided ? "voided" : "refunded") : "already_processed" });
@@ -660,6 +575,7 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
     if (isSuccess && !isPending && !isRefunded && !isVoided) {
       let wasApproved = false;
       await prisma.$transaction(async (tx) => {
+        await lockContentTenant(tx, receipt.tenantId);
         // Atomic conditional update ensures only one concurrent webhook run approves
         const updateResult = await tx.paymentReceipt.updateMany({
           where: { id: receipt.id, status: "PENDING" },
@@ -696,12 +612,6 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
             },
             update: {},
           });
-        } else if (receipt.moduleId) {
-          await tx.moduleEnrollment.upsert({
-            where: { studentId_moduleId: { studentId: receipt.studentId, moduleId: receipt.moduleId } },
-            create: { studentId: receipt.studentId, moduleId: receipt.moduleId, tenantId: receipt.tenantId, status: "ACTIVE" },
-            update: { status: "ACTIVE" },
-          });
         } else if (receipt.courseId) {
           await tx.enrollment.upsert({
             where: {
@@ -727,20 +637,12 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
         receiptId: receipt.id,
         courseId: receipt.courseId,
         lessonId: receipt.lessonId,
-        moduleId: receipt.moduleId,
         transactionId,
         amount: Number(receipt.amount),
       });
 
-      if (receipt.moduleId) {
-        Promise.all([
-          prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
-          prisma.tenant.findUnique({ where: { id: receipt.tenantId }, select: { name: true } }),
-        ]).then(([u, t]) => {
-          if (u?.email) notifyStudentEnrollmentApproved(u.email, t?.name || "الأكاديمية", `وحدة من كورس ${receipt.courseId || "الدورة"}`);
-        }).catch(() => {});
-      } else if (receipt.lessonId) {
-        Promise.all([
+      if (receipt.lessonId) {
+        trackBackgroundTask(Promise.all([
           prisma.lesson.findUnique({ where: { id: receipt.lessonId }, select: { title: true } }),
           prisma.user.findUnique({ where: { id: receipt.studentId }, select: { firstName: true, lastName: true } }),
         ]).then(([ls, st]) => {
@@ -758,9 +660,9 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
             message: `قام الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} بالدفع الإلكتروني لحصة "${ls?.title || "الحصة"}".`,
             link: "/dashboard",
           });
-        }).catch(() => {});
+        }).catch(error => { console.error("Payment notification background task failed:", error); }));
       } else if (receipt.courseId) {
-        Promise.all([
+        trackBackgroundTask(Promise.all([
           prisma.course.findUnique({ where: { id: receipt.courseId }, select: { title: true } }),
           prisma.user.findUnique({ where: { id: receipt.studentId }, select: { firstName: true, lastName: true } }),
         ]).then(([c, st]) => {
@@ -770,7 +672,7 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
             type: "ENROLLMENT_APPROVED",
             title: "تم تأكيد الدفع وتفعيل الكورس",
             message: `تم استلام دفعتك بنجاح وتفعيل اشتراكك في كورس "${c?.title || "الدورة"}".`,
-            link: `/courses/${receipt.courseId}`,
+            link: `/my-courses/${receipt.courseId}`,
           });
           notifyTenantStaff(receipt.tenantId, {
             type: "PAYMENT_RECEIVED",
@@ -778,7 +680,7 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
             message: `قام الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} بالدفع الإلكتروني والاشتراك في كورس "${c?.title || "الدورة"}".`,
             link: "/dashboard",
           });
-        }).catch(() => {});
+        }).catch(error => { console.error("Payment notification background task failed:", error); }));
       }
 
       if (receipt.student?.email && receipt.course?.title) {
@@ -800,13 +702,16 @@ export const handlePaymobWebhook = async (req: Request, res: Response, next: Nex
     } else if (!isSuccess && !isPending) {
       // Conditional update: a late decline callback must never overwrite a
       // receipt that was already approved (or refunded).
-      await prisma.paymentReceipt.updateMany({
+      await prisma.$transaction(async (tx) => {
+        await lockContentTenant(tx, receipt.tenantId);
+        return tx.paymentReceipt.updateMany({
         where: { id: receipt.id, status: "PENDING" },
         data: {
           status: "REJECTED",
           paymobTransactionId: transactionId || null,
           notes: `Paymob Payment Failed: ${obj.data?.message || "Declined"}`,
         },
+      });
       });
 
       res.status(200).json({ received: true, status: "declined" });
@@ -875,12 +780,8 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
     const studentId = req.user?.id;
     const parsedAmount = Number(amount);
 
-    if (!tenantId || !studentId || !isNonEmptyString(courseId) || !Number.isFinite(parsedAmount) || (lessonId && moduleId)) {
+    if (!tenantId || !studentId || !isNonEmptyString(courseId) || !Number.isFinite(parsedAmount)) {
       res.status(400).json({ error: "Course, amount, authentication, and tenant context are required" });
-      return;
-    }
-    if (lessonId) {
-      res.status(400).json({ error: "الشراء المنفرد للحصص لم يعد متاحاً؛ اختر الوحدة كاملة." });
       return;
     }
     if (!isNonEmptyString(idempotencyKey)) {
@@ -888,10 +789,27 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
+    if ((moduleId != null && !isNonEmptyString(moduleId)) ||
+        (lessonId != null && !isNonEmptyString(lessonId)) || (moduleId && lessonId)) {
+      res.status(400).json({ error: "حدد وحدة أو حصة واحدة لكل إيصال." });
+      return;
+    }
+    const purchaseScope = {
+      courseId,
+      moduleId: isNonEmptyString(moduleId) ? moduleId.trim() : null,
+      lessonId: isNonEmptyString(lessonId) ? lessonId.trim() : null,
+    };
+
     const existingIdempotentReceipt = await prisma.paymentReceipt.findFirst({
       where: { idempotencyKey: idempotencyKey.trim(), tenantId, studentId },
     });
     if (existingIdempotentReceipt) {
+      if (existingIdempotentReceipt.courseId !== courseId ||
+          existingIdempotentReceipt.moduleId !== purchaseScope.moduleId ||
+          existingIdempotentReceipt.lessonId !== purchaseScope.lessonId) {
+        res.status(409).json({ error: "هذا الطلب مرتبط بمحتوى مختلف." });
+        return;
+      }
       res.status(200).json({ message: "Receipt already submitted", receipt: existingIdempotentReceipt });
       return;
     }
@@ -928,14 +846,9 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         return;
       }
 
-      // The presigned PUT cannot bound the payload; inspect the stored object
-      // before trusting it (missing objects are allowed for legacy keys).
-      const objectCheck = await verifyUploadedObject(receiptImageUrl, {
-        maxBytes: 10 * 1024 * 1024,
-        allowedContentTypes: ["image/jpeg", "image/png", "application/pdf"],
-      });
-      if (!objectCheck.ok) {
-        res.status(400).json({ error: objectCheck.error });
+      const proof = await verifyReceiptUpload(receiptImageUrl.trim(), { tenantId, userId: studentId });
+      if (!proof.ok) {
+        res.status(proof.status).json({ error: proof.error });
         return;
       }
     }
@@ -963,7 +876,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         select: { isSuspended: true, role: true },
       }),
       prisma.course.findFirst({
-        where: { id: courseId, tenantId, isPublished: true, deletedAt: null },
+        where: { id: courseId, tenantId, isPublished: true, isArchived:false, deletedAt: null },
         select: { id: true, title: true, price: true },
       }),
       prisma.tenant.findUnique({
@@ -982,31 +895,15 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    let module: { id: string; title: string; price: any } | null = null;
-    if (isNonEmptyString(moduleId)) {
-      if (!getPlanLimits(tenant?.plan || "FREE").allowModuleSales) {
-        res.status(403).json({ error: "بيع الوحدات غير متاح في باقة هذه الأكاديمية." });
-        return;
-      }
-      module = await prisma.module.findFirst({
-        where: { id: moduleId.trim(), courseId, tenantId, deletedAt: null, isIndependentlyPurchasable: true },
-        select: { id: true, title: true, price: true },
-      });
-      if (!module || module.price === null || Number(module.price) <= 0) {
-        res.status(400).json({ error: "هذه الوحدة غير متاحة للشراء المستقل." });
-        return;
-      }
-    }
-
     let lesson: { id: string; title: string; price: any } | null = null;
     if (lessonId && isNonEmptyString(lessonId)) {
-      const planLimits = getPlanLimits(tenant?.plan || "FREE");
-      if (!planLimits.allowModuleSales) {
+      const planLimits = (await getTenantEntitlements(tenantId)).limits;
+      if (!planLimits.allowPerLessonSales) {
         res.status(403).json({ error: "شراء الحصص المنفردة غير متاح في باقة هذه الأكاديمية." });
         return;
       }
       lesson = await prisma.lesson.findFirst({
-        where: { id: lessonId.trim(), module: { courseId }, tenantId, isAvailableIndividually: true },
+        where: { id: lessonId.trim(), deletedAt:null,module: { courseId,deletedAt:null }, tenantId, isAvailableIndividually: true },
         select: { id: true, title: true, price: true },
       });
       if (!lesson || lesson.price === null) {
@@ -1015,7 +912,31 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }
     }
 
-    let finalAmount = lesson ? Number(lesson.price) : module ? Number(module.price) : Number(course.price);
+    const availableModule = {
+      id: purchaseScope.moduleId ?? undefined,
+      tenantId,
+      courseId,
+      deletedAt: null,
+      isIndependentlyPurchasable: true,
+      price: { not: null },
+    };
+    let module: { id: string; title: string; price: unknown } | null = null;
+    if (purchaseScope.moduleId) {
+      if (!(await getTenantEntitlements(tenantId)).limits.allowPerLessonSales) {
+        res.status(403).json({ error: "شراء الوحدات غير متاح في باقة هذه الأكاديمية." });
+        return;
+      }
+      module = await prisma.module.findFirst({
+        where: availableModule, select: { id: true, title: true, price: true },
+      });
+      if (!module) {
+        res.status(400).json({ error: "هذه الوحدة غير متاحة للشراء المنفرد." });
+        return;
+      }
+    }
+
+    const originalPrice = Number(module?.price ?? lesson?.price ?? course.price);
+    let finalAmount = originalPrice;
     let appliedCouponId: string | null = null;
 
     if (couponCode && isNonEmptyString(couponCode)) {
@@ -1054,13 +975,6 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    if (module && await prisma.moduleEnrollment.findFirst({
-      where: { studentId, moduleId: module.id, tenantId, status: "ACTIVE" }, select: { id: true },
-    })) {
-      res.status(409).json({ error: "أنت مشترك بالفعل في هذه الوحدة." });
-      return;
-    }
-
     if (lesson) {
       const existingLessonEnrollment = await prisma.lessonEnrollment.findUnique({
         where: { studentId_lessonId: { studentId, lessonId: lesson.id } },
@@ -1072,15 +986,25 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }
     }
 
+    const pendingScope = { ...purchaseScope, studentId, tenantId, status: "PENDING" as const };
+    const verifyModuleSale = async (tx: Prisma.TransactionClient) => {
+      if (!module) return;
+      const current = await tx.module.findFirst({
+        where: { ...availableModule, price: originalPrice },
+        select: { id: true },
+      });
+      if (!current) throw new Error("COURSE_NOT_SELLING");
+      const alreadyOwns = await tx.moduleEnrollment.findFirst({
+        where: { studentId, tenantId, moduleId: module.id, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (alreadyOwns) throw new Error("MODULE_ALREADY_PURCHASED");
+    };
+
     // Race-condition guard: reject if the student already has a PENDING receipt
     // for this item, regardless of the idempotency key (applies only to paid submissions).
     const existingPendingReceipt = await prisma.paymentReceipt.findFirst({
-      where: {
-        studentId,
-        ...(lesson ? { lessonId: lesson.id } : module ? { moduleId: module.id } : { courseId }),
-        tenantId,
-        status: "PENDING",
-      },
+      where: pendingScope,
       select: { id: true },
     });
     if (finalAmount > 0 && existingPendingReceipt) {
@@ -1092,6 +1016,9 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       try {
         const result = await prisma.$transaction(
           async (tx) => {
+            await lockContentTenant(tx,tenantId);
+            await assertSellingContent(tx,tenantId,courseId,lesson?.id);
+            await verifyModuleSale(tx);
             if (appliedCouponId) {
               const updated = await tx.coupon.updateMany({
                 where: { id: appliedCouponId, usedCount: { lt: prisma.coupon.fields.maxUses } },
@@ -1103,16 +1030,18 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
             }
 
             let receipt;
-            if (existingPendingReceipt) {
+            const pending = await tx.paymentReceipt.findFirst({
+              where: pendingScope, select: { id: true },
+            });
+            if (pending) {
               receipt = await tx.paymentReceipt.update({
-                where: { id: existingPendingReceipt.id },
+                where: { id: pending.id },
                 data: {
                   amount: 0,
                   receiptImageUrl: "AUTO_APPROVED_COUPON",
                   status: "APPROVED",
                   couponId: appliedCouponId,
-                  priceAtPurchase: lesson ? lesson.price : module ? module.price : course.price,
-                  moduleId: module?.id ?? null,
+                  priceAtPurchase: originalPrice,
                 },
               });
             } else {
@@ -1120,20 +1049,22 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
                 data: {
                   studentId,
                   courseId,
-                  lessonId: lesson ? lesson.id : null,
-                  moduleId: module?.id ?? null,
+                  lessonId: purchaseScope.lessonId,
+                  moduleId: purchaseScope.moduleId,
                   amount: 0,
                   receiptImageUrl: "AUTO_APPROVED_COUPON",
                   tenantId,
                   status: "APPROVED",
                   couponId: appliedCouponId,
                   idempotencyKey: idempotencyKey.trim(),
-                  priceAtPurchase: lesson ? lesson.price : module ? module.price : course.price,
+                  priceAtPurchase: originalPrice,
                 },
               });
             }
 
-            if (lesson) {
+            if (module) {
+              await grantModuleReceipt(tx, receipt);
+            } else if (lesson) {
               await tx.lessonEnrollment.upsert({
                 where: {
                   studentId_lessonId: { studentId, lessonId: lesson.id },
@@ -1144,12 +1075,6 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
                   tenantId,
                 },
                 update: {},
-              });
-            } else if (module) {
-              await tx.moduleEnrollment.upsert({
-                where: { studentId_moduleId: { studentId, moduleId: module.id } },
-                create: { studentId, moduleId: module.id, tenantId, status: "ACTIVE" },
-                update: { status: "ACTIVE" },
               });
             } else {
               await tx.enrollment.upsert({
@@ -1168,28 +1093,29 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
 
             return receipt;
           },
-          { isolationLevel: "Serializable" }
+          { isolationLevel: "ReadCommitted" }
         );
 
         audit("PAYMENT_RECEIPT_AUTO_APPROVE", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
           receiptId: result.id,
           courseId,
-          lessonId: lesson ? lesson.id : null,
+          lessonId: purchaseScope.lessonId,
+          moduleId: purchaseScope.moduleId,
           couponId: appliedCouponId,
         });
 
-        Promise.all([
+        trackBackgroundTask(Promise.all([
           prisma.user.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true } }),
           prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }),
         ]).then(([st, cr]) => {
-          const itemLabel = lesson ? `حصة "${lesson.title}" من كورس "${cr?.title || "الدورة"}"` : `كورس "${cr?.title || "الدورة"}"`;
+          const itemLabel = module ? `وحدة "${module.title}" من كورس "${course.title}"` : lesson ? `حصة "${lesson.title}" من كورس "${cr?.title || "الدورة"}"` : `كورس "${cr?.title || "الدورة"}"`;
           createNotification({
             userId: studentId,
             tenantId,
             type: "ENROLLMENT_APPROVED",
-            title: lesson ? "تم الاشتراك في الحصة بنجاح" : "تم التسجيل في الكورس بنجاح",
+            title: module ? "تم تفعيل اشتراكك في الوحدة" : lesson ? "تم الاشتراك في الحصة بنجاح" : "تم التسجيل في الكورس بنجاح",
             message: `تم تفعيل اشتراكك في ${itemLabel} بنجاح.`,
-            link: lesson ? `/courses/${courseId}/lessons/${lesson.id}` : `/courses/${courseId}`,
+            link: lesson ? `/courses/${courseId}/lessons/${lesson.id}` : module ? `/courses/${courseId}` : `/my-courses/${courseId}`,
           });
           notifyTenantStaff(tenantId, {
             type: "PAYMENT_RECEIVED",
@@ -1197,9 +1123,9 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
             message: `انضم الطالب ${st ? `${st.firstName} ${st.lastName}` : ""} إلى ${itemLabel}.`,
             link: "/dashboard",
           });
-        }).catch(() => {});
+        }).catch(error => { console.error("Payment notification background task failed:", error); }));
 
-        res.status(201).json({ message: lesson ? "تم تسجيلك في الحصة بنجاح وتفعيل الكوبون!" : "تم تسجيلك في الكورس بنجاح وتفعيل الكوبون!", receipt: result });
+        res.status(201).json({ message: module ? "تم تفعيل اشتراكك في الوحدة بنجاح." : lesson ? "تم تسجيلك في الحصة بنجاح وتفعيل الكوبون!" : "تم تسجيلك في الكورس بنجاح وتفعيل الكوبون!", receipt: result });
         return;
       } catch (err: any) {
         if (err.message === "COUPON_EXHAUSTED") {
@@ -1210,18 +1136,16 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }
     }
 
-    // Use Serializable isolation to prevent race-condition duplicate PENDING
+    // The shared tenant lock prevents race-condition duplicate PENDING
     // receipts when two concurrent requests pass the findFirst guard above.
     const receipt = await prisma.$transaction(
       async (tx) => {
-        // Re-check inside the serializable transaction to close the race window.
+            await lockContentTenant(tx,tenantId);
+            await assertSellingContent(tx,tenantId,courseId,lesson?.id);
+            await verifyModuleSale(tx);
+        // Re-check inside the serialized transaction to close the race window.
         const duplicateCheck = await tx.paymentReceipt.findFirst({
-          where: {
-            studentId,
-            ...(lesson ? { lessonId: lesson.id } : module ? { moduleId: module.id } : { courseId }),
-            tenantId,
-            status: "PENDING",
-          },
+          where: pendingScope,
           select: { id: true },
         });
         if (duplicateCheck) {
@@ -1232,8 +1156,8 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
           data: {
             studentId,
             courseId,
-            lessonId: lesson ? lesson.id : null,
-            moduleId: module?.id ?? null,
+            lessonId: purchaseScope.lessonId,
+            moduleId: purchaseScope.moduleId,
             amount: finalAmount,
             receiptImageUrl,
             senderPhone: isNonEmptyString(senderPhone) ? senderPhone.trim() : null,
@@ -1243,17 +1167,18 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
             idempotencyKey: idempotencyKey.trim(),
             referenceNumber: isNonEmptyString(referenceNumber) ? referenceNumber.trim() : null,
             tenantId,
-            priceAtPurchase: lesson ? lesson.price : module ? module.price : course.price,
+            priceAtPurchase: originalPrice,
           },
         });
       },
-      { isolationLevel: "Serializable" }
+      { isolationLevel: "ReadCommitted" }
     );
 
     audit("PAYMENT_RECEIPT_SUBMIT", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
       receiptId: receipt.id,
       courseId,
-      lessonId: lesson ? lesson.id : null,
+      lessonId: purchaseScope.lessonId,
+      moduleId: purchaseScope.moduleId,
       amount: finalAmount,
       couponId: appliedCouponId,
       paymentMethod: receipt.paymentMethod,
@@ -1262,7 +1187,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
     res.status(201).json({ message: "Payment receipt submitted successfully", receipt });
 
     // Notify teachers/admins of this tenant (fire-and-forget)
-    Promise.all([
+    trackBackgroundTask(Promise.all([
       prisma.user.findFirst({
         where: { tenantId, role: "TENANT_ADMIN" },
         select: { email: true },
@@ -1277,7 +1202,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       }),
     ]).then(([admin, student, t]) => {
       const studentName = student ? `${student.firstName} ${student.lastName}` : "طالب";
-      const itemTitle = lesson ? `حصة "${lesson.title}" من كورس "${course.title}"` : `كورس "${course.title}"`;
+      const itemTitle = module ? `وحدة "${module.title}" من كورس "${course.title}"` : lesson ? `حصة "${lesson.title}" من كورس "${course.title}"` : `كورس "${course.title}"`;
       if (admin?.email && student && t) {
         notifyTeacherNewReceipt(admin.email, t.name, studentName, itemTitle, parsedAmount);
       }
@@ -1287,8 +1212,12 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
         message: `قام الطالب ${studentName} بتقديم إيصال اشتراك في ${itemTitle}.`,
         link: "/dashboard",
       });
-    }).catch(() => {});
+    }).catch(error => { console.error("Payment notification background task failed:", error); }));
   } catch (error: any) {
+    if (error.message === "MODULE_ALREADY_PURCHASED") {
+      res.status(409).json({ error: "أنت مشترك بالفعل في هذه الوحدة." });
+      return;
+    }
     if (error.message === "DUPLICATE_PENDING_RECEIPT") {
       res.status(409).json({ error: "لديك بالفعل إيصال قيد المراجعة لهذا الطلب." });
       return;
@@ -1298,6 +1227,7 @@ export const submitPaymentReceipt = async (req: Request, res: Response, next: Ne
       res.status(409).json({ error: "لديك بالفعل إيصال قيد المراجعة لهذا الطلب." });
       return;
     }
+    if(error instanceof Error && error.message==='COURSE_NOT_SELLING') {res.status(409).json({error:'Course is no longer available for purchase',code:'COURSE_NOT_SELLING'});return;}
     next(error);
   }
 };
@@ -1314,6 +1244,7 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
 
     const result = await prisma.$transaction(
       async (tx) => {
+        await lockContentTenant(tx, tenantId);
         const receipt = await tx.paymentReceipt.findFirst({
           where: { id, tenantId, status: "PENDING" },
           select: {
@@ -1332,23 +1263,20 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           throw new Error("Pending receipt not found or invalid course");
         }
 
-        const [studentUser, course, lesson, module] = await Promise.all([
+        const [studentUser, course, lesson] = await Promise.all([
           tx.user.findFirst({
             where: { id: receipt.studentId, tenantId, role: "STUDENT" },
             select: { isSuspended: true },
           }),
           tx.course.findFirst({
-            where: { id: receipt.courseId, tenantId, isPublished: true },
+            where: { id: receipt.courseId, tenantId, deletedAt:null,OR:[{isPublished:true},{isArchived:true}] },
             select: { price: true, title: true },
           }),
           receipt.lessonId
             ? tx.lesson.findFirst({
-                where: { id: receipt.lessonId, tenantId },
+                where: { id: receipt.lessonId, tenantId,deletedAt:null,module:{deletedAt:null,course:{deletedAt:null}} },
                 select: { id: true, title: true, price: true },
               })
-            : Promise.resolve(null),
-          receipt.moduleId
-            ? tx.module.findFirst({ where: { id: receipt.moduleId, tenantId, courseId: receipt.courseId }, select: { id: true, title: true, price: true } })
             : Promise.resolve(null),
         ]);
 
@@ -1360,23 +1288,11 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           throw new Error("Course is not published or does not belong to this tenant");
         }
 
-        if (receipt.lessonId) {
-          if (!lesson) {
-            throw new Error("Lesson not found or does not belong to this tenant");
-          }
-          if (receipt.priceAtPurchase !== null && Number(receipt.priceAtPurchase) !== Number(lesson.price)) {
-            throw new Error("سعر الحصة قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد.");
-          }
-        } else if (receipt.moduleId) {
-          if (!module) throw new Error("Module not found or does not belong to this tenant and course");
-          if (receipt.priceAtPurchase !== null && Number(receipt.priceAtPurchase) !== Number(module.price)) {
-            throw new Error("سعر الوحدة قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد.");
-          }
-        } else {
-          if (receipt.priceAtPurchase !== null && Number(receipt.priceAtPurchase) !== Number(course.price)) {
-            throw new Error("سعر الكورس قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد.");
-          }
+        if (receipt.lessonId && !lesson) {
+          throw new Error("Lesson not found or does not belong to this tenant");
         }
+        // Submission validated the amount and persisted its purchase snapshot.
+        // Later price edits must not change or revoke an already-paid receipt.
 
         // The student already paid the discounted price validated at submission;
         // approval must never be blocked by a coupon whose limit raced to zero
@@ -1405,9 +1321,10 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
 
         let enrollment = null;
         let lessonEnrollment = null;
-        let moduleEnrollment = null;
 
-        if (receipt.lessonId) {
+        const moduleGrant = receipt.moduleId ? await grantModuleReceipt(tx, receipt) : null;
+
+        if (!moduleGrant && receipt.lessonId) {
           lessonEnrollment = await tx.lessonEnrollment.upsert({
             where: {
               studentId_lessonId: {
@@ -1422,13 +1339,7 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
             },
             update: {},
           });
-        } else if (receipt.moduleId) {
-          moduleEnrollment = await tx.moduleEnrollment.upsert({
-            where: { studentId_moduleId: { studentId: receipt.studentId, moduleId: receipt.moduleId } },
-            create: { studentId: receipt.studentId, moduleId: receipt.moduleId, tenantId, status: "ACTIVE" },
-            update: { status: "ACTIVE" },
-          });
-        } else {
+        } else if (!moduleGrant) {
           enrollment = await tx.enrollment.upsert({
             where: {
               studentId_courseId: {
@@ -1450,13 +1361,13 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           updatedReceipt,
           enrollment,
           lessonEnrollment,
-          moduleEnrollment,
+          moduleEnrollment: moduleGrant?.moduleEnrollment ?? null,
+          moduleTitle: moduleGrant?.moduleTitle,
           lessonTitle: lesson?.title,
-          moduleTitle: module?.title,
           courseTitle: course.title,
         };
       },
-      { isolationLevel: "Serializable" }
+      { isolationLevel: "ReadCommitted" }
     );
 
     audit("PAYMENT_APPROVE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
@@ -1464,15 +1375,33 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
       studentId: result.updatedReceipt.studentId,
       courseId: result.updatedReceipt.courseId,
       lessonId: result.updatedReceipt.lessonId,
+      moduleId: result.updatedReceipt.moduleId,
       enrollmentId: result.enrollment?.id ?? null,
       lessonEnrollmentId: result.lessonEnrollment?.id ?? null,
+      moduleEnrollmentId: result.moduleEnrollment?.id ?? null,
     });
 
     res.json({ message: "Payment approved and student enrolled", data: result });
 
-    const receipt = result.updatedReceipt as { studentId: string; courseId: string; lessonId?: string | null; tenantId: string };
-    if (receipt.lessonId) {
-      Promise.all([
+    const receipt = result.updatedReceipt;
+    if (receipt.moduleId) {
+      const moduleTitle = result.moduleTitle ?? "الوحدة";
+      trackBackgroundTask(Promise.all([
+        prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
+        prisma.tenant.findUnique({ where: { id: receipt.tenantId }, select: { name: true } }),
+      ]).then(([user, tenant]) => {
+        if (user?.email) notifyStudentEnrollmentApproved(user.email, tenant?.name || "الأكاديمية", `وحدة: ${moduleTitle} (${result.courseTitle})`);
+        return createNotification({
+          userId: receipt.studentId,
+          tenantId: receipt.tenantId,
+          type: "ENROLLMENT_APPROVED",
+          title: "تم تفعيل اشتراكك في الوحدة",
+          message: `تم اعتماد إيصال الدفع وتفعيل اشتراكك في وحدة "${moduleTitle}".`,
+          link: `/courses/${receipt.courseId}`,
+        });
+      }).catch(error => { console.error("Payment notification background task failed:", error); }));
+    } else if (receipt.lessonId) {
+      trackBackgroundTask(Promise.all([
         prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
         prisma.tenant.findUnique({ where: { id: receipt.tenantId }, select: { name: true } }),
       ]).then(([u, t]) => {
@@ -1487,9 +1416,9 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           message: `تهانينا! تم اعتماد إيصال الدفع وتفعيل اشتراكك في حصة "${result.lessonTitle || "الحصة"}".`,
           link: `/courses/${receipt.courseId}/lessons/${receipt.lessonId}`,
         });
-      }).catch(() => {});
+      }).catch(error => { console.error("Payment notification background task failed:", error); }));
     } else if (receipt.courseId) {
-      Promise.all([
+      trackBackgroundTask(Promise.all([
         prisma.user.findUnique({ where: { id: receipt.studentId }, select: { email: true } }),
         prisma.course.findUnique({ where: { id: receipt.courseId }, select: { title: true } }),
         prisma.tenant.findUnique({ where: { id: receipt.tenantId }, select: { name: true } }),
@@ -1501,9 +1430,9 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
           type: "ENROLLMENT_APPROVED",
           title: "تم تفعيل اشتراكك في الكورس",
           message: `تهانينا! تم اعتماد إيصال الدفع وتفعيل اشتراكك في كورس "${c?.title || "الدورة"}".`,
-          link: `/courses/${receipt.courseId}`,
+          link: `/my-courses/${receipt.courseId}`,
         });
-      }).catch(() => {});
+      }).catch(error => { console.error("Payment notification background task failed:", error); }));
     }
   } catch (error: any) {
     if (
@@ -1511,9 +1440,8 @@ export const approvePayment = async (req: Request, res: Response, next: NextFunc
       error.message === "Receipt student does not belong to this tenant or is suspended" ||
       error.message === "Course is not published or does not belong to this tenant" ||
       error.message === "Lesson not found or does not belong to this tenant" ||
-      error.message === "Pending receipt is no longer available" ||
-      error.message === "سعر الكورس قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد." ||
-      error.message === "سعر الحصة قد تغير بعد تقديم الإيصال. برجاء رفض الإيصال وطلب إعادة الشراء بالسعر الجديد."
+      error.message === INVALID_MODULE_RECEIPT ||
+      error.message === "Pending receipt is no longer available"
     ) {
       res.status(404).json({ error: error.message });
       return;
@@ -1546,6 +1474,7 @@ export const getPendingPayments = async (req: Request, res: Response, next: Next
           student: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
           course: { select: { id: true, title: true, price: true } },
           lesson: { select: { id: true, title: true, price: true } },
+          module: { select: { id: true, title: true } },
           coupon: { select: { code: true, discountType: true, discountValue: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -1573,6 +1502,7 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
     }
 
     const updatedReceipt = await prisma.$transaction(async (tx) => {
+      await lockContentTenant(tx, tenantId);
       const receipt = await tx.paymentReceipt.findFirst({
         where: { id, tenantId, status: "PENDING" },
         select: { id: true, couponId: true },
@@ -1610,7 +1540,7 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
     res.json({ message: "Payment rejected", data: updatedReceipt });
 
     const rec = updatedReceipt as { studentId: string; courseId: string; tenantId: string };
-    Promise.all([
+    trackBackgroundTask(Promise.all([
       prisma.user.findUnique({ where: { id: rec.studentId }, select: { email: true } }),
       prisma.course.findUnique({ where: { id: rec.courseId }, select: { title: true } }),
       prisma.tenant.findUnique({ where: { id: rec.tenantId }, select: { name: true } }),
@@ -1624,232 +1554,13 @@ export const rejectPayment = async (req: Request, res: Response, next: NextFunct
         message: `تم رفض إيصال التحويل لكورس "${c?.title || "الدورة"}". يرجى مراجعة بيانات التحويل وإعادة المحاولة.`,
         link: "/requests",
       });
-    }).catch(() => {});
+    }).catch(error => { console.error("Payment notification background task failed:", error); }));
   } catch (error: any) {
     // Handle Prisma serialization errors from concurrent transactions gracefully.
     if (error.code === "P2034" || error.message?.includes("could not serialize")) {
       res.status(404).json({ error: "Pending receipt is no longer available" });
       return;
     }
-    next(error);
-  }
-};
-
-export const requestRefund = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const id = getParam(req, "id");
-    const tenantId = getTenantId(req);
-    const { reason } = req.body;
-    const studentId = req.user?.id;
-
-    if (!id || !tenantId || !studentId) {
-      res.status(400).json({ error: "Missing required fields" });
-      return;
-    }
-
-    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
-    if (!tenant || !getPlanLimits(tenant.plan).allowRefunds) {
-      res.status(403).json({
-        error: "ميزة طلبات الاسترداد غير متاحة في الباقة الحالية لهذه الأكاديمية. تواصل مع إدارة الأكاديمية.",
-      });
-      return;
-    }
-
-    const receipt = await prisma.paymentReceipt.findFirst({
-      where: { id, tenantId, studentId, status: "APPROVED" },
-    });
-
-    if (!receipt) {
-      res.status(404).json({ error: "Approved receipt not found or doesn't belong to you" });
-      return;
-    }
-
-    const existingRefund = await prisma.refundRequest.findUnique({
-      where: { receiptId: id },
-    });
-
-    if (existingRefund && existingRefund.status !== "REJECTED") {
-      res.status(409).json({ error: "Refund request already exists for this receipt" });
-      return;
-    }
-
-    // A rejected request can be re-opened by the student instead of being
-    // permanently stuck.
-    const refund = existingRefund
-      ? await prisma.refundRequest.update({
-          where: { id: existingRefund.id },
-          data: {
-            status: "PENDING",
-            reason: isNonEmptyString(reason) ? reason.trim() : null,
-            reviewedBy: null,
-            reviewedAt: null,
-          },
-        })
-      : await prisma.refundRequest.create({
-          data: {
-            receiptId: id,
-            tenantId,
-            amount: receipt.amount,
-            reason: isNonEmptyString(reason) ? reason.trim() : null,
-          },
-        });
-
-    audit("REFUND_REQUEST", { req, actorId: studentId, actorRole: req.user?.role, tenantId }, {
-      refundId: refund.id,
-      receiptId: id,
-      amount: Number(refund.amount),
-    });
-
-    res.status(201).json({ message: "Refund requested successfully", refund });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const approveRefund = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const refundId = getParam(req, "id");
-    const tenantId = getTenantId(req);
-
-    if (!refundId || !tenantId) {
-      res.status(400).json({ error: "Refund id and tenant context are required" });
-      return;
-    }
-
-    const result = await prisma.$transaction(async (tx) => {
-      const refund = await tx.refundRequest.findFirst({
-        where: { id: refundId, tenantId, status: "PENDING" },
-        include: { receipt: true },
-      });
-
-      if (!refund) {
-        throw new Error("Pending refund request not found");
-      }
-
-      const { count } = await tx.refundRequest.updateMany({
-        where: { id: refundId, tenantId, status: "PENDING" },
-        data: {
-          status: "APPROVED",
-          reviewedBy: req.user?.id || null,
-          reviewedAt: new Date(),
-        },
-      });
-      if (count === 0) {
-        throw new Error("Pending refund request not found");
-      }
-
-      // Mark the underlying receipt as refunded and release its coupon use.
-      await tx.paymentReceipt.updateMany({
-        where: { id: refund.receiptId, status: "APPROVED" },
-        data: {
-          status: "REFUNDED",
-          reviewedBy: req.user?.id || null,
-          reviewedAt: new Date(),
-        },
-      });
-
-      if (refund.receipt.couponId) {
-        await tx.coupon.updateMany({
-          where: { id: refund.receipt.couponId, tenantId, usedCount: { gt: 0 } },
-          data: { usedCount: { decrement: 1 } },
-        });
-      }
-
-      if (refund.receipt.moduleId) {
-        const otherApproved = await tx.paymentReceipt.findFirst({
-          where: {
-            studentId: refund.receipt.studentId,
-            moduleId: refund.receipt.moduleId,
-            tenantId,
-            status: "APPROVED",
-            id: { not: refund.receiptId },
-          },
-          select: { id: true },
-        });
-        if (!otherApproved) {
-          await tx.moduleEnrollment.updateMany({
-            where: { studentId: refund.receipt.studentId, moduleId: refund.receipt.moduleId, tenantId },
-            data: { status: "SUSPENDED" },
-          });
-        }
-      } else if (refund.receipt.courseId) {
-        // Keep the enrollment active when another approved receipt still covers
-        // the same course; only the last refunded payment suspends it.
-        const otherApproved = await tx.paymentReceipt.findFirst({
-          where: {
-            studentId: refund.receipt.studentId,
-            courseId: refund.receipt.courseId,
-            tenantId,
-            status: "APPROVED",
-            id: { not: refund.receiptId },
-          },
-          select: { id: true },
-        });
-        if (!otherApproved) {
-          await tx.enrollment.updateMany({
-            where: {
-              studentId: refund.receipt.studentId,
-              courseId: refund.receipt.courseId,
-              tenantId,
-            },
-            data: { status: "SUSPENDED" },
-          });
-        }
-      }
-
-      return refund;
-    });
-
-    audit("REFUND_APPROVE", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
-      refundId: result.id,
-      receiptId: result.receiptId,
-      amount: Number(result.amount),
-    });
-
-    res.json({ message: "Refund approved and enrollment suspended", refund: result });
-  } catch (error: any) {
-    if (error.message === "Pending refund request not found") {
-      res.status(404).json({ error: error.message });
-      return;
-    }
-    next(error);
-  }
-};
-
-export const rejectRefund = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const refundId = getParam(req, "id");
-    const tenantId = getTenantId(req);
-
-    if (!refundId || !tenantId) {
-      res.status(400).json({ error: "Refund id and tenant context are required" });
-      return;
-    }
-
-    const { count } = await prisma.refundRequest.updateMany({
-      where: { id: refundId, tenantId, status: "PENDING" },
-      data: {
-        status: "REJECTED",
-        reviewedBy: req.user?.id || null,
-        reviewedAt: new Date(),
-      },
-    });
-
-    if (count === 0) {
-      res.status(404).json({ error: "Pending refund request not found" });
-      return;
-    }
-
-    const refund = await prisma.refundRequest.findUniqueOrThrow({ where: { id: refundId } });
-
-    audit("REFUND_REJECT", { req, actorId: req.user?.id, actorRole: req.user?.role, tenantId }, {
-      refundId: refund.id,
-      receiptId: refund.receiptId,
-      amount: Number(refund.amount),
-    });
-
-    res.json({ message: "Refund request rejected", refund });
-  } catch (error) {
     next(error);
   }
 };

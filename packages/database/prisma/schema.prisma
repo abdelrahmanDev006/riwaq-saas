@@ -101,6 +101,9 @@ enum NotificationType {
 // --- MODELS ---
 
 model Tenant {
+  storageUsage TenantStorageUsage?
+  downloadUsageEvents TenantDownloadUsageEvent[]
+  monthlyDownloadUsage TenantMonthlyDownloadUsage[]
   id                  String           @id @default(uuid())
   name                String
   subdomain           String           @unique
@@ -165,6 +168,14 @@ model User {
   googleId     String?
   avatarUrl    String?
   role         UserRole       @default(STUDENT)
+  // Incremented by the DB on role/tenant changes, invalidating old sessions.
+  sessionVersion Int          @default(0)
+  platformAdminRole String?
+  adminPasskeysEnabled Boolean @default(false)
+  adminPasskeys AdminPasskey[]
+  adminChallenges AdminWebAuthnChallenge[]
+  adminRecoveryCodes AdminRecoveryCode[]
+  adminApprovals AdminStepUpApproval[]
   permissions  String[]       @default([])
   isSuspended  Boolean        @default(false)
   deletedAt    DateTime?
@@ -203,6 +214,7 @@ model User {
   enrollments  Enrollment[]
   payments     PaymentReceipt[]
   reviews      CourseReview[]
+  adminInvitations AdminInvitation[]
   refreshTokens RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   lessonComments LessonComment[]
@@ -233,6 +245,9 @@ model RefreshToken {
   // successor. Re-presenting a token that has a successor is proof of theft
   // (as opposed to a cap/logout revocation, which does not).
   replacedByJti String?
+  // NULL identifies pre-assurance sessions; never sufficient for SUPER_ADMIN.
+  sessionVersion Int?
+  adminFactorVersion Int?
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt   DateTime
@@ -269,6 +284,7 @@ model Course {
   thumbnailUrl String?  // Direct S3/R2 reference
   price        Decimal  @db.Decimal(10, 2)
   isPublished  Boolean  @default(false)
+  isArchived   Boolean  @default(false)
   requireQuizToUnlockNextLesson Boolean @default(false)
   // SEO Customization (optional override with smart automated fallbacks)
   metaTitle    String?
@@ -516,6 +532,7 @@ model LessonEnrollment {
   @@index([tenantId, studentId, status])
   @@index([tenantId, lessonId])
 }
+
 
 model ModuleEnrollment {
   id        String           @id @default(uuid())
@@ -960,4 +977,102 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@index([createdAt])
+}
+model AdminPasskey {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey Bytes
+  counter BigInt
+  transports String[] @default([])
+  name String @default("Passkey")
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+  @@index([userId])
+}
+model AdminWebAuthnChallenge {
+  id String @id @default(uuid())
+  challenge String
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose String
+  sessionVersion Int
+  method String?
+  path String?
+  expiresAt DateTime
+  consumedAt DateTime?
+  @@index([userId])
+  @@index([expiresAt])
+}
+model AdminRecoveryCode {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash String @unique
+  consumedAt DateTime?
+  @@index([userId])
+}
+model AdminStepUpApproval {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionVersion Int
+  method String
+  path String
+  expiresAt DateTime
+  consumedAt DateTime?
+  @@index([userId])
+}
+
+model AdminInvitation {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+  role String
+  sessionVersion Int
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  createdById String
+  @@index([userId])
+}
+
+model TenantStorageUsage {
+ tenantId String @id
+ tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+ bytes BigInt?
+ objectCount Int?
+ measuredAt DateTime?
+ attemptedAt DateTime
+ complete Boolean @default(false)
+ error String?
+}
+model TenantDownloadUsageEvent {
+ id String @id
+ tenantId String
+ tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+ month String
+ outputBytes BigInt?
+ occurredAt DateTime
+ receivedAt DateTime @default(now())
+ @@index([tenantId,receivedAt])
+}
+model TenantMonthlyDownloadUsage {
+ tenantId String
+ tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+ month String
+ outputBytes BigInt @default(0)
+ requests Int @default(0)
+ unknownByteRequests Int @default(0)
+ firstReceivedAt DateTime @default(now())
+ lastReceivedAt DateTime @default(now())
+ @@id([tenantId,month])
+}
+
+model MinioAuditHealth {
+  id String @id
+  rejectedDeliveries BigInt @default(0)
+  lastRejectedAt DateTime?
+  lastRejectionReason String?
 }

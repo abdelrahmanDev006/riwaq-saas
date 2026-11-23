@@ -1,62 +1,36 @@
+import { PLATFORM_NAME, PLATFORM_ALTERNATE_NAMES, PLATFORM_DESCRIPTION, BRAND_ASSET_VERSION } from "./platformMetadata";
 export const getPlatformJsonLd = (siteUrl: string) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "EducationalOrganization",
       "@id": `${siteUrl}/#organization`,
-      name: "أكاديمية رِواق التعليمية",
-      alternateName: [
-        "أكاديمية رواق",
-        "اكاديمية رواق",
-        "أكاديميه رواق",
-        "اكاديميه رواق",
-        "منصة رِواق",
-        "منصة رواق",
-        "رِواق",
-        "رواق",
-        "رواق اكاديمي",
-        "رواق أكاديمي",
-        "Riwaq",
-        "Riwaq Academy",
-        "Rewaq",
-        "Rewaq Academy",
-        "Rwaq"
-      ],
+      name: PLATFORM_NAME,
+      alternateName: PLATFORM_ALTERNATE_NAMES,
       url: siteUrl,
       logo: {
         "@type": "ImageObject",
         "@id": `${siteUrl}/#logo`,
-        url: `${siteUrl}/brand/riwaq-wordmark.svg`,
+        url: `${siteUrl}/logo.png?v=${BRAND_ASSET_VERSION}`,
         caption: "أكاديمية رِواق التعليمية - Riwaq Academy",
-        width: 500,
-        height: 390,
+        width: 512,
+        height: 512,
       },
       image: `${siteUrl}/og-image.png`,
       description:
-        "المنصة الرائدة في تمكين المعلمين وصناع المحتوى من بناء وإدارة أكاديمياتهم التعليمية المستقلة وحماية دوراتهم من التسريب واستقبال 100% من أرباحهم.",
+        PLATFORM_DESCRIPTION,
     },
     {
       "@type": "WebSite",
       "@id": `${siteUrl}/#website`,
       url: siteUrl,
-      name: "أكاديمية رِواق التعليمية",
-      alternateName: [
-        "أكاديمية رواق",
-        "اكاديمية رواق",
-        "أكاديميه رواق",
-        "اكاديميه رواق",
-        "منصة رِواق",
-        "منصة رواق",
-        "رِواق",
-        "رواق",
-        "Riwaq",
-        "Riwaq Academy"
-      ],
+      name: PLATFORM_NAME,
+      alternateName: PLATFORM_ALTERNATE_NAMES,
       description: "صرح الأكاديميات الذكية للمحاضرين والمعلمين",
       publisher: {
         "@id": `${siteUrl}/#organization`,
       },
-      inLanguage: ["ar", "en"],
+      inLanguage: "ar",
     },
     {
       "@type": "ItemList",
@@ -68,7 +42,7 @@ export const getPlatformJsonLd = (siteUrl: string) => ({
           position: 1,
           name: "باقات الأسعار والاشتراك",
           description: "تعرف على باقات منصة رِواق والخدمات المشمولة لإنشاء أكاديميتك",
-          url: `${siteUrl}/pricing`,
+          url: `${siteUrl}/#pricing`,
         },
         {
           "@type": "SiteNavigationElement",
@@ -110,7 +84,7 @@ export const getPlatformJsonLd = (siteUrl: string) => ({
           name: "كيف تحمي منصة رِواق فيديوهات المحاضرات من التسريب والقرصنة؟",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "تعتمد رِواق على أقوى درع أمان يشمل العلامة المائية الديناميكية المتحركة ببيانات الطالب، وتقييد المتصفحات وتشفير البث الرقمي لمنع برامج تسجيل الشاشة والتحميل.",
+            text: "تعرض رِواق علامة مائية متحركة ببيانات الطالب وتتحقق من صلاحية وصوله للمحتوى. ضوابط المتصفح تقلل إساءة الاستخدام ولا تضمن منع النسخ أو التسجيل.",
           },
         },
         {
@@ -118,7 +92,7 @@ export const getPlatformJsonLd = (siteUrl: string) => ({
           name: "كيف يستلم المعلم أرباح اشتراكات الطلاب؟",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "يستلم المعلم 100% من أرباحه مباشرة عبر المحفظة الإلكترونية أو إنستاباي أو الحساب البنكي دون أي عمولات أو خصومات من المنصة.",
+            text: "يحوّل الطالب إلى بيانات المعلم عبر المحفظة الإلكترونية أو إنستا باي ويرفع إيصالاً. يفتح المحتوى بعد مراجعة المعلم للإيصال واعتماده؛ لا تنفذ المنصة التحويل اليدوي.",
           },
         },
         {
@@ -126,7 +100,7 @@ export const getPlatformJsonLd = (siteUrl: string) => ({
           name: "هل تدعم المنصة بنوك الأسئلة والاختبارات التفاعلية؟",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "نعم، توفر المنصة نظام اختبارات MCQ متقدم وتصحيحاً تلقائياً فورياً مع متابعة دقيقة لدرجات الطلاب ومستويات تقدمهم.",
+            text: "تدعم المنصة أسئلة الاختيار من متعدد بتصحيح آلي، وأسئلة مقالية يراجعها المعلم يدوياً، مع متابعة درجات الطلاب وتقدمهم.",
           },
         },
         {
@@ -134,7 +108,7 @@ export const getPlatformJsonLd = (siteUrl: string) => ({
           name: "هل يحتاج المعلم إلى خبرة تقنية لإنشاء أكاديميته؟",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "إطلاقاً، يمكنك إطلاق أكاديميتك المستقلة والبدء في رفع المحاضرات واستقبال الطلاب في أقل من دقيقة واحدة وبخطوات بسيطة جداً.",
+            text: "يمكنك إعداد بيانات الأكاديمية ورفع محتواها من لوحة التحكم دون برمجة.",
           },
         },
       ],

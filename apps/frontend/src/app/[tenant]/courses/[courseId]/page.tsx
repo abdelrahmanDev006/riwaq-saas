@@ -1,3 +1,5 @@
+import PublicUnavailable from "@/components/PublicUnavailable";
+import { ServerApiTemporaryError } from "@/lib/serverApi";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import EnrollmentCheckout from "../../../../components/EnrollmentCheckout";
@@ -9,11 +11,13 @@ import { serverApiGet } from "../../../../lib/serverApi";
 import { resolveStorageUrl } from "../../../../lib/storage";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { getTenantHost, getRootDomain } from "@/lib/tenantUrl";
+import { academyIcons, plainDescription } from "@/lib/platformMetadata";
 
 type PublicCourseResponse = {
   tenant: {
     name: string;
     subdomain: string;
+    teacher?: { firstName: string; lastName: string; avatarUrl: string | null } | null;
     metaTitle?: string | null;
     metaDescription?: string | null;
   };
@@ -26,6 +30,7 @@ type PublicCourseResponse = {
     thumbnailUrl: string | null;
     price: number | string;
     isPublished?: boolean;
+    isArchived?: boolean;
     avgRating?: number | null;
     ratingCount?: number;
     modules: CourseModule[];
@@ -61,44 +66,31 @@ export async function generateMetadata({
   params: Promise<{ tenant: string; courseId: string }>;
 }): Promise<Metadata> {
   const { tenant: subdomain, courseId } = await params;
-  const data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  let data: PublicCourseResponse | null;
+  try {
+    data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return { title: "الخدمة غير متاحة مؤقتًا", robots: {index:false,follow:true} };
+  }
 
   if (!data) {
-    return { title: "الدورة غير موجودة" };
+    return { title: "الدورة غير موجودة", robots: {index:false,follow:true} };
   }
 
   const { course, tenant } = data;
-  const defaultTitle = `كورس ${course.title} | ${tenant.name} - منصة رِواق`;
-  const defaultDescription = course.description || `سجل الآن في كورس ${course.title} في أكاديمية ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
+  const defaultTitle = `${course.title} | ${tenant.name}`;
+  const defaultDescription = (course.description ? plainDescription(course.description).slice(0,180) : "") || `سجل الآن في كورس ${course.title} في ${tenant.name} على منصة رِواق التعليمية. شروحات عالية الجودة واختبارات تفاعلية.`;
   const title = course.metaTitle?.trim() || defaultTitle;
   const description = course.metaDescription?.trim() || defaultDescription;
   const thumbnail = resolveStorageUrl(course.thumbnailUrl);
+  const avatar = resolveStorageUrl(tenant.teacher?.avatarUrl);
   const canonicalUrl = `https://${getTenantHost(subdomain)}/courses/${courseId}`;
   const isDraft = course.isPublished === false;
 
-  const dynamicKeywords = Array.from(
-    new Set([
-      course.title,
-      `كورس ${course.title}`,
-      `محاضرة ${course.title}`,
-      `شرح ${course.title}`,
-      `امتحان ${course.title}`,
-      tenant.name,
-      `أكاديمية ${tenant.name}`,
-      `منصة ${tenant.name}`,
-      "تعليم إلكتروني",
-      "شرح أونلاين",
-      "منصة رِواق",
-      "riwaq",
-      ...course.modules.map((m) => m.title),
-      ...course.modules.map((m) => `وحدة ${m.title}`),
-    ])
-  );
-
   return {
-    title,
+    title: { absolute: title },
     description,
-    keywords: dynamicKeywords,
     robots: isDraft
       ? { index: false, follow: false }
       : {
@@ -114,27 +106,17 @@ export async function generateMetadata({
         },
     alternates: {
       canonical: canonicalUrl,
-      languages: {
-        ar: canonicalUrl,
-        "ar-EG": canonicalUrl,
-        "x-default": canonicalUrl,
-      },
     },
-    icons: thumbnail
-      ? {
-          icon: thumbnail,
-          apple: thumbnail,
-        }
-      : undefined,
+    icons: academyIcons(avatar),
     openGraph: {
       title,
       description,
       url: canonicalUrl,
-      siteName: `أكاديمية ${tenant.name}`,
+      siteName: tenant.name,
       locale: "ar_EG",
       type: "website",
       images: thumbnail
-        ? [{ url: thumbnail, width: 1200, height: 630, alt: course.title }]
+        ? [{ url: thumbnail, alt: course.title }]
         : [{ url: `https://${getRootDomain()}/og-image.png`, width: 1200, height: 630, alt: course.title }],
     },
     twitter: {
@@ -152,7 +134,13 @@ export default async function CourseDetailsPage({
   params: Promise<{ tenant: string; courseId: string }>;
 }) {
   const { tenant: subdomain, courseId } = await params;
-  const data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  let data: PublicCourseResponse | null;
+  try {
+    data = await serverApiGet<PublicCourseResponse>(`/public/tenants/${subdomain}/courses/${courseId}`);
+  } catch (error) {
+    if (!(error instanceof ServerApiTemporaryError)) throw error;
+    return <PublicUnavailable />;
+  }
 
   if (!data) {
     notFound();
@@ -181,10 +169,6 @@ export default async function CourseDetailsPage({
         name: tenant.name,
         url: tenantUrl,
       },
-      instructor: {
-        "@type": "Person",
-        name: tenant.name,
-      },
       offers: {
         "@type": "Offer",
         price: Number(course.price) || 0,
@@ -206,7 +190,11 @@ export default async function CourseDetailsPage({
       hasCourseInstance: {
         "@type": "CourseInstance",
         courseMode: "online",
-        courseWorkload: `PT${Math.max(1, totalLessons * 45)}M`,
+        ...(tenant.teacher ? { instructor: {
+          "@type": "Person",
+          name: `${tenant.teacher.firstName} ${tenant.teacher.lastName}`.trim(),
+          image: resolveStorageUrl(tenant.teacher.avatarUrl) || undefined,
+        }} : {}),
       },
     },
     {
@@ -246,7 +234,7 @@ export default async function CourseDetailsPage({
       {course.isPublished === false && (
         <div className="bg-amber-500/10 border-b border-amber-500/20 text-amber-800 dark:text-amber-300 py-2.5 px-4 text-center text-xs font-bold flex items-center justify-center gap-2 relative z-20">
           <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
-          <span>وضع المعاينة الخاصة (طاقم التدريس) — هذا الكورس مسودة قيد الإعداد وغير منشور للطلاب حتى الآن.</span>
+          <span>{course.isArchived ? "الكورس مؤرشف والمحتوى المشترى متاح في قائمة الدروس." : "معاينة خاصة لطاقم التدريس. الكورس مسودة قيد الإعداد."}</span>
         </div>
       )}
 
@@ -277,7 +265,7 @@ export default async function CourseDetailsPage({
           </p>
         </div>
 
-        <div>
+        {course.isPublished && !course.isArchived && (
           <EnrollmentCheckout
             courseId={course.id}
             coursePrice={Number(course.price)}
@@ -285,7 +273,7 @@ export default async function CourseDetailsPage({
             tenantName={tenant.name}
             firstLessonId={firstLessonId}
           />
-        </div>
+        )}
 
         <div className="pt-8 border-t border-border-ui">
           <div className="mb-6">
@@ -294,6 +282,9 @@ export default async function CourseDetailsPage({
           </div>
           <CourseCurriculum
             courseId={course.id}
+            courseTitle={course.title}
+            tenantSubdomain={subdomain}
+            unitSalesVisible={course.isPublished === true && !course.isArchived}
             modules={course.modules}
             coursePrice={Number(course.price)}
           />

@@ -112,10 +112,15 @@ describe("Email OTP second factor for the super admin", () => {
 
   it("locks the account after ten failed verification attempts", async () => {
     const agent = createAgent();
-    const challenge = await startChallenge(agent);
-
-    for (let i = 0; i < 10; i++) {
-      await verify(agent, challenge.challengeToken, "000000");
+    // A challenge expires after five failures. Start another password-verified
+    // challenge to exercise ten genuine factor failures across login attempts.
+    for (let challengeIndex = 0; challengeIndex < 2; challengeIndex++) {
+      const challenge = await startChallenge(agent);
+      const code = await getLatestLoginOtp(ADMIN_EMAIL);
+      const wrongCode = code === "000000" ? "999999" : "000000";
+      for (let i = 0; i < 5; i++) {
+        assert.equal((await verify(agent, challenge.challengeToken, wrongCode)).status, 401);
+      }
     }
 
     const locked = await loginAdmin(createAgent(), { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });

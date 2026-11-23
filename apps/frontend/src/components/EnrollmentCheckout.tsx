@@ -15,11 +15,12 @@ interface EnrollmentCheckoutProps {
   moduleId?: string;
   moduleTitle?: string;
   modulePrice?: number;
+  onReceiptSubmitted?: () => void;
 }
 
 type UploadStatus = "IDLE" | "UPLOADING" | "SUBMITTING" | "SUCCESS" | "ERROR";
 
-export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonId, moduleId, moduleTitle, modulePrice }: EnrollmentCheckoutProps) {
+export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonId, moduleId, moduleTitle, modulePrice, onReceiptSubmitted }: EnrollmentCheckoutProps) {
   const itemPrice = modulePrice ?? coursePrice;
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<UploadStatus>("IDLE");
@@ -70,13 +71,13 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
 
         setEnrollmentClosed(Boolean(enrollRes.data.enrollmentClosed));
 
-        if (moduleId && enrollRes.data.enrolledModuleIds?.includes(moduleId)) {
-          setIsEnrolled(true);
-        } else if (enrollRes.data.isEnrolled) {
-          setIsEnrolled(true);
-        } else if (enrollRes.data.isPending) {
-          setIsPending(true);
-        }
+        const ownsSelection = Boolean(enrollRes.data.isEnrolled) ||
+          Boolean(moduleId && enrollRes.data.enrolledModuleIds?.includes(moduleId));
+        const pendingSelection = moduleId
+          ? Boolean(enrollRes.data.pendingModuleIds?.includes(moduleId))
+          : Boolean(enrollRes.data.isPending);
+        setIsEnrolled(ownsSelection);
+        setIsPending(!ownsSelection && pendingSelection);
 
         if (settingsRes.data.settings) {
           setPaymentSettings(settingsRes.data.settings);
@@ -119,6 +120,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       setIsEnrolled(true);
       setIsPending(false);
       setStatus("SUCCESS");
+      onReceiptSubmitted?.();
     } catch (err: any) {
       setStatus("ERROR");
       if (err?.response?.status === 401) {
@@ -292,6 +294,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       });
 
       setStatus("SUCCESS");
+      onReceiptSubmitted?.();
       setIsPending(true);
     } catch (err: any) {
       setStatus("ERROR");
@@ -436,7 +439,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
           <p className="text-xs text-muted font-medium mt-1">
             {isFree
               ? "هذه المحاضرة مجانية بالكامل! سجّل الدخول أو أنشئ حساباً جديداً للوصول الفوري لجميع الدروس والمحتوى."
-              : "يجب تسجيل الدخول أو إنشاء حساب جديد لتتمكن من شراء الكورس."}
+              : moduleId ? "سجّل دخولك أو أنشئ حسابًا لشراء الوحدة." : "سجّل دخولك أو أنشئ حسابًا لشراء الكورس."}
           </p>
         </div>
         <Link
@@ -455,7 +458,7 @@ export default function EnrollmentCheckout({ courseId, coursePrice, firstLessonI
       <div className="flex items-center justify-between border-b border-border-ui pb-5">
         <div>
           <h3 className="text-lg font-bold text-foreground">
-            {itemPrice === 0 ? "تفعيل المحاضرة المجانية" : moduleId ? `شراء الوحدة: ${moduleTitle}` : "الاشتراك في الكورس"}
+            {moduleId ? `${itemPrice === 0 ? "تفعيل الوحدة" : "شراء الوحدة"}: ${moduleTitle}` : itemPrice === 0 ? "تفعيل المحاضرة المجانية" : "الاشتراك في الكورس"}
           </h3>
           <p className="text-xs text-muted mt-0.5 font-medium">
             {itemPrice === 0

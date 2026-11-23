@@ -40,13 +40,14 @@ interface Question {
 }
 
 interface QuizBuilderModalProps {
+  hasProtectedAccess?: boolean;
   lessonId: string;
   lessonTitle: string;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClose }: QuizBuilderModalProps) {
+export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClose, hasProtectedAccess = false }: QuizBuilderModalProps) {
   const [title, setTitle] = useState("اختبار تقييم استيعاب الدرس");
   const [passingScore, setPassingScore] = useState(70);
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(0);
@@ -63,6 +64,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
     },
   ]);
 
+  const [quizId, setQuizId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -94,6 +96,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       } catch {
         res = await api.get(`/lessons/${lessonId}/quiz`);
       }
+      setQuizId(res.data.quiz?.id || null);
       if (res.data.quiz) {
         setTitle(res.data.quiz.title || "اختبار تقييم استيعاب الدرس");
         setPassingScore(res.data.quiz.passingScore || 70);
@@ -266,6 +269,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   };
 
   const handleSave = async () => {
+    if (hasProtectedAccess && quizId) { setError("حقوق الطلاب تمنع تغيير بنية الاختبار المشترى."); return; }
     setError("");
     setSuccess("");
 
@@ -327,6 +331,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
   };
 
   const executeDeleteQuiz = async () => {
+    if (hasProtectedAccess && quizId) { setShowDeleteConfirm(false); setError("حقوق الطلاب تمنع حذف الاختبار المشترى."); return; }
     setShowDeleteConfirm(false);
     setSaving(true);
     try {
@@ -335,8 +340,8 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
       setTimeout(() => {
         onClose();
       }, 1000);
-    } catch {
-      setError("فشل حذف الاختبار");
+    } catch (error: any) {
+      setError(error.response?.data?.error || "تعذر حذف الاختبار. حقوق الطلاب محفوظة.");
     } finally {
       setSaving(false);
     }
@@ -373,7 +378,7 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
         </div>
 
         {error && (
-          <div className="p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-400 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
+          <div role="alert" className="p-4 bg-danger-50 dark:bg-danger-500/10 border border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-400 rounded-2xl text-xs font-bold shrink-0 animate-in fade-in">
             {error}
           </div>
         )}
@@ -820,11 +825,12 @@ export default function QuizBuilderModal({ lessonId, lessonTitle, isOpen, onClos
           </div>
         )}
 
+        {hasProtectedAccess && quizId && <p className="text-xs text-muted">حقوق الطلاب تمنع حذف الاختبار الحالي أو تغيير بنيته.</p>}
         {/* Modal Action Buttons Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-ui pt-4 shrink-0">
           <button
             type="button"
-            onClick={() => setShowDeleteConfirm(true)}
+            onClick={() => hasProtectedAccess && quizId ? setError("حقوق الطلاب تمنع حذف الاختبار المشترى.") : setShowDeleteConfirm(true)}
             disabled={saving}
             className="px-4 py-2.5 text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10 border border-transparent hover:border-danger-200 rounded-xl font-bold text-xs transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
           >

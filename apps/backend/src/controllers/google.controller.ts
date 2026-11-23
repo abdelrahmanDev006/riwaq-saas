@@ -12,6 +12,7 @@ import { createHandoffCode } from "../utils/handoff";
 import { notifyTeacherNewStudent } from "../utils/email";
 import { generateStudentCode } from "../utils/studentCode";
 import { acceptsNewEnrollments, calculateSubscriptionLifecycle } from "../utils/subscriptionHealth";
+import { getPlanEntitlements } from "../utils/tenantEntitlements";
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -138,7 +139,7 @@ export const resolveGoogleUser = async (
         return { ok: false, status: 403, error: "حسابك موقوف مؤقتاً في هذه الأكاديمية." };
       }
     } else {
-      const limits = getPlanLimits(tenant.plan);
+      let maxStudents = getPlanLimits(tenant.plan).maxStudents;
       try {
         user = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenant.id} FOR UPDATE`;
@@ -146,10 +147,12 @@ export const resolveGoogleUser = async (
           if (!acceptsNewEnrollments(calculateSubscriptionLifecycle(subscription, tenant.createdAt))) {
             throw new Error("ACADEMY_SUBSCRIPTION_EXPIRED");
           }
+          const currentTenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenant.id }, select: { plan: true } });
+          maxStudents = getPlanEntitlements(currentTenant.plan, subscription).limits.maxStudents;
           const currentStudentsCount = await tx.user.count({
-            where: { tenantId: tenant.id, role: "STUDENT" },
+            where: { tenantId: tenant.id, role: "STUDENT", deletedAt: null },
           });
-          if (currentStudentsCount >= limits.maxStudents) {
+          if (currentStudentsCount >= maxStudents) {
             throw new Error("PLAN_LIMIT_REACHED");
           }
           const studentCode = await generateStudentCode(tx);
@@ -176,7 +179,7 @@ export const resolveGoogleUser = async (
           return {
             ok: false,
             status: 403,
-            error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${limits.maxStudents} طالب).`,
+            error: `وصلت هذه الأكاديمية للحد الأقصى المسموح به من الطلاب (${maxStudents} طالب).`,
           };
         }
         throw error;

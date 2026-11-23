@@ -49,7 +49,12 @@ const optionalTenantContext = (req: Request, res: Response, next: NextFunction) 
 router.post("/presigned-url", ...requireTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN"), generateUploadUrl);
 router.post("/receipt", ...requireTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN"), generateUploadUrl);
 router.post("/presigned-video-url", ...requireTenantContext, uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN"), enforceActiveSubscription, generateVideoUploadUrl);
-router.post("/presigned-attachment-url", optionalTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), generateAttachmentUploadUrl);
+router.post("/presigned-attachment-url", optionalTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), (req, res, next) => {
+  if (typeof req.body.lessonId === "string" && req.body.lessonId.trim()) {
+    return enforceActiveSubscription(req, res, next);
+  }
+  next(); // Support attachments remain available during freeze.
+}, generateAttachmentUploadUrl);
 router.post("/presigned-avatar-url", optionalTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), generateAvatarUploadUrl);
 router.post("/avatar", optionalTenantContext, uploadRateLimiter, requireRoles("STUDENT", "TENANT_ADMIN", "INSTRUCTOR", "SUPER_ADMIN"), generateAvatarUploadUrl);
 router.post("/presigned-thumbnail-url", ...requireTenantContext, uploadRateLimiter, requireRoles("TENANT_ADMIN", "SUPER_ADMIN", "INSTRUCTOR"), enforceActiveSubscription, generateThumbnailUploadUrl);

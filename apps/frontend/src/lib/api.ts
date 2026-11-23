@@ -48,6 +48,7 @@ export const isAuthenticated = (): boolean => {
 };
 
 export const clearLocalSession = (admin = false): void => {
+  resetCsrfToken();
   localStorage.removeItem("riwaq_role");
   localStorage.removeItem("riwaq_name");
   localStorage.removeItem("riwaq_user");
@@ -132,51 +133,69 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// SEC-04: Multi-tier CSRF Token management (Cookie -> In-Memory -> SessionStorage)
-let inMemoryCsrfToken: string | null = null;
+type CsrfRequestConfig = InternalAxiosRequestConfig & { _csrfGeneration?: number; _csrfContext?: string; _csrfRetry?: boolean };
 
-export const setCsrfToken = (token: string): void => {
-  if (!token) return;
-  inMemoryCsrfToken = token;
-  if (typeof sessionStorage !== "undefined") {
-    try {
-      sessionStorage.setItem("riwaq_csrf_token", token);
-    } catch (e) {
-      void e;
-    }
+// Bind readable CSRF state to the browser origin, API base and local session.
+let inMemoryCsrfToken: string | null = null;
+let csrfContext = '';
+let csrfGeneration = 0;
+let csrfFlight: Promise<string> | null = null;
+const csrfContextFor = (base = getApiBaseUrl()): string =>
+  `${typeof window === 'undefined' ? '' : window.location.origin}|${base}`;
+
+const resetCsrfToken = (): void => {
+  inMemoryCsrfToken = null;
+  csrfFlight = null;
+  csrfGeneration++;
+  try { sessionStorage.removeItem('riwaq_csrf_token'); sessionStorage.removeItem('riwaq_csrf_context'); } catch { /* Storage may be disabled. */ }
+};
+const selectCsrfContext = (base: string): void => {
+  const next = csrfContextFor(base);
+  if (csrfContext !== next) {
+    resetCsrfToken();
+    csrfContext = next;
   }
 };
-
-export const getCsrfToken = (): string | null => {
-  if (typeof document !== "undefined") {
-    // The pre-upgrade `riwaq_csrf` cookie is non-httpOnly and no longer valid.
-    // Delete it and purge any cached copy instead of sending a stale token
-    // that would fail every state-changing request.
-    if (/(?:^|;\s*)riwaq_csrf=/.test(document.cookie)) {
-      document.cookie = "riwaq_csrf=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
-      const parts = window.location.hostname.split(".");
-      if (parts.length >= 2) {
-        const root = parts.slice(-2).join(".");
-        document.cookie = `riwaq_csrf=; path=/; domain=.${root}; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
-      }
-      inMemoryCsrfToken = null;
-      try {
-        sessionStorage.removeItem("riwaq_csrf_token");
-      } catch (e) {
-        void e;
-      }
-    }
+export const setCsrfToken = (token: string, base = getApiBaseUrl()): void => {
+  if (!token) return;
+  selectCsrfContext(base);
+  inMemoryCsrfToken = token;
+  try {
+    sessionStorage.setItem('riwaq_csrf_token', token);
+    sessionStorage.setItem('riwaq_csrf_context', csrfContext);
+  } catch { /* Storage may be disabled. */ }
+};
+export const getCsrfToken = (base = getApiBaseUrl()): string | null => {
+  selectCsrfContext(base);
+  if (typeof document !== 'undefined' && /(?:^|;\s*)riwaq_csrf=/.test(document.cookie)) {
+    document.cookie = 'riwaq_csrf=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+    const parts = window.location.hostname.split('.');
+    if (parts.length >= 2) document.cookie = `riwaq_csrf=; path=/; domain=.${parts.slice(-2).join('.')}; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
+    resetCsrfToken();
   }
   if (inMemoryCsrfToken) return inMemoryCsrfToken;
-  if (typeof sessionStorage !== "undefined") {
-    try {
-      const stored = sessionStorage.getItem("riwaq_csrf_token");
-      if (stored) return stored;
-    } catch (e) {
-      void e;
-    }
-  }
+  try {
+    if (sessionStorage.getItem('riwaq_csrf_context') === csrfContext) return sessionStorage.getItem('riwaq_csrf_token');
+  } catch { /* Storage may be disabled. */ }
   return null;
+};
+export const ensureCsrfToken = (base = getApiBaseUrl()): Promise<string> => {
+  const cached = getCsrfToken(base);
+  if (cached) return Promise.resolve(cached);
+  if (csrfFlight) return csrfFlight;
+  const context = csrfContext;
+  const generation = csrfGeneration;
+  const flight = axios.get(`${base.replace(/\/$/, '')}/auth/csrf`, { withCredentials: true, timeout: 8000 })
+    .then((response) => {
+      const token = response.data?.csrfToken;
+      if (typeof token !== 'string' || !token || context !== csrfContextFor(base) || context !== csrfContext || generation !== csrfGeneration) throw new Error('Invalid CSRF context');
+      setCsrfToken(token, base);
+      return token;
+    })
+    .catch(() => { throw new Error('تعذر تأمين الطلب. يرجى المحاولة مرة أخرى؛ بياناتك محفوظة في النموذج.'); })
+    .finally(() => { if (csrfFlight === flight) csrfFlight = null; });
+  csrfFlight = flight;
+  return flight;
 };
 
 // Interceptor to attach tenant subdomain context and Authorization header fallback
@@ -196,10 +215,16 @@ api.interceptors.request.use(async (config) => {
       config.baseURL = dynamicBase;
     }
 
-    const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
-    if (isAdminPath) {
-      config.headers['x-admin-context'] = 'true';
+    // Select the API context before capturing this request's session identity.
+    getCsrfToken(config.baseURL || dynamicBase);
+    const csrfRequest = config as CsrfRequestConfig;
+    if (csrfRequest._csrfRetry &&
+      (csrfRequest._csrfGeneration !== csrfGeneration || csrfRequest._csrfContext !== csrfContext)) {
+      throw new Error('تعذر تأمين الطلب. يرجى المحاولة مرة أخرى؛ بياناتك محفوظة في النموذج.');
     }
+    const requestGeneration = csrfGeneration;
+
+    const isAdminPath = config.url?.includes('/admin') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
 
     // Attach Authorization header fallback from localStorage if present
     const token = isAdminPath
@@ -207,6 +232,10 @@ api.interceptors.request.use(async (config) => {
       : (localStorage.getItem('riwaq_token') || localStorage.getItem('riwaq_admin_token'));
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    if (isAdminPath) {
+      config.headers['x-admin-context'] = 'true';
     }
 
     // Attach refresh token header if calling refresh endpoint
@@ -222,22 +251,17 @@ api.interceptors.request.use(async (config) => {
     // SEC-04: Attach CSRF token for state-changing requests
     const method = (config.method || 'get').toUpperCase();
     if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method) && !config.url?.includes('/auth/csrf')) {
-      let csrfToken = getCsrfToken();
-      if (!csrfToken && typeof window !== 'undefined') {
-        try {
-          const csrfRes = await axios.get(`${dynamicBase}/auth/csrf`, { withCredentials: true });
-          if (csrfRes.data?.csrfToken) {
-            setCsrfToken(csrfRes.data.csrfToken);
-            csrfToken = csrfRes.data.csrfToken;
-          }
-        } catch (e) {
-          void e;
-        }
+      const base = config.baseURL || dynamicBase;
+      const context = csrfContextFor(base);
+      const token = await ensureCsrfToken(base);
+      if (requestGeneration !== csrfGeneration || context !== csrfContextFor(base) || context !== csrfContext) {
+        throw new Error('تعذر تأمين الطلب. يرجى المحاولة مرة أخرى؛ بياناتك محفوظة في النموذج.');
       }
-      if (csrfToken) {
-        config.headers['x-csrf-token'] = csrfToken;
-      }
+      config.headers['x-csrf-token'] = token;
     }
+
+    csrfRequest._csrfGeneration = requestGeneration;
+    csrfRequest._csrfContext = csrfContext;
 
     // Auto-detect subdomain (skip for admin routes)
     if (!isAdminPath) {
@@ -287,59 +311,59 @@ api.interceptors.response.use(
   (response) => {
     // Capture CSRF token from response headers if provided
     const csrfHeader = response.headers['x-csrf-token'];
-    if (csrfHeader && typeof csrfHeader === 'string') {
-      setCsrfToken(csrfHeader);
+    if (csrfHeader && typeof csrfHeader === 'string' &&
+      (response.config as CsrfRequestConfig)._csrfGeneration === csrfGeneration &&
+      csrfContext === csrfContextFor(response.config.baseURL)) {
+      setCsrfToken(csrfHeader, response.config.baseURL);
     }
     return response;
   },
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _adminApprovalRetry?: boolean };
 
     // Express 5 axios type quirk: interceptor config may be undefined on canceled requests
     if (!originalRequest?.url) {
       return Promise.reject(error);
     }
 
-    // Capture a fresh CSRF token even from error responses so a stale client
-    // can recover on its next request.
-    const csrfHeader = error.response?.headers?.['x-csrf-token'];
-    if (csrfHeader && typeof csrfHeader === 'string') {
-      setCsrfToken(csrfHeader);
-    }
-
-    // Self-heal a stale CSRF token (e.g. browser state from before an upgrade):
-    // drop the cached token, fetch a fresh one, retry the request once.
+    // Only the backend's pre-controller CSRF rejection is safe to replay.
     const csrfErrorMessage = (error.response?.data as { error?: string } | undefined)?.error;
     if (
       error.response?.status === 403 &&
       !(originalRequest as { _csrfRetry?: boolean })._csrfRetry &&
-      typeof csrfErrorMessage === 'string' &&
-      csrfErrorMessage.toLowerCase().includes('csrf')
+      csrfErrorMessage === 'CSRF token missing or invalid.' &&
+      (originalRequest as CsrfRequestConfig)._csrfGeneration === csrfGeneration &&
+      csrfContext === csrfContextFor(originalRequest.baseURL)
     ) {
       (originalRequest as { _csrfRetry?: boolean })._csrfRetry = true;
-      inMemoryCsrfToken = null;
-      try {
-        sessionStorage.removeItem('riwaq_csrf_token');
-      } catch (e) {
-        void e;
-      }
-      try {
-        const csrfRes = await axios.get(`${getApiBaseUrl()}/auth/csrf`, { withCredentials: true });
-        if (csrfRes.data?.csrfToken) {
-          setCsrfToken(csrfRes.data.csrfToken);
-          originalRequest.headers['x-csrf-token'] = csrfRes.data.csrfToken;
-          return api(originalRequest);
-        }
-      } catch (e) {
-        void e;
-      }
+      resetCsrfToken();
+      // Recovery invalidates only the stale CSRF token. Carry this expected
+      // generation/context through Axios's scheduled retry interceptor so a
+      // later session clear or context change cannot adopt the old operation.
+      (originalRequest as CsrfRequestConfig)._csrfGeneration = csrfGeneration;
+      const token = await ensureCsrfToken(originalRequest.baseURL);
+      originalRequest.headers['x-csrf-token'] = token;
+      return api(originalRequest);
     }
 
     const status = error.response?.status;
     const url = originalRequest.url ?? '';
 
-    // Only attempt refresh once per request on 401 and avoid refreshing the refresh, login, or logout endpoints
-    if (status === 401 && !originalRequest._retry && !url.includes('/refresh') && !url.includes('/login') && !url.includes('/logout')) {
+    if (status === 428 && (error.response?.data as { code?: string } | undefined)?.code === 'ADMIN_STEP_UP_REQUIRED' &&
+        /^\/admin\/[A-Za-z0-9/_-]+$/.test(url) && !url.includes('/step-up/') && !originalRequest._adminApprovalRetry) {
+      originalRequest._adminApprovalRetry = true;
+      const { approveAdminAction } = await import('./adminPasskeys');
+      const token = await approveAdminAction((originalRequest.method || 'POST').toUpperCase(), `/api/v1${url}`);
+      originalRequest.headers['x-admin-approval'] = token;
+      return api(originalRequest);
+    }
+
+    // PIN/OTP challenge rejection must remain in the form, without refreshing
+    // or replaying a one-time authentication operation.
+    const isLoginChallenge = /\/(?:admin\/(?:verify-pin|invitations\/(?:preview|options|accept)|passkeys\/(?:login|recovery)\/(?:options|verify))|auth\/2fa\/(?:verify|resend))(?:[?#]|$)/.test(url);
+
+    // Only refresh authenticated requests, never login/challenge/logout requests.
+    if (status === 401 && !originalRequest._retry && !isLoginChallenge && !url.includes('/refresh') && !url.includes('/login') && !url.includes('/logout')) {
       originalRequest._retry = true;
 
       if (isRefreshing) {
@@ -425,7 +449,7 @@ api.interceptors.response.use(
             }
           } else {
             clearLocalSession();
-            if (!url.includes('/me')) {
+            if (!url.includes('/me') && !url.includes('/profile')) {
               // Only force redirect if they are not already checking auth status
               window.location.href = '/login';
             }
